@@ -1,9 +1,6 @@
-import {toAuteurEnvelope} from '../../../core/index.ts';
 import {
   assistantModeToFocus,
-  buildDraftCraftBody,
   composeAgentContext,
-  DRAFT_CRAFT_CORE_RULES,
 } from '../../auteurKnowledge.ts';
 import type {
   ClarifyingQuestionItem,
@@ -95,14 +92,6 @@ export function runLoadAuteurSkill(
     source: 'tool',
   });
 
-  const content =
-    skill.id === 'draft_craft' &&
-    !skill.isBodyOverridden &&
-    toAuteurEnvelope(context.rawText, context.ruleOverrides).derived.sceneTopology ===
-      'discontinuous_montage'
-      ? buildDraftCraftBody(DRAFT_CRAFT_CORE_RULES, true)
-      : skill.body;
-
   return {
     ok: true,
     toolName: 'load_auteur_skill',
@@ -110,7 +99,7 @@ export function runLoadAuteurSkill(
       ok: true,
       skillId: skill.id,
       name: skill.name,
-      content,
+      content: skill.body,
     },
   };
 }

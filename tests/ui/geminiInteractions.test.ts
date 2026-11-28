@@ -786,7 +786,7 @@ describe('geminiInteractions streaming agent client', () => {
                   type: 'function_call',
                   id: 'call-skill-1',
                   name: 'load_auteur_skill',
-                  arguments: {skillId: 'draft_interview'},
+                  arguments: {skillId: 'clarifying_interview'},
                 },
               },
               {

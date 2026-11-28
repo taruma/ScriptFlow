@@ -176,8 +176,7 @@ export type LintRuleId =
   | 'viewport-coordinate-purity'
   | 'camera-redefinition-guard'
   | 'macro-state-resolution'
-  | 'multimodal-reference-isolation'
-  | 'frozen-first-frame-purity';
+  | 'multimodal-reference-isolation';
 
 export type LintRuleSeveritySetting = 'off' | LintSeverity;
 

@@ -44,8 +44,6 @@ import {
   BUILTIN_SCRIPT_TOOLS,
   DEFAULT_FOUNDATIONAL_CRAFT,
   DEFAULT_TOOL_PROTOCOL_CORE,
-  DRAFT_CRAFT_CORE_RULES,
-  buildDraftCraftBody,
   buildToolProtocolBlock,
   buildToolProtocolRuntimeHeader,
   type ToolProtocolParams,
@@ -58,10 +56,8 @@ export {
   BUILTIN_SCRIPT_TOOLS,
   DEFAULT_FOUNDATIONAL_CRAFT,
   DEFAULT_TOOL_PROTOCOL_CORE,
-  DRAFT_CRAFT_CORE_RULES,
   SCRIPT_TOOL_NAMES,
   assistantModeToFocus,
-  buildDraftCraftBody,
   buildRecentEditSummary,
   buildToolProtocolBlock,
   buildToolProtocolRuntimeHeader,
@@ -400,7 +396,7 @@ function buildAskDirectiveText(
   }
 
   if (askQuestionMode === 'ask_first') {
-    return '[Ask First: ON] The user explicitly requested clarifying questions before drafting or editing. If drafting an open scene, load `draft_interview` first (when available), then call `ask_question` with 1–4 concise, high-leverage directorial questions (2–5 short options each; omit `multiSelect` or set `false` for single-select picks, set `multiSelect: true` when choices combine, and never include an "Other" option since every question already provides an inline additive note field). Do not stage a draft or patch in this same turn—calling `ask_question` pauses the turn immediately until the user answers or skips.';
+    return '[Ask First: ON] The user explicitly requested clarifying questions before drafting or editing. Load `clarifying_interview` first (when available), then call `ask_question` with 1–4 concise, high-leverage directorial questions (2–5 short options each; omit `multiSelect` or set `false` for single-select picks, set `multiSelect: true` when choices combine, and never include an "Other" option since every question already provides an inline additive note field). Do not stage a draft or patch in this same turn—calling `ask_question` pauses the turn immediately until the user answers or skips.';
   }
 
   if (askQuestionMode === 'followup') {

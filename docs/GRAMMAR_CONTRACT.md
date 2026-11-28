@@ -92,7 +92,7 @@ Inside each `[EXECUTION]` Macro-State line, `parseSubState()` classifies each `-
 
 ## 5. Deterministic Script Supervisor Linter Rules (`src/core/linter.ts`)
 
-All 5 rules are registered declaratively in `LINT_RULE_REGISTRY` and executed via `lintDocument(doc, metadata?, ruleOverrides?)`, where each rule accepts an optional `'off' | 'warning' | 'error'` override (built-in defaults apply when `ruleOverrides` is omitted):
+All 4 rules are registered declaratively in `LINT_RULE_REGISTRY` and executed via `lintDocument(doc, metadata?, ruleOverrides?)`, where each rule accepts an optional `'off' | 'warning' | 'error'` override (built-in defaults apply when `ruleOverrides` is omitted):
 
 | # | Rule ID | Audit Lens | Default Severity | Contract |
 |---|---|---|---|---|
@@ -100,7 +100,6 @@ All 5 rules are registered declaratively in `LINT_RULE_REGISTRY` and executed vi
 | **2** | `camera-redefinition-guard` | `Lens 1: Spatial & Optics` | `warning` | Flags when an already-established numbered camera slot (`[CAM 01]`, `[CAM 02]`, …) re-declares a static shot-scale token (`EWS`, `WS`, `FS`, `MWS`, `MLS`, `MS`, `MCU`, `CU`, `ECU`, `OTS`, `POV`, `INS`, `two-shot`, `low-angle`, `high-angle`) on a subsequent Macro-State without an operator motion verb (`PAN`/`PANNING`, `TILT`/`TILTING`, `CRANE`/`CRANING`, `TRACK`/`TRACKING`, `DOLLY`/`DOLLYING`, `PUSH`/`PUSHING`, `PULL`/`PULLING`, `ARC`/`ARCING`, `BOOM`/`BOOMING`, `WHIP`, `SWING`/`SWINGING`, `DRIFT`/`DRIFTING`, `GLIDE`/`GLIDING`, `ORBIT`/`ORBITING`, `PEDESTAL`, `ZOOM`/`ZOOMING`, `FOLLOW`/`FOLLOWING`, `SLIDE`/`SLIDING`, `MOVE`/`MOVING`). Bare holds/recalls (`[CAM 01] ->`) and first appearances in continuation scripts (`[CONTINUITY PROTOCOL]` / `@video1`) are never flagged. |
 | **3** | `macro-state-resolution` | `Lens 4: Acoustics & Voice` | `warning` | Flags any `[EXECUTION]` Macro-State whose final non-empty Sub-State is spoken `{dialogue}` (`kind === 'dialogue'`) without trailing `[ACT]` follow-through or `<foley>` trigger. |
 | **4** | `multimodal-reference-isolation` | `Lens 5: Blocks & Grammar` | Staging: `warning` / Execution: `error` *(registry headline: `error`)* | Flags `@ref` tokens (`/(?<![A-Za-z0-9._%+-])@[A-Za-z0-9_-]+/g`, excluding email addresses) appearing outside `[INTENT]`, `[GOAL]`, `[CHARACTERS]`, `[REFERENCES]`, `[CONTINUITY PROTOCOL]` (including any header containing `CONTINUITY`), or `[UNUSED MATERIALS]`. Defaults to a soft `warning` in other Phase 1 Staging blocks (`[LOGIC]`, `[AESTHETIC]`, `[OPENING]`, custom blocks) and `error` inside `[EXECUTION]`. |
-| **5** | `frozen-first-frame-purity` | `Lens 5: Blocks & Grammar` | `error` | Flags any square-bracketed `[TAG]` token (`/\[([A-Za-z0-9 _-]+)\]/g`) inside `[OPENING]`. |
 
 ---
 

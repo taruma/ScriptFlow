@@ -209,7 +209,7 @@ All 7 AI tools (`<10 KB` total sanitized JSON Schemas) are dispatched via [`src/
 - **Available In:** Any Focus whenever `availableSkills.length > 0`
 - **Arguments:** `{ skillId: string }` — its JSON Schema `enum` is built from `context.availableSkills` (all non-pinned, non-muted skills including custom user skills), staying completely static across script edits.
 - **Runtime State Machine:**
-  - `available` (`On-Demand`) → returns `{ ok: true, skillId, name, content }` (for `draft_craft`, dynamically including the *Discontinuous Montage* exemplar when editing a montage topology without mutating `system_instruction`) and adds a **`Loaded`** skill pill to the turn.
+  - `available` (`On-Demand`) → returns `{ ok: true, skillId, name, content }` and adds a **`Loaded`** skill pill to the turn.
   - `active` (`Pinned`) → returns `{ ok: true, alreadyActive: true }` (prevents redundant token dumps or error loops).
   - `muted` (`Muted`) → returns `{ ok: false, error: 'Skill is muted by the user.', availableSkills }` (strictly honors user Mute).
   - Unknown ID → returns `{ ok: false, error, availableSkills, repairHint }`.
@@ -259,8 +259,8 @@ Every built-in and custom skill resolves into **strictly one mutually exclusive 
 
 | Skill ID | Category | Default State | What It Provides |
 |---|---|---|---|
-| `draft_craft` | Workflow | **On-Demand** *(load via `load_auteur_skill` or Pin)* | Block-by-block drafting specs (`[INTENT]`, `[LOGIC]`, `[AESTHETIC]`, `[OPENING]` 4 coordinates, `[EXECUTION]`), silent pre-flight ledger, and clean `0`-diagnostic curated examples from `src/data/examples/` (*Robert's Machu Picchu Trail Dispatch*, *Cappadocia Balloon Panic*, plus *The Grand Continental* dynamically on montage topology). |
-| `draft_interview` | Workflow | **On-Demand** *(load via `load_auteur_skill` or Pin)* | Guides 2–4 high-leverage directorial questions before drafting an open scene (Camera Topology, Temporal Cadence, Audio & Dialogue Balance, Visual & Mood Texture) without re-asking settled prompt/Brief details, respecting single vs. multi-select picks and `ask_question` gating. |
+| `draft_craft` | Workflow | **On-Demand** *(load via `load_auteur_skill` or Pin)* | Phase 1 Staging (`[INTENT]` `"Create ..."` paragraph, directive `[LOGIC]`, `[AESTHETIC]`, photograph-of-a-moment `[OPENING]`) & Phase 2 Execution (`S1` continuation) blueprint, related specialist skills, pre-flight ledger, and 3 diverse curated examples from `src/data/examples/` (*Robert's Machu Picchu Trail Dispatch*, *Cappadocia Balloon Panic*, and *The Grand Continental*). |
+| `clarifying_interview` | Workflow | **On-Demand** *(load via `load_auteur_skill` or Pin)* | Gated on `[Ask First: ON]`: guides 1–4 plain-language directorial questions for both Drafting (new scenes/rewrites) and Refining (edit scope, intensity, continuity ripples) without re-asking settled prompt/Brief details or exposing internal syntax. |
 | `video_continuation` | Module | **On-Demand** | Terminal-frame `[OPENING]` handoff, `[CONTINUITY PROTOCOL]` placement, reduced delta-only `[AESTHETIC]`, and `S1` camera continuation rules. |
 | `token_mapping` | Module | **On-Demand** | Shorthand dictionary authoring (`LOC01`, `EV01`, `PROP01`) and downstream reuse without lookbook bleed. |
 | `character_reference` | Module | **On-Demand** | Phase 1 reference isolation, separating facial/vocal identity from fresh scene wardrobe in `[AESTHETIC]`, and canonical name usage downstream. |

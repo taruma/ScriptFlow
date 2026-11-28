@@ -999,16 +999,17 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
     expect(pureChatCtx.allowedToolNames).toEqual([]);
     expect(buildToolDeclarationsForContext(pureChatCtx)).toEqual([]);
     expect(pureChatCtx.sections.toolProtocol.text).toContain('pure conversation mode');
-    const draftInterviewSkill = BUILTIN_AUTEUR_SKILLS.find((skill) => skill.id === 'draft_interview');
-    expect(draftInterviewSkill).toBeDefined();
-    expect(draftInterviewSkill?.body).toContain('Continuous Oner');
-    expect(draftInterviewSkill?.body).toContain('Discontinuous Montage');
-    expect(draftInterviewSkill?.body).toContain('Macro-State');
-    expect(draftInterviewSkill?.body).toContain('0.8s–1.2s');
-    expect(draftInterviewSkill?.body).toContain('4.0s–6.0s+');
-    expect(draftInterviewSkill?.body).not.toContain('beats');
-    expect(draftInterviewSkill?.body).not.toContain('10–14s');
-    expect(draftInterviewSkill?.body).not.toContain('CUT_TO');
+    const clarifyingInterviewSkill = BUILTIN_AUTEUR_SKILLS.find(
+      (skill) => skill.id === 'clarifying_interview'
+    );
+    expect(clarifyingInterviewSkill).toBeDefined();
+    expect(clarifyingInterviewSkill?.body).toContain('Drafting Mode');
+    expect(clarifyingInterviewSkill?.body).toContain('Refining Mode');
+    expect(clarifyingInterviewSkill?.body).toContain('plain filmmaking language');
+    expect(clarifyingInterviewSkill?.body).not.toContain('beats');
+    expect(clarifyingInterviewSkill?.body).not.toContain('0.8s–1.2s');
+    expect(clarifyingInterviewSkill?.body).not.toContain('10–14s');
+    expect(clarifyingInterviewSkill?.body).not.toContain('CUT_TO');
     expect(AUTEUR_KNOWLEDGE_VERSION).toBe('0.4.0-k6');
     expect(customCtx.systemInstruction).not.toContain('get_script_overview');
     expect(customCtx.systemInstruction).not.toContain('propose_text_replace');

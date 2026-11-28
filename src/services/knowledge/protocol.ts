@@ -29,22 +29,16 @@ export function formatCuratedExample(exampleId: string): string {
   return [`### Curated Example — ${found.title} (${found.topology})`, found.content].join('\n');
 }
 
-export function buildDraftCraftBody(coreRules: string, includeMontageExample: boolean): string {
-  const sections: string[] = [
+export function buildDraftCraftBody(coreRules: string): string {
+  return [
     coreRules,
     formatCuratedExample(DRAFT_CRAFT_ONER_ID),
     formatCuratedExample(DRAFT_CRAFT_COVERAGE_ID),
-  ];
-
-  if (includeMontageExample) {
-    sections.push(formatCuratedExample(DRAFT_CRAFT_MONTAGE_ID));
-  }
-
-  return sections.filter((section) => section.length > 0).join('\n\n');
+    formatCuratedExample(DRAFT_CRAFT_MONTAGE_ID),
+  ]
+    .filter((section) => section.length > 0)
+    .join('\n\n');
 }
-
-export const DRAFT_CRAFT_CORE_RULES =
-  BUNDLED_KNOWLEDGE_SKILLS.find((skill) => skill.id === 'draft_craft')?.body ?? '';
 
 export const BUILTIN_AUTEUR_SKILLS: readonly AuteurSkillDefinition[] =
   BUNDLED_KNOWLEDGE_SKILLS.map((skill) => ({
@@ -53,7 +47,7 @@ export const BUILTIN_AUTEUR_SKILLS: readonly AuteurSkillDefinition[] =
     category: skill.category,
     ...(skill.defaultPinMode ? {defaultPinMode: skill.defaultPinMode} : {}),
     triggerHint: skill.triggerHint,
-    body: skill.id === 'draft_craft' ? buildDraftCraftBody(skill.body, false) : skill.body,
+    body: skill.id === 'draft_craft' ? buildDraftCraftBody(skill.body) : skill.body,
     builtIn: true as const,
   }));
 

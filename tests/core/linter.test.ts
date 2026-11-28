@@ -4,7 +4,6 @@ import {
   LINT_RULE_REGISTRY,
   lintCameraRedefinition,
   lintDocument,
-  lintFrozenFirstFrame,
   lintMacroStateResolution,
   lintMultimodalReferenceIsolation,
   lintViewportCoordinates,
@@ -13,7 +12,7 @@ import {
 import {TEST_CRAFT_EXEMPLARS} from '../fixtures/craftExemplars.ts';
 import {SCRIPT_PRESETS} from '../../src/data/presets.ts';
 
-describe('Script Supervisor Deterministic Linter (5 V1 Rules)', () => {
+describe('Script Supervisor Deterministic Linter (4 V1 Rules)', () => {
   it('passes all canonical craft exemplars and clean showcase bundled presets with zero diagnostics', () => {
     for (const exemplar of Object.values(TEST_CRAFT_EXEMPLARS)) {
       const doc = parseAuteurScript(exemplar.content);
@@ -55,9 +54,9 @@ Wardrobe: @image1 in dark wool
 [CAM 01] CU on Mark -> [ACT] Mark turns frame-right -> <boot scuff>`;
 
     it('exposes a complete declarative metadata and runner catalog with unique rule IDs', () => {
-      expect(LINT_RULE_REGISTRY).toHaveLength(5);
+      expect(LINT_RULE_REGISTRY).toHaveLength(4);
       const ids = LINT_RULE_REGISTRY.map((r) => r.id);
-      expect(new Set(ids).size).toBe(5);
+      expect(new Set(ids).size).toBe(4);
 
       for (const rule of LINT_RULE_REGISTRY) {
         expect(rule.name.length).toBeGreaterThan(0);
@@ -99,7 +98,6 @@ Wardrobe: @image1 in dark wool
       expect(suppressed.some((d) => d.ruleId === 'viewport-coordinate-purity')).toBe(false);
       expect(suppressed.some((d) => d.ruleId === 'multimodal-reference-isolation')).toBe(false);
       // Other rules still report normally
-      expect(suppressed.some((d) => d.ruleId === 'frozen-first-frame-purity')).toBe(true);
       expect(suppressed.some((d) => d.ruleId === 'macro-state-resolution')).toBe(true);
       expect(suppressed.some((d) => d.ruleId === 'camera-redefinition-guard')).toBe(true);
       expect(suppressed.length).toBeLessThan(baseline.length);
@@ -109,18 +107,14 @@ Wardrobe: @image1 in dark wool
       const doc = parseAuteurScript(multiViolationScript);
       const demoted = lintDocument(doc, undefined, {
         'viewport-coordinate-purity': 'warning',
-        'frozen-first-frame-purity': 'warning',
         'multimodal-reference-isolation': 'warning',
       });
 
       const viewportDiags = demoted.filter((d) => d.ruleId === 'viewport-coordinate-purity');
-      const openingDiags = demoted.filter((d) => d.ruleId === 'frozen-first-frame-purity');
       const refDiags = demoted.filter((d) => d.ruleId === 'multimodal-reference-isolation');
 
       expect(viewportDiags.length).toBeGreaterThan(0);
       expect(viewportDiags.every((d) => d.severity === 'warning')).toBe(true);
-      expect(openingDiags.length).toBeGreaterThan(0);
-      expect(openingDiags.every((d) => d.severity === 'warning')).toBe(true);
       expect(refDiags).toHaveLength(4);
       expect(refDiags.every((d) => d.severity === 'warning')).toBe(true);
     });
@@ -259,26 +253,7 @@ MS on Mark holding the brass compass in his right hand.
     });
   });
 
-  describe('Rule 4 — Frozen First-Frame Purity (Lens 5)', () => {
-    it('flags square-bracketed [TAG] tokens inside [OPENING]', () => {
-      const raw = `[OPENING]
-[CAM 01] MS at eye level. [ACT] Miller sits frame-left facing screen-right.`;
-
-      const diags = lintFrozenFirstFrame(parseAuteurScript(raw));
-      expect(diags).toHaveLength(1);
-      expect(diags[0].lens).toBe('Lens 5: Blocks & Grammar');
-      expect(diags[0].excerpt).toContain('[CAM 01]');
-    });
-
-    it('passes plain still-frame prose inside [OPENING]', () => {
-      const raw = `[OPENING]
-MS at eye level. Frame-left, Miller sits facing screen-right with his left palm flat on a manila folder.`;
-
-      expect(lintFrozenFirstFrame(parseAuteurScript(raw))).toEqual([]);
-    });
-  });
-
-  describe('Rule 5 — Camera Re-Definition & Oner Jump-Cut Guard (Lens 1)', () => {
+  describe('Rule 4 — Camera Re-Definition & Oner Jump-Cut Guard (Lens 1)', () => {
     it('flags static shot-scale re-declaration on an already-established numbered camera slot', () => {
       const raw = `[EXECUTION]
 [CAM 01] MS, OTS Miller -> [ACT] Miller slides the folder -> <paper scrape>

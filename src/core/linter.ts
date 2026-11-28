@@ -21,8 +21,6 @@ const ALLOWED_REF_STAGING_BLOCKS = new Set([
 
 const MULTIMODAL_REF_REGEX = /(?<![A-Za-z0-9._%+-])@[A-Za-z0-9_-]+/g;
 
-const OPENING_TAG_REGEX = /\[([A-Za-z0-9 _-]+)\]/g;
-
 const STATIC_SHOT_SCALE_REGEX =
   /\b(?:EWS|WS|FS|MWS|MLS|MS|MCU|CU|ECU|OTS|POV|INS|two-shot|low-angle|high-angle)\b/i;
 
@@ -207,47 +205,7 @@ export function lintMultimodalReferenceIsolation(doc: AuteurDocument): LintDiagn
 }
 
 /**
- * Rule 4 — Frozen First-Frame Purity (Lens 5: Blocks & Grammar)
- * Flags any square-bracketed [TAG] token inside [OPENING].
- */
-export function lintFrozenFirstFrame(doc: AuteurDocument): LintDiagnostic[] {
-  const diagnostics: LintDiagnostic[] = [];
-
-  doc.stagingBlocks.forEach((block, blockIndex) => {
-    if (block.kind !== 'OPENING') return;
-
-    block.lines.forEach((line, offset) => {
-      OPENING_TAG_REGEX.lastIndex = 0;
-      const matches = [...line.matchAll(OPENING_TAG_REGEX)];
-      if (matches.length === 0) return;
-
-      const tags = [...new Set(matches.map((m) => m[0]))].join(', ');
-      const lineIndex = block.contentStartLine + offset;
-      diagnostics.push({
-        id: `opening-tag-${blockIndex}-${lineIndex}`,
-        ruleId: 'frozen-first-frame-purity',
-        ruleName: 'Frozen First-Frame Purity',
-        lens: 'Lens 5: Blocks & Grammar',
-        severity: 'error',
-        message: `Square-bracketed tag (${tags}) found inside [OPENING].`,
-        repairHint:
-          'Remove all bracketed tags from [OPENING] and describe the frozen t=0 still canvas in 2–4 sentences of plain prose.',
-        target: {
-          phase: 'staging',
-          blockIndex,
-          blockName: block.name,
-          lineIndex,
-        },
-        excerpt: tags,
-      });
-    });
-  });
-
-  return diagnostics;
-}
-
-/**
- * Rule 5 — Camera Re-Definition & Oner Jump-Cut Guard (Lens 1: Spatial & Optics)
+ * Rule 4 — Camera Re-Definition & Oner Jump-Cut Guard (Lens 1: Spatial & Optics)
  * Tracks declared numbered camera slots ([CAM 01], [CAM 02], ...) and flags when
  * a previously defined slot re-declares a static shot-scale token on a subsequent
  * beat without an operator motion transition.
@@ -356,14 +314,6 @@ export const LINT_RULE_REGISTRY: readonly LintRuleDefinition[] = [
     description:
       'Warn in Staging Macro-Blocks outside [INTENT]/[CHARACTERS]/[REFERENCES]; error in [EXECUTION].',
     run: (doc) => lintMultimodalReferenceIsolation(doc),
-  },
-  {
-    id: 'frozen-first-frame-purity',
-    name: 'Frozen First-Frame Purity',
-    lens: 'Lens 5: Blocks & Grammar',
-    defaultSeverity: 'error',
-    description: 'Flags square-bracketed [TAG] tokens inside [OPENING] still-frame prose.',
-    run: (doc) => lintFrozenFirstFrame(doc),
   },
 ] as const;
 

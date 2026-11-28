@@ -4,18 +4,18 @@
     "name": "Draft Craft & Curated Examples",
     "category": "workflow",
     "owns": ["whole_scene_drafting", "pre_flight_ledger"],
-    "relatedSkills": ["draft_interview", "temporal_calibration", "production_guardrails"],
-    "triggerHint": "Load BEFORE calling propose_script_draft for a new scene or full rewrite: block-by-block v0.4.0 drafting rules ([INTENT]/[LOGIC]/[AESTHETIC]/[OPENING]/[EXECUTION]), silent pre-flight ledger, and curated canonical examples.",
+    "relatedSkills": ["clarifying_interview", "temporal_calibration", "production_guardrails"],
+    "triggerHint": "Load BEFORE calling propose_script_draft for a new scene or full rewrite: Phase 1 Staging & Phase 2 Execution blueprint, related specialist skills, pre-flight ledger, and 3 diverse curated examples.",
     "file": "draft_craft.md"
   },
   {
-    "id": "draft_interview",
-    "name": "Draft Interview",
+    "id": "clarifying_interview",
+    "name": "Clarifying Interview",
     "category": "workflow",
     "owns": ["clarifying_interview"],
     "relatedSkills": ["draft_craft", "temporal_calibration"],
-    "triggerHint": "Load BEFORE drafting an open or underspecified scene when ask_question is available: guides 2–4 high-leverage directorial questions (topology, tempo, audio balance, visual texture) without re-asking settled details.",
-    "file": "draft_interview.md"
+    "triggerHint": "ONLY load when <turn_directive> includes [Ask First: ON] (or ask_question is forced ON): guides 1–4 plain-language directorial questions for both Drafting (new scenes/rewrites) and Refining (scope, intensity, continuity ripples) without re-asking settled details.",
+    "file": "clarifying_interview.md"
   },
   {
     "id": "video_continuation",
@@ -49,7 +49,7 @@
     "name": "Temporal Calibration & Tempo Table",
     "category": "module",
     "owns": ["tempo_table", "cut_latency_floor", "anti_float_pacing"],
-    "relatedSkills": ["draft_craft", "draft_interview"],
+    "relatedSkills": ["draft_craft", "clarifying_interview"],
     "triggerHint": "Load when calibrating Macro-State count, target seconds per Macro-State, anti-float spacing, and cut-latency floors across combat, tactical, dialogue, and horror tempos.",
     "file": "temporal_calibration.md"
   },

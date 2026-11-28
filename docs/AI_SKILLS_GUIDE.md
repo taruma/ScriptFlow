@@ -16,7 +16,7 @@ ScriptFlow stores built-in craft knowledge as standalone Markdown files decouple
 | **Foundational Craft** | [`src/data/knowledge/foundational-craft.md`](../src/data/knowledge/foundational-craft.md) | Always-on Zone 1 creative mindset, conceptual model, hierarchy, core syntax, and user adaptation. |
 | **Built-in Skills (`.md`)** | `src/data/knowledge/skills/*.md` | Modular workflow and domain craft playbooks loaded eagerly via Vite `import.meta.glob('./skills/*.md', { query: '?raw', eager: true })` in [`src/data/knowledge/index.ts`](../src/data/knowledge/index.ts). |
 | **Skill Catalog Manifest** | [`src/data/knowledge/skills/catalog.json`](../src/data/knowledge/skills/catalog.json) | Declares each built-in skill's `id`, `name`, `category` (`workflow` \| `module`), optional `defaultPinMode`, `owns`, `relatedSkills`, `triggerHint`, and `.md` filename. |
-| **Curated Example Hook** | [`src/services/knowledge/protocol.ts`](../src/services/knowledge/protocol.ts) & [`workflowHandlers.ts`](../src/services/tools/handlers/workflowHandlers.ts) | `draft_craft` enriches its body dynamically with clean canonical examples from `BUNDLED_EXAMPLES`. |
+| **Curated Example Hook** | [`src/services/knowledge/protocol.ts`](../src/services/knowledge/protocol.ts) | `draft_craft` attaches 3 diverse curated examples (`BUNDLED_EXAMPLES`: Documentary Handheld Oner, Hybrid 3D Clay Multi-Cam Coverage, and Period Caper Montage) onto its body. |
 | **User Overrides & Custom Skills** | `localStorage` via [`src/ui/aiSkillsStore.ts`](../src/ui/aiSkillsStore.ts) | Persists user-created custom skills, pin overrides, and body edits; portable via JSON Context Packs ([`agentContextCodec.ts`](../src/ui/agentContextCodec.ts)). |
 
 ### Skill Graph & Overlap Guard (`catalog.json` vs. YAML Frontmatter)
@@ -52,7 +52,7 @@ Before writing a new skill, place the capability in the layer that actually fits
 |---|---|---|
 | **Foundational Craft** (`foundational-craft.md`) | It defines *universal* worldview, mental model, basic 2-phase structure, core inline syntax, or chat adaptation that applies to **every** scene and survives across spec versions. | *Skilled film crew* mental model, Adaptive Discipline Lens, Diegetic Script Boundary, `{dialogue}`, `<foley>`, Beginner/Power-User rules. |
 | **Default-Pinned Skill** (`defaultPinMode: "pinned"`) | It is an *empirical* production habit needed across most generations today, **but** power users or future video models may want to edit, mute, or swap it without altering the foundation. | [`production_guardrails.md`](../src/data/knowledge/skills/production_guardrails.md) (viewport coords, repetition mandate, anti-twitch, dialogue resolution, numbered `[CAM 01]` continuity). |
-| **On-Demand Skill** (`src/data/knowledge/skills/*.md`) | It guides a *situational* workflow, multi-step creative interview, specialized Macro-Block/Tag module, or genre/domain playbook that only some turns need. | `draft_craft`, `draft_interview`, `video_continuation`, `token_mapping`, `character_reference`, `temporal_calibration`, `spatial_fences`. |
+| **On-Demand Skill** (`src/data/knowledge/skills/*.md`) | It guides a *situational* workflow, multi-step creative interview, specialized Macro-Block/Tag module, or genre/domain playbook that only some turns need. | `draft_craft`, `clarifying_interview`, `video_continuation`, `token_mapping`, `character_reference`, `temporal_calibration`, `spatial_fences`. |
 | **Dedicated Function Tool** (`src/services/tools/`) | Judgment in prose is unreliable or wasteful and **deterministic code** should read, compute, validate, transform, or batch data. | `get_script_source`, `inspect_lens_slice`, `propose_script_patch`, `propose_script_draft`, `report_audit_review`, `ask_question`, `load_auteur_skill`. |
 
 ### Developing Custom Function Tools When Prose Isn't Enough
@@ -95,7 +95,7 @@ When adding a new tool, wire it cleanly across the services boundary (zero React
 4. **Granular vs. Full Examples (Show, Don't Anchor)**
    - Reasoning models mirror concrete examples far more faithfully than extra paragraphs—match example scope to the skill's granularity:
      - **Tag / dimension modules** (`spatial_fences`, `token_mapping`, `character_reference`): use **1–4 isolated lines** showing exact syntax without biasing the model toward a specific genre or mood.
-     - **Document-level workflows** (`draft_craft`, `video_continuation`): use a multi-block skeleton or attach curated full scripts dynamically from `BUNDLED_EXAMPLES` so whole scripts aren't duplicated inside rules prose.
+     - **Document-level workflows** (`draft_craft`, `video_continuation`): use a multi-block skeleton or attach curated full scripts from `BUNDLED_EXAMPLES` via [`protocol.ts`](../src/services/knowledge/protocol.ts) so whole scripts aren't duplicated inside rules prose.
    - For **Pinned** Zone 1 skills, prefer **1-line inline examples** so every turn stays token-lean.
 
 5. **Preserve Diegetic, Version-Agnostic & Platform-Agnostic Purity**
@@ -143,8 +143,8 @@ All 8 built-in skills registered in [`src/data/knowledge/skills/catalog.json`](.
 
 | Skill ID | Category | Default Pin | Purpose | Source File |
 |---|---|---|---|---|
-| `draft_craft` | `workflow` | `On-Demand` | Block-by-block drafting guidance, pre-flight ledger, and curated canonical examples. | [`draft_craft.md`](../src/data/knowledge/skills/draft_craft.md) |
-| `draft_interview` | `workflow` | `On-Demand` | High-leverage clarifying interview rubric for `ask_question` before open-ended drafting. | [`draft_interview.md`](../src/data/knowledge/skills/draft_interview.md) |
+| `draft_craft` | `workflow` | `On-Demand` | Phase 1 Staging & Phase 2 Execution blueprint, related specialist skills, pre-flight ledger, and 3 diverse curated examples. | [`draft_craft.md`](../src/data/knowledge/skills/draft_craft.md) |
+| `clarifying_interview` | `workflow` | `On-Demand` | Plain-language clarifying interview rubric for `ask_question` across Drafting and Refining when `[Ask First: ON]`. | [`clarifying_interview.md`](../src/data/knowledge/skills/clarifying_interview.md) |
 | `video_continuation` | `module` | `On-Demand` | Extending an existing clip (`@video1`) with `[CONTINUITY PROTOCOL]` and delta-only `[AESTHETIC]`. | [`video_continuation.md`](../src/data/knowledge/skills/video_continuation.md) |
 | `token_mapping` | `module` | `On-Demand` | Declaring and reusing `Description -> TOKEN` (`LOC01`, `EV01`, `PROP01`) shorthand dictionaries. | [`token_mapping.md`](../src/data/knowledge/skills/token_mapping.md) |
 | `character_reference` | `module` | `On-Demand` | Isolating `@image`/`@audio`/`@actor` bindings in Phase 1 Staging and separating identity from wardrobe. | [`character_reference.md`](../src/data/knowledge/skills/character_reference.md) |

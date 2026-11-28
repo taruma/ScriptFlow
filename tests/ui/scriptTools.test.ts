@@ -1346,7 +1346,7 @@ describe('get_script_source, text-first propose_script_draft, and unified propos
     expect((bypassedDraft.stagedSuggestion as DraftSuggestion).errorCount).toBeGreaterThan(0);
   });
 
-  it('loads draft_craft with discontinuous montage example dynamically on demand without mutating systemInstruction', () => {
+  it('loads draft_craft with 3 diverse curated examples identically across topologies without mutating systemInstruction', () => {
     const montageScript = TEST_CRAFT_EXEMPLARS['heist-montage'].content;
     const emptyCtx = composeAgentContext({focus: 'auto', rawText: ''});
     const montageCtx = composeAgentContext({focus: 'auto', rawText: montageScript});
@@ -1359,18 +1359,23 @@ describe('get_script_source, text-first propose_script_draft, and unified propos
       {mode: 'draft', rawText: '', composedContext: emptyCtx}
     );
     expect(onEmpty.ok).toBe(true);
-    expect(String(onEmpty.result.content)).not.toContain('Discontinuous Montage');
+    const content = String(onEmpty.result.content);
+    expect(content).toContain('Phase 1: Staging');
+    expect(content).toContain('Phase 2: Execution');
+    expect(content).toContain('Related Specialist Skills');
+    expect(content).toContain('Machu Picchu');
+    expect(content).toContain('Cappadocia Balloon Panic');
+    expect(content).toContain('The Grand Continental');
 
     const onMontage = executeScriptToolCall(
       {name: 'load_auteur_skill', arguments: {skillId: 'draft_craft'}},
       {mode: 'draft', rawText: montageScript, composedContext: montageCtx}
     );
     expect(onMontage.ok).toBe(true);
-    expect(String(onMontage.result.content)).toContain('Discontinuous Montage');
-    expect(String(onMontage.result.content)).toContain('The Grand Continental');
+    expect(onMontage.result.content).toBe(onEmpty.result.content);
   });
 
-  it('parses ask_question multiSelect flags, builds structured function_result payloads, and loads draft_interview dynamically', () => {
+  it('parses ask_question multiSelect flags, builds structured function_result payloads, and loads clarifying_interview dynamically', () => {
     const askCtx = composeAgentContext({
       focus: 'auto',
       rawText: '',
@@ -1378,12 +1383,12 @@ describe('get_script_source, text-first propose_script_draft, and unified propos
     });
 
     const loadedInterview = executeScriptToolCall(
-      {name: 'load_auteur_skill', arguments: {skillId: 'draft_interview'}},
+      {name: 'load_auteur_skill', arguments: {skillId: 'clarifying_interview'}},
       {mode: 'draft', rawText: '', composedContext: askCtx}
     );
     expect(loadedInterview.ok).toBe(true);
-    expect(String(loadedInterview.result.content)).toContain('Camera Topology');
-    expect(String(loadedInterview.result.content)).toContain('Temporal Cadence');
+    expect(String(loadedInterview.result.content)).toContain('Drafting Mode');
+    expect(String(loadedInterview.result.content)).toContain('Refining Mode');
 
     const askResult = executeScriptToolCall(
       {
