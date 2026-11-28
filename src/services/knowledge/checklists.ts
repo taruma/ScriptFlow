@@ -153,7 +153,7 @@ export function getLensAuditChecklist(
     case 'lens5_blocks_grammar': {
       const checks = [
         'Multimodal reference isolation: keep `@image`/`@audio`/`@video` bindings in `[INTENT]`, `[CHARACTERS]`, `[REFERENCES]`, or `[CONTINUITY PROTOCOL]`, never inside `[EXECUTION]`.',
-        'Frozen `[OPENING]` purity: zero `[TAG]` tokens, zero motion verbs, and zero audio cues—strictly 2-4 sentences of motionless $t=0$ plain prose.',
+        'Frozen `[OPENING]` purity: zero `[TAG]` tokens, zero motion verbs, and zero audio cues—strictly 2-4 sentences of motionless t=0 plain prose.',
         'Flowing `[INTENT]`: one concise directorial sentence starting with `"Create ..."`, never a play-by-play shot list.',
         'Zero lookbook bleed: `[EXECUTION]` does not restate static wardrobe, lens stock, color palette, or room architecture already locked in `[AESTHETIC]` (use declared shorthand tokens like `LOC01` when referencing settings).',
         'Single-Dimension Law: each `->`-separated Sub-State directs strictly one optical, spatial, physical, or acoustic dimension.',

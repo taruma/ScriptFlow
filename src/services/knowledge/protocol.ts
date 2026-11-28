@@ -62,7 +62,7 @@ export const BUILTIN_AUTEUR_SKILLS: readonly AuteurSkillDefinition[] =
 
 export const DEFAULT_TOOL_PROTOCOL_CORE = [
   '- Staging-first safety: never assume editor text has changed until the user applies a staged suggestion. Every edit, draft, or audit review must be staged through its dedicated tool.',
-  '- Read & round efficiency: use `<live_editor_state>` for `snapshotHash`, `Staging blocks` (`MB#`), `Camera slots`, `sceneTopology`, and deterministic lint diagnostics—call `get_script_source` only when you need exact line wording or when `<live_editor_state>` indicates manual edits since the prior turn (prefer targeted `targetIds` for localized edits). Batch multi-lens audits via `inspect_lens_slice({ presets: [...] })` and multi-state insertions via `insert_states`.',
+  '- Read & round efficiency: use `<live_editor_state>` for `snapshotHash`, `Staging blocks` (`MB#`), `Camera slots`, `sceneTopology`, and deterministic lint diagnostics—call `get_script_source` only when you need exact line wording or when the fresh-read rule applies. Batch multi-lens audits via `inspect_lens_slice({ presets: [...] })` and multi-state insertions via `insert_states`.',
   '- Self-repair on tool errors: whenever a tool returns `is_error: true` (`ok: false`), inspect `errors`, `introducedErrors`, `diagnostics`, and `repairHint`, fix the issue, and retry before giving your final reply.',
 ].join('\n');
 
@@ -74,7 +74,7 @@ export const BUILTIN_SCRIPT_TOOLS: readonly ScriptToolDefinition[] = [
     defaultDescription:
       'Reads the current Auteur Script—or a targeted subset via targetIds (MB#, header names like AESTHETIC/EXECUTION, or S#)—as compact canonical v0.4.0 plain text with optional MB#/S# annotations.',
     defaultProtocolGuidance:
-      '- `get_script_source`: whenever `<live_editor_state>` indicates the script changed since the prior turn (or after a history recap on a non-empty script), call `get_script_source` before editing (preferring `targetIds`, e.g., `["MB0", "S3", "S4"]`, for localized edits; omit `targetIds` for full source).',
+      '- `get_script_source`: prefer targeted `targetIds` (e.g., `["MB0", "S3", "S4"]`) for localized edits; omit `targetIds` for full source (or after a history recap on a non-empty script).',
   },
   {
     name: 'inspect_lens_slice',
@@ -119,7 +119,7 @@ export const BUILTIN_SCRIPT_TOOLS: readonly ScriptToolDefinition[] = [
     defaultDescription:
       'Presents 1 to 4 concise clarifying questions as an interactive card (single-select by default; set multiSelect: true for combinable choices; every question also includes an additive note field). Calling this tool pauses the turn immediately until the user answers or skips.',
     defaultProtocolGuidance:
-      '- `ask_question`: ONLY call when the current turn explicitly includes `[Ask First: ON]` (ask 1–4 concise questions with 2–5 short options without an "Other" option, setting `multiSelect: true` only when choices combine; if drafting an open scene, load `draft_interview` first; do not stage a draft or patch in the same turn) or `[Clarifying follow-up]` (only if critical ambiguity still blocks a strong result). Calling `ask_question` immediately pauses your turn until the user responds. Never call `ask_question` when Ask First is off.',
+      '- `ask_question`: ONLY call when `<turn_directive>` includes `[Ask First: ON]` or `[Clarifying follow-up]` (or when forced Always On). Calling `ask_question` immediately pauses your turn until the user responds; never stage a draft or patch in the same turn.',
   },
   {
     name: 'load_auteur_skill',

@@ -5,8 +5,8 @@ Before calling `propose_script_draft` on an open or underspecified scene request
 ## Core Rules
 1. **Check what is already locked first**: Never re-ask anything already settled in the user prompt, Scene Brief, uploaded reference media, or current script (`[INTENT]`, `[LOGIC]`, `[AESTHETIC]`, `[OPENING]`).
 2. **Ask 2 to 4 high-leverage questions** covering open creative axes only:
-   - **Camera Topology** (`multiSelect: false`): static single-camera tripod/observational frame, locked continuous tracking (`ORBIT` / `DOLLY`), or multi-cut montage (`CUT_TO` / `RECALL`).
-   - **Temporal Cadence** (`multiSelect: false`): deliberate slow-burn (~10–14s/line), balanced dialogue/action flow (~6–9s/line), or kinetic rapid beats (~3–5s/line).
+   - **Camera Topology** (`multiSelect: false`): Continuous Oner (single unbroken camera slot), Hybrid / Multi-Cam Coverage (numbered `[CAM 01]` / `[CAM 02]` cuts and recalls), or Discontinuous Montage (independent unnumbered `[CAM]` shots).
+   - **Temporal Cadence** (`multiSelect: false`): Slow-burn noir/horror (~4.0s–6.0s+ per Macro-State), dramatic dialogue (~2.5s–4.0s per Macro-State), tactical standoff (~1.5s–2.0s per Macro-State), or high-velocity combat/chase (~0.8s–1.2s per Macro-State).
    - **Audio & Dialogue Balance** (`multiSelect: false`): pure visual + `<foley>` (no spoken lines), sparse key dialogue + ambient bed, or dialogue-driven exchange.
    - **Visual & Mood Texture** (`multiSelect: true`): surface accents, lighting mood, color temperature, or secondary motion cues when `[AESTHETIC]` is unspecified.
 3. **Strict formatting**:
