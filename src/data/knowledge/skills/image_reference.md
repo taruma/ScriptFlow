@@ -14,6 +14,7 @@ Governs how `@imageX` (and optional `@audioX` voice) references are assigned and
   - **`[LOGIC]`**: Off-screen staging maps, floor-plan diagrams, or blocking sketches (`Follow the room layout in @image4 without showing the diagram on screen.`).
   - **`[AESTHETIC]`**: Location, lighting, palette, wardrobe, scale, texture, or prop lookbook references (`Location: crimson-walled basement room (reference: @image3)`, `Lighting: ... (reference: @image4)`, `Wardrobe: ... (reference for character size: @image2)`).
   - **Dedicated Staging Block**: Insert any contextual Staging Macro-Block (`[REFERENCES]`, `[CHARACTERS]`, etc.) before `[AESTHETIC]`/`[OPENING]` when 4+ assets or detailed steering notes would crowd `[INTENT]`.
+  - **Storyboard & Shot-List Sketches (`[STORYBOARD]`)**: For per-shot framing sketches or multi-panel storyboard sheets, map each `@imageX` (or panel) to a named camera setup (`CAM 01`, `CAM 02`, …)—or shorthand tokens (`SB01`, `SB02` via `token_mapping`) in unnumbered montages—with an explicit steering note (`framing guide only, do not render sketch lines`), then call `[CAM 01]` / `[CAM 02]` cleanly in `[EXECUTION]`.
 - **Declare Once, Never Repeat Across Blocks**: Declare each `@ref` **once** in Phase 1 Staging and never repeat it across other Macro-Blocks unless the user explicitly asks. Never leak `@` tokens into `[EXECUTION]`.
 - **Handles, Cardinality & Unused Assets**: Preserve exact user-supplied handles (`@image1`, `@audio1`), keep 1 role per asset (1-person image = 1 character), and list unused Brief uploads under `[UNUSED MATERIALS]`.
 
@@ -21,6 +22,7 @@ Governs how `@imageX` (and optional `@audioX` voice) references are assigned and
 - **Inline in `[INTENT]`**: `Create a late-night thriller featuring @image1 as Mara (voice: @audio1) trapped inside the red room (@image3).`
 - **Off-screen map in `[LOGIC]`**: `Follow the corridor layout and sightlines from @image4 as an off-screen staging map.`
 - **Lookbook ref in `[AESTHETIC]`**: `Lighting: dim amber practicals (reference: @image5)`
+- **Storyboard to camera slots (`[STORYBOARD]`)**: `CAM 01 follows @image3; CAM 02 follows @image4 (framing guide only, do not render sketch lines).`
 - **Dedicated block with steering**:
 ```text
 [REFERENCES]
