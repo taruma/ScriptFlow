@@ -23,13 +23,15 @@ Directing playbook for writing and refining `[EXECUTION]` Macro-States—breakin
 
 ### `{dialogue}` — Spoken Performance
 - **Explicit Language Anchor**: Always write `Speaker says in English {line}` by default (or `in <Language>` when another language is requested) to prevent multilingual speech drift.
-- **Optional Vocal Delivery & Breath Cues**: Add concise vocal delivery or breath cues (tone, pace, sighs, exhales) only when introducing a tonal shift or vocal color—omit parentheticals whenever tone carries over from the prior line or is already clear from `[ACT]` and punctuation. Use `(O.S.)` or opt-in `(V.O.)` for off-frame voices.
+- **Optional Vocal Delivery, Breath & Acoustic Filter Cues**: Add concise parentheticals for vocal delivery (tone, pace), breath cues (sighs, exhales), or acoustic filters (muffled through a door, tinny over radio, echoing) only when shifting tone or when the voice passes through a physical barrier or device—omit delivery cues whenever tone carries over from the prior line or is already clear from `[ACT]` and punctuation.
+- **Spatial Voice (`(O.S.)` vs. `(V.O.)`)**: Use `(O.S.)` for **diegetic** off-frame speech (the character is physically in the scene space, just outside the current `[CAM]` frame). Reserve `(V.O.)` strictly for **non-diegetic** narration or internal monologue (opt-in only).
 - **Punctuation as Delivery Control & Vocalizations**: Shape spoken timing, pauses, and inflection directly with punctuation inside `{line}` (`...` for hesitation/trailing off, `—` for cut-offs, `!`/`?` for sharp emphasis or rising pitch). Keep non-word vocalizations (such as `Argh`, `Mmm-hmm`, `Tch`) inside `{dialogue}`, not `<foley>`.
 - **Break Long Lines with Physical Beats**: Avoid long, unbroken speeches—split longer dialogue into short spoken phrases interleaved with `[ACT]` beats (`{short phrase} -> [ACT] physical beat -> {next phrase} -> [ACT] reaction`) so delivery breathes naturally and triggers visible reactions.
 
 ### `<foley>` — Tactile Sound
+- **Narrative Intent Over Triad-Filling**: Never add `<foley>` just to complete the Core Triad. Continuous ambience already lives in `[AESTHETIC]`; every `<foley>` Sub-State in `[EXECUTION]` must earn its place with narrative or dramatic intent (a reveal, threat, tactile turning point, or off-screen trigger).
 - **Material-Grounded & Placed at Impact**: Anchor `<foley>` to concrete physical materials (`<sharp metallic latch click>`, `<wet boot squelching mud>`) immediately after the motivating action.
-- **Selective Economy & Persistence**: Reserve `<foley>` for dramatically salient impacts or off-screen cues—skip trivial incidental sounds when keeping scripts lean or under a character budget. Restate a discrete non-ambient sound (`<low growl continues>`) on subsequent lines where it remains active.
+- **Selective Economy & Persistence**: Skip trivial incidental sounds—especially when keeping scripts lean or under a character budget. Restate a discrete non-ambient sound (`<low growl continues>`) on subsequent lines where it remains active.
 
 ## Line Composition & Rhythm
 - **Flexible Sub-State Count**: A Macro-State can hold as many Sub-States as belong to one cohesive rhythmic moment—break to a new line on a camera cut, a shift in dramatic intention, or whenever the chain stops reading cleanly at a glance.
@@ -45,6 +47,6 @@ Directing playbook for writing and refining `[EXECUTION]` Macro-States—breakin
 - Avoid repeating static `frame-left` coordinates or `[BLOCK]` on every line when nobody moved -> Prefer stating spatial marks only on entry, movement, or mark swaps.
 - Avoid splitting simultaneous actions with `->` (which registers them sequentially) -> Prefer combining simultaneous action and reaction inside one concise `[ACT]`.
 - Avoid directing invisible off-frame limbs in a tight `CU` or abstract clichés (`jaw tightens`) -> Prefer clearly visible physical movement matched to the active frame.
-- Avoid spamming `<foley>` for trivial motion -> Prefer tagging only salient material triggers and staying lean when character count matters.
+- Avoid adding `<foley>` for trivial motion or just to complete the Core Triad -> Prefer tagging only sounds with clear narrative or dramatic intent and staying lean when character count matters.
 - Avoid long unbroken speeches or forcing a delivery parenthetical onto every `{dialogue}` line -> Prefer breaking long lines with `[ACT]` beats and letting punctuation and prior tone carry delivery.
 - Avoid crossing the 180-degree axis on an unmotivated cut -> Prefer an arcing move, neutral frontal buffer, or physical re-blocking.
