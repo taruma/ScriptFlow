@@ -82,13 +82,17 @@
     "owns": [
       "viewport_coordinates",
       "repetition_mandate",
+      "reference_identity_styling_default",
+      "active_present_tense",
       "anti_twitch",
+      "subtext_dialogue",
       "dialogue_resolution",
       "numbered_cam_continuity",
+      "diegetic_sound_default",
       "acoustic_hygiene"
     ],
     "relatedSkills": ["spatial_fences", "draft_craft"],
-    "triggerHint": "Battle-tested execution habits for visual, spatial, and acoustic stability (viewport coordinates, repetition mandate, anti-twitch, dialogue resolution, numbered [CAM 01] continuity, and acoustic hygiene). Pinned by default; edit, mute, or swap for model-specific rulesets.",
+    "triggerHint": "Battle-tested writing and execution habits across camera, performance, continuity/wardrobe defaults, and diegetic dialogue/sound. Pinned by default.",
     "file": "production_guardrails.md"
   }
 ]
