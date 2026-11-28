@@ -42,7 +42,7 @@
     "category": "module",
     "owns": ["[CONTINUITY PROTOCOL]", "@video"],
     "relatedSkills": ["draft_craft", "image_reference", "production_guardrails"],
-    "triggerHint": "Load when @video references appear in the script or Scene Brief: distinguishes general non-continuation video references (motion/lighting/rhythm steering without [CONTINUITY PROTOCOL]) from explicit clip continuations ([CONTINUITY PROTOCOL], reduced [AESTHETIC], and terminal-frame [OPENING] handoff).",
+    "triggerHint": "Load when @video references appear in the script or Scene Brief: distinguishes general non-continuation video references (motion/lighting/rhythm steering without [CONTINUITY PROTOCOL]), forward clip extensions ([INTENT] -> [CONTINUITY PROTOCOL] -> [EXECUTION] with optional delta [AESTHETIC]/[OPENING]), and prequel lead-ins converging into @video1's first frame.",
     "file": "video_reference.md"
   },
   {
