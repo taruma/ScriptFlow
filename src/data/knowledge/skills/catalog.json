@@ -55,13 +55,25 @@
     "file": "token_mapping.md"
   },
   {
-    "id": "character_reference",
-    "name": "Multimodal Character & Voice References",
+    "id": "image_reference",
+    "name": "Image & Asset References",
     "category": "module",
-    "owns": ["[CHARACTERS]", "[REFERENCES]", "@image", "@audio", "@actor"],
-    "relatedSkills": ["draft_craft", "video_continuation"],
-    "triggerHint": "Load when @image, @audio, or @actor references appear in the script or Scene Brief: isolating bindings in Phase 1 Staging, separating facial identity from fresh wardrobe, and using canonical names downstream.",
-    "file": "character_reference.md"
+    "owns": [
+      "[CHARACTERS]",
+      "[REFERENCES]",
+      "[UNUSED MATERIALS]",
+      "@image",
+      "@audio",
+      "@actor"
+    ],
+    "relatedSkills": [
+      "draft_craft",
+      "token_mapping",
+      "video_continuation",
+      "production_guardrails"
+    ],
+    "triggerHint": "Load when @image, @actor, or @audio references appear in the script or Scene Brief: binding cast, locations, props, or style-only references in [INTENT] or [REFERENCES], isolating handles from downstream blocks, and declaring [UNUSED MATERIALS].",
+    "file": "image_reference.md"
   },
   {
     "id": "temporal_calibration",

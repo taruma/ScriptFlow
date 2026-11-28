@@ -16,7 +16,7 @@ Whole-scene blueprint for initializing a new Auteur Script or rewriting an exist
 
 ## Related Specialist Skills
 - `execution_craft`: deeper `[EXECUTION]` directing craft (clean `[ACT]` scope, lens-calibrated performance, motivated 180-degree axis crossings, and Sub-State rhythm).
-- `character_reference`: `@image`/`@audio`/`@actor` bindings and canonical character names.
+- `image_reference`: `@image`/`@actor`/`@audio` bindings for cast, locations, props, and style references.
 - `temporal_calibration`: clip-duration pacing budgets and cut-latency floors.
 - `token_mapping`: recurring `LOC##`/`EV##`/`PROP##` shorthand dictionaries.
 - `spatial_fences`: additional Sub-State tags and spatial precision cues when needed.

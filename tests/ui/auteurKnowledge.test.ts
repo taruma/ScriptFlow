@@ -194,7 +194,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
         'draft_craft',
         'video_continuation',
         'token_mapping',
-        'character_reference',
+        'image_reference',
         'house_noir_voice',
       ])
     );

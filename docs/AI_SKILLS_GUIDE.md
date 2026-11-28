@@ -52,7 +52,7 @@ Before writing a new skill, place the capability in the layer that actually fits
 |---|---|---|
 | **Foundational Craft** (`foundational-craft.md`) | It defines *universal* worldview, mental model, basic 2-phase structure, core inline syntax, or chat adaptation that applies to **every** scene and survives across spec versions. | *Skilled film crew* mental model, Adaptive Discipline Lens, Diegetic Script Boundary, `{dialogue}`, `<foley>`, Beginner/Power-User rules. |
 | **Default-Pinned Skill** (`defaultPinMode: "pinned"`) | It is an *empirical* production habit needed across most generations today, **but** power users or future video models may want to edit, mute, or swap it without altering the foundation. | [`production_guardrails.md`](../src/data/knowledge/skills/production_guardrails.md) (viewport coords, repetition mandate, anti-twitch, dialogue resolution, numbered `[CAM 01]` continuity). |
-| **On-Demand Skill** (`src/data/knowledge/skills/*.md`) | It guides a *situational* workflow, multi-step creative interview, specialized Macro-Block/Tag module, or genre/domain playbook that only some turns need. | `draft_craft`, `clarifying_interview`, `execution_craft`, `video_continuation`, `token_mapping`, `character_reference`, `temporal_calibration`, `spatial_fences`. |
+| **On-Demand Skill** (`src/data/knowledge/skills/*.md`) | It guides a *situational* workflow, multi-step creative interview, specialized Macro-Block/Tag module, or genre/domain playbook that only some turns need. | `draft_craft`, `clarifying_interview`, `execution_craft`, `video_continuation`, `token_mapping`, `image_reference`, `temporal_calibration`, `spatial_fences`. |
 | **Dedicated Function Tool** (`src/services/tools/`) | Judgment in prose is unreliable or wasteful and **deterministic code** should read, compute, validate, transform, or batch data. | `get_script_source`, `inspect_lens_slice`, `propose_script_patch`, `propose_script_draft`, `report_audit_review`, `ask_question`, `load_auteur_skill`. |
 
 ### Developing Custom Function Tools When Prose Isn't Enough
@@ -94,7 +94,7 @@ When adding a new tool, wire it cleanly across the services boundary (zero React
 
 4. **Granular vs. Full Examples (Show, Don't Anchor)**
    - Reasoning models mirror concrete examples far more faithfully than extra paragraphs—match example scope to the skill's granularity:
-     - **Tag / dimension modules** (`spatial_fences`, `token_mapping`, `character_reference`): use **1–4 isolated lines** showing exact syntax without biasing the model toward a specific genre or mood.
+     - **Tag / dimension modules** (`spatial_fences`, `token_mapping`, `image_reference`): use **1–4 isolated lines** showing exact syntax without biasing the model toward a specific genre or mood.
      - **Document-level workflows** (`draft_craft`, `video_continuation`): use a multi-block skeleton or attach curated full scripts from `BUNDLED_EXAMPLES` via [`protocol.ts`](../src/services/knowledge/protocol.ts) so whole scripts aren't duplicated inside rules prose.
    - For **Pinned** Zone 1 skills, prefer **1-line inline examples** so every turn stays token-lean.
 
@@ -148,7 +148,7 @@ All 9 built-in skills registered in [`src/data/knowledge/skills/catalog.json`](.
 | `execution_craft` | `module` | `On-Demand` | Deep `[EXECUTION]` directing: clean `[ACT]` scope, shot-scale performance calibration, motivated 180° axis crossings, and Sub-State rhythm. | [`execution_craft.md`](../src/data/knowledge/skills/execution_craft.md) |
 | `video_continuation` | `module` | `On-Demand` | Extending an existing clip (`@video1`) with `[CONTINUITY PROTOCOL]` and delta-only `[AESTHETIC]`. | [`video_continuation.md`](../src/data/knowledge/skills/video_continuation.md) |
 | `token_mapping` | `module` | `On-Demand` | Declaring and reusing `Description -> TOKEN` (`LOC01`, `EV01`, `PROP01`) shorthand dictionaries. | [`token_mapping.md`](../src/data/knowledge/skills/token_mapping.md) |
-| `character_reference` | `module` | `On-Demand` | Isolating `@image`/`@audio`/`@actor` bindings in Phase 1 Staging and separating identity from wardrobe. | [`character_reference.md`](../src/data/knowledge/skills/character_reference.md) |
+| `image_reference` | `module` | `On-Demand` | Binding `@image`/`@actor`/`@audio` across cast, locations, props, and style-only refs in Phase 1 Staging (`[INTENT]`/`[REFERENCES]`/`[UNUSED MATERIALS]`). | [`image_reference.md`](../src/data/knowledge/skills/image_reference.md) |
 | `temporal_calibration` | `module` | `On-Demand` | Tempo table (combat, standoff, dialogue, horror), cut-latency floor, and anti-float spacing. | [`temporal_calibration.md`](../src/data/knowledge/skills/temporal_calibration.md) |
 | `spatial_fences` | `module` | `On-Demand` | Inline `[BLOCK]` fences for 3+ subjects, `[STATE IN]`/`[STATE OUT]`, `[LIGHT]`, and Tier-2 tags. | [`spatial_fences.md`](../src/data/knowledge/skills/spatial_fences.md) |
 | `production_guardrails` | `module` | **`Pinned`** | Empirical generator stability habits (viewport coords, repetition mandate, anti-twitch, dialogue resolution, `[CAM 01]` continuity). | [`production_guardrails.md`](../src/data/knowledge/skills/production_guardrails.md) |
