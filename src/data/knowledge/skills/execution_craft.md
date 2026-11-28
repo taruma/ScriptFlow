@@ -1,20 +1,47 @@
 # Execution Directing Craft
 
-Deep directing guidance for writing and refining `[EXECUTION]` Macro-States—focused on clean `[ACT]` composition, shot-scale performance calibration, motivated 180-degree axis crossings, and Sub-State rhythm without loading whole-scene drafting examples.
+Directing playbook for writing and refining `[EXECUTION]` Macro-States—breaking down how to direct `[CAM]`, `[ACT]` (Performance), `{dialogue}`, and `<foley>`, plus line rhythm, without loading whole-scene drafting examples.
 
-## Rules & Decision Guide
-- **Clean `[ACT]` Scope**: Structure action Sub-States as `Subject + Action + Physical Impact + Prop/Environmental Reaction`. Only state viewport position or depth (`FG`/`MG`/`BG`) inside `[ACT]` when a subject enters, moves, or changes mark—do not spam static coordinates on every line when marks have not changed (use `spatial_fences` `[BLOCK]` for 3+ subjects or mark swaps).
-- **Shot-Scale Performance Calibration**: Match physical direction to what the lens actually reads. In **Close-Ups (`CU`/`MCU`)**, direct micro-expressions, gaze shifts, jaw tension, swallowing, and breath; in **Wide Shots (`WS`/`EWS`)**, direct posture, silhouette, physical distance, and weight shifts.
-- **Motivated 180-Degree Axis Crossings**: Stay on one side of the line of action between interacting subjects unless explicitly motivated by (1) a visible arcing or tracking camera move, (2) a neutral head-on buffer shot (`POV` or frontal `CU`), or (3) a character physically crossing the space.
-- **Sub-State Ordering & Pacing Contrast**: Order Sub-States by cause-and-effect or cinematic emphasis (`[CAM] -> [ACT] -> {dialogue} -> [ACT]`, action-driven camera shifts, or atmospheric lead-ins). Vary line density deliberately—pair fuller compound chains with crisp 2-Sub-State punches to build editorial rhythm.
+## Core Triad Mechanisms
 
-## Canonical Example
-```text
-[CAM 01] PUSHING IN -> [ACT] Mara slides the brass key across the wet table with her right fingertips, knuckles brushing the spilled coffee -> <brass key scraping wood> -> Mara says (low) {Take the alley.} -> [ACT] Devon's eyes flick to the window as headlights sweep across his jaw
-[CAM 02] CU on Devon, eye level -> [ACT] Devon swallows hard, jaw tightening as he lowers his right palm over the key
-```
+### `[CAM]` — Topology, Perspective & Motion
+- **Scene Topology & Identifiers**: Match camera identifiers to how the scene is cut:
+  - Unnumbered `[CAM]` = **Discontinuous Montage** (independent cuts with no camera memory).
+  - Single `[CAM 01]` = **Continuous Oner** (one unbroken lens; hold via `[CAM 01] ->` or move with operator verbs).
+  - Multiple `[CAM 01]`, `[CAM 02]`, … = **Multi-Cam Coverage / Cross-Cut** (persistent setups recalled later via bare `[CAM 01] ->` without angle drift).
+- **Directorial Intent & Creative Freedom**: Use any standard or expressive cinematography language (framing scale, angle, lens height, camera movement) that serves the moment—hold to let tension sit, move to follow momentum or tighten pressure, cut to shift power or reveal new information.
+- **Mid-Line Reactive `[CAM]`**: Place a `[CAM]` Sub-State mid-line right after an `[ACT]` when the camera reacts or reframes to follow that movement, keeping one continuous cause-and-effect moment on a single line instead of breaking to a new Macro-State.
+- **180-Degree Axis**: Stay on one side of the line of action unless motivated by a visible arcing/tracking move, a neutral head-on buffer (`POV` or frontal `CU`), or a character physically crossing the space.
+
+### `[ACT]` — Performance
+- **Visible, Performed & Economical**: Direct strictly what can be seen or heard—never prose or hidden intent. Keep phrasing plain, punchy, and easy to read (`Subject + Action + Physical Impact + Reaction`) unless the user asks for technical specificity.
+- **Frame Visibility**: Only direct performance the active `[CAM]` frame actually sees—never direct hand or foot actions during a tight facial close-up. In close-ups, favor clearly visible micro-movements (eye flick, hard blink, swallow, parting lips then stopping, chin tilt) over subtle or abstract clichés; in wide shots, direct posture, stride, silhouette, and distance.
+- **Simultaneous vs. Sequential (`->` = Next in Time)**:
+  - Keep **simultaneous** actions or immediate action-and-reaction inside **one** `[ACT]` Sub-State (e.g., crying while slapping as the other character's head snaps back).
+  - Use `->` (or a new line) only when the next action happens **after** the current one.
+- **Spatial Marks (Frame Geography)**: For 1–2 subjects on stable marks, only mention viewport position or depth (`FG`/`MG`/`BG`) in `[ACT]` when someone enters, moves, or changes mark. Reserve `[BLOCK]` (`spatial_fences`) for 3+ subjects or mark swaps—never repeat `[BLOCK]` on unchanged lines.
+
+### `{dialogue}` — Spoken Performance
+- **Delivery & Spatial Voice**: Add concise delivery cues (`(soft sigh)`, `(hoarse, rising)`, `(muffled whisper)`), spatial placement (`(O.S.)`, opt-in `(V.O.)`), and `in Language` when bilingual or non-English speech is needed.
+- **Interwoven Rhythm**: Place `{dialogue}` between `[ACT]` Sub-States so speech acts as a physical catalyst for an immediate visible reaction; use `—` for natural cut-offs and interruptions.
+
+### `<foley>` — Tactile Sound
+- **Material-Grounded & Placed at Impact**: Anchor `<foley>` to concrete physical materials (`<sharp metallic latch click>`, `<wet boot squelching mud>`) immediately after the motivating action.
+- **Selective Economy & Persistence**: Reserve `<foley>` for dramatically salient impacts or off-screen cues—skip trivial incidental sounds when keeping scripts lean or under a character budget. Restate a discrete non-ambient sound (`<low growl continues>`) on subsequent lines where it remains active.
+
+## Line Composition & Rhythm
+- **Flexible Sub-State Count**: A Macro-State can hold as many Sub-States as belong to one cohesive rhythmic moment—break to a new line on a camera cut, a shift in dramatic intention, or whenever the chain stops reading cleanly at a glance.
+- **Cause-and-Effect & Pacing Contrast**: Order Sub-States by cause-and-effect or cinematic emphasis, varying density deliberately between crisp 2-Sub-State punches and fuller compound chains.
+
+## Pattern Micro-Examples
+- **Mid-line reactive `[CAM]`**: `[CAM 01] -> [ACT] <action> -> [CAM 01] <reactive move / reframe> -> ...`
+- **Simultaneous performance & reaction (one `[ACT]`)**: `[CAM 01] -> [ACT] <Subject A acts while reacting; Subject B reacts on the same moment>`
+- **Sequential actions (`->` = next in time) + salient `<foley>`**: `[CAM 01] -> [ACT] <first action> -> [ACT] <subsequent action> -> <salient material sound>`
+- **Frame-visible `CU` + interwoven `{dialogue}`**: `[CAM 02] CU on Mara -> Mara says (quiet, clipped) {Leave the key.} -> [ACT] Mara blinks hard and flicks her eyes toward the door`
 
 ## Common Pitfalls
-- Avoid repeating static `frame-left MG` coordinates inside every `[ACT]` when nobody moved -> Prefer stating position only on entry, movement, or mark changes.
-- Avoid directing invisible eye twitches in a `WS` or broad room posture in a `CU` -> Prefer matching performance detail to the active shot scale.
-- Avoid crossing the 180-degree axis on an unmotivated cut -> Prefer an arcing camera move, neutral frontal buffer, or physical re-blocking.
+- Avoid repeating static `frame-left MG` coordinates or `[BLOCK]` on every line when nobody moved -> Prefer stating spatial marks only on entry, movement, or mark swaps.
+- Avoid splitting simultaneous actions with `->` (which registers them sequentially) -> Prefer combining simultaneous action and reaction inside one concise `[ACT]`.
+- Avoid directing invisible off-frame limbs in a tight `CU` or abstract clichés (`jaw tightens`) -> Prefer clearly visible physical movement matched to the active frame.
+- Avoid spamming `<foley>` for trivial motion -> Prefer tagging only salient material triggers and staying lean when character count matters.
+- Avoid crossing the 180-degree axis on an unmotivated cut -> Prefer an arcing move, neutral frontal buffer, or physical re-blocking.
