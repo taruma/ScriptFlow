@@ -5,7 +5,7 @@ Governs how `@imageX` (and optional `@audioX` voice) references are assigned and
 ## Core Mental Model: Open Roles, Variable Assignment & Context Steering
 - **Any Visual or Structural Role**: `@imageX` is not limited to characters—it can anchor cast, locations, lighting, wardrobe, color palette, props, creatures, textures, off-screen staging maps/floor plans, or composition sketches.
 - **Assign Unique Labels for Downstream Use**: Treat `@image1 as Mara` like assigning a variable. Any referenced subject called in `[EXECUTION]` (character, creature, hero prop, or named location) must have a unique canonical name—then call only that name downstream.
-- **Steer Conflicting Context Explicitly**: Video models read the entire reference image. Whenever an image carries extra context that conflicts with the scene (such as a bedroom selfie for a scene in another room, or a sketch that should never appear on screen), add a short steering qualifier (`face only, ignore bedroom background`, `off-screen floor plan only`, `reference for character size: @image2`, `lighting mood only`). Follow `production_guardrails` for headshot-vs-costumed-sheet wardrobe defaults.
+- **Default to the Simplest Form; Steer Only When Needed**: For standard cast portraits, studio headshots, or clean character sheets, write simply `@image1 as Mara` with zero parenthetical clutter (wardrobe defaults are already handled by `production_guardrails`). Add a short steering qualifier **only** when a reference genuinely collides with the scene (such as a casual bedroom selfie in a scene also set in a room) or when borrowing a non-subject attribute (`lighting mood only`, `off-screen floor plan only`, `reference for character size: @image2`).
 - **Keep `@audioX` Lightweight**: Voice samples rarely need extra structure—attach `(voice: @audio1)` beside a character binding when provided, or cite `@audio1` in `[AESTHETIC]` `Audio:` for a sound reference.
 
 ## Flexible Placement & Declare-Once Rule
@@ -23,16 +23,17 @@ Governs how `@imageX` (and optional `@audioX` voice) references are assigned and
 - **Off-screen map in `[LOGIC]`**: `Follow the corridor layout and sightlines from @image4 as an off-screen staging map.`
 - **Lookbook ref in `[AESTHETIC]`**: `Lighting: dim amber practicals (reference: @image5)`
 - **Storyboard to camera slots (`[STORYBOARD]`)**: `CAM 01 follows @image3; CAM 02 follows @image4 (framing guide only, do not render sketch lines).`
-- **Dedicated block with steering**:
+- **Dedicated block**:
 ```text
 [REFERENCES]
-@image1 as Mara: face only, ignore bedroom background.
-@image2 as Devon: match full costume and posture.
+@image1 as Mara: weary courier in her 30s.
+@image2 as Devon: nervous night clerk.
+@image3 as the brass compass: weathered heirloom with cracked glass.
 ```
 - **Unused assets**: `[UNUSED MATERIALS]` → `@image6: not used in this scene.`
 
 ## Common Pitfalls
 - Avoid repeating `@image1` across `[INTENT]`, `[LOGIC]`, and `[AESTHETIC]` -> Prefer declaring each `@ref` once where it contextually belongs and using its canonical name elsewhere.
 - Avoid leaking `@image1` into `[EXECUTION]` -> Prefer calling the assigned canonical name `Mara` downstream.
-- Avoid dropping a busy photo or off-screen sketch without steering -> Prefer adding a concise qualifier (`face only, ignore background`, `off-screen floor plan only`).
+- Avoid cluttering clean portraits with redundant notes like `"(face only, ignore studio backdrop)"` or `"(match outfit)"` -> Prefer the simplest form (`@image1 as Rosa`) unless the image genuinely conflicts with the scene or is style/layout-only.
 - Avoid ignoring extra Brief uploads or renaming handles -> Prefer listing inactive handles under `[UNUSED MATERIALS]` and preserving exact user handles.
