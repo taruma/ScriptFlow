@@ -5,7 +5,7 @@ Whole-scene blueprint for initializing a new Auteur Script or rewriting an exist
 ## Phase 1: Staging
 - **`[INTENT]`**: Always start with `"Create ..."` and write a single flowing paragraph in broad creative/pitch prose—the only block written as editorial prose rather than literal staging or choreography. Think overall like a director, producer, and creative director (format/genre, setting container, primary subjects, and dramatic stakes—never a shot-by-shot list).
 - **`[LOGIC]`**: Write a single paragraph of concise, 100% diegetic sentences (typically 1–5 sentences, zero bullet lists, zero framework meta-terms) locking the 180-degree axis, screen direction, hand-prop permanence, physical surface/momentum laws, or independent montage cuts. Start every sentence with a directive verb (`Maintain`, `Ensure`, `Keep`, `Preserve`, `Lock`, `Anchor`, `Hold`, `Prevent`).
-- **`[AESTHETIC]`**: Tactile `Category: Value` rows—such as `Medium`, `Palette`, `Lighting`, `Location`, `Wardrobe`, `Audio`, or any additional scene-specific categories—locking lens stock, light falloff, materials, scene wardrobe, atmosphere, and continuous ambient room tone.
+- **`[AESTHETIC]`**: Tactile `Category: Value` rows—such as `Medium`, `Palette`, `Lighting`, `Location`, `Wardrobe`, `Audio`, or any additional scene-specific categories—locking lens stock, light falloff, materials, scene wardrobe, atmosphere, and continuous ambient room tone. Keep `[AESTHETIC]` to scene-wide invariants—if locations, lighting, or outfits change linearly from shot to shot without returning (e.g., a one-way travel montage), omit those changing rows from `[AESTHETIC]` and describe each shot's setting inline in `[EXECUTION]`.
 - **`[OPENING]`**: 2–4 concise sentences framing the opening moment like a photograph—locking optical framing, subject placement, eyeline heading, baseline posture or hand grips when applicable, and captured kinetic energy or motion blur if the scene opens mid-motion. Its goal is to simplify `S1` and serve as the visual anchor for the rest of the scene.
 
 ## Phase 2: Execution
@@ -18,7 +18,7 @@ Whole-scene blueprint for initializing a new Auteur Script or rewriting an exist
 - `execution_craft`: deeper `[EXECUTION]` directing craft (clean `[ACT]` scope, lens-calibrated performance, motivated 180-degree axis crossings, and Sub-State rhythm).
 - `image_reference`: `@image`/`@actor`/`@audio` bindings for cast, locations, props, and style references.
 - `temporal_calibration`: clip-duration pacing budgets and cut-latency floors.
-- `token_mapping`: recurring `LOC##`/`EV##`/`PROP##` shorthand dictionaries.
+- `token_mapping`: short mnemonic `Description -> TOKEN` shorthands for back-and-forth or non-linear recalls.
 - `spatial_fences`: additional Sub-State tags and spatial precision cues when needed.
 - `video_reference`: `@videoX` motion/lighting/rhythm references or explicit clip continuations (`[CONTINUITY PROTOCOL]`).
 

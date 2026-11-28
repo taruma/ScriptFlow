@@ -49,9 +49,9 @@
     "id": "token_mapping",
     "name": "Aesthetic Shorthand Token Mapping",
     "category": "module",
-    "owns": ["Description -> TOKEN", "LOC##", "EV##", "PROP##"],
-    "relatedSkills": ["draft_craft"],
-    "triggerHint": "Load when declaring or editing `Description -> TOKEN` dictionaries (`LOC01`, `EV01`, `PROP01`) in [AESTHETIC] and reusing shorthand tokens cleanly in [EXECUTION].",
+    "owns": ["Description -> TOKEN", "mnemonic_tokens"],
+    "relatedSkills": ["draft_craft", "image_reference"],
+    "triggerHint": "Load when a script cuts back and forth or recalls recurring locations, wardrobe swaps, or hero props via `Description -> TOKEN` shorthands (e.g., `LAX`, `PRT`, `WR01`) in [AESTHETIC]. Skip for single-location or linear one-way scenes.",
     "file": "token_mapping.md"
   },
   {
