@@ -84,10 +84,11 @@
       "repetition_mandate",
       "anti_twitch",
       "dialogue_resolution",
-      "numbered_cam_continuity"
+      "numbered_cam_continuity",
+      "acoustic_hygiene"
     ],
     "relatedSkills": ["spatial_fences", "draft_craft"],
-    "triggerHint": "Battle-tested execution habits for visual and continuity stability (viewport coordinates, repetition mandate, anti-twitch compound action, dialogue resolution, and numbered [CAM 01] persistence). Pinned by default; edit, mute, or swap for model-specific rulesets.",
+    "triggerHint": "Battle-tested execution habits for visual, spatial, and acoustic stability (viewport coordinates, repetition mandate, anti-twitch, dialogue resolution, numbered [CAM 01] continuity, and acoustic hygiene). Pinned by default; edit, mute, or swap for model-specific rulesets.",
     "file": "production_guardrails.md"
   }
 ]

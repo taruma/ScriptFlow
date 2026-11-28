@@ -723,7 +723,8 @@ describe('src/data/knowledge markdown catalog loader', () => {
       skillOverrides: DEFAULT_AI_SKILLS_STATE.skillOverrides,
     });
     expect(defaultComposed.activeSkills.map((s) => s.id)).toEqual(['production_guardrails']);
-    expect(defaultComposed.systemInstruction).toContain('Viewport Coordinates:');
+    expect(defaultComposed.systemInstruction).toContain('Viewport Coordinates');
+    expect(defaultComposed.systemInstruction).toContain('Acoustic Hygiene');
 
     const demotedToAuto = setSkillPinMode(DEFAULT_AI_SKILLS_STATE, 'production_guardrails', 'auto');
     expect(demotedToAuto.skillOverrides.production_guardrails).toEqual({pinMode: 'auto'});
