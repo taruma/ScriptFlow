@@ -9,11 +9,13 @@ Whole-scene blueprint for initializing a new Auteur Script or rewriting an exist
 - **`[OPENING]`**: 2–4 concise sentences framing the opening moment like a photograph—locking optical framing, subject placement, eyeline heading, baseline posture or hand grips when applicable, and captured kinetic energy or motion blur if the scene opens mid-motion. Its goal is to simplify `S1` and serve as the visual anchor for the rest of the scene.
 
 ## Phase 2: Execution
-- **One Macro-State per line**: Chain single-dimension Sub-States with `->` to drive camera, physical action, dialogue, and sound over time.
-- **`S1` continues `[OPENING]`**: Conceptually, `S1` is part of `[OPENING]`—separated only so motion stays easy to read. Do not restate static framing already established in `[OPENING]`; the first camera Sub-State in `S1` can go straight into movement (e.g., `[CAM 01] PUSHING IN ->` instead of repeating `WS eye-level`).
+- **Line Breaks as Pacing Units**: Write one Macro-State per line as a readable cognitive unit. Multiple consecutive lines may share the same camera (`[CAM 01] ->`) to pace micro-actions or dialogue cleanly; introduce a new camera slot (`[CAM 02]`) only for a motivated framing shift or cut.
+- **`S1` Continues `[OPENING]`**: Conceptually, `S1` is part of `[OPENING]`—separated only so motion stays readable. Do not restate static framing already established in `[OPENING]`; the first camera Sub-State in `S1` can go straight into movement or a hold (`[CAM 01] PUSHING IN ->` or `[CAM 01] ->`).
+- **Core Triad Flow**: Chain single-dimension Sub-States with `->` around the baseline `[CAM] -> [ACT] -> {dialogue}/<foley> -> [ACT]`, repeating dimensions on a line when continuous motion unfolds.
 - **Continuous vs. Montage**: In continuous scenes, maintain numbered camera slots and state inheritance; in discontinuous montages, treat subsequent lines as self-contained cuts with unnumbered `[CAM]` and explicit subject, location, and light anchoring.
 
 ## Related Specialist Skills
+- `execution_craft`: deeper `[EXECUTION]` directing craft (clean `[ACT]` scope, lens-calibrated performance, motivated 180-degree axis crossings, and Sub-State rhythm).
 - `character_reference`: `@image`/`@audio`/`@actor` bindings and canonical character names.
 - `temporal_calibration`: clip-duration pacing budgets and cut-latency floors.
 - `token_mapping`: recurring `LOC##`/`EV##`/`PROP##` shorthand dictionaries.

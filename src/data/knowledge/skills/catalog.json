@@ -4,7 +4,7 @@
     "name": "Draft Craft & Curated Examples",
     "category": "workflow",
     "owns": ["whole_scene_drafting", "pre_flight_ledger"],
-    "relatedSkills": ["clarifying_interview", "temporal_calibration", "production_guardrails"],
+    "relatedSkills": ["clarifying_interview", "execution_craft", "temporal_calibration", "production_guardrails"],
     "triggerHint": "Load BEFORE calling propose_script_draft for a new scene or full rewrite: Phase 1 Staging & Phase 2 Execution blueprint, related specialist skills, pre-flight ledger, and 3 diverse curated examples.",
     "file": "draft_craft.md"
   },
@@ -16,6 +16,25 @@
     "relatedSkills": ["draft_craft", "temporal_calibration"],
     "triggerHint": "ONLY load when <turn_directive> includes [Ask First: ON] (or ask_question is forced ON): guides 1–4 plain-language directorial questions for both Drafting (new scenes/rewrites) and Refining (scope, intensity, continuity ripples) without re-asking settled details.",
     "file": "clarifying_interview.md"
+  },
+  {
+    "id": "execution_craft",
+    "name": "Execution Directing Craft",
+    "category": "module",
+    "owns": [
+      "execution_directing",
+      "shot_scale_calibration",
+      "axis_crossings",
+      "substate_rhythm"
+    ],
+    "relatedSkills": [
+      "draft_craft",
+      "spatial_fences",
+      "temporal_calibration",
+      "production_guardrails"
+    ],
+    "triggerHint": "Load when refining [EXECUTION] lines or directing complex blocking and performance: clean [ACT] scope without static FG/MG/BG spam, CU/MCU vs WS/EWS performance calibration, motivated 180-degree axis crossings, and Sub-State rhythm.",
+    "file": "execution_craft.md"
   },
   {
     "id": "video_continuation",
