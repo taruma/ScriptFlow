@@ -37,13 +37,13 @@
     "file": "execution_craft.md"
   },
   {
-    "id": "video_continuation",
-    "name": "Video Continuation & Terminal-Frame Handoff",
+    "id": "video_reference",
+    "name": "Video References & Continuation",
     "category": "module",
     "owns": ["[CONTINUITY PROTOCOL]", "@video"],
-    "relatedSkills": ["draft_craft", "production_guardrails"],
-    "triggerHint": "Load when extending an existing clip (@video1) or writing [CONTINUITY PROTOCOL]: reduced delta-only [AESTHETIC] and exact terminal-frame [OPENING] handoff.",
-    "file": "video_continuation.md"
+    "relatedSkills": ["draft_craft", "image_reference", "production_guardrails"],
+    "triggerHint": "Load when @video references appear in the script or Scene Brief: distinguishes general non-continuation video references (motion/lighting/rhythm steering without [CONTINUITY PROTOCOL]) from explicit clip continuations ([CONTINUITY PROTOCOL], reduced [AESTHETIC], and terminal-frame [OPENING] handoff).",
+    "file": "video_reference.md"
   },
   {
     "id": "token_mapping",
@@ -69,7 +69,7 @@
     "relatedSkills": [
       "draft_craft",
       "token_mapping",
-      "video_continuation",
+      "video_reference",
       "production_guardrails"
     ],
     "triggerHint": "Load when @image or @audio references appear in the script or Scene Brief: open-ended roles (cast, location, lighting, wardrobe, palette, prop, staging map), variable-style assignment, context steering, declare-once placement across Phase 1 Staging ([INTENT]/[LOGIC]/[AESTHETIC]/[REFERENCES]), and [UNUSED MATERIALS].",

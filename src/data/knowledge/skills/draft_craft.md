@@ -20,7 +20,7 @@ Whole-scene blueprint for initializing a new Auteur Script or rewriting an exist
 - `temporal_calibration`: clip-duration pacing budgets and cut-latency floors.
 - `token_mapping`: recurring `LOC##`/`EV##`/`PROP##` shorthand dictionaries.
 - `spatial_fences`: additional Sub-State tags and spatial precision cues when needed.
-- `video_continuation`: only when the user explicitly asks to continue or extend an existing clip (`[CONTINUITY PROTOCOL]`).
+- `video_reference`: `@videoX` motion/lighting/rhythm references or explicit clip continuations (`[CONTINUITY PROTOCOL]`).
 
 ## Pre-Flight Ledger
 Verify silently before calling `propose_script_draft`:

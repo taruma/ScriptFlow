@@ -458,7 +458,7 @@ describe('Phase 3 unified Focus & mode-agnostic Scene Brief / References helpers
 
     expect(composed.activeSkills.map((s) => s.id)).toEqual(['production_guardrails']);
     expect(composed.availableSkills.map((s) => s.id)).toEqual(
-      expect.arrayContaining(['draft_craft', 'video_continuation', 'image_reference'])
+      expect.arrayContaining(['draft_craft', 'video_reference', 'image_reference'])
     );
 
     const pinnedAndMuted = composeAgentContext({
@@ -467,15 +467,15 @@ describe('Phase 3 unified Focus & mode-agnostic Scene Brief / References helpers
       referenceHandles: ['@video1', '@image1'],
       skillOverrides: {
         image_reference: {pinMode: 'pinned'},
-        video_continuation: {pinMode: 'muted'},
+        video_reference: {pinMode: 'muted'},
       },
     });
     expect(pinnedAndMuted.activeSkills.map((s) => s.id)).toEqual([
       'image_reference',
       'production_guardrails',
     ]);
-    expect(pinnedAndMuted.mutedSkills.map((s) => s.id)).toEqual(['video_continuation']);
-    expect(pinnedAndMuted.availableSkills.map((s) => s.id)).not.toContain('video_continuation');
+    expect(pinnedAndMuted.mutedSkills.map((s) => s.id)).toEqual(['video_reference']);
+    expect(pinnedAndMuted.availableSkills.map((s) => s.id)).not.toContain('video_reference');
 
     const normalized = sanitizeAiSkillsState({
       skillOverrides: {

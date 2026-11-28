@@ -192,7 +192,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
     expect(availableIds).toEqual(
       expect.arrayContaining([
         'draft_craft',
-        'video_continuation',
+        'video_reference',
         'token_mapping',
         'image_reference',
         'house_noir_voice',
