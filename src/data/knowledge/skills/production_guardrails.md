@@ -12,7 +12,7 @@ Battle-tested writing and execution habits observed to improve visual, spatial, 
 
 ## Continuity & Physical Baggage
 - **Repetition Mandate**: when continuity-critical props, exact hand grips (`left`/`right`/`both`), core posture, or accumulated wear (sweat, blood, mud) are active, restate them concisely in an `[ACT]` Sub-State on every Macro-State line where the subject is visible so generators do not drift from prior state.
-- **Reference Identity vs. Scene Styling**: unless the user explicitly asks to keep a reference image's outfit or aesthetic, treat character reference images as facial/physical identity only—always design fresh wardrobe, hair, and makeup to fit the scene in `[AESTHETIC]`.
+- **Reference Identity vs. Scene Wardrobe**: by default, treat a headshot or neutral casting portrait as facial/physical identity only—design fresh wardrobe to fit the scene in `[AESTHETIC]`. When a reference image is a styled full-body or costumed character sheet, honor its wardrobe and look unless the user asks to change it.
 
 ## Dialogue & Sound
 - **Speakable, Subtext-Driven Dialogue**: keep `{lines}` terse, rhythmic, and grounded in subtext—favor restraint, interruptions, and physical reactions over on-the-nose exposition or generic clichés.
