@@ -184,6 +184,7 @@ graph TD
 | [`docs/GRAPH_VIEW.md`](docs/GRAPH_VIEW.md) | Technical architecture & plain-text extraction reference for the read-only Graph View (`src/ui/canvas/` + `src/components/canvas/`). |
 | [`docs/UI_LABELING.md`](docs/UI_LABELING.md) | Single Source of Truth UI copy contract (`APP_META`, `MACRO_BLOCK_META`, `UI_LABELS`), Auteur Script UI vocabulary, and theme labels. |
 | [`docs/AI_ASSISTANT_WALKTHROUGH.md`](docs/AI_ASSISTANT_WALKTHROUGH.md) | End-to-end guide to BYOK setup, `Auto`/`Draft`/`Refine`/`Audit` focus, all 7 local AI tools, Quick Scan, Brief modal, Context Inspector, and Trace Inspector. |
+| [`docs/AI_SKILLS_GUIDE.md`](docs/AI_SKILLS_GUIDE.md) | User & developer SSOT for authoring, evaluating, and cataloging Markdown AI skills (plus when to build a custom Function Tool). |
 
 ---
 
