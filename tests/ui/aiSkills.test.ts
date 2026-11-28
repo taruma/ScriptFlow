@@ -564,10 +564,11 @@ describe('src/data/knowledge markdown catalog loader', () => {
     for (const skill of BUNDLED_KNOWLEDGE_SKILLS) {
       expect(skill.body.length).toBeGreaterThan(20);
       expect(skill.body).not.toContain('\r');
+      expect(skill.owns?.length ?? 0).toBeGreaterThan(0);
     }
   });
 
-  it('normalizes BOM/CRLF and validates missing or duplicate skill manifest entries', () => {
+  it('normalizes BOM/CRLF and validates missing, duplicate, orphan, ownership, and relatedSkills graph integrity', () => {
     expect(normalizeMarkdownContent('\uFEFFLine 1\r\nLine 2\r\n\r\n')).toBe('Line 1\nLine 2');
 
     const resolved = resolveSkillCatalog(
@@ -576,6 +577,7 @@ describe('src/data/knowledge markdown catalog loader', () => {
           id: 'custom_check',
           name: 'Custom Check',
           category: 'module',
+          owns: ['[CUSTOM]'],
           triggerHint: 'Test hint',
           file: 'custom_check.md',
         },
@@ -583,6 +585,7 @@ describe('src/data/knowledge markdown catalog loader', () => {
       {'./skills/custom_check.md': '\uFEFFBody line\r\n'}
     );
     expect(resolved[0]?.body).toBe('Body line');
+    expect(resolved[0]?.owns).toEqual(['[CUSTOM]']);
 
     expect(() =>
       resolveSkillCatalog(
@@ -608,6 +611,69 @@ describe('src/data/knowledge markdown catalog loader', () => {
         {'./skills/a.md': 'A', './skills/b.md': 'B'}
       )
     ).toThrow(/Duplicate bundled knowledge skill id/);
+
+    expect(() =>
+      resolveSkillCatalog(
+        [{id: 'only_a', name: 'A', category: 'module', triggerHint: 'A', file: 'a.md'}],
+        {'./skills/a.md': 'A', './skills/orphan.md': 'Orphan'}
+      )
+    ).toThrow(/Orphan bundled knowledge skill markdown file/);
+
+    expect(() =>
+      resolveSkillCatalog(
+        [
+          {
+            id: 'skill_a',
+            name: 'A',
+            category: 'module',
+            owns: ['[LIGHT]'],
+            triggerHint: 'A',
+            file: 'a.md',
+          },
+          {
+            id: 'skill_b',
+            name: 'B',
+            category: 'module',
+            owns: ['[light]'],
+            triggerHint: 'B',
+            file: 'b.md',
+          },
+        ],
+        {'./skills/a.md': 'A', './skills/b.md': 'B'}
+      )
+    ).toThrow(/Duplicate skill ownership/);
+
+    expect(() =>
+      resolveSkillCatalog(
+        [
+          {
+            id: 'skill_a',
+            name: 'A',
+            category: 'module',
+            relatedSkills: ['skill_a'],
+            triggerHint: 'A',
+            file: 'a.md',
+          },
+        ],
+        {'./skills/a.md': 'A'}
+      )
+    ).toThrow(/cannot list itself in relatedSkills/);
+
+    expect(() =>
+      resolveSkillCatalog(
+        [
+          {
+            id: 'skill_a',
+            name: 'A',
+            category: 'module',
+            relatedSkills: ['nonexistent_skill'],
+            triggerHint: 'A',
+            file: 'a.md',
+          },
+        ],
+        {'./skills/a.md': 'A'}
+      )
+    ).toThrow(/unknown relatedSkill/);
   });
 
   it('bulk-mutes and bulk-autos all built-in and custom skills without losing body overrides or custom skills', () => {

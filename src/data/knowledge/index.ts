@@ -87,6 +87,8 @@ export interface KnowledgeSkillCatalogEntry {
   name: string;
   category: KnowledgeSkillCategory;
   defaultPinMode?: 'auto' | 'pinned' | 'muted';
+  owns?: string[];
+  relatedSkills?: string[];
   triggerHint: string;
   file: string;
 }
@@ -106,7 +108,8 @@ export function normalizeMarkdownContent(raw: string): string {
 }
 
 /**
- * Pure resolver that binds skill catalog manifest entries to raw .md file contents.
+ * Pure resolver that binds skill catalog manifest entries to raw .md file contents,
+ * validating MECE `owns` ownership, `relatedSkills` graph links, and zero orphan `.md` files.
  * Accepts Vite import.meta.glob keys (e.g. "./skills/draft_craft.md"), "./draft_craft.md",
  * or bare filenames.
  */
@@ -115,8 +118,10 @@ export function resolveSkillCatalog(
   rawFiles: Readonly<Record<string, string>>
 ): BundledKnowledgeSkill[] {
   const seenIds = new Set<string>();
+  const usedRawKeys = new Set<string>();
+  const ownedBy = new Map<string, string>();
 
-  return manifest.map((entry) => {
+  const resolved = manifest.map((entry) => {
     const id = entry.id.trim();
     if (id.length === 0) {
       throw new Error('Bundled knowledge skill entry is missing a non-empty "id".');
@@ -127,28 +132,85 @@ export function resolveSkillCatalog(
     seenIds.add(id);
 
     const normalizedFile = entry.file.replace(/^\.\//, '');
-    const raw =
-      rawFiles[`./skills/${normalizedFile}`] ??
-      rawFiles[`./${normalizedFile}`] ??
-      rawFiles[entry.file] ??
-      rawFiles[normalizedFile];
+    const candidateKeys = [
+      `./skills/${normalizedFile}`,
+      `./${normalizedFile}`,
+      entry.file,
+      normalizedFile,
+    ];
+    let matchedKey: string | undefined;
+    let raw: string | undefined;
+    for (const key of candidateKeys) {
+      if (typeof rawFiles[key] === 'string') {
+        matchedKey = key;
+        raw = rawFiles[key];
+        break;
+      }
+    }
 
-    if (typeof raw !== 'string') {
+    if (typeof raw !== 'string' || !matchedKey) {
       throw new Error(
         `Missing bundled knowledge skill markdown file "${entry.file}" referenced by "${id}" in skills/catalog.json.`
       );
     }
+    usedRawKeys.add(matchedKey);
+
+    const owns = Array.isArray(entry.owns)
+      ? entry.owns.map((item) => item.trim()).filter((item) => item.length > 0)
+      : undefined;
+    if (owns) {
+      for (const token of owns) {
+        const normalizedToken = token.toLowerCase();
+        const existingOwner = ownedBy.get(normalizedToken);
+        if (existingOwner && existingOwner !== id) {
+          throw new Error(
+            `Duplicate skill ownership for "${token}" claimed by both "${existingOwner}" and "${id}" in skills/catalog.json.`
+          );
+        }
+        ownedBy.set(normalizedToken, id);
+      }
+    }
+
+    const relatedSkills = Array.isArray(entry.relatedSkills)
+      ? entry.relatedSkills.map((rel) => rel.trim()).filter((rel) => rel.length > 0)
+      : undefined;
 
     return {
       id,
       name: entry.name.trim() || id,
       category: entry.category,
       ...(entry.defaultPinMode ? {defaultPinMode: entry.defaultPinMode} : {}),
+      ...(owns && owns.length > 0 ? {owns} : {}),
+      ...(relatedSkills && relatedSkills.length > 0 ? {relatedSkills} : {}),
       triggerHint: entry.triggerHint.trim(),
       file: normalizedFile,
       body: normalizeMarkdownContent(raw),
     };
   });
+
+  for (const rawKey of Object.keys(rawFiles)) {
+    if (!usedRawKeys.has(rawKey)) {
+      throw new Error(
+        `Orphan bundled knowledge skill markdown file "${rawKey}" is not registered in skills/catalog.json.`
+      );
+    }
+  }
+
+  for (const skill of resolved) {
+    if (!skill.relatedSkills) continue;
+    for (const relId of skill.relatedSkills) {
+      if (relId === skill.id) {
+        throw new Error(`Skill "${skill.id}" cannot list itself in relatedSkills.`);
+      }
+      if (!seenIds.has(relId)) {
+        throw new Error(
+          `Skill "${skill.id}" references unknown relatedSkill "${relId}" in skills/catalog.json.`
+        );
+      }
+    }
+  }
+
+  return resolved;
 }
 
 export const FOUNDATIONAL_CRAFT_MD: string = normalizeMarkdownContent(foundationalCraftRaw);

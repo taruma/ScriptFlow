@@ -15,9 +15,20 @@ ScriptFlow stores built-in craft knowledge as standalone Markdown files decouple
 |---|---|---|
 | **Foundational Craft** | [`src/data/knowledge/foundational-craft.md`](../src/data/knowledge/foundational-craft.md) | Always-on Zone 1 creative mindset, conceptual model, hierarchy, core syntax, and user adaptation. |
 | **Built-in Skills (`.md`)** | `src/data/knowledge/skills/*.md` | Modular workflow and domain craft playbooks loaded eagerly via Vite `import.meta.glob('./skills/*.md', { query: '?raw', eager: true })` in [`src/data/knowledge/index.ts`](../src/data/knowledge/index.ts). |
-| **Skill Catalog Manifest** | [`src/data/knowledge/skills/catalog.json`](../src/data/knowledge/skills/catalog.json) | Declares each built-in skill's `id`, `name`, `category` (`workflow` \| `module`), optional `defaultPinMode`, `triggerHint`, and `.md` filename. |
+| **Skill Catalog Manifest** | [`src/data/knowledge/skills/catalog.json`](../src/data/knowledge/skills/catalog.json) | Declares each built-in skill's `id`, `name`, `category` (`workflow` \| `module`), optional `defaultPinMode`, `owns`, `relatedSkills`, `triggerHint`, and `.md` filename. |
 | **Curated Example Hook** | [`src/services/knowledge/protocol.ts`](../src/services/knowledge/protocol.ts) & [`workflowHandlers.ts`](../src/services/tools/handlers/workflowHandlers.ts) | `draft_craft` enriches its body dynamically with clean canonical examples from `BUNDLED_EXAMPLES`. |
 | **User Overrides & Custom Skills** | `localStorage` via [`src/ui/aiSkillsStore.ts`](../src/ui/aiSkillsStore.ts) | Persists user-created custom skills, pin overrides, and body edits; portable via JSON Context Packs ([`agentContextCodec.ts`](../src/ui/agentContextCodec.ts)). |
+
+### Skill Graph & Overlap Guard (`catalog.json` vs. YAML Frontmatter)
+
+Built-in skills keep all metadata centralized in [`catalog.json`](../src/data/knowledge/skills/catalog.json) instead of YAML frontmatter inside `.md` files so skill Markdown stays 100% pure prompt text (zero YAML parser dependency, zero risk of frontmatter leaking into prompts, and zero extra Zone 1 tokens). `resolveSkillCatalog()` in [`src/data/knowledge/index.ts`](../src/data/knowledge/index.ts) deterministically enforces three invariants at load/test time:
+- **Exclusive Ownership (`owns`)**: Each built-in skill declares the tags, Macro-Blocks, or concepts it owns; claiming the same token across two skills fails `npm test`.
+- **Valid Cross-Links (`relatedSkills`)**: Every `relatedSkills` entry must reference another valid skill ID (never itself or a deleted ID).
+- **Zero Orphan Files**: Every `.md` file under `src/data/knowledge/skills/` must be registered in `catalog.json`.
+
+> [!TIP]
+> **What about User Custom Skills?**
+> User-created or imported custom skills intentionally stay lightweight (4 fields: `id`, `name`, `triggerHint`, `body`) without `owns` or `relatedSkills` checks—because users frequently write custom skills specifically to augment, specialize, or override built-in habits for their own style or target model.
 
 ### The 3-State Skill Machine & Cache Stability
 
@@ -58,37 +69,42 @@ When adding a new tool, wire it cleanly across the services boundary (zero React
 3. Define its JSON Schema in [`src/services/tools/declarations.ts`](../src/services/tools/declarations.ts).
 4. Implement a pure handler under `src/services/tools/handlers/` and dispatch it in [`src/services/scriptTools.ts`](../src/services/scriptTools.ts).
 
+> [!NOTE]
+> **Layer 2.5 Quick Scan (`gemini-decision-1`)**: Quick Scan intentionally remains a fast UI-triggered layer (escalating flagged items to chat on click) rather than an exposed agent Function Tool, avoiding audit-tool routing ambiguity alongside `inspect_lens_slice` while we finalize the craft knowledge layer.
+
 ---
 
 ## 3. Deep Dive: How to Write Best-in-Class Skills
 
 ### Rules of Thumb
 
-1. **One Job, One Sharp Trigger (`triggerHint`)**
-   - A skill should solve **one coherent craft problem**. If you need `"and also..."` three times to describe it, split it.
+1. **One Job, Grouped-Category Granularity & Sharp `triggerHint`**
+   - Group **3–8 related tags, Macro-Blocks, or rules** by craft category (e.g., `spatial_fences` covers `[BLOCK]`, `[STATE IN]`/`[STATE OUT]`, `[LIGHT]`, and Tier-2 tags) rather than creating tiny 1-tag-per-skill files that bloat the directory and burn extra `load_auteur_skill` round-trips.
    - Write `triggerHint` as an *actionable loading condition* (when to call `load_auteur_skill`), not a marketing blurb:
      - ❌ *Weak*: `"Everything about characters and voices in movies."`
      - ✅ *Sharp*: `"Load when @image, @audio, or @actor references appear in the script or Scene Brief: isolating bindings in Phase 1 Staging, separating facial identity from fresh wardrobe, and using canonical names downstream."`
 
-2. **Zero Overlap with Zone 1**
-   - Never restate `foundational-craft.md` or `## Tool & Safety Protocol` inside a skill. Redundant rules waste context and create drift when one file is updated. Reference Zone 1 concepts briefly and spend your token budget on *net-new* craft, examples, and pitfalls.
+2. **MECE Anti-Duplication & Zero Overlap with Zone 1**
+   - Declare exclusive `owns` tokens in `catalog.json` so two built-in skills never claim the same tag or Macro-Block. Cross-reference related skills via `relatedSkills` (or say *"Load `temporal_calibration` for tempo budgets"*) instead of copying prose across skills.
+   - Never restate `foundational-craft.md` or `## Tool & Safety Protocol` inside a skill; spend your token budget strictly on *net-new* craft, examples, and pitfalls.
 
 3. **Hybrid Formatting (Prose for Intent, Bullets/Tables for Mechanics)**
    - Use **1–2 sentences of prose** at the top to establish *why* the skill exists and when it is appropriate to flex it.
    - Use **crisp bullets or compact tables** for concrete syntax, thresholds, and anti-patterns so the model scans and recalls exact tokens accurately—and so you can evaluate rules one line at a time.
 
-4. **Show, Don't Just Tell (Compact Canonical Snippets)**
-   - Reasoning models mirror concrete examples far more faithfully than three extra paragraphs of explanation.
-   - For **On-Demand** syntax/module skills, include **1 compact canonical example** (3–6 lines of real Auteur Script) plus 1–2 short *"Avoid → Prefer"* pitfall pairs.
-   - For **Pinned** Zone 1 skills, prefer **1-line inline examples** so every turn stays lean.
+4. **Granular vs. Full Examples (Show, Don't Anchor)**
+   - Reasoning models mirror concrete examples far more faithfully than extra paragraphs—match example scope to the skill's granularity:
+     - **Tag / dimension modules** (`spatial_fences`, `token_mapping`, `character_reference`): use **1–4 isolated lines** showing exact syntax without biasing the model toward a specific genre or mood.
+     - **Document-level workflows** (`draft_craft`, `video_continuation`): use a multi-block skeleton or attach curated full scripts dynamically from `BUNDLED_EXAMPLES` so whole scripts aren't duplicated inside rules prose.
+   - For **Pinned** Zone 1 skills, prefer **1-line inline examples** so every turn stays token-lean.
 
 5. **Preserve Diegetic, Version-Agnostic & Platform-Agnostic Purity**
    - **Never** embed generative video vendor names, video model names, or external wrapper dialects.
    - **Never** hardcode spec version strings (e.g., `v0.4.0`) inside skill prose unless a parser contract truly requires it; versions are tracked in code (`AUTEUR_KNOWLEDGE_VERSION`).
    - **Never** let framework meta-vocabulary (`Macro-Block`, `Macro-State`, `Sub-State`, `Audit Lens`) leak inside example `[LOGIC]`, `[INTENT]`, `[AESTHETIC]`, `[OPENING]`, or `[EXECUTION]` script blocks—script content must remain 100% diegetic.
 
-6. **Right-Sized Token Budget & Pin Discipline**
-   - Target **~150–400 words** per skill. Long kitchen-sink manuals dilute mid-turn attention.
+6. **Right-Sized Rules Budget & Pin Discipline**
+   - Target **~150–400 words for rules and guidance prose** (curated whole-script examples dynamically attached to document-level workflows do not count against this rules budget).
    - Keep **default-pinned** built-in skills to at most **one** (`production_guardrails`). Everything situational belongs in `On-Demand`.
 
 ### Recommended 3-Part Skill Anatomy (Template)

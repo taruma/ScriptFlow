@@ -3,6 +3,8 @@
     "id": "draft_craft",
     "name": "Draft Craft & Curated Examples",
     "category": "workflow",
+    "owns": ["whole_scene_drafting", "pre_flight_ledger"],
+    "relatedSkills": ["draft_interview", "temporal_calibration", "production_guardrails"],
     "triggerHint": "Load BEFORE calling propose_script_draft for a new scene or full rewrite: block-by-block v0.4.0 drafting rules ([INTENT]/[LOGIC]/[AESTHETIC]/[OPENING]/[EXECUTION]), silent pre-flight ledger, and curated canonical examples.",
     "file": "draft_craft.md"
   },
@@ -10,6 +12,8 @@
     "id": "draft_interview",
     "name": "Draft Interview",
     "category": "workflow",
+    "owns": ["clarifying_interview"],
+    "relatedSkills": ["draft_craft", "temporal_calibration"],
     "triggerHint": "Load BEFORE drafting an open or underspecified scene when ask_question is available: guides 2–4 high-leverage directorial questions (topology, tempo, audio balance, visual texture) without re-asking settled details.",
     "file": "draft_interview.md"
   },
@@ -17,6 +21,8 @@
     "id": "video_continuation",
     "name": "Video Continuation & Terminal-Frame Handoff",
     "category": "module",
+    "owns": ["[CONTINUITY PROTOCOL]", "@video"],
+    "relatedSkills": ["draft_craft", "production_guardrails"],
     "triggerHint": "Load when extending an existing clip (@video1) or writing [CONTINUITY PROTOCOL]: reduced delta-only [AESTHETIC] and exact terminal-frame [OPENING] handoff.",
     "file": "video_continuation.md"
   },
@@ -24,6 +30,8 @@
     "id": "token_mapping",
     "name": "Aesthetic Shorthand Token Mapping",
     "category": "module",
+    "owns": ["Description -> TOKEN", "LOC##", "EV##", "PROP##"],
+    "relatedSkills": ["draft_craft"],
     "triggerHint": "Load when declaring or editing `Description -> TOKEN` dictionaries (`LOC01`, `EV01`, `PROP01`) in [AESTHETIC] and reusing shorthand tokens cleanly in [EXECUTION].",
     "file": "token_mapping.md"
   },
@@ -31,6 +39,8 @@
     "id": "character_reference",
     "name": "Multimodal Character & Voice References",
     "category": "module",
+    "owns": ["[CHARACTERS]", "[REFERENCES]", "@image", "@audio", "@actor"],
+    "relatedSkills": ["draft_craft", "video_continuation"],
     "triggerHint": "Load when @image, @audio, or @actor references appear in the script or Scene Brief: isolating bindings in Phase 1 Staging, separating facial identity from fresh wardrobe, and using canonical names downstream.",
     "file": "character_reference.md"
   },
@@ -38,6 +48,8 @@
     "id": "temporal_calibration",
     "name": "Temporal Calibration & Tempo Table",
     "category": "module",
+    "owns": ["tempo_table", "cut_latency_floor", "anti_float_pacing"],
+    "relatedSkills": ["draft_craft", "draft_interview"],
     "triggerHint": "Load when calibrating Macro-State count, target seconds per Macro-State, anti-float spacing, and cut-latency floors across combat, tactical, dialogue, and horror tempos.",
     "file": "temporal_calibration.md"
   },
@@ -45,6 +57,20 @@
     "id": "spatial_fences",
     "name": "Spatial Fences & Tier-2 Precision Tags",
     "category": "module",
+    "owns": [
+      "[BLOCK]",
+      "[STATE IN]",
+      "[STATE OUT]",
+      "[LIGHT]",
+      "[FOCUS]",
+      "[SPEED]",
+      "[PROP]",
+      "[ENV]",
+      "[CROWD]",
+      "[VFX]",
+      "[TRANS]"
+    ],
+    "relatedSkills": ["production_guardrails"],
     "triggerHint": "Load when using inline [BLOCK] for 3+ subjects or mark swaps, [STATE IN]/[STATE OUT] boundary clamps, [LIGHT] cues, and Tier-2 tags ([FOCUS], [SPEED], [PROP], [ENV], [CROWD], [VFX], [TRANS]).",
     "file": "spatial_fences.md"
   },
@@ -53,6 +79,14 @@
     "name": "Empirical Production Guardrails",
     "category": "module",
     "defaultPinMode": "pinned",
+    "owns": [
+      "viewport_coordinates",
+      "repetition_mandate",
+      "anti_twitch",
+      "dialogue_resolution",
+      "numbered_cam_continuity"
+    ],
+    "relatedSkills": ["spatial_fences", "draft_craft"],
     "triggerHint": "Battle-tested execution habits for visual and continuity stability (viewport coordinates, repetition mandate, anti-twitch compound action, dialogue resolution, and numbered [CAM 01] persistence). Pinned by default; edit, mute, or swap for model-specific rulesets.",
     "file": "production_guardrails.md"
   }
