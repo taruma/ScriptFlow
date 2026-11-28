@@ -101,8 +101,8 @@
       "[VFX]",
       "[TRANS]"
     ],
-    "relatedSkills": ["production_guardrails"],
-    "triggerHint": "Load when using inline [BLOCK] for 3+ subjects or mark swaps, [STATE IN]/[STATE OUT] boundary clamps, [LIGHT] cues, and Tier-2 tags ([FOCUS], [SPEED], [PROP], [ENV], [CROWD], [VFX], [TRANS]).",
+    "relatedSkills": ["execution_craft", "production_guardrails"],
+    "triggerHint": "Load when deploying opt-in Sub-State extensions: inline [BLOCK] for 3+ subjects or mark swaps, [STATE IN]/[STATE OUT] boundary clamps, dynamic in-shot [LIGHT] cues, and Tier-2 tags ([FOCUS], [SPEED], [PROP], [ENV], [CROWD], [VFX], [TRANS]).",
     "file": "spatial_fences.md"
   },
   {
