@@ -51,6 +51,7 @@ export const BUILTIN_AUTEUR_SKILLS: readonly AuteurSkillDefinition[] =
     id: skill.id,
     name: skill.name,
     category: skill.category,
+    ...(skill.defaultPinMode ? {defaultPinMode: skill.defaultPinMode} : {}),
     triggerHint: skill.triggerHint,
     body: skill.id === 'draft_craft' ? buildDraftCraftBody(skill.body, false) : skill.body,
     builtIn: true as const,

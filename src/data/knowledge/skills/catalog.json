@@ -47,5 +47,13 @@
     "category": "module",
     "triggerHint": "Load when using inline [BLOCK] for 3+ subjects or mark swaps, [STATE IN]/[STATE OUT] boundary clamps, [LIGHT] cues, and Tier-2 tags ([FOCUS], [SPEED], [PROP], [ENV], [CROWD], [VFX], [TRANS]).",
     "file": "spatial_fences.md"
+  },
+  {
+    "id": "production_guardrails",
+    "name": "Empirical Production Guardrails",
+    "category": "module",
+    "defaultPinMode": "pinned",
+    "triggerHint": "Battle-tested execution habits for visual and continuity stability (viewport coordinates, repetition mandate, anti-twitch compound action, dialogue resolution, and numbered [CAM 01] persistence). Pinned by default; edit, mute, or swap for model-specific rulesets.",
+    "file": "production_guardrails.md"
   }
 ]

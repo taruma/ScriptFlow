@@ -80,6 +80,7 @@ export interface AuteurSkillDefinition {
   id: string;
   name: string;
   category: AuteurSkillCategory;
+  defaultPinMode?: SkillPinMode;
   triggerHint: string;
   body: string;
   builtIn: true;

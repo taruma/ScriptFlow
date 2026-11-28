@@ -86,6 +86,7 @@ export interface KnowledgeSkillCatalogEntry {
   id: string;
   name: string;
   category: KnowledgeSkillCategory;
+  defaultPinMode?: 'auto' | 'pinned' | 'muted';
   triggerHint: string;
   file: string;
 }
@@ -142,6 +143,7 @@ export function resolveSkillCatalog(
       id,
       name: entry.name.trim() || id,
       category: entry.category,
+      ...(entry.defaultPinMode ? {defaultPinMode: entry.defaultPinMode} : {}),
       triggerHint: entry.triggerHint.trim(),
       file: normalizedFile,
       body: normalizeMarkdownContent(raw),

@@ -159,10 +159,10 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
       rawText: richScript,
       referenceHandles: ['@video1', '@image1'],
     });
-    // Zero default pinned skills & zero passive auto-injection
-    expect(defaultCtx.activeSkills).toEqual([]);
+    // Strictly default-pinned skills (production_guardrails) are active; zero passive auto-injection
+    expect(defaultCtx.activeSkills.map((s) => s.id)).toEqual(['production_guardrails']);
     expect(defaultCtx.availableSkills.map((s) => s.id)).toEqual(
-      BUILTIN_AUTEUR_SKILLS.map((s) => s.id)
+      BUILTIN_AUTEUR_SKILLS.filter((s) => s.defaultPinMode !== 'pinned').map((s) => s.id)
     );
 
     const ctx = composeAgentContext({
@@ -187,7 +187,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
     const availableIds = ctx.availableSkills.map((s) => s.id);
     const mutedIds = ctx.mutedSkills.map((s) => s.id);
 
-    expect(activeIds).toEqual(['temporal_calibration']);
+    expect(activeIds).toEqual(['temporal_calibration', 'production_guardrails']);
     expect(mutedIds).toEqual(['spatial_fences']);
     expect(availableIds).toEqual(
       expect.arrayContaining([
@@ -646,12 +646,17 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
 
     expect(result.trace.focus).toBe('auto');
     expect(result.trace.mode).toBe('refine');
-    expect(result.trace.activeSkillIds).toEqual(['temporal_calibration']);
+    expect(result.trace.activeSkillIds).toEqual(['temporal_calibration', 'production_guardrails']);
     expect(result.trace.loadedSkillIds).toEqual(['studio_blocking_rule']);
     expect(skillEvents).toEqual([
       {
         id: 'temporal_calibration',
         name: 'Temporal Calibration & Tempo Table',
+        source: 'pinned',
+      },
+      {
+        id: 'production_guardrails',
+        name: 'Empirical Production Guardrails',
         source: 'pinned',
       },
       {

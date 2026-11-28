@@ -727,13 +727,14 @@ export function composeAgentContext(options: ComposeAgentContextOptions): Compos
     triggerHint: string;
     defaultBody: string;
     builtIn: boolean;
+    defaultPinMode?: SkillPinMode;
   }) => {
     const id = entry.id.trim();
     if (!id || seenSkillIds.has(id)) return;
     seenSkillIds.add(id);
 
     const override = options.skillOverrides?.[id];
-    const pinMode: SkillPinMode = override?.pinMode ?? 'auto';
+    const pinMode: SkillPinMode = override?.pinMode ?? entry.defaultPinMode ?? 'auto';
     const trimmedBodyOverride = override?.bodyOverride?.trim();
     const isBodyOverridden = Boolean(trimmedBodyOverride && trimmedBodyOverride.length > 0);
     const body = isBodyOverridden ? trimmedBodyOverride! : entry.defaultBody;
@@ -774,6 +775,7 @@ export function composeAgentContext(options: ComposeAgentContextOptions): Compos
       triggerHint: builtInSkill.triggerHint,
       defaultBody: builtInSkill.body,
       builtIn: true,
+      defaultPinMode: builtInSkill.defaultPinMode,
     });
   }
 
