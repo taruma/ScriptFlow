@@ -151,7 +151,7 @@ export function getLensAuditChecklist(
 
     case 'lens5_blocks_grammar': {
       const checks = [
-        'Multimodal reference isolation: keep `@image`/`@audio`/`@video` bindings in `[INTENT]`, `[CHARACTERS]`, `[REFERENCES]`, or `[CONTINUITY PROTOCOL]`, never inside `[EXECUTION]`.',
+        'Multimodal reference isolation: keep `@image`/`@audio`/`@video` bindings in `[INTENT]`, `[AESTHETIC]`, `[CHARACTERS]`, `[REFERENCES]`, or `[CONTINUITY PROTOCOL]`, never inside `[EXECUTION]`.',
         'Clear `[OPENING]` anchor: 2-4 concise sentences framing the opening moment like a photograph to simplify `S1` and anchor the scene.',
         'Flowing `[INTENT]`: a single concise directorial paragraph starting with `"Create ..."`, never a play-by-play shot list.',
         'Zero lookbook bleed: `[EXECUTION]` does not restate static wardrobe, lens stock, color palette, or room architecture already locked in `[AESTHETIC]` (use declared shorthand tokens like `LOC01` when referencing settings).',

@@ -13,6 +13,7 @@ const BANNED_THEATRICAL_COORD_REGEX = /\bstage-(left|right)\b/gi;
 const ALLOWED_REF_STAGING_BLOCKS = new Set([
   'INTENT',
   'GOAL',
+  'AESTHETIC',
   'CHARACTERS',
   'REFERENCES',
   'CONTINUITY PROTOCOL',
@@ -131,12 +132,12 @@ export function lintMacroStateResolution(doc: AuteurDocument): LintDiagnostic[] 
 
 /**
  * Rule 3 — Multimodal Reference Isolation (Lens 5: Blocks & Grammar)
- * Flags @ref tokens outside [INTENT], [CHARACTERS], [REFERENCES],
+ * Flags @ref tokens outside [INTENT], [AESTHETIC], [CHARACTERS], [REFERENCES],
  * [CONTINUITY PROTOCOL], [GOAL], or [UNUSED MATERIALS].
  *
  * Defaults:
- * - Phase 1 Staging blocks ([LOGIC], [AESTHETIC], [OPENING], custom blocks): soft `warning`
- *   (rule of thumb recommending [INTENT] / [CHARACTERS] / [REFERENCES]).
+ * - Phase 1 Staging blocks ([LOGIC], [OPENING], custom blocks): soft `warning`
+ *   (rule of thumb recommending [INTENT] / [AESTHETIC] / [CHARACTERS] / [REFERENCES]).
  * - Phase 2 [EXECUTION] beats: `error`.
  */
 export function lintMultimodalReferenceIsolation(doc: AuteurDocument): LintDiagnostic[] {
@@ -161,9 +162,9 @@ export function lintMultimodalReferenceIsolation(doc: AuteurDocument): LintDiagn
         ruleName: 'Multimodal Reference Isolation',
         lens: 'Lens 5: Blocks & Grammar',
         severity: 'warning',
-        message: `Reference tag (${refs}) used in [${block.name}]. As a rule of thumb, keep @ref declarations in [INTENT], [CHARACTERS], or [REFERENCES].`,
+        message: `Reference tag (${refs}) used in [${block.name}]. As a rule of thumb, keep @ref declarations in [INTENT], [AESTHETIC], [CHARACTERS], or [REFERENCES].`,
         repairHint:
-          'Declare @reference bindings in [INTENT], [CHARACTERS], [REFERENCES], or [CONTINUITY PROTOCOL], then use canonical character names in other Staging Macro-Blocks.',
+          'Declare @reference bindings in [INTENT], [AESTHETIC], [CHARACTERS], [REFERENCES], or [CONTINUITY PROTOCOL], then use canonical character names in other Staging Macro-Blocks.',
         target: {
           phase: 'staging',
           blockIndex,
@@ -312,7 +313,7 @@ export const LINT_RULE_REGISTRY: readonly LintRuleDefinition[] = [
     lens: 'Lens 5: Blocks & Grammar',
     defaultSeverity: 'error',
     description:
-      'Warn in Staging Macro-Blocks outside [INTENT]/[CHARACTERS]/[REFERENCES]; error in [EXECUTION].',
+      'Warn in Staging Macro-Blocks outside [INTENT]/[AESTHETIC]/[CHARACTERS]/[REFERENCES]; error in [EXECUTION].',
     run: (doc) => lintMultimodalReferenceIsolation(doc),
   },
 ] as const;

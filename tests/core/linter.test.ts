@@ -81,7 +81,7 @@ Wardrobe: @image1 in dark wool
       const stagingRefDiags = refDiags.filter((d) => d.target.phase === 'staging');
       const execRefDiags = refDiags.filter((d) => d.target.phase === 'execution');
 
-      expect(stagingRefDiags).toHaveLength(3);
+      expect(stagingRefDiags).toHaveLength(2);
       expect(stagingRefDiags.every((d) => d.severity === 'warning')).toBe(true);
       expect(execRefDiags).toHaveLength(1);
       expect(execRefDiags[0].severity).toBe('error');
@@ -115,7 +115,7 @@ Wardrobe: @image1 in dark wool
 
       expect(viewportDiags.length).toBeGreaterThan(0);
       expect(viewportDiags.every((d) => d.severity === 'warning')).toBe(true);
-      expect(refDiags).toHaveLength(4);
+      expect(refDiags).toHaveLength(3);
       expect(refDiags.every((d) => d.severity === 'warning')).toBe(true);
     });
 
@@ -135,7 +135,7 @@ Wardrobe: @image1 in dark wool
       expect(dialogueDiags[0].severity).toBe('error');
       expect(cameraDiags).toHaveLength(1);
       expect(cameraDiags[0].severity).toBe('error');
-      expect(refDiags).toHaveLength(4);
+      expect(refDiags).toHaveLength(3);
       expect(refDiags.every((d) => d.severity === 'error')).toBe(true);
     });
   });
@@ -195,7 +195,7 @@ MS, Miller sits frame-left facing screen-right.
   });
 
   describe('Rule 3 — Multimodal Reference Isolation (Lens 5)', () => {
-    it('flags @ref in Phase 1 Staging blocks ([LOGIC], [AESTHETIC], [OPENING], custom) as warning and in [EXECUTION] as error by default', () => {
+    it('flags @ref in Phase 1 Staging blocks ([LOGIC], [OPENING], custom) as warning and in [EXECUTION] as error by default', () => {
       const raw = `[INTENT]
 Create a scene featuring @image1 as Mark and @actor2 as Robert.
 
@@ -203,7 +203,7 @@ Create a scene featuring @image1 as Mark and @actor2 as Robert.
 Keep @image1 frame-left.
 
 [AESTHETIC]
-Wardrobe: @actor2 in a charcoal coat
+Location: rain-streaked corridor (reference: @image3)
 
 [OPENING]
 MS on @image1 standing by the door.
@@ -215,13 +215,13 @@ Check @actor2 coat collar.
 [CAM 01] MS -> [ACT] @image1 turns toward the hallway -> <hinge creak>`;
 
       const diags = lintMultimodalReferenceIsolation(parseAuteurScript(raw));
-      expect(diags).toHaveLength(5);
+      expect(diags).toHaveLength(4);
       expect(diags.every((d) => d.lens === 'Lens 5: Blocks & Grammar')).toBe(true);
 
       const stagingDiags = diags.filter((d) => d.target.phase === 'staging');
       const execDiags = diags.filter((d) => d.target.phase === 'execution');
 
-      expect(stagingDiags).toHaveLength(4);
+      expect(stagingDiags).toHaveLength(3);
       expect(stagingDiags.every((d) => d.severity === 'warning')).toBe(true);
 
       expect(execDiags).toHaveLength(1);
@@ -230,7 +230,7 @@ Check @actor2 coat collar.
       expect(execDiags[0].message).not.toMatch(/\bbeat\b/i);
     });
 
-    it('permits @ref tokens inside [INTENT], [CHARACTERS], [REFERENCES], and [CONTINUITY PROTOCOL]', () => {
+    it('permits @ref tokens inside [INTENT], [AESTHETIC], [CHARACTERS], [REFERENCES], and [CONTINUITY PROTOCOL]', () => {
       const raw = `[INTENT]
 Create a continuation of @video1 featuring @image1 as Mark (voice: @audio1).
 
@@ -239,6 +239,9 @@ Create a continuation of @video1 featuring @image1 as Mark (voice: @audio1).
 
 [REFERENCES]
 @prop1 as brass compass.
+
+[AESTHETIC]
+Location: crimson-walled room (reference: @image3)
 
 [CONTINUITY PROTOCOL]
 Inherit lighting and hand grips directly from @video1.
