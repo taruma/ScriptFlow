@@ -72,7 +72,7 @@
       "video_continuation",
       "production_guardrails"
     ],
-    "triggerHint": "Load when @image or @audio references appear in the script or Scene Brief: variable-style assignment (@image1 as Name), context steering (face only / scale / lighting), inline [INTENT] or [AESTHETIC] (reference: @imageX) placement, dedicated [REFERENCES] blocks, and [UNUSED MATERIALS].",
+    "triggerHint": "Load when @image or @audio references appear in the script or Scene Brief: open-ended roles (cast, location, lighting, wardrobe, palette, prop, staging map), variable-style assignment, context steering, declare-once placement across Phase 1 Staging ([INTENT]/[LOGIC]/[AESTHETIC]/[REFERENCES]), and [UNUSED MATERIALS].",
     "file": "image_reference.md"
   },
   {

@@ -1,35 +1,36 @@
 # Image & Asset References
 
-Governs how `@imageX` (and optional `@audioX` voice) references are assigned and steered in Phase 1 Staging—treating bindings like variable assignments so downstream blocks stay clean and free of leaked `@` handles.
+Governs how `@imageX` (and optional `@audioX` voice) references are assigned and steered in Phase 1 Staging—treating bindings like variable assignments declared once where they contextually belong, never repeated across Macro-Blocks or leaked into `[EXECUTION]`.
 
-## Core Mental Model: Variable Assignment & Context Steering
-- **Assign Unique Labels for Downstream Use**: Treat `@image1 as Mara` like assigning a variable. Any referenced subject that will be called in `[EXECUTION]` (character, creature, hero prop, or named location) must have a unique canonical name—then use only that name in `[OPENING]` and `[EXECUTION]`.
-- **Steer Conflicting Context Explicitly**: Video models read the entire reference image. Whenever an image contains extra context that conflicts with the scene (such as a bedroom selfie for a scene set in a different room), add a concise steering qualifier (`face only, ignore bedroom background`, `reference for character size: @image2`, `lighting mood only`). Follow `production_guardrails` for headshot-vs-costumed-sheet wardrobe defaults.
-- **Keep `@audioX` Lightweight**: Voice samples rarely need special structure—attach `(voice: @audio1)` beside the character assignment when provided, or cite `@audio1` in `[AESTHETIC]` `Audio:` for a sound reference.
+## Core Mental Model: Open Roles, Variable Assignment & Context Steering
+- **Any Visual or Structural Role**: `@imageX` is not limited to characters—it can anchor cast, locations, lighting, wardrobe, color palette, props, creatures, textures, off-screen staging maps/floor plans, or composition sketches.
+- **Assign Unique Labels for Downstream Use**: Treat `@image1 as Mara` like assigning a variable. Any referenced subject called in `[EXECUTION]` (character, creature, hero prop, or named location) must have a unique canonical name—then call only that name downstream.
+- **Steer Conflicting Context Explicitly**: Video models read the entire reference image. Whenever an image carries extra context that conflicts with the scene (such as a bedroom selfie for a scene in another room, or a sketch that should never appear on screen), add a short steering qualifier (`face only, ignore bedroom background`, `off-screen floor plan only`, `reference for character size: @image2`, `lighting mood only`). Follow `production_guardrails` for headshot-vs-costumed-sheet wardrobe defaults.
+- **Keep `@audioX` Lightweight**: Voice samples rarely need extra structure—attach `(voice: @audio1)` beside a character binding when provided, or cite `@audio1` in `[AESTHETIC]` `Audio:` for a sound reference.
 
-## Placement Options (Choose by Complexity)
-- **Inline in `[INTENT]` (1–3 simple references)**: Best for primary cast (`featuring @image1 as Mara and @image2 as Devon`) or a hero setting/prop (`trapped inside the red room (@image3)`). Easy to read and swap.
-- **Inline in `[AESTHETIC]` (Token-lean lookbook references)**: Best for locations, lighting, palette, scale, or visual mood that do not need to clutter `[INTENT]`:
-  - `Location: crimson-walled basement room (reference: @image3)`
-  - `Lighting: dim amber practicals (reference: @image4)`
-  - `Wardrobe: Mara in damp charcoal wool (reference for character size: @image2)`
-- **Dedicated Staging Block (4+ assets or complex steering rules)**: Insert a contextual Staging Macro-Block (such as `[REFERENCES]` or `[CHARACTERS]`) before `[AESTHETIC]` and `[OPENING]` when multiple assets or explicit steering notes would overcrowd `[INTENT]`.
-- **Isolation, Handles & Unused Assets**: Never leak `@` tokens into `[EXECUTION]`. Preserve exact user-supplied handles (`@image1`, `@audio1`) without renaming them, keep 1 role per asset (1-person image = 1 character), and list unused Brief uploads under `[UNUSED MATERIALS]`.
+## Flexible Placement & Declare-Once Rule
+- **Place Each `@ref` Where It Contextually Fits**:
+  - **`[INTENT]`**: Primary cast (`featuring @image1 as Mara and @image2 as Devon`) or a hero setting/prop (`trapped inside the red room (@image3)`).
+  - **`[LOGIC]`**: Off-screen staging maps, floor-plan diagrams, or blocking sketches (`Follow the room layout in @image4 without showing the diagram on screen.`).
+  - **`[AESTHETIC]`**: Location, lighting, palette, wardrobe, scale, texture, or prop lookbook references (`Location: crimson-walled basement room (reference: @image3)`, `Lighting: ... (reference: @image4)`, `Wardrobe: ... (reference for character size: @image2)`).
+  - **Dedicated Staging Block**: Insert any contextual Staging Macro-Block (`[REFERENCES]`, `[CHARACTERS]`, etc.) before `[AESTHETIC]`/`[OPENING]` when 4+ assets or detailed steering notes would crowd `[INTENT]`.
+- **Declare Once, Never Repeat Across Blocks**: Declare each `@ref` **once** in Phase 1 Staging and never repeat it across other Macro-Blocks unless the user explicitly asks. Never leak `@` tokens into `[EXECUTION]`.
+- **Handles, Cardinality & Unused Assets**: Preserve exact user-supplied handles (`@image1`, `@audio1`), keep 1 role per asset (1-person image = 1 character), and list unused Brief uploads under `[UNUSED MATERIALS]`.
 
 ## Pattern Micro-Examples
 - **Inline in `[INTENT]`**: `Create a late-night thriller featuring @image1 as Mara (voice: @audio1) trapped inside the red room (@image3).`
-- **Inline in `[AESTHETIC]`**: `Location: crimson-walled basement room (reference: @image3)`
-- **Dedicated block with context steering**:
+- **Off-screen map in `[LOGIC]`**: `Follow the corridor layout and sightlines from @image4 as an off-screen staging map.`
+- **Lookbook ref in `[AESTHETIC]`**: `Lighting: dim amber practicals (reference: @image5)`
+- **Dedicated block with steering**:
 ```text
 [REFERENCES]
 @image1 as Mara: face only, ignore bedroom background.
 @image2 as Devon: match full costume and posture.
-@image3 as the brass compass: weathered heirloom with cracked glass.
 ```
-- **Unused assets**: `[UNUSED MATERIALS]` → `@image4: not used in this scene.`
+- **Unused assets**: `[UNUSED MATERIALS]` → `@image6: not used in this scene.`
 
 ## Common Pitfalls
-- Avoid leaking `@image1` into `[EXECUTION]` -> Prefer assigning a unique canonical name in Phase 1 Staging and calling `Mara` downstream.
-- Avoid dropping a selfie or busy photo without steering when the scene setting differs -> Prefer adding a short qualifier (`face only, ignore background`) so unwanted setting details do not bleed in.
-- Avoid ignoring extra Brief uploads -> Prefer listing inactive handles under `[UNUSED MATERIALS]`.
-- Avoid renaming user handles (`@image2` -> `@image1`) -> Prefer preserving exact user handles.
+- Avoid repeating `@image1` across `[INTENT]`, `[LOGIC]`, and `[AESTHETIC]` -> Prefer declaring each `@ref` once where it contextually belongs and using its canonical name elsewhere.
+- Avoid leaking `@image1` into `[EXECUTION]` -> Prefer calling the assigned canonical name `Mara` downstream.
+- Avoid dropping a busy photo or off-screen sketch without steering -> Prefer adding a concise qualifier (`face only, ignore background`, `off-screen floor plan only`).
+- Avoid ignoring extra Brief uploads or renaming handles -> Prefer listing inactive handles under `[UNUSED MATERIALS]` and preserving exact user handles.

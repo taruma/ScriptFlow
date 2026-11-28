@@ -81,7 +81,7 @@ Wardrobe: @image1 in dark wool
       const stagingRefDiags = refDiags.filter((d) => d.target.phase === 'staging');
       const execRefDiags = refDiags.filter((d) => d.target.phase === 'execution');
 
-      expect(stagingRefDiags).toHaveLength(2);
+      expect(stagingRefDiags).toHaveLength(3);
       expect(stagingRefDiags.every((d) => d.severity === 'warning')).toBe(true);
       expect(execRefDiags).toHaveLength(1);
       expect(execRefDiags[0].severity).toBe('error');
@@ -115,7 +115,7 @@ Wardrobe: @image1 in dark wool
 
       expect(viewportDiags.length).toBeGreaterThan(0);
       expect(viewportDiags.every((d) => d.severity === 'warning')).toBe(true);
-      expect(refDiags).toHaveLength(3);
+      expect(refDiags).toHaveLength(4);
       expect(refDiags.every((d) => d.severity === 'warning')).toBe(true);
     });
 
@@ -135,7 +135,7 @@ Wardrobe: @image1 in dark wool
       expect(dialogueDiags[0].severity).toBe('error');
       expect(cameraDiags).toHaveLength(1);
       expect(cameraDiags[0].severity).toBe('error');
-      expect(refDiags).toHaveLength(3);
+      expect(refDiags).toHaveLength(4);
       expect(refDiags.every((d) => d.severity === 'error')).toBe(true);
     });
   });
@@ -195,7 +195,7 @@ MS, Miller sits frame-left facing screen-right.
   });
 
   describe('Rule 3 — Multimodal Reference Isolation (Lens 5)', () => {
-    it('flags @ref in Phase 1 Staging blocks ([LOGIC], [OPENING], custom) as warning and in [EXECUTION] as error by default', () => {
+    it('flags repeated @ref across Phase 1 Staging blocks as warning while permitting first-time Staging declarations, and flags [EXECUTION] @ref as error', () => {
       const raw = `[INTENT]
 Create a scene featuring @image1 as Mark and @actor2 as Robert.
 
@@ -223,6 +223,7 @@ Check @actor2 coat collar.
 
       expect(stagingDiags).toHaveLength(3);
       expect(stagingDiags.every((d) => d.severity === 'warning')).toBe(true);
+      expect(stagingDiags.some((d) => d.excerpt === '@image3')).toBe(false);
 
       expect(execDiags).toHaveLength(1);
       expect(execDiags[0].severity).toBe('error');
@@ -230,9 +231,12 @@ Check @actor2 coat collar.
       expect(execDiags[0].message).not.toMatch(/\bbeat\b/i);
     });
 
-    it('permits @ref tokens inside [INTENT], [AESTHETIC], [CHARACTERS], [REFERENCES], and [CONTINUITY PROTOCOL]', () => {
+    it('permits one-time @ref declarations across any Staging block (including [LOGIC] maps and [AESTHETIC]) and exempts [CONTINUITY PROTOCOL]', () => {
       const raw = `[INTENT]
 Create a continuation of @video1 featuring @image1 as Mark (voice: @audio1).
+
+[LOGIC]
+Follow the room layout from @image4 as an off-screen staging map.
 
 [CHARACTERS]
 @actor2 as Robert: tall courier.

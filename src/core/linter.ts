@@ -10,16 +10,6 @@ import type {
 
 const BANNED_THEATRICAL_COORD_REGEX = /\bstage-(left|right)\b/gi;
 
-const ALLOWED_REF_STAGING_BLOCKS = new Set([
-  'INTENT',
-  'GOAL',
-  'AESTHETIC',
-  'CHARACTERS',
-  'REFERENCES',
-  'CONTINUITY PROTOCOL',
-  'UNUSED MATERIALS',
-]);
-
 const MULTIMODAL_REF_REGEX = /(?<![A-Za-z0-9._%+-])@[A-Za-z0-9_-]+/g;
 
 const STATIC_SHOT_SCALE_REGEX =
@@ -132,48 +122,76 @@ export function lintMacroStateResolution(doc: AuteurDocument): LintDiagnostic[] 
 
 /**
  * Rule 3 — Multimodal Reference Isolation (Lens 5: Blocks & Grammar)
- * Flags @ref tokens outside [INTENT], [AESTHETIC], [CHARACTERS], [REFERENCES],
- * [CONTINUITY PROTOCOL], [GOAL], or [UNUSED MATERIALS].
+ * Enforces Declare-Once-in-Staging and zero @ref leaks in [EXECUTION].
  *
  * Defaults:
- * - Phase 1 Staging blocks ([LOGIC], [OPENING], custom blocks): soft `warning`
- *   (rule of thumb recommending [INTENT] / [AESTHETIC] / [CHARACTERS] / [REFERENCES]).
+ * - Phase 1 Staging: any Staging Macro-Block may declare a @ref once with zero diagnostics;
+ *   repeating an already-declared @ref in another Staging block (except [CONTINUITY PROTOCOL])
+ *   emits a soft `warning`.
  * - Phase 2 [EXECUTION] beats: `error`.
  */
 export function lintMultimodalReferenceIsolation(doc: AuteurDocument): LintDiagnostic[] {
   const diagnostics: LintDiagnostic[] = [];
+  const seenStagingRefs = new Map<string, string>();
 
   doc.stagingBlocks.forEach((block, blockIndex) => {
-    const upperName = block.name.toUpperCase();
-    if (ALLOWED_REF_STAGING_BLOCKS.has(upperName) || block.kind === 'CONTINUITY PROTOCOL') {
-      return;
-    }
+    const isContinuityBlock =
+      block.kind === 'CONTINUITY PROTOCOL' || block.name.toUpperCase() === 'CONTINUITY PROTOCOL';
+    const seenInCurrentBlock = new Set<string>();
 
     block.lines.forEach((line, offset) => {
       MULTIMODAL_REF_REGEX.lastIndex = 0;
       const matches = [...line.matchAll(MULTIMODAL_REF_REGEX)];
       if (matches.length === 0) return;
 
-      const refs = [...new Set(matches.map((m) => m[0]))].join(', ');
       const lineIndex = block.contentStartLine + offset;
-      diagnostics.push({
-        id: `ref-isolation-staging-${blockIndex}-${lineIndex}`,
-        ruleId: 'multimodal-reference-isolation',
-        ruleName: 'Multimodal Reference Isolation',
-        lens: 'Lens 5: Blocks & Grammar',
-        severity: 'warning',
-        message: `Reference tag (${refs}) used in [${block.name}]. As a rule of thumb, keep @ref declarations in [INTENT], [AESTHETIC], [CHARACTERS], or [REFERENCES].`,
-        repairHint:
-          'Declare @reference bindings in [INTENT], [AESTHETIC], [CHARACTERS], [REFERENCES], or [CONTINUITY PROTOCOL], then use canonical character names in other Staging Macro-Blocks.',
-        target: {
-          phase: 'staging',
-          blockIndex,
-          blockName: block.name,
-          lineIndex,
-        },
-        excerpt: refs,
-      });
+      const repeatedRefs: string[] = [];
+      const firstDeclaredBlocks = new Set<string>();
+
+      for (const match of matches) {
+        const ref = match[0];
+        const lower = ref.toLowerCase();
+        seenInCurrentBlock.add(lower);
+
+        if (!isContinuityBlock) {
+          const firstBlock = seenStagingRefs.get(lower);
+          if (firstBlock && !repeatedRefs.includes(ref)) {
+            repeatedRefs.push(ref);
+            firstDeclaredBlocks.add(firstBlock);
+          }
+        }
+      }
+
+      if (!isContinuityBlock && repeatedRefs.length > 0) {
+        const refs = repeatedRefs.join(', ');
+        const originBlocks = [...firstDeclaredBlocks].map((name) => `[${name}]`).join(', ');
+        diagnostics.push({
+          id: `ref-isolation-staging-${blockIndex}-${lineIndex}`,
+          ruleId: 'multimodal-reference-isolation',
+          ruleName: 'Multimodal Reference Isolation',
+          lens: 'Lens 5: Blocks & Grammar',
+          severity: 'warning',
+          message: `Reference tag (${refs}) repeated in [${block.name}] (already declared in ${originBlocks}). Declare each @ref once in Phase 1 Staging.`,
+          repairHint:
+            'Declare each @ref once in the Phase 1 Staging Macro-Block where it contextually fits, then use canonical character or asset names in other blocks.',
+          target: {
+            phase: 'staging',
+            blockIndex,
+            blockName: block.name,
+            lineIndex,
+          },
+          excerpt: refs,
+        });
+      }
     });
+
+    if (!isContinuityBlock) {
+      for (const lower of seenInCurrentBlock) {
+        if (!seenStagingRefs.has(lower)) {
+          seenStagingRefs.set(lower, block.name);
+        }
+      }
+    }
   });
 
   if (doc.execution) {
@@ -313,7 +331,7 @@ export const LINT_RULE_REGISTRY: readonly LintRuleDefinition[] = [
     lens: 'Lens 5: Blocks & Grammar',
     defaultSeverity: 'error',
     description:
-      'Warn in Staging Macro-Blocks outside [INTENT]/[AESTHETIC]/[CHARACTERS]/[REFERENCES]; error in [EXECUTION].',
+      'Warn when a @ref is repeated across Phase 1 Staging Macro-Blocks; error when @ref leaks into [EXECUTION].',
     run: (doc) => lintMultimodalReferenceIsolation(doc),
   },
 ] as const;
