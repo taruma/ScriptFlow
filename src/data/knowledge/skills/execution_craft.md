@@ -19,11 +19,13 @@ Directing playbook for writing and refining `[EXECUTION]` Macro-States—breakin
 - **Simultaneous vs. Sequential (`->` = Next in Time)**:
   - Keep **simultaneous** actions or immediate action-and-reaction inside **one** `[ACT]` Sub-State (e.g., crying while slapping as the other character's head snaps back).
   - Use `->` (or a new line) only when the next action happens **after** the current one.
-- **Spatial Marks (Frame Geography)**: For 1–2 subjects on stable marks, only mention viewport position or depth (`FG`/`MG`/`BG`) in `[ACT]` when someone enters, moves, or changes mark. Reserve `[BLOCK]` (`spatial_fences`) for 3+ subjects or mark swaps—never repeat `[BLOCK]` on unchanged lines.
+- **Spatial Marks (Frame Geography)**: For 1–2 subjects on stable marks, keep it simple—only mention viewport placement (such as `frame-left` or `frame-right`) in `[ACT]` when someone enters, moves, or changes mark. Reserve `[BLOCK]` (`spatial_fences`) for 3+ subjects or mark swaps—never repeat `[BLOCK]` on unchanged lines.
 
 ### `{dialogue}` — Spoken Performance
-- **Delivery & Spatial Voice**: Add concise delivery cues (`(soft sigh)`, `(hoarse, rising)`, `(muffled whisper)`), spatial placement (`(O.S.)`, opt-in `(V.O.)`), and `in Language` when bilingual or non-English speech is needed.
-- **Interwoven Rhythm**: Place `{dialogue}` between `[ACT]` Sub-States so speech acts as a physical catalyst for an immediate visible reaction; use `—` for natural cut-offs and interruptions.
+- **Explicit Language Anchor**: Always write `Speaker says in English {line}` by default (or `in <Language>` when another language is requested) to prevent multilingual speech drift.
+- **Optional Vocal Delivery & Breath Cues**: Add concise vocal delivery or breath cues (tone, pace, sighs, exhales) only when introducing a tonal shift or vocal color—omit parentheticals whenever tone carries over from the prior line or is already clear from `[ACT]` and punctuation. Use `(O.S.)` or opt-in `(V.O.)` for off-frame voices.
+- **Punctuation as Delivery Control & Vocalizations**: Shape spoken timing, pauses, and inflection directly with punctuation inside `{line}` (`...` for hesitation/trailing off, `—` for cut-offs, `!`/`?` for sharp emphasis or rising pitch). Keep non-word vocalizations (such as `Argh`, `Mmm-hmm`, `Tch`) inside `{dialogue}`, not `<foley>`.
+- **Break Long Lines with Physical Beats**: Avoid long, unbroken speeches—split longer dialogue into short spoken phrases interleaved with `[ACT]` beats (`{short phrase} -> [ACT] physical beat -> {next phrase} -> [ACT] reaction`) so delivery breathes naturally and triggers visible reactions.
 
 ### `<foley>` — Tactile Sound
 - **Material-Grounded & Placed at Impact**: Anchor `<foley>` to concrete physical materials (`<sharp metallic latch click>`, `<wet boot squelching mud>`) immediately after the motivating action.
@@ -34,14 +36,15 @@ Directing playbook for writing and refining `[EXECUTION]` Macro-States—breakin
 - **Cause-and-Effect & Pacing Contrast**: Order Sub-States by cause-and-effect or cinematic emphasis, varying density deliberately between crisp 2-Sub-State punches and fuller compound chains.
 
 ## Pattern Micro-Examples
-- **Mid-line reactive `[CAM]`**: `[CAM 01] -> [ACT] <action> -> [CAM 01] <reactive move / reframe> -> ...`
-- **Simultaneous performance & reaction (one `[ACT]`)**: `[CAM 01] -> [ACT] <Subject A acts while reacting; Subject B reacts on the same moment>`
-- **Sequential actions (`->` = next in time) + salient `<foley>`**: `[CAM 01] -> [ACT] <first action> -> [ACT] <subsequent action> -> <salient material sound>`
-- **Frame-visible `CU` + interwoven `{dialogue}`**: `[CAM 02] CU on Mara -> Mara says (quiet, clipped) {Leave the key.} -> [ACT] Mara blinks hard and flicks her eyes toward the door`
+- **Mid-line reactive `[CAM]`**: `[CAM 01] -> [ACT] Subject acts... -> [CAM 01] REACTIVE MOVE / REFRAME -> ...`
+- **Simultaneous performance & reaction (one `[ACT]`)**: `[CAM 01] -> [ACT] Subject A acts while reacting; Subject B reacts in the same moment`
+- **Sequential actions (`->` = next in time) + salient `<foley>`**: `[CAM 01] -> [ACT] First action... -> [ACT] Next action... -> <salient material sound>`
+- **Frame-visible `CU` + interwoven `{dialogue}`**: `[CAM 02] CU on Mara -> Mara says in English {Leave the key.} -> [ACT] Mara blinks hard and flicks her eyes toward the door`
 
 ## Common Pitfalls
-- Avoid repeating static `frame-left MG` coordinates or `[BLOCK]` on every line when nobody moved -> Prefer stating spatial marks only on entry, movement, or mark swaps.
+- Avoid repeating static `frame-left` coordinates or `[BLOCK]` on every line when nobody moved -> Prefer stating spatial marks only on entry, movement, or mark swaps.
 - Avoid splitting simultaneous actions with `->` (which registers them sequentially) -> Prefer combining simultaneous action and reaction inside one concise `[ACT]`.
 - Avoid directing invisible off-frame limbs in a tight `CU` or abstract clichés (`jaw tightens`) -> Prefer clearly visible physical movement matched to the active frame.
 - Avoid spamming `<foley>` for trivial motion -> Prefer tagging only salient material triggers and staying lean when character count matters.
+- Avoid long unbroken speeches or forcing a delivery parenthetical onto every `{dialogue}` line -> Prefer breaking long lines with `[ACT]` beats and letting punctuation and prior tone carry delivery.
 - Avoid crossing the 180-degree axis on an unmotivated cut -> Prefer an arcing move, neutral frontal buffer, or physical re-blocking.

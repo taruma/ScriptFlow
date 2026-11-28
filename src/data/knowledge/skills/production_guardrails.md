@@ -15,6 +15,7 @@ Battle-tested writing and execution habits observed to improve visual, spatial, 
 - **Reference Identity vs. Scene Wardrobe**: by default, treat a headshot or neutral casting portrait as facial/physical identity only—design fresh wardrobe to fit the scene in `[AESTHETIC]`. When a reference image is a styled full-body or costumed character sheet, honor its wardrobe and look unless the user asks to change it.
 
 ## Dialogue & Sound
+- **Explicit Language Default**: always anchor spoken dialogue with an explicit language (`Speaker says in English {line}` by default, or `in <Language>` when requested) to prevent multilingual speech drift.
 - **Speakable, Subtext-Driven Dialogue**: keep `{lines}` terse, rhythmic, and grounded in subtext—favor restraint, interruptions, and physical reactions over on-the-nose exposition or generic clichés.
 - **Dialogue Resolution**: never end a Macro-State line on spoken `{dialogue}`—always chain an immediate `[ACT]` reaction or `<foley>` Sub-State after it.
 - **Diegetic Default & Acoustic Hygiene**: assume every scene is diegetic sound only unless the user explicitly asks for non-diegetic `(score)` or `(V.O.)`. Keep continuous ambient beds (rain, hum, wind, traffic) locked in `[AESTHETIC]` (`Audio:`) and reserve `<foley>` Sub-States for distinct physical contact, friction, or sharp off-screen triggers.
@@ -24,5 +25,5 @@ Battle-tested writing and execution habits observed to improve visual, spatial, 
 - Avoid re-declaring `[CAM 01] MS eye level` on `S2` -> Prefer `[CAM 01] ->` (hold/recall) or `[CAM 01] PUSHING IN ->` (operator move).
 - Avoid `[ACT] he is blinking -> [ACT] he tilts his head -> [ACT] he shifts weight` -> Prefer `[ACT] he leans forward across the table, planting both palms flat on the wood`.
 - Avoid `{I can't believe you lied to me!}` -> Prefer `{You left the receipt on the counter.}`.
-- Avoid ending a line on `Mara says (quietly) {Stay back.}` -> Prefer `Mara says (quietly) {Stay back.} -> [ACT] Mara tightens her right-hand grip on the latch`.
+- Avoid ending a line on `Mara says in English (quietly) {Stay back.}` -> Prefer `Mara says in English (quietly) {Stay back.} -> [ACT] Mara tightens her right-hand grip on the latch`.
 - Avoid spamming `<steady rain>` on every line -> Prefer locking rain once in `[AESTHETIC]` `Audio:` and using `<boot splash>` for discrete contact.

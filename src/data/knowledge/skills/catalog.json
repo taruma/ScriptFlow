@@ -108,7 +108,8 @@
       "dialogue_resolution",
       "numbered_cam_continuity",
       "diegetic_sound_default",
-      "acoustic_hygiene"
+      "acoustic_hygiene",
+      "explicit_dialogue_language"
     ],
     "relatedSkills": ["spatial_fences", "draft_craft"],
     "triggerHint": "Battle-tested writing and execution habits across camera, performance, continuity/wardrobe defaults, and diegetic dialogue/sound. Pinned by default.",
