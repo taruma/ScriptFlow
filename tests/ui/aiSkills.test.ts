@@ -456,9 +456,9 @@ describe('Phase 3 unified Focus & mode-agnostic Scene Brief / References helpers
       referenceHandles: ['@video1', '@image1'],
     });
 
-    expect(composed.activeSkills).toEqual([]);
+    expect(composed.activeSkills.map((s) => s.id)).toEqual(['production_guardrails']);
     expect(composed.availableSkills.map((s) => s.id)).toEqual(
-      expect.arrayContaining(['draft_craft', 'video_continuation', 'character_reference'])
+      expect.arrayContaining(['draft_craft', 'video_reference', 'image_reference'])
     );
 
     const pinnedAndMuted = composeAgentContext({
@@ -466,13 +466,16 @@ describe('Phase 3 unified Focus & mode-agnostic Scene Brief / References helpers
       rawText: '',
       referenceHandles: ['@video1', '@image1'],
       skillOverrides: {
-        character_reference: {pinMode: 'pinned'},
-        video_continuation: {pinMode: 'muted'},
+        image_reference: {pinMode: 'pinned'},
+        video_reference: {pinMode: 'muted'},
       },
     });
-    expect(pinnedAndMuted.activeSkills.map((s) => s.id)).toEqual(['character_reference']);
-    expect(pinnedAndMuted.mutedSkills.map((s) => s.id)).toEqual(['video_continuation']);
-    expect(pinnedAndMuted.availableSkills.map((s) => s.id)).not.toContain('video_continuation');
+    expect(pinnedAndMuted.activeSkills.map((s) => s.id)).toEqual([
+      'image_reference',
+      'production_guardrails',
+    ]);
+    expect(pinnedAndMuted.mutedSkills.map((s) => s.id)).toEqual(['video_reference']);
+    expect(pinnedAndMuted.availableSkills.map((s) => s.id)).not.toContain('video_reference');
 
     const normalized = sanitizeAiSkillsState({
       skillOverrides: {
@@ -561,10 +564,11 @@ describe('src/data/knowledge markdown catalog loader', () => {
     for (const skill of BUNDLED_KNOWLEDGE_SKILLS) {
       expect(skill.body.length).toBeGreaterThan(20);
       expect(skill.body).not.toContain('\r');
+      expect(skill.owns?.length ?? 0).toBeGreaterThan(0);
     }
   });
 
-  it('normalizes BOM/CRLF and validates missing or duplicate skill manifest entries', () => {
+  it('normalizes BOM/CRLF and validates missing, duplicate, orphan, ownership, and relatedSkills graph integrity', () => {
     expect(normalizeMarkdownContent('\uFEFFLine 1\r\nLine 2\r\n\r\n')).toBe('Line 1\nLine 2');
 
     const resolved = resolveSkillCatalog(
@@ -573,6 +577,7 @@ describe('src/data/knowledge markdown catalog loader', () => {
           id: 'custom_check',
           name: 'Custom Check',
           category: 'module',
+          owns: ['[CUSTOM]'],
           triggerHint: 'Test hint',
           file: 'custom_check.md',
         },
@@ -580,6 +585,7 @@ describe('src/data/knowledge markdown catalog loader', () => {
       {'./skills/custom_check.md': '\uFEFFBody line\r\n'}
     );
     expect(resolved[0]?.body).toBe('Body line');
+    expect(resolved[0]?.owns).toEqual(['[CUSTOM]']);
 
     expect(() =>
       resolveSkillCatalog(
@@ -605,6 +611,69 @@ describe('src/data/knowledge markdown catalog loader', () => {
         {'./skills/a.md': 'A', './skills/b.md': 'B'}
       )
     ).toThrow(/Duplicate bundled knowledge skill id/);
+
+    expect(() =>
+      resolveSkillCatalog(
+        [{id: 'only_a', name: 'A', category: 'module', triggerHint: 'A', file: 'a.md'}],
+        {'./skills/a.md': 'A', './skills/orphan.md': 'Orphan'}
+      )
+    ).toThrow(/Orphan bundled knowledge skill markdown file/);
+
+    expect(() =>
+      resolveSkillCatalog(
+        [
+          {
+            id: 'skill_a',
+            name: 'A',
+            category: 'module',
+            owns: ['[LIGHT]'],
+            triggerHint: 'A',
+            file: 'a.md',
+          },
+          {
+            id: 'skill_b',
+            name: 'B',
+            category: 'module',
+            owns: ['[light]'],
+            triggerHint: 'B',
+            file: 'b.md',
+          },
+        ],
+        {'./skills/a.md': 'A', './skills/b.md': 'B'}
+      )
+    ).toThrow(/Duplicate skill ownership/);
+
+    expect(() =>
+      resolveSkillCatalog(
+        [
+          {
+            id: 'skill_a',
+            name: 'A',
+            category: 'module',
+            relatedSkills: ['skill_a'],
+            triggerHint: 'A',
+            file: 'a.md',
+          },
+        ],
+        {'./skills/a.md': 'A'}
+      )
+    ).toThrow(/cannot list itself in relatedSkills/);
+
+    expect(() =>
+      resolveSkillCatalog(
+        [
+          {
+            id: 'skill_a',
+            name: 'A',
+            category: 'module',
+            relatedSkills: ['nonexistent_skill'],
+            triggerHint: 'A',
+            file: 'a.md',
+          },
+        ],
+        {'./skills/a.md': 'A'}
+      )
+    ).toThrow(/unknown relatedSkill/);
   });
 
   it('bulk-mutes and bulk-autos all built-in and custom skills without losing body overrides or custom skills', () => {
@@ -639,8 +708,50 @@ describe('src/data/knowledge markdown catalog loader', () => {
     expect(autoAll.skillOverrides.draft_craft).toEqual({bodyOverride: 'Custom draft body'});
     expect(autoAll.skillOverrides.house_dialogue).toBeUndefined();
     for (const skill of BUILTIN_AUTEUR_SKILLS) {
-      expect(autoAll.skillOverrides[skill.id]?.pinMode).toBeUndefined();
+      expect(autoAll.skillOverrides[skill.id]?.pinMode).toBe(
+        skill.defaultPinMode === 'pinned' ? 'auto' : undefined
+      );
     }
+  });
+
+  it('defaults production_guardrails to pinned and tracks auto/muted/pinned overrides cleanly', () => {
+    expect(countCustomizations(DEFAULT_AI_SKILLS_STATE)).toBe(0);
+
+    const defaultComposed = composeAgentContext({
+      focus: 'auto',
+      rawText: '',
+      skillOverrides: DEFAULT_AI_SKILLS_STATE.skillOverrides,
+    });
+    expect(defaultComposed.activeSkills.map((s) => s.id)).toEqual(['production_guardrails']);
+    expect(defaultComposed.systemInstruction).toContain('Viewport Coordinates');
+    expect(defaultComposed.systemInstruction).toContain('Acoustic Hygiene');
+
+    const demotedToAuto = setSkillPinMode(DEFAULT_AI_SKILLS_STATE, 'production_guardrails', 'auto');
+    expect(demotedToAuto.skillOverrides.production_guardrails).toEqual({pinMode: 'auto'});
+    expect(countCustomizations(demotedToAuto)).toBe(1);
+    const autoComposed = composeAgentContext({
+      focus: 'auto',
+      rawText: '',
+      skillOverrides: demotedToAuto.skillOverrides,
+    });
+    expect(autoComposed.activeSkills).toEqual([]);
+    expect(autoComposed.availableSkills.map((s) => s.id)).toContain('production_guardrails');
+
+    const mutedState = setSkillPinMode(demotedToAuto, 'production_guardrails', 'muted');
+    expect(mutedState.skillOverrides.production_guardrails).toEqual({pinMode: 'muted'});
+    expect(countCustomizations(mutedState)).toBe(1);
+    const mutedComposed = composeAgentContext({
+      focus: 'auto',
+      rawText: '',
+      skillOverrides: mutedState.skillOverrides,
+    });
+    expect(mutedComposed.activeSkills).toEqual([]);
+    expect(mutedComposed.availableSkills.map((s) => s.id)).not.toContain('production_guardrails');
+    expect(mutedComposed.mutedSkills.map((s) => s.id)).toContain('production_guardrails');
+
+    const restoredPinned = setSkillPinMode(mutedState, 'production_guardrails', 'pinned');
+    expect(restoredPinned.skillOverrides.production_guardrails).toBeUndefined();
+    expect(countCustomizations(restoredPinned)).toBe(0);
   });
 
   it('persists, sanitizes, bulk-toggles, and resets function tool and protocol overrides without losing craft or skills', () => {

@@ -10,7 +10,7 @@ import type {
  * Monotonic version tag for built-in Auteur craft defaults and skill bodies.
  * Future UI override persistence uses this to detect upstream knowledge updates.
  */
-export const AUTEUR_KNOWLEDGE_VERSION = '0.4.0-k6';
+export const AUTEUR_KNOWLEDGE_VERSION = '0.4.0-k7';
 
 export type AssistantMode = 'refine' | 'check' | 'draft';
 export type AssistantFocus = 'auto' | 'draft' | 'refine' | 'audit';
@@ -80,6 +80,7 @@ export interface AuteurSkillDefinition {
   id: string;
   name: string;
   category: AuteurSkillCategory;
+  defaultPinMode?: SkillPinMode;
   triggerHint: string;
   body: string;
   builtIn: true;
@@ -129,6 +130,14 @@ export interface LiveEditorDiagnosticItem {
   repairHint: string;
 }
 
+export interface LiveEditorPacingLedger {
+  subStateCount: number;
+  actionSubStateCount: number;
+  editorialCutCount: number;
+  dialogueLineCount: number;
+  spokenWordCount: number;
+}
+
 export interface LiveEditorStateSummary {
   isEmpty: boolean;
   sceneTitle?: string;
@@ -141,6 +150,7 @@ export interface LiveEditorStateSummary {
   hasContinuationContext: boolean;
   stagingBlockCount: number;
   beatCount: number;
+  pacing: LiveEditorPacingLedger;
   stagingIndexSummary?: string;
   cameraSlotsSummary?: string;
   referenceBindingCount: number;

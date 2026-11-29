@@ -183,14 +183,14 @@ describe('aiAssistant pure UI sidebar & target-scoping helpers', () => {
   it('deduplicates completed load_auteur_skill calls, formats turn duration, and summarizes activity cleanly', () => {
     const skills: AiLoadedSkillItem[] = [
       {id: 'pinned_pov', name: 'Subjective POV', source: 'pinned'},
-      {id: 'draft_interview', name: 'Draft Interview', source: 'tool'},
+      {id: 'clarifying_interview', name: 'Clarifying Interview', source: 'tool'},
       {id: 'auto_brief', name: 'Multimodal Brief', source: 'passive'},
     ];
     const tools: AiToolCallItem[] = [
       {
         callId: 'c1',
         name: 'load_auteur_skill',
-        arguments: {skillId: 'draft_interview'},
+        arguments: {skillId: 'clarifying_interview'},
         status: 'ok',
       },
       {
@@ -231,7 +231,7 @@ describe('aiAssistant pure UI sidebar & target-scoping helpers', () => {
 
     const summary = summarizeTurnActivity(skills, deduped);
     expect(summary.orderedSkills.map((s) => s.id)).toEqual([
-      'draft_interview',
+      'clarifying_interview',
       'auto_brief',
       'pinned_pov',
     ]);

@@ -444,7 +444,7 @@ describe('lintRules UI state helpers', () => {
         'viewport-coordinate-purity': 'warning',
         'macro-state-resolution': 'off',
         'unknown-rule': 'error',
-        'frozen-first-frame-purity': 'critical',
+        'camera-redefinition-guard': 'critical',
       })
     ).toEqual({
       'viewport-coordinate-purity': 'warning',

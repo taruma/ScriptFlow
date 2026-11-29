@@ -39,7 +39,7 @@ export function getLensAuditChecklist(
         'Viewport coordinate purity: zero banned `stage-left`/`stage-right` terms; separate position (`frame-left/center/right` + `FG/MG/BG`) from anatomical yaw (`facing screen-left/right`, `in profile-left/right`, `back to camera`).',
         '180-degree axis & eyeline parity: if Subject A is `frame-left` facing `screen-right`, reverse coverage places Subject B `frame-right` facing `screen-left` unless crossed via a neutral frontal/POV shot or arcing camera move.',
         'Action visibility vs. active `resolvedCamera.effectiveFraming`: confirm every `[ACT]` detail (eye glance, palm press, hand gesture) is physically visible from the active camera angle.',
-        'Clean S0 -> S1 handoff: Macro-State S1 opens with the exact camera framing, viewport layout, posture, and hand grips locked in `[OPENING]`.',
+        'Clean S0 -> S1 handoff: Macro-State S1 continues directly out of [OPENING] without teleporting props or redundantly restating static framing.',
         isOner
           ? 'Continuous oner camera discipline: maintain a single numbered `[CAM 01]` slot throughout; lines 2+ must hold (`[CAM 01] ->`) or use operator motion verbs (`PAN`, `TRACKING`, `CRANING`, `PUSHING`), never static shot-scale re-declarations.'
           : 'Camera numbering & oner continuity: established numbered camera slots (`[CAM 01]`, `[CAM 02]`) hold/recall via bare `[CAM 01] ->` or move via operator verbs, never re-declaring static shot scales.',
@@ -144,7 +144,6 @@ export function getLensAuditChecklist(
           'Curly-brace dialogue lock: spoken dialogue Sub-States strictly use `Speaker says (delivery) {line}` (optional `in Language`, `(O.S.)`, `(V.O.)`), never quotation marks or legacy `[DIAL]`/`[AUDIO]`.',
           'Room tone isolation: continuous background ambience (rain, ballast hum, wind, traffic) stays in `[AESTHETIC]` (`Audio:`) and is not spammed as a `<foley>` Sub-State on every Macro-State line.',
           'Selective diegetic `<foley>`: use `<sound>` only for distinct physical friction, impacts, or off-screen triggers (restate persistent discrete sounds explicitly).',
-          'Subtitle guard: when spoken dialogue exists and captions are unwanted, `[LOGIC]` ends with `No subtitles appear on screen.`',
           'Opt-in score & on-screen text: `(score)` and `【text】` appear only when explicitly intended.',
         ],
       };
@@ -152,9 +151,9 @@ export function getLensAuditChecklist(
 
     case 'lens5_blocks_grammar': {
       const checks = [
-        'Multimodal reference isolation: keep `@image`/`@audio`/`@video` bindings in `[INTENT]`, `[CHARACTERS]`, `[REFERENCES]`, or `[CONTINUITY PROTOCOL]`, never inside `[EXECUTION]`.',
-        'Frozen `[OPENING]` purity: zero `[TAG]` tokens, zero motion verbs, and zero audio cues—strictly 2-4 sentences of motionless $t=0$ plain prose.',
-        'Flowing `[INTENT]`: one concise directorial sentence starting with `"Create ..."`, never a play-by-play shot list.',
+        'Multimodal reference isolation: declare each `@image`/`@audio`/`@video` binding once in the Phase 1 Staging block where it contextually fits (`[INTENT]`, `[LOGIC]`, `[AESTHETIC]`, `[REFERENCES]`, etc.), avoid repeating it across Macro-Blocks, and never leak `@ref` into `[EXECUTION]`.',
+        'Clear `[OPENING]` anchor: 2-4 concise sentences framing the opening moment like a photograph to simplify `S1` and anchor the scene.',
+        'Flowing `[INTENT]`: a single concise directorial paragraph starting with `"Create ..."`, never a play-by-play shot list.',
         'Zero lookbook bleed: `[EXECUTION]` does not restate static wardrobe, lens stock, color palette, or room architecture already locked in `[AESTHETIC]` (use declared shorthand tokens like `LOC01` when referencing settings).',
         'Single-Dimension Law: each `->`-separated Sub-State directs strictly one optical, spatial, physical, or acoustic dimension.',
       ];

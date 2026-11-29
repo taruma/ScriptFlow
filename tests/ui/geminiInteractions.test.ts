@@ -512,7 +512,7 @@ describe('geminiInteractions streaming agent client', () => {
     expect(trace.reasoningLevel).toBe('high');
     expect(trace.mode).toBe('refine');
     expect(trace.focus).toBe('refine');
-    expect(trace.activeSkillIds).toEqual([]);
+    expect(trace.activeSkillIds).toEqual(['production_guardrails']);
     expect(trace.loadedSkillIds).toEqual([]);
     expect(trace.startedAt).toBe('2026-11-20T10:00:00.025Z');
     expect(trace.durationMs).toBeGreaterThan(0);
@@ -786,7 +786,7 @@ describe('geminiInteractions streaming agent client', () => {
                   type: 'function_call',
                   id: 'call-skill-1',
                   name: 'load_auteur_skill',
-                  arguments: {skillId: 'draft_interview'},
+                  arguments: {skillId: 'clarifying_interview'},
                 },
               },
               {

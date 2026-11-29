@@ -1,8 +1,19 @@
-Temporal Calibration & Pacing Ledger:
-- Match Macro-State density to target clip duration so states neither float in low-gravity slack nor overcrowd cuts:
-  1. Close-Quarters Combat / Chase (Continuous Oner): 0.8s-1.2s per Macro-State (~4-5 lines per 5s; ~8-10 lines per 10s); max 1 cut per 2.0s-2.5s. Violating this causes Temporal Slack (floaty low-gravity motion).
-  2. Tactical Gunplay / Standoff (Hybrid Coverage): 1.5s-2.0s per Macro-State; max 1 cut per 2.5s-3.0s. Violating this causes mannequin freeze behind cover.
-  3. Dramatic Dialogue / Interrogation (Multi-Cam Coverage): 2.5s-4.0s per Macro-State; max 1 cut per 3.0s-5.0s. Violating this causes accelerated robotic lip-sync.
-  4. Horror / Mystery / Noir (Slow Creep Oner): 4.0s-6.0s+ per Macro-State; max 1 cut per 5.0s-8.0s. Violating this rushes tension and clips acoustic decay.
-- Cut-Latency Floor: in cut-based coverage or montage, total cuts must not exceed `Duration(s) / 2.0` (each cut needs ~1.5s-2.5s to optically stabilize).
-- Anti-Float Rule: pack high-velocity combat/chase oners with continuous kinetic cause-and-effect rather than sparse Macro-States stretched over long durations.
+# Temporal Calibration & Pacing Intuition
+
+Flexible pacing intuition—boundaries, not rigid timestamp handcuffs—working with how downstream models distribute time across Macro-States while letting dialogue physics and density contrast shape rhythm.
+
+## Core Pacing Intuition
+- **Even-Distribution & Tempo Dial**: Downstream models tend to space Macro-State lines roughly evenly across a clip's duration (e.g., 10 lines in 10s ≈ ~1s per line). Use Macro-State count as a loose tempo dial—roughly ~4–6 lines for a slow, contemplative 10s scene vs. ~10–14 lines for a brisk 10s action sequence—adapting freely to the scene.
+- **Dynamic Contrast & Rapid-Cut Flurries**: To break metronomic 1-shot-per-second pacing, chain **2–3 `[CAM]` + `[ACT]` shifts inside a single Macro-State line** for rapid-cut bursts, contrasted against leaner lines where a shot holds and breathes.
+- **Dialogue Word Reality Check** *(Supersedes Line Count)*: Natural human speech runs ~2.0–2.5 words/sec (~18–25 spoken words per 10s, including breath and reactions). Whenever `{dialogue}` is present, spoken word count governs runtime first—trim words whenever speech outruns the clip regardless of how few Macro-States you have.
+- **Anti-Float vs. Breathing Room**: Narrative and dialogue cuts read cleanest when each shot has room to land (~1.5s–2.5s), while bare `[CAM 01] ->` holds carry zero cut penalty. In fast action, pack continuous kinetic `[ACT]` cause-and-effect so movement stays grounded instead of floating in low-gravity slack.
+- **Live Pacing Ledger**: Check the deterministic `Pacing ledger` in `<live_editor_state>` (exact Sub-State, `[ACT]`, editorial cut, and spoken-word counts) when auditing or trimming an existing script.
+
+## Calibration Micro-Examples
+- **Rapid-cut burst inside one Macro-State**: `[CAM 01] CU hand yanks the brake -> [ACT] tires lock -> [CAM 02] WS car fishtails across wet gravel -> [CAM 03] CU Mara braces both palms against the dash` *(compresses 3 quick cuts into one high-velocity burst instead of spacing them evenly across 3 lines)*.
+- **Dialogue-heavy 10s trim**: 3 Macro-States holding 34 spoken words outruns a 10s clip (~15s of natural speech) -> tighten to ~20 words so delivery and physical reactions breathe cleanly.
+
+## Common Pitfalls
+- Avoid estimating runtime strictly by Macro-State line count when `{dialogue}` is present -> Prefer checking total spoken words first (~2.0–2.5 words/sec).
+- Avoid spacing every shot into uniform 1-line increments when you want sudden urgency -> Prefer varying density and packing multi-`[CAM]` flurries inside one Macro-State for rapid cuts.
+- Avoid stretching sparse `[ACT]` lines over a fast action clip -> Prefer packing continuous kinetic cause-and-effect so motion doesn't float.

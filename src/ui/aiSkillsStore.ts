@@ -178,6 +178,10 @@ export function validateCustomSkillInput(
   };
 }
 
+function getDefaultSkillPinMode(skillId: string): SkillPinMode {
+  return BUILTIN_SKILL_BY_ID.get(skillId)?.defaultPinMode ?? 'auto';
+}
+
 function normalizeSkillOverride(skillId: string, raw: unknown): SkillOverride | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const record = raw as Record<string, unknown>;
@@ -197,7 +201,8 @@ function normalizeSkillOverride(skillId: string, raw: unknown): SkillOverride | 
     }
   }
 
-  const effectivePinMode = pinMode && pinMode !== 'auto' ? pinMode : undefined;
+  const defaultPinMode = getDefaultSkillPinMode(skillId);
+  const effectivePinMode = pinMode && pinMode !== defaultPinMode ? pinMode : undefined;
   if (!effectivePinMode && !bodyOverride) {
     return null;
   }
@@ -501,18 +506,14 @@ export function setAllSkillsPinMode(
   const nextOverrides: Record<string, SkillOverride> = {...state.skillOverrides};
   for (const id of allIds) {
     const existing = nextOverrides[id];
-    if (pinMode === 'auto') {
-      if (!existing) continue;
-      if (existing.bodyOverride) {
-        nextOverrides[id] = {bodyOverride: existing.bodyOverride};
-      } else {
-        delete nextOverrides[id];
-      }
+    const normalized = normalizeSkillOverride(id, {
+      ...(existing?.bodyOverride ? {bodyOverride: existing.bodyOverride} : {}),
+      pinMode,
+    });
+    if (normalized) {
+      nextOverrides[id] = normalized;
     } else {
-      nextOverrides[id] = {
-        ...(existing?.bodyOverride ? {bodyOverride: existing.bodyOverride} : {}),
-        pinMode: 'muted',
-      };
+      delete nextOverrides[id];
     }
   }
 
@@ -776,8 +777,9 @@ export function countCustomizations(state: AiSkillsState): number {
   let count = 0;
   if (state.foundationalCraftOverride !== null) count += 1;
 
-  for (const override of Object.values(state.skillOverrides)) {
-    const hasCustomPin = Boolean(override.pinMode && override.pinMode !== 'auto');
+  for (const [id, override] of Object.entries(state.skillOverrides)) {
+    const defaultPinMode = getDefaultSkillPinMode(id);
+    const hasCustomPin = Boolean(override.pinMode && override.pinMode !== defaultPinMode);
     const hasCustomBody = Boolean(override.bodyOverride && override.bodyOverride.trim().length > 0);
     if (hasCustomPin || hasCustomBody) {
       count += 1;

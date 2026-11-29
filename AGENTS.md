@@ -16,6 +16,7 @@ This document is the operational Single Source of Truth (SSOT) for AI agents and
 - **`docs/GRAPH_VIEW.md`**: Transparent technical reference for the read-only Graph View (`[ Live | Graph | Source ]`)—plain-text extraction pipeline, dialogue extension/delivery parsing, Shot Chambers & `RECALL` arcs, dual-axis layout & z-index stacking contract, React Flow v13 reconciliation (`flowSync.ts`), 4-theme token binding, and extension recipes.
 - **`docs/UI_LABELING.md`**: Human-readable UI copy & labeling contract (`APP_META`, `MACRO_BLOCK_META`, `UI_LABELS` namespaces across `src/ui/labels/*.ts`, Auteur Script UI vocabulary contract, and theme labels).
 - **`docs/AI_ASSISTANT_WALKTHROUGH.md`**: End-to-end user & operator walkthrough for the Unified Transparent AI Assistant (BYOK setup, `Auto`/`Draft`/`Refine`/`Audit` focus routing, `Ask First` clarifying workflow, multimodal `Scene Brief & References` modal, all 7 local AI tools, Layer 2.5 Quick Scan, 3-state skill machine, 5-tab Context Inspector including `Function Tools` activation & editable Tool & Safety Protocol with JSON Pack Export/Import, suggestion cards including `TitleSuggestionCard` & Live Mode indicators, cost estimator, and Trace Inspector).
+- **`docs/AI_SKILLS_GUIDE.md`**: User & developer SSOT for ScriptFlow's Markdown AI skills architecture, 3-part skill anatomy, authoring best practices, Foundation vs. Skill vs. Tool decision matrix, built-in skill catalog index, and evaluation loop.
 
 ---
 
@@ -125,7 +126,7 @@ Before concluding any task, update every affected doc and test suite mapped belo
 ### Verification Commands (All Must Exit `0`)
 
 ```bash
-npm test          # Runs the Vitest unit suite across tests/core/ and tests/ui/ (36 files, 405 tests)
+npm test          # Runs the Vitest unit suite across tests/core/ and tests/ui/ (36 files, 408 tests)
 npm run lint      # Runs strict TypeScript type-checking (tsc --noEmit)
 npm run build     # Runs tsc --noEmit && vite build
 ```

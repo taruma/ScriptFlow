@@ -4,6 +4,7 @@ import {
   parseAestheticLine,
 } from './aesthetic.ts';
 import type {SceneTopology} from './irSchemas.ts';
+import {parseCameraTag} from './parser.ts';
 import type {
   AestheticToken,
   AuteurDocument,
@@ -125,12 +126,37 @@ export function detectContinuationContext(doc: AuteurDocument): boolean {
   return false;
 }
 
+const OPENING_CAMERA_TAG_REGEX = /^\[([A-Z0-9 _-]+)\](?:\s+([\s\S]*))?$/;
+
+function extractOpeningCameraAnchor(doc: AuteurDocument): {slot: string; descriptor: string} | null {
+  const opening = doc.stagingBlocks.find((block) => block.kind === 'OPENING');
+  if (!opening) return null;
+
+  const trimmed = opening.rawBody.trim();
+  if (!trimmed) return null;
+
+  const match = OPENING_CAMERA_TAG_REGEX.exec(trimmed);
+  if (!match) return null;
+
+  const camera = parseCameraTag(match[1].trim(), '');
+  if (!camera || !camera.isNumbered || !camera.slot) return null;
+
+  const remainder = (match[2] ?? '').trim();
+  const firstChunk = remainder.split(/[.\n]/)[0]?.trim() ?? '';
+
+  return {
+    slot: camera.slot,
+    descriptor: firstChunk,
+  };
+}
+
 export function extractCameraContinuity(doc: AuteurDocument): {
   cameraSlots: Record<string, CameraSlotDefinition>;
   beatLinks: BeatCameraLink[];
 } {
   const cameraSlots: Record<string, CameraSlotDefinition> = {};
   const beatLinks: BeatCameraLink[] = [];
+  const openingAnchor = extractOpeningCameraAnchor(doc);
 
   if (!doc.execution) {
     return {cameraSlots, beatLinks};
@@ -176,7 +202,8 @@ export function extractCameraContinuity(doc: AuteurDocument): {
       cameraSlots[slot] = {
         slot,
         firstBeatIndex: beat.index,
-        firstDescriptor: descriptor,
+        firstDescriptor:
+          descriptor || (openingAnchor?.slot === slot ? openingAnchor.descriptor : ''),
         lineIndex: beat.lineIndex,
       };
     }

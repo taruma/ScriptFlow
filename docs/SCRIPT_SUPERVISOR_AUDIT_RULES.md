@@ -3,7 +3,7 @@
 This document is the single, human-readable checklist of all **Script Supervisor Audit Rules** for **Auteur Script (`v0.4.0`)**.
 
 It brings together three complementary audit layers:
-1. **Deterministic Rules (Live Automated Linter)** — 5 pure rules enforced synchronously on every keystroke and patch inside `src/core/linter.ts`.
+1. **Deterministic Rules (Live Automated Linter)** — 4 pure rules enforced synchronously on every keystroke and patch inside `src/core/linter.ts`.
 2. **Semantic Quick Scan Rules (Optional Declarative Pre-Screen)** — 15 atomic binary (`true`/`false`) semantic checks defined in `src/data/knowledge/quick-scan-rules.json` (`src/data/knowledge/index.ts`), gated by topology and script-presence predicates.
 3. **Contextual Craft Rules (Deep 5-Lens Script Supervisor Review)** — evaluated per lens by human reviewers or automated pipelines using the focused JSON projections in `AUDIT_LENS_PRESETS` (`src/core/slicer.ts`).
 
@@ -26,7 +26,7 @@ Rules never apply blindly across genres—every audit begins by identifying the 
 
 ## 2. Deterministic Rules (Live Automated Linter — `LINT_RULE_REGISTRY`)
 
-These **5 declarative rules** live in `LINT_RULE_REGISTRY` inside `src/core/linter.ts`. They run synchronously on every edit (surfaced in the editor's right-margin `DiagnosticDot`, top-bar diagnostic counter, and `AuteurEnvelope.derived.diagnostics`) and are enforced by `applyAuteurPatch(..., { rejectOnNewErrors: true })`.
+These **4 declarative rules** live in `LINT_RULE_REGISTRY` inside `src/core/linter.ts`. They run synchronously on every edit (surfaced in the editor's right-margin `DiagnosticDot`, top-bar diagnostic counter, and `AuteurEnvelope.derived.diagnostics`) and are enforced by `applyAuteurPatch(..., { rejectOnNewErrors: true })`.
 
 ### Overridable Severity Behavior
 - **In-App Controls**: Open **Settings → Supervisor rules** to set any rule to **`Off`**, **`Warn`**, or **`Error`** (plus **Reset defaults**). Changes update diagnostics immediately and persist in `localStorage`.
@@ -40,8 +40,7 @@ These **5 declarative rules** live in `LINT_RULE_REGISTRY` inside `src/core/lint
 | **1** | `viewport-coordinate-purity` | Active · Configurable | **Lens 1: Spatial & Optics** | `error` | `off` \| `warning` \| `error` | Flags banned theatrical directions (`stage-left` / `stage-right`) in `[LOGIC]`, `[OPENING]`, or `[EXECUTION]`. **Fix:** Use camera-viewport coordinates (`frame-left` / `frame-right` or `screen-left` / `screen-right`) and separate position from `facing screen-*` orientation. |
 | **2** | `camera-redefinition-guard` | Active · Configurable | **Lens 1: Spatial & Optics** | `warning` | `off` \| `warning` \| `error` | Flags when an already-established numbered camera slot (`[CAM 01]`, `[CAM 02]`) re-declares a static shot-scale token (`EWS`, `WS`, `FS`, `MWS`, `MLS`, `MS`, `MCU`, `CU`, `ECU`, `OTS`, `POV`, `INS`, `two-shot`, `low-angle`, `high-angle`) on a later Macro-State without an operator motion verb (`PAN`, `TILT`, `CRANE`, `TRACK`, `DOLLY`, `PUSH`, `PULL`, `ARC`, `BOOM`, `WHIP`, `SWING`, `DRIFT`, `GLIDE`, `ORBIT`, `PEDESTAL`, `ZOOM`, `FOLLOW`, `SLIDE`, `MOVE` and `-ING` forms). **Fix:** Use a bare hold/recall (`[CAM 01] ->`), an operator motion transition (`[CAM 01] PAN LEFT ->`), or cut to a new camera slot (`[CAM 02]`). *(First appearances in continuation scripts with `[CONTINUITY PROTOCOL]` / `@video1` are allowed.)* |
 | **3** | `macro-state-resolution` | Active · Configurable | **Lens 4: Acoustics & Voice** | `warning` | `off` \| `warning` \| `error` | Flags any `[EXECUTION]` Macro-State line whose final Sub-State is spoken `{dialogue}`. **Fix:** Always chain an immediate `[ACT]` or `<foley>` Sub-State after the dialogue Sub-State. |
-| **4** | `multimodal-reference-isolation` | Active · Configurable | **Lens 5: Blocks & Grammar** | Staging: `warning`<br>Execution: `error`<br>*(registry headline: `error`)* | `off` \| `warning` \| `error` | Flags `@ref` tags (`@image1`, `@audio1`, etc., excluding email addresses) outside `[INTENT]`, `[GOAL]`, `[CHARACTERS]`, `[REFERENCES]`, `[CONTINUITY PROTOCOL]` (including any header containing `CONTINUITY`), or `[UNUSED MATERIALS]`. Defaults to a soft **rule-of-thumb `warning`** inside other Phase 1 Staging blocks (`[LOGIC]`, `[AESTHETIC]`, `[OPENING]`, custom blocks) and a strict **`error`** inside `[EXECUTION]`. **Fix:** Declare `@ref as Name` in `[INTENT]`, `[CHARACTERS]`, or `[REFERENCES]`, then use canonical character names downstream. |
-| **5** | `frozen-first-frame-purity` | Active · Configurable | **Lens 5: Blocks & Grammar** | `error` | `off` \| `warning` \| `error` | Flags any square-bracketed `[TAG]` token inside `[OPENING]`. **Fix:** Write `[OPENING]` strictly as 2–4 sentences of motionless plain prose locking $t = 0$. |
+| **4** | `multimodal-reference-isolation` | Active · Configurable | **Lens 5: Blocks & Grammar** | Staging: `warning`<br>Execution: `error`<br>*(registry headline: `error`)* | `off` \| `warning` \| `error` | Enforces Declare-Once-in-Staging: permits declaring any `@ref` (`@image1`, `@audio1`, etc., excluding email addresses) once in whichever Phase 1 Staging block it contextually fits (`[INTENT]`, `[LOGIC]`, `[AESTHETIC]`, `[CHARACTERS]`, `[REFERENCES]`, `[UNUSED MATERIALS]`, etc.), emits a soft **`warning`** when the same `@ref` is repeated in another Staging block (exempting `[CONTINUITY PROTOCOL]`), and emits a strict **`error`** inside `[EXECUTION]`. **Fix:** Declare each `@ref` once in Staging, then use canonical character or asset names in other blocks. |
 
 ---
 
@@ -56,7 +55,7 @@ Use this checklist when reviewing a script manually or configuring an automated 
 - [ ] **Position vs. Orientation Separated**: Screen position uses `frame-left` / `frame-center` / `frame-right` + depth (`FG`, `MG`, `BG`); anatomical yaw uses `facing screen-left/right`, `in profile-left/right`, or `back to camera`.
 - [ ] **180° Axis & Eyeline Parity**: If Subject A is `frame-left` looking `screen-right`, a reverse shot places Subject B `frame-right` looking `screen-left` unless crossed via an explicit neutral shot (frontal CU/POV) or arcing camera move.
 - [ ] **Action Visibility vs. Active Camera**: Every `[ACT]` detail (e.g., an eye blink, palm press, or hand gesture) is physically visible from the active `resolvedCamera.effectiveFraming` (for example, an OTS behind Miller cannot clearly show Miller's subtle eye movement).
-- [ ] **Clean $S_0 \to S_1$ Handoff**: Line 1 (`S1`) opens with the exact camera setup, spatial layout, posture, and hand grips locked in `[OPENING]`.
+- [ ] **Clean $S_0 \to S_1$ Handoff**: Line 1 (`S1`) continues directly out of `[OPENING]` without teleporting props or redundantly restating static framing.
 - [ ] **No Oner Jump-Cut Re-Declarations** *(Automated · Default `warning`)*: Established `[CAM 01]` setups hold via `[CAM 01] ->` or move via operator verbs (`PAN`, `TRACKING`, `CRANING`), never re-stating static shot scales.
 - [ ] **Spatial Fence for 3+ Subjects**: Multi-character rooms or mark swaps use an explicit inline `[BLOCK]` Sub-State to lock viewport coordinates.
 
@@ -103,7 +102,6 @@ Use this checklist when reviewing a script manually or configuring an automated 
 - [ ] **Curly-Brace Dialogue Lock**: Spoken lines strictly use `Speaker says (delivery) {line}` (optional `in Language`, `(O.S.)`, `(V.O.)`), never quotation marks and never legacy `[DIAL]`/`[AUDIO]` tags.
 - [ ] **Room Tone Isolation**: Continuous background ambience (rain, ballast hum, wind, traffic) stays in `[AESTHETIC]` (`Audio:`) and is not spammed as a `<foley>` Sub-State on every `[EXECUTION]` Macro-State line.
 - [ ] **Selective Diegetic `<foley>`**: Use `<sound>` only for distinct physical friction, impacts, or off-screen triggers; restate persistent discrete sounds explicitly (`<low growl continues>`).
-- [ ] **Subtitle Guard**: When spoken dialogue is present and on-screen captions are unwanted, `[LOGIC]` ends with `No subtitles appear on screen.`
 - [ ] **Opt-In Score & On-Screen Text**: `(score)` and `【on-screen text】` appear only when explicitly intended.
 
 ---
@@ -111,36 +109,37 @@ Use this checklist when reviewing a script manually or configuring an automated 
 ### Lens 5 — Blocks & Grammar (`lens5_blocks_grammar`)
 *Focus: Phase Partition Law, Block Orthogonality, Single-Dimension Law, and canonical syntax purity.*
 
-- [ ] **Multimodal Reference Isolation** *(Automated · Default `warning` in Staging, `error` in Execution)*: Keep `@image` / `@audio` / `@video` bindings in `[INTENT]`, `[GOAL]`, `[CHARACTERS]`, `[REFERENCES]`, `[CONTINUITY PROTOCOL]`, or `[UNUSED MATERIALS]`, and never leak `@ref` tokens into `[EXECUTION]`.
-- [ ] **Frozen First-Frame Purity** *(Automated · Default `error`)*: `[OPENING]` contains zero `[TAG]` tokens, zero motion verbs, and zero audio cues—pure $t = 0$ still description.
-- [ ] **Flowing `[INTENT]` (Zero Shot List)**: `[INTENT]` is one concise directorial sentence starting with `"Create …"`, never a play-by-play shot list.
+- [ ] **Multimodal Reference Isolation** *(Automated · Default `warning` on cross-block Staging repeats, `error` in Execution)*: Declare each `@image` / `@audio` / `@video` binding once where it contextually fits in Phase 1 Staging (`[INTENT]`, `[LOGIC]`, `[AESTHETIC]`, `[REFERENCES]`, etc.), avoid repeating it across Macro-Blocks, and never leak `@ref` tokens into `[EXECUTION]`.
+- [ ] **Clear `[OPENING]` Anchor**: `[OPENING]` frames the opening moment like a photograph (2–4 concise sentences) to simplify `S1` and anchor the scene.
+- [ ] **Flowing `[INTENT]` (Zero Shot List)**: `[INTENT]` is a single concise directorial paragraph starting with `"Create …"`, never a play-by-play shot list.
 - [ ] **Zero Lookbook Bleed**: `[EXECUTION]` does not restate static wardrobe, lens stock, color palette, or room architecture already locked in `[AESTHETIC]` (use declared shorthand tokens like `LOC01` when referencing settings in montage/multi-location scripts).
 - [ ] **Single-Dimension Law**: Each Sub-State separated by `->` directs strictly one dimension (e.g., never blend camera motion and actor choreography inside a single `[CAM 01]` tag—split into `[CAM 01] PUSH-IN -> [ACT] ...`).
 
 ---
 
-## 4. Optional Semantic Quick Scan Rule Layer (`QUICK_SCAN_RULES_VERSION = "0.4.0-qs2"`)
+## 4. Optional Semantic Quick Scan Rule Layer (`QUICK_SCAN_RULES_VERSION = "0.4.0-qs3"`)
 
-Between the 5 synchronous deterministic regex rules (`src/core/linter.ts`) and a full multi-lens Script Supervisor review, Auteur Script defines a portable, model-agnostic catalog of **15 atomic semantic binary rules** in `src/data/knowledge/quick-scan-rules.json` (validated and normalized by `resolveQuickScanRuleCatalog()` in `src/data/knowledge/index.ts`).
+Between the 4 synchronous deterministic regex rules (`src/core/linter.ts`) and a full multi-lens Script Supervisor review, Auteur Script defines a portable, model-agnostic catalog of **16 atomic semantic binary rules** in `src/data/knowledge/quick-scan-rules.json` (validated and normalized by `resolveQuickScanRuleCatalog()` in `src/data/knowledge/index.ts`).
 
 Each rule answers a single yes/no semantic check (`true` = violation detected, `false` = clean), declares an explicit `scope` (`'document' | 'macro_state' | 'sub_state'`), attaches to one of the 5 Audit Lenses or `'brief'`, and specifies topology/presence `when` predicates (`all`, `continuous`, `oner`, `montage`, `has_opening`, `has_intent`, `has_aesthetic`, `has_dialogue`, `has_foley`, `has_action`, `has_action_or_prop`, `has_brief_text`, `has_brief_media`, `sub_is_action`, `sub_is_camera`, `sub_is_foley`, `sub_is_dialogue`, `sub_is_action_or_prop`) so irrelevant checks never fire on the wrong Scene Topology. Each rule also carries an `escalationHint` for handing flagged items off to deep 5-Lens review or surgical patching.
 
 | Scope | Rule ID | Lens | Applicability (`when`) | What Triggers `true` |
 |---|---|---|---|---|
-| `document` | `doc_opening_motion` | `lens5_blocks_grammar` | `has_opening` | `[OPENING]` describes ongoing motion or camera movement instead of a frozen $t = 0$ frame. |
-| `document` | `doc_opening_audio` | `lens5_blocks_grammar` | `has_opening` | `[OPENING]` mentions audible sounds, ambience, foley, or spoken dialogue. |
-| `document` | `doc_intent_shotlist` | `lens5_blocks_grammar` | `has_intent` | `[INTENT]` reads like a multi-step shot list instead of one flowing directorial sentence. |
+| `document` | `doc_opening_motion` | `lens5_blocks_grammar` | `has_opening` | `[OPENING]` writes a multi-step action sequence or camera moves instead of a single opening photograph-of-a-moment (leading `[CAM 01]`/`[CAM]` and captured kinetic energy allowed). |
+| `document` | `doc_opening_audio` | `lens5_blocks_grammar` | `has_opening` | `[OPENING]` mentions audible sounds, ambience, foley, or spoken dialogue (leading `[CAM 01]`/`[CAM]` allowed). |
+| `document` | `doc_intent_shotlist` | `lens5_blocks_grammar` | `has_intent` | `[INTENT]` reads like a multi-step shot list instead of one flowing directorial paragraph. |
 | `document` | `doc_eyeline_parity` | `lens1_spatial_optics` | `continuous` | `[EXECUTION]` flips screen placement or facing yaw vs. `[LOGIC]`/`[OPENING]` without an axis bridge. |
-| `document` | `doc_s0_s1_handoff` | `lens1_spatial_optics` | `continuous`, `has_opening` | Macro-State `S1` contradicts framing, posture, layout, or hand grips locked in `[OPENING]`. |
-| `document` | `doc_subtitle_guard` | `lens4_acoustics_voice` | `has_dialogue` | Spoken `{dialogue}` appears while `[LOGIC]` omits any subtitle policy. |
+| `document` | `doc_s0_s1_handoff` | `lens1_spatial_optics` | `continuous`, `has_opening` | Macro-State `S1` contradicts the camera slot (`[CAM 01]`/`[CAM]`), framing, posture, layout, or hand grips in `[OPENING]`. |
+| `document` | `doc_diegetic_purity` | `lens5_blocks_grammar` | `all` | Script blocks leak framework meta-terms (`Macro-Block`, `Macro-State`, `Sub-State`, `MB#`, `S#`, `Audit Lens`, `Auteur Script`) instead of staying 100% diegetic. |
 | `document` | `doc_wear_persistence` | `lens2_temporal_pacing_wear` | `continuous` | Established physical wear (sweat, blood, mud, bruises, soaked clothes) vanishes from later visible Macro-States without resolution. |
 | `document` | `doc_brief_specs` | `brief` | `has_brief_text` | Script contradicts explicit format, shot-style, line-count, tone, or production constraints in the active Scene Brief. |
-| `document` | `doc_brief_media` | `brief` | `has_brief_media` | Script contradicts character identity, wardrobe, setting, audio identity, or continuation details in attached reference media. |
+| `document` | `doc_brief_media` | `brief` | `has_brief_media` | Script contradicts facial/physical identity, costumed-sheet wardrobe (headshots default to fresh scene wardrobe), setting, audio identity, or continuation details in attached reference media. |
 | `macro_state` | `state_lookbook_bleed` | `lens5_blocks_grammar` | `has_aesthetic` | A Macro-State redundantly restates static wardrobe, film medium, palette, or architecture already locked in `[AESTHETIC]`. |
 | `macro_state` | `state_cam_visibility` | `lens1_spatial_optics` | `has_action` | A Macro-State describes `[ACT]` details physically hidden or unreadable from its active `[CAM]` framing/angle. |
 | `macro_state` | `state_hand_allocation` | `lens3_props_inventory` | `has_action_or_prop` | A character manipulates a distinct handheld prop without naming left hand, right hand, or both hands. |
-| `macro_state` | `state_montage_anchor` | `lens1_spatial_optics` | `montage` | An independent montage Macro-State omits its subject or setting/location cue (`LOC##`). |
+| `macro_state` | `state_montage_anchor` | `lens1_spatial_optics` | `montage` | An independent montage Macro-State omits its subject or setting/shorthand token cue. |
 | `sub_state` | `state_single_dimension` | `lens5_blocks_grammar` | `sub_is_action` | An `[ACT]` Sub-State mixes camera motion/cuts, spoken dialogue, or foley/score instead of chaining with `->`. |
+| `sub_state` | `state_dialogue_language` | `lens4_acoustics_voice` | `sub_is_dialogue` | A spoken `{dialogue}` Sub-State omits an explicit language anchor (`in English` or `in <Language>`). |
 | `sub_state` | `state_ambient_foley` | `lens4_acoustics_voice` | `sub_is_foley` | A `<foley>` Sub-State describes continuous room tone/ambience that belongs in `[AESTHETIC]` `Audio:`. |
 
 ---
@@ -152,16 +151,15 @@ Each rule answers a single yes/no semantic check (`true` = violation detected, `
 | **Viewport Coordinates** | `[ACT] Miller steps stage-left toward Ray` *(Error)* | `[ACT] Miller steps frame-right toward Ray` |
 | **Oner Camera Continuity** | Line 2: `[CAM 01] Low-angle MS -> [ACT] ...` *(Warning)* | Line 2: `[CAM 01] CRANING DOWN -> [ACT] ...` *(or bare `[CAM 01] ->`)* |
 | **Macro-State Resolution** | `[CAM 02] CU Ray -> Ray says {Never.}` *(Warning)* | `[CAM 02] CU Ray -> Ray says {Never.} -> [ACT] Ray taps ash onto the steel` |
-| **Reference Isolation (Staging)** | `[AESTHETIC]` → `Wardrobe: @image1 in wool coat` *(Warning)* | `[INTENT]` binds `@image1 as Miller`; `[AESTHETIC]` → `Wardrobe: Miller in wool coat` |
+| **Reference Isolation (Staging Repeat)** | `[INTENT]` binds `@image1 as Miller`; `[LOGIC]` repeats `Keep @image1 frame-left` *(Warning)* | `[INTENT]` binds `@image1 as Miller`; `[LOGIC]` → `Keep Miller frame-left` *(or declare `@image4` once in `[LOGIC]` / `@image3` once in `[AESTHETIC]`)* |
 | **Reference Isolation (Execution)** | `[EXECUTION]` → `[ACT] @image1 slides folder` *(Error)* | `[INTENT]` binds `@image1 as Miller`; `[EXECUTION]` → `[ACT] Miller slides folder` |
-| **Frozen `[OPENING]`** | `[OPENING]` → `[CAM 01] MS. Miller walks in.` *(Error)* | `[OPENING]` → `MS at eye level. Frame-left, Miller stands facing screen-right.` |
 | **Single-Dimension Law** | `[CAM 01] PUSH-IN as Miller slams the file` | `[CAM 01] PUSH-IN -> [ACT] Miller slams the file -> <heavy thud>` |
 
 ---
 
 ## 6. Where Rules Live in the Codebase
 
-- **Declarative Deterministic Registry & Engine**: `src/core/linter.ts` (`LINT_RULE_REGISTRY`, `getLintRuleDefinition`, `lintDocument(doc, metadata?, ruleOverrides?)`, plus exported pure rule functions `lintViewportCoordinates`, `lintCameraRedefinition`, `lintMacroStateResolution`, `lintMultimodalReferenceIsolation`, `lintFrozenFirstFrame`).
+- **Declarative Deterministic Registry & Engine**: `src/core/linter.ts` (`LINT_RULE_REGISTRY`, `getLintRuleDefinition`, `lintDocument(doc, metadata?, ruleOverrides?)`, plus exported pure rule functions `lintViewportCoordinates`, `lintCameraRedefinition`, `lintMacroStateResolution`, `lintMultimodalReferenceIsolation`).
 - **Declarative Semantic Quick Scan Catalog**: `src/data/knowledge/quick-scan-rules.json` and `src/data/knowledge/index.ts` (`QUICK_SCAN_RULES_VERSION`, `BUNDLED_QUICK_SCAN_RULES`, `resolveQuickScanRuleCatalog`).
 - **In-App Rule Settings & Persistence**: `src/ui/lintRules.ts` (`sanitizeLintRuleOverrides`, `getEffectiveLintRuleSeverity`, `setLintRuleOverride`, `countCustomLintRules`), `src/ui/editorSettings.ts` (`useEditorSettings`), and `src/components/SettingsPopover.tsx` (**Settings → Supervisor rules**).
 - **Automated Rule Unit Tests**: `tests/core/linter.test.ts` (positive & negative cases, Staging vs. Execution `@ref` defaults, `ruleOverrides` suppression/promotion/demotion, and zero-false-positive verification across canonical craft exemplars and clean showcase bundled presets in `src/data/examples/catalog.json`) and `tests/ui/uiState.test.ts` (`lintRules` state helpers).
