@@ -1,5 +1,5 @@
 import {isValidSnapshotTrigger, type ScriptSnapshot} from '../scriptSnapshots.ts';
-import type {ScriptRecord} from './dbTypes.ts';
+import type {ReferenceAssetRecord, ScriptRecord} from './dbTypes.ts';
 
 export function createScriptId(prefix = 'script'): string {
   const cleanPrefix = prefix.trim().replace(/[^a-z0-9_-]/gi, '') || 'script';
@@ -139,4 +139,83 @@ export function sanitizeSnapshot(snapshot: ScriptSnapshot): ScriptSnapshot {
     clean.pinned = true;
   }
   return clean;
+}
+
+export function normalizeAssetHash(hash: string): string {
+  return hash.trim().toLowerCase();
+}
+
+export function isValidStoredReferenceAsset(value: unknown): value is ReferenceAssetRecord {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Record<string, unknown>;
+  const hasBlobLike =
+    typeof Blob !== 'undefined'
+      ? candidate.blob instanceof Blob
+      : Boolean(candidate.blob && typeof candidate.blob === 'object');
+  return (
+    typeof candidate.id === 'string' &&
+    candidate.id.trim().length > 0 &&
+    typeof candidate.contentHash === 'string' &&
+    candidate.contentHash.trim().length > 0 &&
+    typeof candidate.label === 'string' &&
+    typeof candidate.mimeType === 'string' &&
+    candidate.mimeType.trim().length > 0 &&
+    hasBlobLike &&
+    typeof candidate.createdAt === 'number' &&
+    Number.isFinite(candidate.createdAt) &&
+    typeof candidate.updatedAt === 'number' &&
+    Number.isFinite(candidate.updatedAt)
+  );
+}
+
+export function sanitizeReferenceAssetRecord(record: ReferenceAssetRecord): ReferenceAssetRecord {
+  const createdAt =
+    typeof record.createdAt === 'number' && Number.isFinite(record.createdAt) && record.createdAt >= 0
+      ? record.createdAt
+      : Date.now();
+  const updatedAt =
+    typeof record.updatedAt === 'number' && Number.isFinite(record.updatedAt) && record.updatedAt >= 0
+      ? record.updatedAt
+      : createdAt;
+  const blobSize = typeof record.blob?.size === 'number' && Number.isFinite(record.blob.size) ? record.blob.size : 0;
+  const sizeBytes =
+    typeof record.sizeBytes === 'number' && Number.isFinite(record.sizeBytes) && record.sizeBytes > 0
+      ? Math.round(record.sizeBytes)
+      : blobSize;
+  const width =
+    typeof record.width === 'number' && Number.isFinite(record.width) && record.width > 0
+      ? Math.round(record.width)
+      : 0;
+  const height =
+    typeof record.height === 'number' && Number.isFinite(record.height) && record.height > 0
+      ? Math.round(record.height)
+      : 0;
+
+  const clean: ReferenceAssetRecord = {
+    id: record.id.trim(),
+    contentHash: normalizeAssetHash(record.contentHash),
+    label: record.label.trim() || 'Reference',
+    tags: normalizeScriptTags(record.tags),
+    mimeType: record.mimeType.trim() || record.blob?.type || 'image/jpeg',
+    width,
+    height,
+    sizeBytes,
+    blob: record.blob,
+    createdAt,
+    updatedAt,
+  };
+
+  if (typeof record.fileName === 'string' && record.fileName.trim().length > 0) {
+    clean.fileName = record.fileName.trim();
+  }
+
+  return clean;
+}
+
+export function sortReferenceAssets(
+  assets: readonly ReferenceAssetRecord[]
+): ReferenceAssetRecord[] {
+  return [...assets].sort(
+    (a, b) => b.updatedAt - a.updatedAt || b.createdAt - a.createdAt || a.id.localeCompare(b.id)
+  );
 }

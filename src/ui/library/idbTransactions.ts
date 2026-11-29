@@ -11,18 +11,28 @@ import {
   AI_SESSIONS_SCRIPT_KEY_INDEX,
   AI_SESSIONS_STORE_NAME,
   AI_SESSIONS_UPDATED_AT_INDEX,
+  REFERENCE_ASSETS_HASH_INDEX,
+  REFERENCE_ASSETS_STORE_NAME,
+  REFERENCE_ASSETS_UPDATED_AT_INDEX,
   SCRIPT_LIBRARY_DB_VERSION,
   SCRIPT_LIBRARY_STORE_NAME,
   SCRIPT_LIBRARY_UPDATED_AT_INDEX,
   SCRIPT_SNAPSHOTS_SCRIPT_ID_INDEX,
   SCRIPT_SNAPSHOTS_STORE_NAME,
+  type ReferenceAssetRecord,
+  type SaveReferenceAssetResult,
   type ScriptRecord,
 } from './dbTypes.ts';
 import {
   isValidStoredRecord,
+  isValidStoredReferenceAsset,
   isValidStoredSnapshot,
+  normalizeAssetHash,
+  normalizeScriptTags,
+  sanitizeReferenceAssetRecord,
   sanitizeScriptRecord,
   sanitizeSnapshot,
+  sortReferenceAssets,
   sortScriptRecords,
 } from './recordSanitizers.ts';
 
@@ -100,6 +110,27 @@ export function openIndexedDb(factory: IDBFactory, dbName: string): Promise<IDBD
           AI_SESSIONS_SCRIPT_KEY_INDEX,
           {unique: false}
         );
+      }
+
+      let assetStore: IDBObjectStore;
+      if (!db.objectStoreNames.contains(REFERENCE_ASSETS_STORE_NAME)) {
+        assetStore = db.createObjectStore(REFERENCE_ASSETS_STORE_NAME, {keyPath: 'id'});
+      } else {
+        assetStore = request.transaction!.objectStore(REFERENCE_ASSETS_STORE_NAME);
+      }
+
+      if (!assetStore.indexNames.contains(REFERENCE_ASSETS_UPDATED_AT_INDEX)) {
+        assetStore.createIndex(
+          REFERENCE_ASSETS_UPDATED_AT_INDEX,
+          REFERENCE_ASSETS_UPDATED_AT_INDEX,
+          {unique: false}
+        );
+      }
+
+      if (!assetStore.indexNames.contains(REFERENCE_ASSETS_HASH_INDEX)) {
+        assetStore.createIndex(REFERENCE_ASSETS_HASH_INDEX, REFERENCE_ASSETS_HASH_INDEX, {
+          unique: true,
+        });
       }
     };
 
@@ -515,5 +546,185 @@ export function idbBulkDeleteAiSessions(
     tx.onerror = () => reject(tx.error ?? new Error('Failed to delete AI sessions.'));
     tx.onabort = () =>
       reject(tx.error ?? new Error('AI sessions bulk delete transaction aborted.'));
+  });
+}
+
+export function idbListReferenceAssets(db: IDBDatabase): Promise<ReferenceAssetRecord[]> {
+  if (!db.objectStoreNames.contains(REFERENCE_ASSETS_STORE_NAME)) {
+    return Promise.resolve([]);
+  }
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(REFERENCE_ASSETS_STORE_NAME, 'readonly');
+    const store = tx.objectStore(REFERENCE_ASSETS_STORE_NAME);
+    const index = store.index(REFERENCE_ASSETS_UPDATED_AT_INDEX);
+    const req = index.openCursor(null, 'prev');
+    const results: ReferenceAssetRecord[] = [];
+
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (cursor) {
+        if (isValidStoredReferenceAsset(cursor.value)) {
+          results.push(sanitizeReferenceAssetRecord(cursor.value));
+        }
+        cursor.continue();
+      } else {
+        resolve(sortReferenceAssets(results));
+      }
+    };
+    req.onerror = () => reject(req.error ?? new Error('Failed to list reference assets.'));
+  });
+}
+
+export function idbGetReferenceAsset(
+  db: IDBDatabase,
+  id: string
+): Promise<ReferenceAssetRecord | null> {
+  if (!db.objectStoreNames.contains(REFERENCE_ASSETS_STORE_NAME)) {
+    return Promise.resolve(null);
+  }
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(REFERENCE_ASSETS_STORE_NAME, 'readonly');
+    const store = tx.objectStore(REFERENCE_ASSETS_STORE_NAME);
+    const req = store.get(id);
+
+    req.onsuccess = () => {
+      resolve(
+        isValidStoredReferenceAsset(req.result) ? sanitizeReferenceAssetRecord(req.result) : null
+      );
+    };
+    req.onerror = () => reject(req.error ?? new Error('Failed to read reference asset.'));
+  });
+}
+
+export function idbGetReferenceAssetByHash(
+  db: IDBDatabase,
+  contentHash: string
+): Promise<ReferenceAssetRecord | null> {
+  if (!db.objectStoreNames.contains(REFERENCE_ASSETS_STORE_NAME)) {
+    return Promise.resolve(null);
+  }
+  const cleanHash = normalizeAssetHash(contentHash);
+  if (!cleanHash) return Promise.resolve(null);
+
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(REFERENCE_ASSETS_STORE_NAME, 'readonly');
+    const store = tx.objectStore(REFERENCE_ASSETS_STORE_NAME);
+    const index = store.index(REFERENCE_ASSETS_HASH_INDEX);
+    const req = index.get(cleanHash);
+
+    req.onsuccess = () => {
+      resolve(
+        isValidStoredReferenceAsset(req.result) ? sanitizeReferenceAssetRecord(req.result) : null
+      );
+    };
+    req.onerror = () => reject(req.error ?? new Error('Failed to look up reference asset by hash.'));
+  });
+}
+
+/**
+ * Atomically checks the unique `contentHash` index and either returns the existing asset
+ * (`status: 'duplicate'`) or stores the new asset (`status: 'created'`) in one transaction.
+ */
+export function idbSaveReferenceAssetDedup(
+  db: IDBDatabase,
+  candidate: ReferenceAssetRecord
+): Promise<SaveReferenceAssetResult> {
+  const clean = sanitizeReferenceAssetRecord(candidate);
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(REFERENCE_ASSETS_STORE_NAME, 'readwrite');
+    const store = tx.objectStore(REFERENCE_ASSETS_STORE_NAME);
+    const hashIndex = store.index(REFERENCE_ASSETS_HASH_INDEX);
+    const lookupReq = hashIndex.get(clean.contentHash);
+    let outcome: SaveReferenceAssetResult = {asset: clean, status: 'created'};
+
+    lookupReq.onsuccess = () => {
+      if (isValidStoredReferenceAsset(lookupReq.result)) {
+        outcome = {
+          asset: sanitizeReferenceAssetRecord(lookupReq.result),
+          status: 'duplicate',
+        };
+        return;
+      }
+      store.put(clean);
+    };
+    lookupReq.onerror = () =>
+      reject(lookupReq.error ?? new Error('Failed to check reference asset hash.'));
+
+    tx.oncomplete = () => resolve(outcome);
+    tx.onerror = () => reject(tx.error ?? new Error('Failed to save reference asset.'));
+    tx.onabort = () => reject(tx.error ?? new Error('Reference asset save transaction aborted.'));
+  });
+}
+
+export function idbUpdateReferenceAssetMeta(
+  db: IDBDatabase,
+  id: string,
+  patch: {label?: string; tags?: readonly string[]}
+): Promise<ReferenceAssetRecord | null> {
+  if (!db.objectStoreNames.contains(REFERENCE_ASSETS_STORE_NAME)) {
+    return Promise.resolve(null);
+  }
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(REFERENCE_ASSETS_STORE_NAME, 'readwrite');
+    const store = tx.objectStore(REFERENCE_ASSETS_STORE_NAME);
+    const req = store.get(id);
+    let updated: ReferenceAssetRecord | null = null;
+
+    req.onsuccess = () => {
+      if (!isValidStoredReferenceAsset(req.result)) {
+        return;
+      }
+      const existing = sanitizeReferenceAssetRecord(req.result);
+      const nextLabel = patch.label !== undefined ? patch.label.trim() || existing.label : existing.label;
+      const nextTags = patch.tags !== undefined ? normalizeScriptTags(patch.tags) : existing.tags;
+      const next: ReferenceAssetRecord = sanitizeReferenceAssetRecord({
+        ...existing,
+        label: nextLabel,
+        tags: nextTags,
+        updatedAt: Math.max(Date.now(), existing.updatedAt + 1),
+      });
+      updated = next;
+      store.put(next);
+    };
+    req.onerror = () => reject(req.error ?? new Error('Failed to update reference asset.'));
+    tx.oncomplete = () => resolve(updated);
+    tx.onerror = () => reject(tx.error ?? new Error('Failed to update reference asset.'));
+    tx.onabort = () => reject(tx.error ?? new Error('Reference asset update transaction aborted.'));
+  });
+}
+
+export function idbDeleteReferenceAsset(db: IDBDatabase, id: string): Promise<void> {
+  if (!db.objectStoreNames.contains(REFERENCE_ASSETS_STORE_NAME)) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(REFERENCE_ASSETS_STORE_NAME, 'readwrite');
+    tx.objectStore(REFERENCE_ASSETS_STORE_NAME).delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('Failed to delete reference asset.'));
+    tx.onabort = () => reject(tx.error ?? new Error('Reference asset delete transaction aborted.'));
+  });
+}
+
+export function idbBulkDeleteReferenceAssets(
+  db: IDBDatabase,
+  ids: readonly string[]
+): Promise<void> {
+  if (ids.length === 0 || !db.objectStoreNames.contains(REFERENCE_ASSETS_STORE_NAME)) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(REFERENCE_ASSETS_STORE_NAME, 'readwrite');
+    const store = tx.objectStore(REFERENCE_ASSETS_STORE_NAME);
+    for (const id of ids) {
+      const cleanId = id.trim();
+      if (cleanId) {
+        store.delete(cleanId);
+      }
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('Failed to delete reference assets.'));
+    tx.onabort = () =>
+      reject(tx.error ?? new Error('Reference assets bulk delete transaction aborted.'));
   });
 }

@@ -1,4 +1,4 @@
-import {useCallback, useMemo, useState} from 'react';
+import {useCallback, useMemo, useRef, useState} from 'react';
 import {
   buildBriefSummaryBadge,
   EMPTY_DRAFT_BRIEF,
@@ -10,9 +10,17 @@ import {
   type DraftBriefState,
   type ReferenceEntry,
 } from '../../../ui/aiAssistant.ts';
+import {
+  findDuplicateBriefEntryByHash,
+  rehydrateBriefReferencesFromAssetLibrary,
+} from '../../../ui/assetLibrary.ts';
 import type {NewReferenceEntryDraft} from '../../AiBriefModal.tsx';
 
 const EMPTY_REFERENCE_HANDLES: readonly string[] = [];
+
+export type ReferenceEntryPatch = Partial<
+  Pick<ReferenceEntry, 'handle' | 'label' | 'note' | 'assetId' | 'contentHash' | 'attachment'>
+>;
 
 export interface AiBriefController {
   brief: DraftBriefState;
@@ -26,10 +34,7 @@ export interface AiBriefController {
   briefSummaryLabel: string | undefined;
   handleAddReference: () => void;
   handleAddReferenceEntry: (draft: NewReferenceEntryDraft) => void;
-  handleUpdateReference: (
-    refId: string,
-    patch: Partial<Pick<ReferenceEntry, 'handle' | 'label' | 'note' | 'attachment'>>
-  ) => void;
+  handleUpdateReference: (refId: string, patch: ReferenceEntryPatch) => void;
   handleRemoveReference: (refId: string) => void;
   handleClearBrief: () => void;
   handleSetBriefEnabled: (enabled: boolean) => void;
@@ -42,6 +47,7 @@ export interface AiBriefController {
 export function useAiBriefController(): AiBriefController {
   const [brief, setBrief] = useState<DraftBriefState>(EMPTY_DRAFT_BRIEF);
   const [isBriefOpen, setIsBriefOpen] = useState<boolean>(false);
+  const replaceNonceRef = useRef<number>(0);
 
   const briefHasContent = useMemo(() => hasDraftBriefContent(brief), [brief]);
   const briefIsActive = useMemo(() => isDraftBriefActive(brief), [brief]);
@@ -67,36 +73,38 @@ export function useAiBriefController(): AiBriefController {
   }, []);
 
   const handleAddReferenceEntry = useCallback((draft: NewReferenceEntryDraft) => {
-    setBrief((prev) => ({
-      ...prev,
-      references: [
-        ...prev.references,
-        {
-          id: `ref-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-          handle: getNextReferenceHandle(prev.references, draft.kind),
-          kind: draft.kind,
-          label: draft.label,
-          note: draft.note ?? '',
-          ...(draft.attachment ? {attachment: draft.attachment} : {}),
-        },
-      ],
-    }));
+    setBrief((prev) => {
+      const draftHash = draft.contentHash ?? draft.attachment?.contentHash;
+      if (draftHash && findDuplicateBriefEntryByHash(prev.references, draftHash)) {
+        return prev;
+      }
+      return {
+        ...prev,
+        references: [
+          ...prev.references,
+          {
+            id: `ref-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+            handle: getNextReferenceHandle(prev.references, draft.kind),
+            kind: draft.kind,
+            label: draft.label,
+            note: draft.note ?? '',
+            ...(draft.assetId ? {assetId: draft.assetId} : {}),
+            ...(draftHash ? {contentHash: draftHash} : {}),
+            ...(draft.attachment ? {attachment: draft.attachment} : {}),
+          },
+        ],
+      };
+    });
   }, []);
 
-  const handleUpdateReference = useCallback(
-    (
-      refId: string,
-      patch: Partial<Pick<ReferenceEntry, 'handle' | 'label' | 'note' | 'attachment'>>
-    ) => {
-      setBrief((prev) => ({
-        ...prev,
-        references: prev.references.map((entry) =>
-          entry.id === refId ? {...entry, ...patch} : entry
-        ),
-      }));
-    },
-    []
-  );
+  const handleUpdateReference = useCallback((refId: string, patch: ReferenceEntryPatch) => {
+    setBrief((prev) => ({
+      ...prev,
+      references: prev.references.map((entry) =>
+        entry.id === refId ? {...entry, ...patch} : entry
+      ),
+    }));
+  }, []);
 
   const handleRemoveReference = useCallback((refId: string) => {
     setBrief((prev) => {
@@ -112,6 +120,7 @@ export function useAiBriefController(): AiBriefController {
   }, []);
 
   const handleClearBrief = useCallback(() => {
+    replaceNonceRef.current += 1;
     setBrief((prev) => {
       for (const entry of prev.references) {
         if (entry.attachment?.localMediaUrl) {
@@ -135,20 +144,53 @@ export function useAiBriefController(): AiBriefController {
   }, []);
 
   const replaceBrief = useCallback((nextBrief: DraftBriefState) => {
+    const nonce = ++replaceNonceRef.current;
+    const normalized: DraftBriefState = {
+      enabled: nextBrief.enabled !== false,
+      references: Array.isArray(nextBrief.references) ? nextBrief.references : [],
+      specs: typeof nextBrief.specs === 'string' ? nextBrief.specs : '',
+      subtext: typeof nextBrief.subtext === 'string' ? nextBrief.subtext : '',
+    };
+
     setBrief((prev) => {
       for (const entry of prev.references) {
         if (entry.attachment?.localMediaUrl) {
           URL.revokeObjectURL(entry.attachment.localMediaUrl);
         }
       }
-      return {
-        enabled: nextBrief.enabled !== false,
-        references: Array.isArray(nextBrief.references) ? nextBrief.references : [],
-        specs: typeof nextBrief.specs === 'string' ? nextBrief.specs : '',
-        subtext: typeof nextBrief.subtext === 'string' ? nextBrief.subtext : '',
-      };
+      return normalized;
     });
     setIsBriefOpen(false);
+
+    const needsRehydration = normalized.references.some(
+      (ref) => !ref.attachment && (Boolean(ref.assetId) || Boolean(ref.contentHash))
+    );
+    if (needsRehydration) {
+      void rehydrateBriefReferencesFromAssetLibrary(normalized)
+        .then(({brief: hydratedBrief, rehydratedCount}) => {
+          if (rehydratedCount === 0 || replaceNonceRef.current !== nonce) return;
+          const hydratedById = new Map(hydratedBrief.references.map((item) => [item.id, item]));
+          setBrief((current) => ({
+            ...current,
+            references: current.references.map((entry) => {
+              if (entry.attachment) return entry;
+              const restored = hydratedById.get(entry.id);
+              return restored?.attachment
+                ? {
+                    ...entry,
+                    assetId: restored.assetId ?? entry.assetId,
+                    contentHash: restored.contentHash ?? entry.contentHash,
+                    attachment: restored.attachment,
+                    omittedAttachmentTag: undefined,
+                  }
+                : entry;
+            }),
+          }));
+        })
+        .catch(() => {
+          // Keep omittedAttachmentTag gracefully if IndexedDB lookup fails
+        });
+    }
   }, []);
 
   const resetBrief = useCallback(() => {

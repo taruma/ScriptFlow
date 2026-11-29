@@ -31,6 +31,9 @@ import {
   AI_SESSIONS_SCRIPT_KEY_INDEX,
   AI_SESSIONS_STORE_NAME,
   AI_SESSIONS_UPDATED_AT_INDEX,
+  REFERENCE_ASSETS_HASH_INDEX,
+  REFERENCE_ASSETS_STORE_NAME,
+  REFERENCE_ASSETS_UPDATED_AT_INDEX,
   SCRIPT_LIBRARY_DB_NAME,
   SCRIPT_LIBRARY_DB_VERSION,
   SCRIPT_LIBRARY_STORE_NAME,
@@ -43,6 +46,9 @@ import {
   type LegacyMigrationOptions,
   type LegacyMigrationResult,
   type LegacyMigrationStatus,
+  type ReferenceAssetRecord,
+  type SaveReferenceAssetInput,
+  type SaveReferenceAssetResult,
   type SaveSnapshotInput,
   type ScriptLibraryStore,
   type ScriptRecord,
@@ -61,6 +67,7 @@ import {
   getDefaultIndexedDB,
   idbBulkDelete,
   idbBulkDeleteAiSessions,
+  idbBulkDeleteReferenceAssets,
   idbBulkPut,
   idbBulkPutAiSessions,
   idbBulkPutSnapshots,
@@ -68,23 +75,32 @@ import {
   idbClearSnapshotsForScript,
   idbDelete,
   idbDeleteAiSession,
+  idbDeleteReferenceAsset,
   idbDeleteSnapshot,
   idbGet,
   idbGetAiSession,
+  idbGetReferenceAsset,
+  idbGetReferenceAssetByHash,
   idbList,
   idbListAiSessions,
+  idbListReferenceAssets,
   idbListSnapshots,
   idbPutAiSessionAndPrune,
   idbPutSnapshotAndPrune,
+  idbSaveReferenceAssetDedup,
   idbUpdateAiSessionMeta,
+  idbUpdateReferenceAssetMeta,
   idbUpdateSnapshot,
   openIndexedDb,
 } from './library/idbTransactions.ts';
 import {
   createScriptId,
+  normalizeAssetHash,
   normalizeScriptTags,
+  sanitizeReferenceAssetRecord,
   sanitizeScriptRecord,
   sanitizeSnapshot,
+  sortReferenceAssets,
   sortScriptRecords,
 } from './library/recordSanitizers.ts';
 
@@ -92,6 +108,9 @@ export {
   AI_SESSIONS_SCRIPT_KEY_INDEX,
   AI_SESSIONS_STORE_NAME,
   AI_SESSIONS_UPDATED_AT_INDEX,
+  REFERENCE_ASSETS_HASH_INDEX,
+  REFERENCE_ASSETS_STORE_NAME,
+  REFERENCE_ASSETS_UPDATED_AT_INDEX,
   SCRIPT_LIBRARY_DB_NAME,
   SCRIPT_LIBRARY_DB_VERSION,
   SCRIPT_LIBRARY_STORE_NAME,
@@ -99,13 +118,19 @@ export {
   SCRIPT_SNAPSHOTS_STORE_NAME,
   SCRIPT_SNAPSHOTS_SCRIPT_ID_INDEX,
   createScriptId,
+  normalizeAssetHash,
   normalizeScriptTags,
+  sanitizeReferenceAssetRecord,
   sanitizeScriptRecord,
+  sortReferenceAssets,
   sortScriptRecords,
 };
 
 export type {
   FallbackReconcileResult,
+  ReferenceAssetRecord,
+  SaveReferenceAssetInput,
+  SaveReferenceAssetResult,
   SaveSnapshotInput,
   ScriptRecord,
   LegacyLocalStorageAdapter,
@@ -158,6 +183,8 @@ export function createScriptLibraryStore(
   let fallbackMap: Map<string, ScriptRecord> | null = null;
   let fallbackSnapshotsMap: Map<string, ScriptSnapshot> | null = null;
   let fallbackAiSessionsMap: Map<string, AiSessionRecord> | null = null;
+  // Binary reference assets stay in memory only during fallback so localStorage quota is never exceeded
+  let fallbackAssetsMap: Map<string, ReferenceAssetRecord> | null = null;
   let hasPendingFallbackData = false;
   let hasWarnedFallback = false;
   let reconcilePromise: Promise<FallbackReconcileResult> | null = null;
@@ -192,6 +219,13 @@ export function createScriptLibraryStore(
       fallbackAiSessionsMap = readFallbackAiSessionsMap(fallbackStorageKey);
     }
     return fallbackAiSessionsMap;
+  };
+
+  const ensureFallbackAssetsMap = (): Map<string, ReferenceAssetRecord> => {
+    if (!fallbackAssetsMap) {
+      fallbackAssetsMap = new Map<string, ReferenceAssetRecord>();
+    }
+    return fallbackAssetsMap;
   };
 
   const deleteFallbackSnapshotsForScripts = (scriptIds: ReadonlySet<string>): void => {
@@ -761,6 +795,140 @@ export function createScriptLibraryStore(
           }
           if (changed) {
             persistFallbackAiSessionsMap(fallbackStorageKey, sessMap);
+          }
+        }
+      );
+    },
+
+    async listReferenceAssets(): Promise<ReferenceAssetRecord[]> {
+      return runWithFallback(
+        (db) => idbListReferenceAssets(db),
+        () =>
+          sortReferenceAssets(
+            Array.from(ensureFallbackAssetsMap().values()).map((asset) => ({
+              ...asset,
+              tags: [...asset.tags],
+            }))
+          )
+      );
+    },
+
+    async getReferenceAsset(id: string): Promise<ReferenceAssetRecord | null> {
+      const cleanId = id.trim();
+      if (!cleanId) return null;
+      return runWithFallback(
+        (db) => idbGetReferenceAsset(db, cleanId),
+        () => {
+          const found = ensureFallbackAssetsMap().get(cleanId);
+          return found ? {...found, tags: [...found.tags]} : null;
+        }
+      );
+    },
+
+    async getReferenceAssetByHash(contentHash: string): Promise<ReferenceAssetRecord | null> {
+      const cleanHash = normalizeAssetHash(contentHash);
+      if (!cleanHash) return null;
+      return runWithFallback(
+        (db) => idbGetReferenceAssetByHash(db, cleanHash),
+        () => {
+          for (const asset of ensureFallbackAssetsMap().values()) {
+            if (asset.contentHash === cleanHash) {
+              return {...asset, tags: [...asset.tags]};
+            }
+          }
+          return null;
+        }
+      );
+    },
+
+    async saveReferenceAsset(input: SaveReferenceAssetInput): Promise<SaveReferenceAssetResult> {
+      const cleanHash = normalizeAssetHash(input.contentHash);
+      if (!cleanHash) {
+        throw new Error('Cannot store a ReferenceAssetRecord with an empty contentHash.');
+      }
+      const now = Date.now();
+      const createdAt = input.createdAt ?? now;
+      const updatedAt = input.updatedAt ?? createdAt;
+      const candidate: ReferenceAssetRecord = sanitizeReferenceAssetRecord({
+        id: input.id?.trim() || createScriptId('asset'),
+        contentHash: cleanHash,
+        label: input.label,
+        tags: normalizeScriptTags(input.tags),
+        mimeType: input.mimeType,
+        ...(input.fileName ? {fileName: input.fileName} : {}),
+        width: input.width,
+        height: input.height,
+        sizeBytes: input.sizeBytes ?? input.blob.size,
+        blob: input.blob,
+        createdAt,
+        updatedAt,
+      });
+
+      return runWithFallback(
+        (db) => idbSaveReferenceAssetDedup(db, candidate),
+        () => {
+          const assetMap = ensureFallbackAssetsMap();
+          for (const existing of assetMap.values()) {
+            if (existing.contentHash === candidate.contentHash) {
+              return {
+                asset: {...existing, tags: [...existing.tags]},
+                status: 'duplicate' as const,
+              };
+            }
+          }
+          assetMap.set(candidate.id, candidate);
+          return {
+            asset: {...candidate, tags: [...candidate.tags]},
+            status: 'created' as const,
+          };
+        }
+      );
+    },
+
+    async updateReferenceAssetMeta(
+      id: string,
+      patch: {label?: string; tags?: readonly string[]}
+    ): Promise<ReferenceAssetRecord | null> {
+      const cleanId = id.trim();
+      if (!cleanId) return null;
+      return runWithFallback(
+        (db) => idbUpdateReferenceAssetMeta(db, cleanId, patch),
+        () => {
+          const assetMap = ensureFallbackAssetsMap();
+          const existing = assetMap.get(cleanId);
+          if (!existing) return null;
+          const next = sanitizeReferenceAssetRecord({
+            ...existing,
+            label: patch.label !== undefined ? patch.label.trim() || existing.label : existing.label,
+            tags: patch.tags !== undefined ? normalizeScriptTags(patch.tags) : existing.tags,
+            updatedAt: Math.max(Date.now(), existing.updatedAt + 1),
+          });
+          assetMap.set(cleanId, next);
+          return {...next, tags: [...next.tags]};
+        }
+      );
+    },
+
+    async deleteReferenceAsset(id: string): Promise<void> {
+      const cleanId = id.trim();
+      if (!cleanId) return;
+      return runWithFallback(
+        (db) => idbDeleteReferenceAsset(db, cleanId),
+        () => {
+          ensureFallbackAssetsMap().delete(cleanId);
+        }
+      );
+    },
+
+    async bulkDeleteReferenceAssets(ids: readonly string[]): Promise<void> {
+      const cleanIds = Array.from(new Set(ids.map((id) => id.trim()).filter(Boolean)));
+      if (cleanIds.length === 0) return;
+      return runWithFallback(
+        (db) => idbBulkDeleteReferenceAssets(db, cleanIds),
+        () => {
+          const assetMap = ensureFallbackAssetsMap();
+          for (const id of cleanIds) {
+            assetMap.delete(id);
           }
         }
       );

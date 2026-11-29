@@ -100,6 +100,12 @@ const AgentContextImportDialog = lazy(() =>
   }))
 );
 
+const AssetLibraryModal = lazy(() =>
+  import('./components/AssetLibraryModal.tsx').then((mod) => ({
+    default: mod.AssetLibraryModal,
+  }))
+);
+
 interface PendingAgentUrlImport {
   filename: string;
   pack: AuteurAgentContextPack;
@@ -127,6 +133,7 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isDebugOpen, setIsDebugOpen] = useState<boolean>(false);
   const [isLibraryOpen, setIsLibraryOpen] = useState<boolean>(false);
+  const [isAssetLibraryOpen, setIsAssetLibraryOpen] = useState<boolean>(false);
   const [isQuickSwitcherOpen, setIsQuickSwitcherOpen] = useState<boolean>(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState<boolean>(false);
   const [remoteImportUrl, setRemoteImportUrl] = useState<string | null>(null);
@@ -196,6 +203,7 @@ export default function App() {
     setPendingAgentImport(null);
     setIsInfoOpen(false);
     setIsVersionHistoryOpen(false);
+    setIsAssetLibraryOpen(false);
   }, [isNarrow]);
 
   const handleToggleAi = useCallback(() => {
@@ -712,6 +720,7 @@ export default function App() {
         onDownloadJsonEnvelope={library.handleDownloadJsonEnvelope}
         onBackupAll={() => void library.handleBackupAll()}
         onOpenLibrary={() => setIsLibraryOpen(true)}
+        onOpenAssetLibrary={isNarrow ? undefined : () => setIsAssetLibraryOpen(true)}
         isLibraryOpen={isLibraryOpen}
         onOpenQuickSwitcher={isNarrow ? undefined : () => setIsQuickSwitcherOpen(true)}
         isQuickSwitcherOpen={isQuickSwitcherOpen}
@@ -816,6 +825,7 @@ export default function App() {
               externalLoadRequest={pendingAiSessionLoad}
               onConsumeExternalLoadRequest={handleConsumePendingAiSessionLoad}
               onOpenHistoryModal={handleOpenAiHistory}
+              onOpenAssetLibrary={() => setIsAssetLibraryOpen(true)}
               onSwitchToScript={handleSwitchScriptAndLoadAiSession}
               onSessionsChanged={handleBumpAiSessionsChanged}
               onClose={() => setIsAiOpen(false)}
@@ -988,6 +998,18 @@ export default function App() {
             onExportCurrentBackup={handleExportAgentBackup}
             onConfirm={handleConfirmAgentUrlImport}
             onClose={() => setPendingAgentImport(null)}
+          />
+        </Suspense>
+      )}
+
+      {!isNarrow && isAssetLibraryOpen && (
+        <Suspense fallback={null}>
+          <AssetLibraryModal
+            isOpen={isAssetLibraryOpen}
+            onClose={() => setIsAssetLibraryOpen(false)}
+            isConfirmDialogOpen={confirmRequest !== null}
+            onRequestConfirm={setConfirmRequest}
+            onToast={setToastMessage}
           />
         </Suspense>
       )}

@@ -196,12 +196,18 @@ export function stripBriefMediaForStorage(
       hadMedia = true;
     }
 
+    const preservedAssetId = entry.assetId?.trim() || '';
+    const preservedContentHash =
+      entry.contentHash?.trim().toLowerCase() || att?.contentHash?.trim().toLowerCase() || '';
+
     const cleanEntry: ReferenceEntry = {
       id: entry.id,
       handle: entry.handle,
       kind: entry.kind,
       label: entry.label,
       ...(entry.note !== undefined ? {note: entry.note} : {}),
+      ...(preservedAssetId.length > 0 ? {assetId: preservedAssetId} : {}),
+      ...(preservedContentHash.length > 0 ? {contentHash: preservedContentHash} : {}),
       ...(preservedTag.length > 0 ? {omittedAttachmentTag: preservedTag} : {}),
     };
     cleanRefs.push(cleanEntry);

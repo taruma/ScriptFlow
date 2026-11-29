@@ -10,8 +10,10 @@ import {
 } from 'react';
 import {
   AlertCircle,
+  CheckCircle2,
   CloudUpload,
   FileText,
+  Image as ImageIcon,
   Loader2,
   PlayCircle,
   Plus,
@@ -20,6 +22,13 @@ import {
 } from 'lucide-react';
 import type {DraftBriefState, ReferenceEntry} from '../ui/aiAssistant.ts';
 import {
+  findDuplicateBriefEntryByHash,
+  getReferenceEntryContentHash,
+  notifyAssetLibraryChanged,
+  saveBriefEntryToAssetLibrary,
+  useAssetLibrary,
+} from '../ui/assetLibrary.ts';
+import {
   buildAttachmentFingerprint,
   classifyLocalDropFile,
   compressImageFile,
@@ -27,11 +36,13 @@ import {
   readLocalTextFile,
 } from '../ui/briefMedia.ts';
 import {UI_LABELS} from '../ui/labels.ts';
+import {scriptLibraryDb} from '../ui/scriptLibraryDb.ts';
 import {UI_TOKENS} from '../ui/tokens/ui.ts';
 import {
   type HoverPreviewState,
   type NewReferenceEntryDraft,
 } from './ai/brief/briefHelpers.ts';
+import {BriefAssetLibraryPanel} from './ai/brief/BriefAssetLibraryPanel.tsx';
 import {BriefMediaLightbox} from './ai/brief/BriefMediaLightbox.tsx';
 import {
   GeminiFilesPanel,
@@ -50,12 +61,15 @@ export interface AiBriefModalProps {
   briefHasContent: boolean;
   onClose: () => void;
   onOpenSettings: () => void;
+  onOpenAssetLibrary?: () => void;
   onSetEnabled: (enabled: boolean) => void;
   onAddReference: () => void;
   onAddReferenceEntry: (draft: NewReferenceEntryDraft) => void;
   onUpdateReference: (
     refId: string,
-    patch: Partial<Pick<ReferenceEntry, 'handle' | 'label' | 'note' | 'attachment'>>
+    patch: Partial<
+      Pick<ReferenceEntry, 'handle' | 'label' | 'note' | 'assetId' | 'contentHash' | 'attachment'>
+    >
   ) => void;
   onRemoveReference: (refId: string) => void;
   onUpdateSpecs: (specs: string) => void;
@@ -75,6 +89,7 @@ function AiBriefModalContent({
   briefHasContent,
   onClose,
   onOpenSettings,
+  onOpenAssetLibrary,
   onSetEnabled,
   onAddReference,
   onAddReferenceEntry,
@@ -85,23 +100,41 @@ function AiBriefModalContent({
   onClearBrief,
 }: Omit<AiBriefModalProps, 'isOpen'>) {
   const labels = UI_LABELS.ai.briefTray;
+  const {assets: libraryAssets} = useAssetLibrary(true);
 
   const [dragActive, setDragActive] = useState(false);
   const [isProcessingLocal, setIsProcessingLocal] = useState(false);
   const [dropError, setDropError] = useState<string | null>(null);
+  const [dropNotice, setDropNotice] = useState<string | null>(null);
   const [redirectFile, setRedirectFile] = useState<File | null>(null);
+  const [savingRefId, setSavingRefId] = useState<string | null>(null);
 
   // Hover floating preview & click-to-inspect lightbox
   const [hoverPreview, setHoverPreview] = useState<HoverPreviewState | null>(null);
   const [inspectedEntryId, setInspectedEntryId] = useState<string | null>(null);
 
   // Inline attachment panels
+  const [isAssetLibraryOpen, setIsAssetLibraryOpen] = useState(false);
   const [isYoutubeOpen, setIsYoutubeOpen] = useState(false);
   const [isFilesApiOpen, setIsFilesApiOpen] = useState(false);
   const [isFilesApiUploading, setIsFilesApiUploading] = useState(false);
 
   const localFileInputRef = useRef<HTMLInputElement | null>(null);
   const geminiFilesPanelRef = useRef<GeminiFilesPanelHandle | null>(null);
+
+  const libraryHashes = useMemo(
+    () => new Set(libraryAssets.map((asset) => asset.contentHash)),
+    [libraryAssets]
+  );
+
+  const attachedHashes = useMemo(() => {
+    const hashes = new Set<string>();
+    for (const entry of brief.references) {
+      const hash = getReferenceEntryContentHash(entry);
+      if (hash) hashes.add(hash);
+    }
+    return hashes;
+  }, [brief.references]);
 
   const inspectedEntry = inspectedEntryId
     ? (brief.references.find((ref) => ref.id === inspectedEntryId) ?? null)
@@ -129,8 +162,12 @@ function AiBriefModalContent({
       if (files.length === 0) return;
 
       setDropError(null);
+      setDropNotice(null);
       setRedirectFile(null);
       setIsProcessingLocal(true);
+
+      const seenBatchHashes = new Set<string>();
+      const skippedDuplicates: Array<{handle: string; label?: string}> = [];
 
       try {
         for (const file of files) {
@@ -138,9 +175,39 @@ function AiBriefModalContent({
 
           if (route === 'inline_image') {
             const compressed = await compressImageFile(file);
+            const existingBriefEntry = findDuplicateBriefEntryByHash(
+              brief.references,
+              compressed.contentHash
+            );
+            if (existingBriefEntry || seenBatchHashes.has(compressed.contentHash)) {
+              skippedDuplicates.push({
+                handle: existingBriefEntry?.handle || '',
+                label: existingBriefEntry?.label || filenameToDefaultLabel(file.name),
+              });
+              continue;
+            }
+            seenBatchHashes.add(compressed.contentHash);
+
+            // Opt-in policy: never auto-save new images, but recognize if already saved in Asset Library
+            let matchedAssetId: string | undefined;
+            let matchedLabel: string | undefined;
+            try {
+              const existingAsset = await scriptLibraryDb.getReferenceAssetByHash(
+                compressed.contentHash
+              );
+              if (existingAsset) {
+                matchedAssetId = existingAsset.id;
+                matchedLabel = existingAsset.label;
+              }
+            } catch {
+              // Ignore lookup errors; continue attaching locally
+            }
+
             onAddReferenceEntry({
               kind: 'image',
-              label: filenameToDefaultLabel(file.name),
+              label: matchedLabel || filenameToDefaultLabel(file.name),
+              ...(matchedAssetId ? {assetId: matchedAssetId} : {}),
+              contentHash: compressed.contentHash,
               attachment: {
                 source: 'inline',
                 mimeType: compressed.mimeType,
@@ -150,12 +217,11 @@ function AiBriefModalContent({
                 height: compressed.height,
                 inlineBase64: compressed.base64,
                 previewUrl: compressed.dataUrl,
+                contentHash: compressed.contentHash,
                 fingerprint: buildAttachmentFingerprint([
                   'inline_image',
                   compressed.mimeType,
-                  String(compressed.sizeBytes),
-                  compressed.base64.slice(0, 256),
-                  compressed.base64.slice(-128),
+                  compressed.contentHash,
                 ]),
               },
             });
@@ -181,13 +247,54 @@ function AiBriefModalContent({
             setRedirectFile(file);
           }
         }
+
+        if (skippedDuplicates.length === 1) {
+          const dup = skippedDuplicates[0];
+          setDropNotice(labels.duplicateInBriefSingle(dup.handle || '@image', dup.label));
+        } else if (skippedDuplicates.length > 1) {
+          setDropNotice(labels.duplicateInBriefMultiple(skippedDuplicates.length));
+        }
       } catch (err) {
         setDropError(err instanceof Error ? err.message : 'Could not process dropped file.');
       } finally {
         setIsProcessingLocal(false);
       }
     },
-    [onAddReferenceEntry]
+    [brief.references, labels, onAddReferenceEntry]
+  );
+
+  const handleSaveReferenceToLibrary = useCallback(
+    async (entry: ReferenceEntry) => {
+      setSavingRefId(entry.id);
+      setDropError(null);
+      setDropNotice(null);
+      try {
+        const result = await saveBriefEntryToAssetLibrary(entry);
+        onUpdateReference(entry.id, {
+          assetId: result.asset.id,
+          contentHash: result.asset.contentHash,
+          ...(entry.attachment
+            ? {
+                attachment: {
+                  ...entry.attachment,
+                  contentHash: result.asset.contentHash,
+                },
+              }
+            : {}),
+        });
+        notifyAssetLibraryChanged();
+        setDropNotice(
+          result.status === 'created'
+            ? labels.savedToLibraryNotice(result.asset.label)
+            : labels.alreadyInLibraryNotice(result.asset.label)
+        );
+      } catch (err) {
+        setDropError(err instanceof Error ? err.message : 'Could not save image to Asset Library.');
+      } finally {
+        setSavingRefId((prev) => (prev === entry.id ? null : prev));
+      }
+    },
+    [labels, onUpdateReference]
   );
 
   const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
@@ -268,6 +375,10 @@ function AiBriefModalContent({
     [onRemoveReference]
   );
 
+  const handleCloseAssetLibrary = useCallback(() => {
+    setIsAssetLibraryOpen(false);
+  }, []);
+
   const handleCloseYoutube = useCallback(() => {
     setIsYoutubeOpen(false);
   }, []);
@@ -277,12 +388,16 @@ function AiBriefModalContent({
   }, []);
 
   const handleOpenFilesApi = useCallback(() => {
+    setIsAssetLibraryOpen(false);
+    setIsYoutubeOpen(false);
     setIsFilesApiOpen(true);
   }, []);
 
   const handleFilesApiUploadStarted = useCallback(() => {
     setDropError(null);
+    setDropNotice(null);
     setRedirectFile(null);
+    setIsAssetLibraryOpen(false);
     setIsFilesApiOpen(true);
   }, []);
 
@@ -290,6 +405,12 @@ function AiBriefModalContent({
     onClose();
     onOpenSettings();
   }, [onClose, onOpenSettings]);
+
+  const handleOpenFullAssetLibrary = useCallback(() => {
+    if (!onOpenAssetLibrary) return;
+    onClose();
+    onOpenAssetLibrary();
+  }, [onClose, onOpenAssetLibrary]);
 
   const attachedUris = useMemo(
     () =>
@@ -393,7 +514,24 @@ function AiBriefModalContent({
                   <button
                     type="button"
                     onClick={() => {
+                      setIsAssetLibraryOpen((prev) => !prev);
+                      setIsFilesApiOpen(false);
+                      setIsYoutubeOpen(false);
+                    }}
+                    aria-expanded={isAssetLibraryOpen}
+                    aria-label={labels.assetLibraryAria}
+                    className={`${UI_TOKENS.ai.pillButton} text-[11px] py-1 px-2.5 ${
+                      isAssetLibraryOpen ? 'auteur-phase-logic' : ''
+                    }`}
+                  >
+                    <ImageIcon className="h-3 w-3 text-emerald-500" />
+                    <span>{labels.assetLibraryButton}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
                       setIsFilesApiOpen((prev) => !prev);
+                      setIsAssetLibraryOpen(false);
                       setIsYoutubeOpen(false);
                     }}
                     aria-expanded={isFilesApiOpen}
@@ -409,6 +547,7 @@ function AiBriefModalContent({
                     type="button"
                     onClick={() => {
                       setIsYoutubeOpen((prev) => !prev);
+                      setIsAssetLibraryOpen(false);
                       setIsFilesApiOpen(false);
                     }}
                     aria-expanded={isYoutubeOpen}
@@ -519,6 +658,27 @@ function AiBriefModalContent({
                 </div>
               )}
 
+              {/* Local deduplication / library status notice */}
+              {dropNotice && (
+                <div
+                  role="status"
+                  className="flex items-start justify-between gap-2 rounded-xl border border-border-main bg-surface-subtle px-3 py-2 text-xs text-text-body"
+                >
+                  <div className="flex items-start gap-2 min-w-0">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 mt-0.5 text-emerald-500" />
+                    <span>{dropNotice}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDropNotice(null)}
+                    aria-label={labels.dismissNoticeAria}
+                    className="p-0.5 opacity-80 hover:opacity-100 cursor-pointer shrink-0"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+
               {/* Local drop error */}
               {dropError && (
                 <div
@@ -539,6 +699,16 @@ function AiBriefModalContent({
                   </button>
                 </div>
               )}
+
+              {/* Inline Asset Library Picker Panel */}
+              <BriefAssetLibraryPanel
+                isOpen={isAssetLibraryOpen}
+                attachedHashes={attachedHashes}
+                onClosePanel={handleCloseAssetLibrary}
+                onAddReferenceEntry={onAddReferenceEntry}
+                onDuplicateNotice={setDropNotice}
+                onOpenAssetLibraryModal={onOpenAssetLibrary ? handleOpenFullAssetLibrary : undefined}
+              />
 
               {/* Inline YouTube URL Bar */}
               <YouTubeAttachmentBar
@@ -565,17 +735,26 @@ function AiBriefModalContent({
               {/* Uniform-Height, Aspect-Ratio-Aware Reference Card Strip */}
               {brief.references.length > 0 && (
                 <div className="flex flex-wrap items-stretch gap-2.5 pt-0.5">
-                  {brief.references.map((entry) => (
-                    <ReferenceEntryCard
-                      key={entry.id}
-                      entry={entry}
-                      onUpdateReference={onUpdateReference}
-                      onRemoveReference={handleRemoveReference}
-                      onPreviewMouseEnter={handlePreviewMouseEnter}
-                      onPreviewMouseLeave={handlePreviewMouseLeave}
-                      onInspectEntry={handleInspectEntry}
-                    />
-                  ))}
+                  {brief.references.map((entry) => {
+                    const entryHash = getReferenceEntryContentHash(entry);
+                    const isSaved =
+                      Boolean(entry.assetId) ||
+                      (entryHash !== null && libraryHashes.has(entryHash));
+                    return (
+                      <ReferenceEntryCard
+                        key={entry.id}
+                        entry={entry}
+                        isSavedInLibrary={isSaved}
+                        isSavingToLibrary={savingRefId === entry.id}
+                        onUpdateReference={onUpdateReference}
+                        onRemoveReference={handleRemoveReference}
+                        onSaveToLibrary={(target) => void handleSaveReferenceToLibrary(target)}
+                        onPreviewMouseEnter={handlePreviewMouseEnter}
+                        onPreviewMouseLeave={handlePreviewMouseLeave}
+                        onInspectEntry={handleInspectEntry}
+                      />
+                    );
+                  })}
                 </div>
               )}
             </section>

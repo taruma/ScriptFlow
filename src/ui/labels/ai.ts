@@ -209,6 +209,8 @@ export const AI_LABELS = {
       refsHeading: 'Cast & References',
       addRefButton: 'Text handle',
       addRefAria: 'Add a text-only reference handle',
+      assetLibraryButton: 'Asset Library',
+      assetLibraryAria: 'Browse or attach saved images from the local Asset Library',
       filesApiButton: 'Files API',
       filesApiAria: 'Upload or browse Gemini Files API media',
       youtubeButton: 'YouTube',
@@ -264,6 +266,34 @@ export const AI_LABELS = {
       filesApiAttachedBadge: 'Attached',
       filesApiDeleteAria: (name: string) => `Delete ${name} from Gemini Cloud`,
       filesApiCloseButton: 'Close',
+      assetLibraryPanelTitle: 'Local Asset Library (IndexedDB)',
+      assetLibraryManageButton: 'Manage…',
+      assetLibraryManageAria: 'Open full Asset Library manager',
+      assetLibraryUploadButton: 'Upload',
+      assetLibraryUploadAria: 'Upload images directly into Asset Library',
+      assetLibrarySearchPlaceholder: 'Search label or #tag…',
+      assetLibrarySearchAria: 'Search saved reference images',
+      assetLibraryLoading: 'Loading saved images…',
+      assetLibraryEmpty:
+        'No saved images yet. Upload here, open File → Asset Library, or click Save on any Brief image card.',
+      assetLibraryEmptyFiltered: 'No saved images match this search or tag.',
+      assetLibraryAttachButton: 'Attach',
+      assetLibraryAttachedBadge: 'Attached',
+      assetLibraryDownloadAria: (label: string) => `Download ${label}`,
+      saveToLibraryAria: 'Save image to Asset Library',
+      saveToLibraryTitle: 'Save image to Asset Library for reuse across scripts',
+      savedInLibraryAria: 'Saved in Asset Library',
+      savedInLibraryTitle: 'Saved in Asset Library',
+      savingToLibraryAria: 'Saving image to Asset Library',
+      duplicateInBriefSingle: (handle: string, label?: string) =>
+        label
+          ? `Already attached in this Brief as ${handle} (${label}) — skipped duplicate.`
+          : `Already attached in this Brief as ${handle} — skipped duplicate.`,
+      duplicateInBriefMultiple: (count: number) =>
+        `Skipped ${count} duplicate ${count === 1 ? 'image' : 'images'} already attached in this Brief.`,
+      savedToLibraryNotice: (label: string) => `Saved "${label}" to Asset Library.`,
+      alreadyInLibraryNotice: (label: string) =>
+        `Already in Asset Library as "${label}" — linked without duplicating.`,
       cardMapToName: 'Label',
       cardFilesApiBadge: 'FILES API',
       cardFilesApiExpiredBadge: 'EXPIRED',
@@ -278,7 +308,7 @@ export const AI_LABELS = {
       cardVideoModeTitle:
         'Toggle Static (1 fps — preserves multi-turn prompt caching on short clips) vs. Agentic video understanding (best for long videos or one-shot analysis)',
       emptyRefsHint:
-        'Drop an image or text file, attach a YouTube link, or upload video/audio/PDF via Files API.',
+        'Drop an image or text file, pick from Asset Library, attach a YouTube link, or upload video/audio/PDF via Files API.',
       handlePlaceholder: '@image1',
       handleAria: 'Reference handle',
       labelPlaceholder: 'Subject (e.g. Mark)',

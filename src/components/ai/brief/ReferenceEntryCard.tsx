@@ -1,9 +1,12 @@
 import {memo, type MouseEvent as ReactMouseEvent} from 'react';
 import {
+  BookmarkCheck,
+  BookmarkPlus,
   Eye,
   FileText,
   Film,
   Image as ImageIcon,
+  Loader2,
   Music,
   Play,
   Tag,
@@ -25,11 +28,16 @@ import {UI_LABELS} from '../../../ui/labels.ts';
 
 export interface ReferenceEntryCardProps {
   entry: ReferenceEntry;
+  isSavedInLibrary?: boolean;
+  isSavingToLibrary?: boolean;
   onUpdateReference: (
     refId: string,
-    patch: Partial<Pick<ReferenceEntry, 'handle' | 'label' | 'note' | 'attachment'>>
+    patch: Partial<
+      Pick<ReferenceEntry, 'handle' | 'label' | 'note' | 'assetId' | 'contentHash' | 'attachment'>
+    >
   ) => void;
   onRemoveReference: (refId: string) => void;
+  onSaveToLibrary?: (entry: ReferenceEntry) => void;
   onPreviewMouseEnter: (entry: ReferenceEntry, event: ReactMouseEvent<HTMLDivElement>) => void;
   onPreviewMouseLeave: () => void;
   onInspectEntry: (entryId: string) => void;
@@ -37,8 +45,11 @@ export interface ReferenceEntryCardProps {
 
 export const ReferenceEntryCard = memo(function ReferenceEntryCard({
   entry,
+  isSavedInLibrary = false,
+  isSavingToLibrary = false,
   onUpdateReference,
   onRemoveReference,
+  onSaveToLibrary,
   onPreviewMouseEnter,
   onPreviewMouseLeave,
   onInspectEntry,
@@ -211,18 +222,52 @@ export const ReferenceEntryCard = memo(function ReferenceEntryCard({
           className="absolute top-1 left-1 max-w-[74px] rounded bg-btn-primary-bg/90 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-btn-primary-text placeholder-btn-primary-text/60 outline-none focus:ring-1 focus:ring-surface z-10"
         />
 
-        {/* Top-right Delete Button */}
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            onRemoveReference(entry.id);
-          }}
-          aria-label={labels.removeRefAria}
-          className="absolute top-1 right-1 rounded bg-surface/90 border border-border-main p-1 text-text-muted hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer z-10"
-        >
-          <Trash2 className="h-3 w-3" />
-        </button>
+        {/* Top-right Actions: Opt-in Save to Library (inline images) + Delete */}
+        <div className="absolute top-1 right-1 flex items-center gap-1 z-10">
+          {entry.kind === 'image' && att?.source === 'inline' && att.inlineBase64 && onSaveToLibrary && (
+            isSavedInLibrary ? (
+              <span
+                title={labels.savedInLibraryTitle}
+                aria-label={labels.savedInLibraryAria}
+                onClick={(event) => event.stopPropagation()}
+                className="rounded bg-surface/90 border border-emerald-500/40 p-1 text-emerald-600 dark:text-emerald-400"
+              >
+                <BookmarkCheck className="h-3 w-3" />
+              </span>
+            ) : (
+              <button
+                type="button"
+                disabled={isSavingToLibrary}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onSaveToLibrary(entry);
+                }}
+                title={labels.saveToLibraryTitle}
+                aria-label={
+                  isSavingToLibrary ? labels.savingToLibraryAria : labels.saveToLibraryAria
+                }
+                className="rounded bg-surface/90 border border-border-main p-1 text-text-muted hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {isSavingToLibrary ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : (
+                  <BookmarkPlus className="h-3 w-3" />
+                )}
+              </button>
+            )
+          )}
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onRemoveReference(entry.id);
+            }}
+            aria-label={labels.removeRefAria}
+            className="rounded bg-surface/90 border border-border-main p-1 text-text-muted hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer"
+          >
+            <Trash2 className="h-3 w-3" />
+          </button>
+        </div>
 
         {/* Bottom-left Source Badge */}
         {(isFilesApi || isYoutube || isInlineText) && (

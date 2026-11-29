@@ -126,6 +126,7 @@ export interface AiAssistantSidebarProps {
   externalLoadRequest?: ExternalAiSessionLoadRequest | null;
   onConsumeExternalLoadRequest?: () => void;
   onOpenHistoryModal: () => void;
+  onOpenAssetLibrary?: () => void;
   onSwitchToScript: (
     target: {kind: 'custom'; record: ScriptRecord} | {kind: 'example'; example: BundledExample},
     sessionToLoad?: AiSessionRecord
@@ -158,6 +159,7 @@ export function AiAssistantSidebar({
   externalLoadRequest,
   onConsumeExternalLoadRequest,
   onOpenHistoryModal,
+  onOpenAssetLibrary,
   onSwitchToScript,
   onSessionsChanged,
   onClose,
@@ -915,6 +917,7 @@ export function AiAssistantSidebar({
             briefHasContent={briefCtrl.briefHasContent}
             onClose={() => briefCtrl.setIsBriefOpen(false)}
             onOpenSettings={handleOpenSettings}
+            onOpenAssetLibrary={onOpenAssetLibrary}
             onSetEnabled={briefCtrl.handleSetBriefEnabled}
             onAddReference={briefCtrl.handleAddReference}
             onAddReferenceEntry={briefCtrl.handleAddReferenceEntry}

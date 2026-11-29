@@ -3,7 +3,7 @@ import type {AiSessionRecord} from '../ai/sessionStore.ts';
 import type {ScriptSnapshot, SnapshotTrigger} from '../scriptSnapshots.ts';
 
 export const SCRIPT_LIBRARY_DB_NAME = 'auteur-script-library-v1';
-export const SCRIPT_LIBRARY_DB_VERSION = 3;
+export const SCRIPT_LIBRARY_DB_VERSION = 4;
 export const SCRIPT_LIBRARY_STORE_NAME = 'scripts';
 export const SCRIPT_LIBRARY_UPDATED_AT_INDEX = 'updatedAt';
 export const SCRIPT_SNAPSHOTS_STORE_NAME = 'snapshots';
@@ -11,6 +11,9 @@ export const SCRIPT_SNAPSHOTS_SCRIPT_ID_INDEX = 'scriptId';
 export const AI_SESSIONS_STORE_NAME = 'aiSessions';
 export const AI_SESSIONS_UPDATED_AT_INDEX = 'updatedAt';
 export const AI_SESSIONS_SCRIPT_KEY_INDEX = 'scriptSessionKey';
+export const REFERENCE_ASSETS_STORE_NAME = 'referenceAssets';
+export const REFERENCE_ASSETS_UPDATED_AT_INDEX = 'updatedAt';
+export const REFERENCE_ASSETS_HASH_INDEX = 'contentHash';
 
 export interface SaveSnapshotInput {
   scriptId: string;
@@ -35,6 +38,41 @@ export interface ScriptRecord {
   archived?: boolean;
   folder?: string;
   tags?: string[];
+}
+
+export interface ReferenceAssetRecord {
+  id: string;
+  contentHash: string;
+  label: string;
+  tags: string[];
+  mimeType: string;
+  fileName?: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+  blob: Blob;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface SaveReferenceAssetInput {
+  id?: string;
+  contentHash: string;
+  label: string;
+  tags?: readonly string[];
+  mimeType: string;
+  fileName?: string;
+  width: number;
+  height: number;
+  sizeBytes?: number;
+  blob: Blob;
+  createdAt?: number;
+  updatedAt?: number;
+}
+
+export interface SaveReferenceAssetResult {
+  asset: ReferenceAssetRecord;
+  status: 'created' | 'duplicate';
 }
 
 export interface LegacyLocalStorageAdapter {
@@ -109,6 +147,16 @@ export interface ScriptLibraryStore {
   ): Promise<AiSessionRecord | null>;
   deleteAiSession(id: string): Promise<void>;
   bulkDeleteAiSessions(ids: readonly string[]): Promise<void>;
+  listReferenceAssets(): Promise<ReferenceAssetRecord[]>;
+  getReferenceAsset(id: string): Promise<ReferenceAssetRecord | null>;
+  getReferenceAssetByHash(contentHash: string): Promise<ReferenceAssetRecord | null>;
+  saveReferenceAsset(input: SaveReferenceAssetInput): Promise<SaveReferenceAssetResult>;
+  updateReferenceAssetMeta(
+    id: string,
+    patch: {label?: string; tags?: readonly string[]}
+  ): Promise<ReferenceAssetRecord | null>;
+  deleteReferenceAsset(id: string): Promise<void>;
+  bulkDeleteReferenceAssets(ids: readonly string[]): Promise<void>;
   reconcileFallbackStorage(): Promise<FallbackReconcileResult>;
   migrateFromLegacyLocalStorage(options?: LegacyMigrationOptions): Promise<LegacyMigrationResult>;
 }

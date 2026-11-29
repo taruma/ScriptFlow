@@ -32,6 +32,7 @@ export const EDITOR_LABELS = {
     fileMenuBackupAll: 'Backup All Scripts',
     fileMenuRestoreBackup: 'Restore Backup...',
     fileMenuBrowseLibrary: 'Browse Library...',
+    fileMenuAssetLibrary: 'Asset Library...',
     fileMenuQuickSwitch: 'Quick Switch...',
     fileMenuTagShortcutK: '⌘K',
     fileMenuToolsHeader: 'Tools & Settings',

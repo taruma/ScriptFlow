@@ -57,6 +57,7 @@ interface TopSlateBarProps {
   onBackupAll: () => void;
   onRestoreBackup?: () => void;
   onOpenLibrary: () => void;
+  onOpenAssetLibrary?: () => void;
   isLibraryOpen?: boolean;
   onOpenQuickSwitcher?: () => void;
   isQuickSwitcherOpen?: boolean;
@@ -104,6 +105,7 @@ export function TopSlateBar({
   onBackupAll,
   onRestoreBackup,
   onOpenLibrary,
+  onOpenAssetLibrary,
   isLibraryOpen = false,
   onOpenQuickSwitcher,
   isQuickSwitcherOpen = false,
@@ -198,6 +200,7 @@ export function TopSlateBar({
               onBackupAll={onBackupAll}
               onRestoreBackup={onRestoreBackup}
               onBrowseLibrary={onOpenLibrary}
+              onOpenAssetLibrary={onOpenAssetLibrary}
               onOpenQuickSwitcher={onOpenQuickSwitcher}
               onOpenDebug={onOpenDebug}
               onOpenSettings={() => setOpenMenu('settings')}

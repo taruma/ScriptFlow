@@ -418,4 +418,67 @@ export const LIBRARY_LABELS = {
         : `Import Selected (${count})`,
     footerDropHint: 'Drop another file anytime to re-inspect · Esc to close',
   },
+
+  assetLibrary: {
+    dialogAria: 'Reference Asset Library',
+    title: 'Asset Library',
+    subtitle: 'Reusable reference images stored locally in IndexedDB with hash deduplication.',
+    closeAria: 'Close Asset Library',
+    doneButton: 'Done',
+    uploadButton: 'Upload Images',
+    uploadAria: 'Upload reference images to Asset Library',
+    dropzoneTitle: 'Drop images to save locally',
+    dropzoneSubtitle: '1600px · 85% · Exact duplicates skipped automatically by SHA-256 hash',
+    dropzoneBrowseButton: 'Browse',
+    dropzoneAria: 'Drop or choose image files to add to Asset Library',
+    searchPlaceholder: 'Search by label or #tag…',
+    searchAria: 'Search reference assets',
+    clearSearchAria: 'Clear asset search',
+    allTagsFilter: 'All',
+    tagFilterGroupAria: 'Filter assets by tag',
+    countSummary: (count: number, totalSize: string) =>
+      count === 0
+        ? 'No saved images yet'
+        : totalSize
+          ? `${count} ${count === 1 ? 'image' : 'images'} · ${totalSize}`
+          : `${count} ${count === 1 ? 'image' : 'images'}`,
+    loadingText: 'Loading saved assets…',
+    emptyTitle: 'No reference images saved yet',
+    emptyDesc:
+      'Upload recurring character portraits, locations, props, or style frames here—or save any image directly from Scene Brief.',
+    emptyFilteredTitle: 'No matching assets',
+    emptyFilteredDesc: 'Try a different label search or clear the active tag filter.',
+    labelPlaceholder: 'Asset label (e.g. Mark Portrait)',
+    labelAria: 'Asset label',
+    tagInputPlaceholder: 'Add tag… (Enter)',
+    tagInputAria: 'Add tag to asset',
+    removeTagAria: (tag: string) => `Remove tag #${tag}`,
+    downloadAria: (label: string) => `Download ${label}`,
+    downloadTitle: 'Download image',
+    inspectTitle: 'Click to inspect full image',
+    deleteAria: (label: string) => `Delete ${label} from Asset Library`,
+    deleteTitle: 'Delete from Asset Library',
+    deleteConfirmTitle: 'Delete reference asset?',
+    deleteConfirmMessage: (label: string) =>
+      `Remove "${label}" from this browser's Asset Library? Existing scripts are unaffected.`,
+    deleteConfirmAction: 'Delete Asset',
+    dismissNoticeAria: 'Dismiss notice',
+    importAddedSummary: (created: number, duplicates: number) => {
+      if (created > 0 && duplicates > 0) {
+        return `Saved ${created} ${created === 1 ? 'image' : 'images'} · ${duplicates} ${duplicates === 1 ? 'duplicate' : 'duplicates'} skipped (already in library).`;
+      }
+      if (created > 0) {
+        return `Saved ${created} ${created === 1 ? 'image' : 'images'} to Asset Library.`;
+      }
+      return '';
+    },
+    importAllDuplicatesSingle: (label: string) =>
+      `Already in Asset Library as "${label}" — skipped duplicate.`,
+    importAllDuplicatesMultiple: (count: number) =>
+      `${count} images already exist in Asset Library — skipped duplicates.`,
+    nonImageSkippedNotice: (count: number) =>
+      `Skipped ${count} non-image ${count === 1 ? 'file' : 'files'} (Asset Library stores images only).`,
+    downloadedToast: (filename: string) => `Downloaded ${filename}`,
+    footerHint: 'Stored locally in IndexedDB · Esc to close',
+  },
 } as const;

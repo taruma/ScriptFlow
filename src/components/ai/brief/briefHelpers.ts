@@ -8,6 +8,8 @@ export interface NewReferenceEntryDraft {
   kind: ReferenceKind;
   label: string;
   note?: string;
+  assetId?: string;
+  contentHash?: string;
   attachment?: ReferenceAttachment;
 }
 

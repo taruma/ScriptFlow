@@ -61,6 +61,8 @@ export interface ReferenceAttachment {
   filesApiName?: string;
   expirationTime?: string;
   processingMode?: VideoProcessingMode;
+  /** Optional lowercase SHA-256 hex digest of stored inline image bytes for hash deduplication. */
+  contentHash?: string;
   fingerprint: string;
 }
 
@@ -70,6 +72,10 @@ export interface ReferenceEntry {
   kind: ReferenceKind;
   label: string;
   note?: string;
+  /** Optional pointer to a saved IndexedDB ReferenceAssetRecord for instant rehydration & dedup. */
+  assetId?: string;
+  /** Optional lowercase SHA-256 hex digest of the image payload for deduplication & rehydration. */
+  contentHash?: string;
   attachment?: ReferenceAttachment;
   /** Lightweight text-only descriptor preserved when media attachments are stripped for history storage. */
   omittedAttachmentTag?: string;

@@ -12,6 +12,7 @@ import {
   FileText,
   FolderArchive,
   History,
+  Image as ImageIcon,
   Search,
   Settings,
   Upload,
@@ -38,6 +39,7 @@ export interface FileMenuDropdownProps {
   onBackupAll: () => void;
   onRestoreBackup?: () => void;
   onBrowseLibrary: () => void;
+  onOpenAssetLibrary?: () => void;
   onOpenQuickSwitcher?: () => void;
   onOpenDebug?: () => void;
   onOpenSettings: () => void;
@@ -131,6 +133,7 @@ export function FileMenuDropdown({
   onDownloadJsonEnvelope,
   onBackupAll,
   onBrowseLibrary,
+  onOpenAssetLibrary,
   onOpenQuickSwitcher,
   onOpenDebug,
   onOpenSettings,
@@ -320,6 +323,13 @@ export function FileMenuDropdown({
               label={UI_LABELS.topBar.fileMenuBrowseLibrary}
               onClick={runAndClose(onBrowseLibrary)}
             />
+            {onOpenAssetLibrary && (
+              <MenuRow
+                icon={<ImageIcon className="h-3.5 w-3.5 text-emerald-500 shrink-0" />}
+                label={UI_LABELS.topBar.fileMenuAssetLibrary}
+                onClick={runAndClose(onOpenAssetLibrary)}
+              />
+            )}
           </div>
 
           {/* Section 3: Tools & Settings */}
