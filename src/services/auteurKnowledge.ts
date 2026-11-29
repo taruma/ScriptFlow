@@ -23,6 +23,7 @@ import {
   type CustomAuteurSkill,
   type LensAuditChecklist,
   type LiveEditorDiagnosticItem,
+  type LiveEditorPacingLedger,
   type LiveEditorStateSummary,
   type ResolvedAuteurSkill,
   type ResolvedScriptTool,
@@ -82,6 +83,7 @@ export type {
   CustomAuteurSkill,
   LensAuditChecklist,
   LiveEditorDiagnosticItem,
+  LiveEditorPacingLedger,
   LiveEditorStateSummary,
   ResolvedAuteurSkill,
   ResolvedScriptTool,
@@ -232,6 +234,49 @@ function buildRecentEditSummary(
   return computeRecentEditDelta(previousRawText, currentRawText, currentEnvelope).summary;
 }
 
+function countSpokenWords(line: string): number {
+  const trimmed = line.trim();
+  if (!trimmed) return 0;
+  return trimmed.split(/\s+/).length;
+}
+
+function computePacingLedger(envelope: AuteurEnvelope): LiveEditorPacingLedger {
+  const macroStates = envelope.document.executionMacroBlock?.macroStates ?? [];
+  let subStateCount = 0;
+  let actionSubStateCount = 0;
+  let dialogueLineCount = 0;
+  let spokenWordCount = 0;
+
+  for (const state of macroStates) {
+    subStateCount += state.subStates.length;
+    for (const sub of state.subStates) {
+      if (sub.dimension === 'action') {
+        actionSubStateCount += 1;
+      } else if (sub.dimension === 'dialogue') {
+        dialogueLineCount += 1;
+        spokenWordCount += countSpokenWords(sub.line);
+      }
+    }
+  }
+
+  let editorialCutCount = 0;
+  const continuity = envelope.derived.macroStateContinuity;
+  for (let i = 1; i < continuity.length; i++) {
+    const transition = continuity[i]?.cameraTransition;
+    if (transition === 'CUT' || transition === 'RECALL' || transition === 'MONTAGE') {
+      editorialCutCount += 1;
+    }
+  }
+
+  return {
+    subStateCount,
+    actionSubStateCount,
+    editorialCutCount,
+    dialogueLineCount,
+    spokenWordCount,
+  };
+}
+
 function computeDiagnosticsFingerprint(
   diagnostics: readonly LiveEditorDiagnosticItem[]
 ): string {
@@ -271,6 +316,11 @@ function buildLiveEditorStateText(
       : []),
     `- Scene topology: \`${state.sceneTopology}\` | Continuation context: ${state.hasContinuationContext ? 'yes' : 'no'}`,
     `- Structure: ${state.stagingBlockCount} Staging Macro-Block(s), ${state.beatCount} Execution Macro-State(s), ${state.referenceBindingCount} Reference Binding(s), ${state.tokenMappingCount} Token Mapping(s)`,
+    ...(state.beatCount > 0
+      ? [
+          `- Pacing ledger: ${state.pacing.subStateCount} Sub-State(s) (${state.pacing.actionSubStateCount} [ACT]), ${state.pacing.editorialCutCount} editorial cut(s), ${state.pacing.spokenWordCount} spoken word(s) across ${state.pacing.dialogueLineCount} dialogue Sub-State(s)`,
+        ]
+      : []),
     ...(state.stagingIndexSummary ? [`- Staging blocks: ${state.stagingIndexSummary}`] : []),
     ...(state.cameraSlotsSummary ? [`- Camera slots: ${state.cameraSlotsSummary}`] : []),
     `- Deterministic Script Supervisor lint: ${state.diagnosticsSummary.errors} error(s), ${state.diagnosticsSummary.warnings} warning(s)`,
@@ -698,6 +748,7 @@ export function composeAgentContext(options: ComposeAgentContextOptions): Compos
     hasContinuationContext: derived.hasContinuationContext,
     stagingBlockCount,
     beatCount,
+    pacing: computePacingLedger(envelope),
     ...(stagingIndexSummary ? {stagingIndexSummary} : {}),
     ...(cameraSlotsSummary ? {cameraSlotsSummary} : {}),
     referenceBindingCount: derived.referenceBindings.length,

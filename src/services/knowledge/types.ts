@@ -130,6 +130,14 @@ export interface LiveEditorDiagnosticItem {
   repairHint: string;
 }
 
+export interface LiveEditorPacingLedger {
+  subStateCount: number;
+  actionSubStateCount: number;
+  editorialCutCount: number;
+  dialogueLineCount: number;
+  spokenWordCount: number;
+}
+
 export interface LiveEditorStateSummary {
   isEmpty: boolean;
   sceneTitle?: string;
@@ -142,6 +150,7 @@ export interface LiveEditorStateSummary {
   hasContinuationContext: boolean;
   stagingBlockCount: number;
   beatCount: number;
+  pacing: LiveEditorPacingLedger;
   stagingIndexSummary?: string;
   cameraSlotsSummary?: string;
   referenceBindingCount: number;

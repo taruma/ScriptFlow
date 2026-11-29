@@ -1089,4 +1089,52 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
       'applied from your previous staged suggestion'
     );
   });
+
+  it('computes deterministic LiveEditorPacingLedger counts across empty, coverage, montage, and oner scripts', () => {
+    const emptyCtx = composeAgentContext({focus: 'auto', rawText: ''});
+    expect(emptyCtx.editorState.pacing).toEqual({
+      subStateCount: 0,
+      actionSubStateCount: 0,
+      editorialCutCount: 0,
+      dialogueLineCount: 0,
+      spokenWordCount: 0,
+    });
+    expect(emptyCtx.turnContext.liveEditorStateText).not.toContain('Pacing ledger:');
+
+    const coverageCtx = composeAgentContext({focus: 'audit', rawText: INTERROGATION_SCRIPT});
+    expect(coverageCtx.editorState.pacing.editorialCutCount).toBe(2);
+    expect(coverageCtx.editorState.pacing.dialogueLineCount).toBe(3);
+    expect(coverageCtx.editorState.pacing.spokenWordCount).toBeGreaterThan(0);
+    expect(coverageCtx.editorState.pacing.actionSubStateCount).toBe(6);
+    expect(coverageCtx.editorState.pacing.subStateCount).toBe(14);
+    expect(coverageCtx.turnContext.liveEditorStateText).toContain(
+      'Pacing ledger: 14 Sub-State(s) (6 [ACT]), 2 editorial cut(s)'
+    );
+
+    const montageCtx = composeAgentContext({focus: 'audit', rawText: MONTAGE_SCRIPT});
+    expect(montageCtx.editorState.pacing.editorialCutCount).toBe(
+      montageCtx.editorState.beatCount - 1
+    );
+
+    const onerScript = [
+      '[INTENT]',
+      'Create a continuous corridor pursuit.',
+      '',
+      '[OPENING]',
+      'MS eye level in a dim concrete hallway.',
+      '',
+      '[EXECUTION]',
+      '[CAM 01] TRACKING -> [ACT] Mara sprints forward -> <boot steps>',
+      '[CAM 01] -> [ACT] Mara vaults a fallen crate -> <crate clatter>',
+      '[CAM 01] PUSHING IN -> [ACT] Mara slams through the exit door -> <heavy latch>',
+    ].join('\n');
+    const onerCtx = composeAgentContext({focus: 'refine', rawText: onerScript});
+    expect(onerCtx.editorState.pacing).toEqual({
+      subStateCount: 9,
+      actionSubStateCount: 3,
+      editorialCutCount: 0,
+      dialogueLineCount: 0,
+      spokenWordCount: 0,
+    });
+  });
 });

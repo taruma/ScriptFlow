@@ -79,9 +79,14 @@
     "id": "temporal_calibration",
     "name": "Temporal Calibration & Tempo Table",
     "category": "module",
-    "owns": ["tempo_table", "cut_latency_floor", "anti_float_pacing"],
-    "relatedSkills": ["draft_craft", "clarifying_interview"],
-    "triggerHint": "Load when calibrating Macro-State count, target seconds per Macro-State, anti-float spacing, and cut-latency floors across combat, tactical, dialogue, and horror tempos.",
+    "owns": [
+      "three_clock_pacing",
+      "dialogue_word_budget",
+      "cut_latency_floor",
+      "anti_float_pacing"
+    ],
+    "relatedSkills": ["draft_craft", "execution_craft", "clarifying_interview"],
+    "triggerHint": "Load when sizing or auditing scene runtime and pacing (5s/10s/15s budgets): 3-Clock Budget (spoken dialogue word caps, editorial cut-latency floor, and [ACT] Sub-State tempo/anti-float pacing).",
     "file": "temporal_calibration.md"
   },
   {
