@@ -29,7 +29,7 @@ Directing playbook for writing and refining `[EXECUTION]` Macro-States—breakin
 - **Break Long Lines with Physical Beats**: Avoid long, unbroken speeches—split longer dialogue into short spoken phrases interleaved with `[ACT]` beats (`{short phrase} -> [ACT] physical beat -> {next phrase} -> [ACT] reaction`) so delivery breathes naturally and triggers visible reactions.
 
 ### `<foley>` — Tactile Sound
-- **Narrative Intent Over Triad-Filling**: Never add `<foley>` just to complete the Core Triad. Continuous ambience already lives in `[AESTHETIC]`; every `<foley>` Sub-State in `[EXECUTION]` must earn its place with narrative or dramatic intent (a reveal, threat, tactile turning point, or off-screen trigger).
+- **Narrative Intent Over Triad-Filling**: Never add `<foley>` just to complete the Core Triad. Continuous ambience already lives in `[AESTHETIC]`; every `<foley>` Sub-State in `[EXECUTION]` must earn its place with narrative or dramatic intent (a reveal, threat, tactile turning point, off-screen trigger, or grounding a still emotional hold or VFX moment).
 - **Material-Grounded & Placed at Impact**: Anchor `<foley>` to concrete physical materials (`<sharp metallic latch click>`, `<wet boot squelching mud>`) immediately after the motivating action.
 - **Selective Economy & Persistence**: Skip trivial incidental sounds—especially when keeping scripts lean or under a character budget. Restate a discrete non-ambient sound (`<low growl continues>`) on subsequent lines where it remains active.
 

@@ -19,7 +19,8 @@ Battle-tested writing and execution habits observed to improve visual, spatial, 
 - **Explicit Language Default**: always anchor spoken dialogue with an explicit language (`Speaker says in English {line}` by default, or `in <Language>` when requested) to prevent multilingual speech drift.
 - **Speakable, Subtext-Driven Dialogue**: keep `{lines}` terse, rhythmic, and grounded in subtext—favor restraint, interruptions, and physical reactions over on-the-nose exposition or generic clichés.
 - **Dialogue Resolution**: never end a Macro-State line on spoken `{dialogue}`—always chain an immediate `[ACT]` reaction or `<foley>` Sub-State after it.
-- **Diegetic Default & Acoustic Hygiene**: assume every scene is diegetic sound only unless the user explicitly asks for non-diegetic `(score)` or `(V.O.)`. Keep continuous ambient beds (rain, hum, wind, traffic) locked in `[AESTHETIC]` (`Audio:`) and reserve `<foley>` Sub-States for distinct physical contact, friction, or sharp off-screen triggers.
+- **Diegetic Default & Positive Acoustic Framing**: assume diegetic sound only unless the user asks for `(score)` or `(V.O.)`. When keeping a scene unscored, describe sound **positively** (e.g., raw location sound, natural room tone, breath, physical contact) and avoid negative music phrasing (`"no musical score"`, `"without music"`), which can prime generators to emit music anyway.
+- **Ambient Beds & Acoustic Anchors**: lock concrete, unmusical room-tone textures in `[AESTHETIC]` (`Audio:`) rather than vague `"quiet"` or `"silence"`. Reserve `<foley>` Sub-States for salient physical contact, off-screen triggers, or grounding score-prone moments (VFX bursts, still emotional holds) so an acoustic vacuum isn't filled with underscore.
 
 ## Common Pitfalls
 - Avoid `steps stage-left` -> Prefer `steps frame-left, facing screen-right`.
@@ -29,3 +30,4 @@ Battle-tested writing and execution habits observed to improve visual, spatial, 
 - Avoid `{I can't believe you lied to me!}` -> Prefer `{You left the receipt on the counter.}`.
 - Avoid ending a line on `Mara says in English (quietly) {Stay back.}` -> Prefer `Mara says in English (quietly) {Stay back.} -> [ACT] Mara tightens her right-hand grip on the latch`.
 - Avoid spamming `<steady rain>` on every line -> Prefer locking rain once in `[AESTHETIC]` `Audio:` and using `<boot splash>` for discrete contact.
+- Avoid `"with no musical score"` or vague `"quiet room"` cues on emotional holds -> Prefer positive room-tone textures in `[AESTHETIC]` `Audio:` and a subtle physical `<foley>` anchor where silence invites underscore.

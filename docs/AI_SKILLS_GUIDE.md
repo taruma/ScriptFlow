@@ -151,7 +151,7 @@ All 9 built-in skills registered in [`src/data/knowledge/skills/catalog.json`](.
 | `image_reference` | `module` | `On-Demand` | Open-ended `@image`/`@audio` roles (cast, locations, lighting, props, floor plans, `[STORYBOARD]` camera-slot maps) with bare `@imageX as Name` defaults and Declare-Once Staging isolation. | [`image_reference.md`](../src/data/knowledge/skills/image_reference.md) |
 | `temporal_calibration` | `module` | `On-Demand` | Intuition-first pacing: even-distribution tempo dial, multi-`[CAM]` rapid-cut density contrast, spoken dialogue word reality check (~2–2.5 words/sec), anti-float guidance, and live Pacing ledger. | [`temporal_calibration.md`](../src/data/knowledge/skills/temporal_calibration.md) |
 | `spatial_fences` | `module` | `On-Demand` | Single-tag scoped opt-in Sub-State extensions: primary tags (`[BLOCK]`, `[ENV]`, `[VFX]`, `[TRANS]`/`[EDIT]`) plus a user-confirmed Custom Sub-State Tag Framework inheriting `execution_craft`. | [`spatial_fences.md`](../src/data/knowledge/skills/spatial_fences.md) |
-| `production_guardrails` | `module` | **`Pinned`** | Always-on empirical habits: viewport coordinates, repetition mandate, headshot wardrobe default, one-beat `[ACT]` chaining, explicit-English `{dialogue}`, dialogue resolution, and diegetic sound hygiene. | [`production_guardrails.md`](../src/data/knowledge/skills/production_guardrails.md) |
+| `production_guardrails` | `module` | **`Pinned`** | Always-on empirical habits: viewport coordinates, repetition mandate, headshot wardrobe default, one-beat `[ACT]` chaining, explicit-English `{dialogue}`, dialogue resolution, and positive diegetic acoustic framing & room-tone anchoring. | [`production_guardrails.md`](../src/data/knowledge/skills/production_guardrails.md) |
 
 ---
 
