@@ -37,6 +37,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Stored per-turn `AiChatMessage.attachments` separately from `session.brief` in IndexedDB (`stripMessageAttachmentsForStorage` keeping `youtube`, `files_api` URIs, and `<tag>` pasted text sections up to `256 KB` while omitting heavy inline binary/file blobs), rendered chips inside `AiThreadMessage` and `AiSessionPreviewPane`, and included full/bounded `<tag>` sections in Markdown/JSON exports and `<prior_session_recap>`.
 
 ### Changed
+- **Sub-State IDs Off by Default (`src/ui/subStateIds.ts`, `src/index.css`)**:
+  - Set `DEFAULT_SUBSTATE_IDS = false` so first-time visitors start with a cleaner Execution waterfall without `S#.#` inline badges (toggleable anytime via **Settings → Sub-State IDs**, with zero first-paint flash via `:root:not([data-substate-ids="true"])`).
 - **Simplified AI Sidebar Target Scope (`src/ui/ai/types.ts`, `src/ui/ai/targeting.ts`, `src/components/AiAssistantSidebar.tsx`, `src/components/ai/sidebar/AiComposerDock.tsx`)**:
   - Replaced per-block (`MB#`) and per-state (`S#`) options in the AI sidebar's `Auto` / `Refine` **Scope** dropdown with three phase-level choices: **`Whole Script`**, **`Staging`** (Phase 1 `S0` Macro-Blocks), and **`Execution`** (Phase 2 `S1–SN` Macro-States), eliminating unnecessary option churn on every keystroke and updating prompt scoping, in-app AI Guide copy, and unit tests.
 - **Auteur Craft Knowledge Pack `0.4.0-k7`, 4-Rule Deterministic Linter & Quick Scan Rules `0.4.0-qs3` (`src/data/knowledge/`, `src/core/linter.ts`, `src/services/knowledge/`)**:

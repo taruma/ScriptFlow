@@ -1,4 +1,4 @@
-export const DEFAULT_SUBSTATE_IDS = true;
+export const DEFAULT_SUBSTATE_IDS = false;
 
 const SUBSTATE_IDS_STORAGE_KEY = 'auteur-editor-substate-ids-v1';
 

@@ -499,8 +499,8 @@ describe('lintRules UI state helpers', () => {
 });
 
 describe('subStateIds display setting helpers', () => {
-  it('defaults to enabled, persists boolean values to localStorage, and sets data-substate-ids attribute', () => {
-    expect(DEFAULT_SUBSTATE_IDS).toBe(true);
+  it('defaults to disabled, persists boolean values to localStorage, and sets data-substate-ids attribute', () => {
+    expect(DEFAULT_SUBSTATE_IDS).toBe(false);
 
     const store = new Map<string, string>();
     const attrs = new Map<string, string>();
@@ -524,18 +524,18 @@ describe('subStateIds display setting helpers', () => {
         },
       };
 
-      // Empty storage falls back to DEFAULT_SUBSTATE_IDS (true)
-      expect(loadStoredSubStateIds()).toBe(true);
-
-      saveStoredSubStateIds(false);
+      // Empty storage falls back to DEFAULT_SUBSTATE_IDS (false)
       expect(loadStoredSubStateIds()).toBe(false);
 
       saveStoredSubStateIds(true);
       expect(loadStoredSubStateIds()).toBe(true);
 
-      // Invalid stored values fall back to default (true)
+      saveStoredSubStateIds(false);
+      expect(loadStoredSubStateIds()).toBe(false);
+
+      // Invalid stored values fall back to default (false)
       store.set('auteur-editor-substate-ids-v1', 'corrupt');
-      expect(loadStoredSubStateIds()).toBe(true);
+      expect(loadStoredSubStateIds()).toBe(false);
 
       applySubStateIds(false);
       expect(attrs.get('data-substate-ids')).toBe('false');
