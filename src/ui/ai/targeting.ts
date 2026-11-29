@@ -47,79 +47,69 @@ function truncatePreview(text: string, maxLength: number): string {
   return `${compact.slice(0, maxLength - 1).trimEnd()}…`;
 }
 
+export interface AiTargetScopeLabels {
+  whole: string;
+  staging: string;
+  execution: string;
+}
+
+const DEFAULT_TARGET_SCOPE_LABELS: AiTargetScopeLabels = {
+  whole: 'Whole Script',
+  staging: 'Staging',
+  execution: 'Execution',
+};
+
 /**
- * Builds the Refine mode target scope catalog (`Whole Script`, `MB#`, `S#`)
- * from the parsed AuteurDocument without mutating any script text.
+ * Builds the phase-level AI target scope options (`Whole Script`, `Staging`, `Execution`).
  */
 export function buildAiTargetOptions(
-  doc: AuteurDocument,
-  wholeScriptLabel = 'Whole Script'
+  labels: Partial<AiTargetScopeLabels> = {}
 ): AiTargetScope[] {
-  const options: AiTargetScope[] = [
+  return [
     {
       kind: 'whole',
       key: 'whole',
-      label: wholeScriptLabel,
+      label: labels.whole ?? DEFAULT_TARGET_SCOPE_LABELS.whole,
+    },
+    {
+      kind: 'staging',
+      key: 'staging',
+      label: labels.staging ?? DEFAULT_TARGET_SCOPE_LABELS.staging,
+    },
+    {
+      kind: 'execution',
+      key: 'execution',
+      label: labels.execution ?? DEFAULT_TARGET_SCOPE_LABELS.execution,
     },
   ];
-
-  for (let i = 0; i < doc.stagingBlocks.length; i++) {
-    const block = doc.stagingBlocks[i];
-    const id = `MB${i}`;
-    const header = block.name.trim().toUpperCase();
-    options.push({
-      kind: 'macro_block',
-      key: id,
-      id,
-      blockIndex: i,
-      header,
-      label: `${id} · [${header}]`,
-    });
-  }
-
-  const beats = doc.execution?.beats ?? [];
-  for (const beat of beats) {
-    const id = `S${beat.index}`;
-    const preview = truncatePreview(beat.raw, 40);
-    options.push({
-      kind: 'macro_state',
-      key: id,
-      id,
-      beatIndex: beat.index,
-      preview,
-      label: preview ? `${id} · ${preview}` : id,
-    });
-  }
-
-  return options;
 }
 
 /**
  * Reconciles a previously selected target key against the current target list,
- * falling back cleanly to `Whole Script` if the block or beat was removed.
+ * falling back cleanly to `Whole Script` if the key is unrecognized.
  */
 export function reconcileTargetScope(
   selectedKey: string,
   options: readonly AiTargetScope[]
 ): AiTargetScope {
   const match = options.find((opt) => opt.key === selectedKey);
-  return match ?? options[0] ?? {kind: 'whole', key: 'whole', label: 'Whole Script'};
+  return match ?? options[0] ?? {kind: 'whole', key: 'whole', label: DEFAULT_TARGET_SCOPE_LABELS.whole};
 }
 
 /**
- * Wraps a Refine-mode user prompt with explicit read-only target scope guidance
- * when a specific Macro-Block (`MB#`) or Execution beat (`S#`) is selected.
+ * Wraps a user prompt with explicit read-only target scope guidance
+ * when scoped to Phase 1 Staging (`S0`) or Phase 2 Execution (`S1–SN`).
  */
 export function buildScopedRefinePrompt(userPrompt: string, scope: AiTargetScope): string {
   const trimmed = userPrompt.trim();
   if (!trimmed) return '';
 
-  if (scope.kind === 'macro_block') {
-    return `[Target Scope: Staging Macro-Block ${scope.id} ([${scope.header}]) — focus edits on ${scope.id} unless adjacent context requires minimal continuity alignment.]\n\n${trimmed}`;
+  if (scope.kind === 'staging') {
+    return `[Target Scope: Phase 1 — Staging (S0 Macro-Blocks) — focus edits on Staging Macro-Blocks unless Execution requires minimal continuity alignment.]\n\n${trimmed}`;
   }
 
-  if (scope.kind === 'macro_state') {
-    return `[Target Scope: Execution Macro-State ${scope.id} — focus edits on ${scope.id} unless adjacent Macro-States require minimal continuity alignment.]\n\n${trimmed}`;
+  if (scope.kind === 'execution') {
+    return `[Target Scope: Phase 2 — Execution (S1–SN Macro-States) — focus edits on Execution Macro-States unless Staging requires minimal continuity alignment.]\n\n${trimmed}`;
   }
 
   return trimmed;

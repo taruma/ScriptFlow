@@ -9,9 +9,9 @@ The 4-tab bar below the prompt box guides intent without wiping your active tool
 
 ---
 
-## Target Scope (`Whole Script` / `MB#` / `S#`)
+## Target Scope (`Whole Script` / `Staging` / `Execution`)
 
-When editing an existing script in **Auto** or **Refine**, use the **Scope** selector to focus the model on a specific Staging Macro-Block (`MB#`) or Execution Macro-State (`S#`) so unrelated states stay untouched.
+When editing an existing script in **Auto** or **Refine**, use the **Scope** selector to focus the model on the **Whole Script**, **Staging** (Phase 1 `S0` Macro-Blocks), or **Execution** (Phase 2 `S1–SN` Macro-States) so the other phase stays untouched unless continuity requires a minimal adjustment.
 
 ---
 

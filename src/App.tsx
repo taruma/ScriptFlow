@@ -808,7 +808,6 @@ export default function App() {
               scriptSessionKey={aiScriptSessionKey}
               rawText={rawText}
               sceneTitle={sceneTitle}
-              doc={doc}
               readOnly={isReadOnly}
               ruleOverrides={settings.lintRuleOverrides}
               customScripts={customScripts}

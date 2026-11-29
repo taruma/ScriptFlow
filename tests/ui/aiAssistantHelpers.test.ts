@@ -21,23 +21,26 @@ import {
 import {parseMarkdownBlocks, parseMarkdownInline} from '../../src/ui/markdown.ts';
 import {SAMPLE_SCRIPT} from './aiTestFixtures.ts';
 describe('aiAssistant pure UI sidebar & target-scoping helpers', () => {
-  it('builds Refine target options, reconciles removed targets, and scopes prompts cleanly', () => {
-    const doc = parseAuteurScript(SAMPLE_SCRIPT);
-    const options = buildAiTargetOptions(doc);
+  it('builds phase-level target options, reconciles unknown keys, and scopes prompts cleanly', () => {
+    const options = buildAiTargetOptions();
 
-    expect(options[0]).toEqual({kind: 'whole', key: 'whole', label: 'Whole Script'});
-    const mb0 = options.find((o) => o.key === 'MB0');
-    const s1 = options.find((o) => o.key === 'S1');
-    expect(mb0?.kind).toBe('macro_block');
-    expect(s1?.kind).toBe('macro_state');
+    expect(options).toEqual([
+      {kind: 'whole', key: 'whole', label: 'Whole Script'},
+      {kind: 'staging', key: 'staging', label: 'Staging'},
+      {kind: 'execution', key: 'execution', label: 'Execution'},
+    ]);
+
+    const staging = options[1];
+    const execution = options[2];
 
     expect(reconcileTargetScope('S999', options).key).toBe('whole');
-    expect(reconcileTargetScope('S1', options).key).toBe('S1');
+    expect(reconcileTargetScope('staging', options).key).toBe('staging');
+    expect(reconcileTargetScope('execution', options).key).toBe('execution');
 
     expect(buildScopedRefinePrompt('Tighten pacing.', options[0])).toBe('Tighten pacing.');
-    expect(buildScopedRefinePrompt('Clarify tone.', mb0!)).toContain('Staging Macro-Block MB0');
-    expect(buildScopedRefinePrompt('Sharpen blocking.', s1!)).toContain('Execution Macro-State S1');
-    expect(buildScopedRefinePrompt('Sharpen blocking.', s1!)).not.toContain('Execution Beat');
+    expect(buildScopedRefinePrompt('Clarify tone.', staging)).toContain('Phase 1 — Staging');
+    expect(buildScopedRefinePrompt('Sharpen blocking.', execution)).toContain('Phase 2 — Execution');
+    expect(buildScopedRefinePrompt('Sharpen blocking.', execution)).not.toContain('Execution Beat');
   });
 
   it('resolves MB#, MB#.#, S#, S#.#, and header names to editor jump targets and checks staleness', () => {

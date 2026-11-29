@@ -92,6 +92,13 @@ export const AI_LABELS = {
     refineTargetLabel: 'Scope',
     refineTargetAria: 'Target scope for refinement',
     refineWholeScript: 'Whole Script',
+    refineStagingScope: 'Staging',
+    refineExecutionScope: 'Execution',
+    refineScopeHints: {
+      whole: 'All',
+      staging: 'S0',
+      execution: 'S1–SN',
+    } as const,
     quickAuditAllButton: 'Audit All',
     quickAuditAllTitle: 'Run a full 5-lens Script Supervisor audit without leaving Auto focus',
     quickScanButton: 'Quick Scan',

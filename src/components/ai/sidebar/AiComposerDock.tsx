@@ -14,6 +14,8 @@ import {
 import {
   AlertCircle,
   ArrowUp,
+  Check,
+  ChevronDown,
   CloudUpload,
   Code2,
   FileText,
@@ -159,9 +161,11 @@ export const AiComposerDock = memo(function AiComposerDock({
   const briefLabels = UI_LABELS.ai.briefTray;
 
   const [isAttachMenuOpen, setIsAttachMenuOpen] = useState(false);
+  const [isScopeMenuOpen, setIsScopeMenuOpen] = useState(false);
   const [dragActive, setDragActive] = useState(false);
 
   const attachMenuContainerRef = useRef<HTMLDivElement | null>(null);
+  const scopeMenuContainerRef = useRef<HTMLDivElement | null>(null);
   const localFileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -187,6 +191,36 @@ export const AiComposerDock = memo(function AiComposerDock({
       document.removeEventListener('keydown', handleKeyDown, {capture: true});
     };
   }, [isAttachMenuOpen]);
+
+  useEffect(() => {
+    if (isEmpty || (focus !== 'auto' && focus !== 'refine')) {
+      setIsScopeMenuOpen(false);
+    }
+  }, [isEmpty, focus]);
+
+  useEffect(() => {
+    if (!isScopeMenuOpen) return;
+    const handlePointer = (event: Event) => {
+      if (isOutsideDismissTarget(scopeMenuContainerRef.current, event.target)) {
+        setIsScopeMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        setIsScopeMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointer, {capture: true});
+    document.addEventListener('mousedown', handlePointer, {capture: true});
+    document.addEventListener('keydown', handleKeyDown, {capture: true});
+    return () => {
+      document.removeEventListener('pointerdown', handlePointer, {capture: true});
+      document.removeEventListener('mousedown', handlePointer, {capture: true});
+      document.removeEventListener('keydown', handleKeyDown, {capture: true});
+    };
+  }, [isScopeMenuOpen]);
 
   const handleFileInputChange = (event: ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
@@ -225,6 +259,10 @@ export const AiComposerDock = memo(function AiComposerDock({
       void onAddLocalFiles(files);
     }
   };
+
+  const activeScopeOption =
+    targetOptions.find((opt) => opt.key === activeTargetKey) ?? targetOptions[0];
+  const isScopedToPhase = Boolean(activeScopeOption && activeScopeOption.kind !== 'whole');
 
   const sendDisabled =
     inputValue.trim().length === 0 || hasPendingUploads || hasErroredAttachments;
@@ -485,7 +523,10 @@ export const AiComposerDock = memo(function AiComposerDock({
               aria-label={attachLabels.buttonAria}
               title={attachLabels.buttonTitle}
               disabled={isStreaming}
-              onClick={() => setIsAttachMenuOpen((prev) => !prev)}
+              onClick={() => {
+                setIsScopeMenuOpen(false);
+                setIsAttachMenuOpen((prev) => !prev);
+              }}
               className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                 isAttachMenuOpen
                   ? 'border-text-main bg-surface text-text-main'
@@ -634,25 +675,77 @@ export const AiComposerDock = memo(function AiComposerDock({
       {/* Contextual Scope / Quick Audit Controls */}
       {!isEmpty && (focus === 'auto' || focus === 'refine') && (
         <div className="flex items-center gap-2">
-          <label
-            htmlFor="auteur-ai-target-scope"
+          <span
+            id="auteur-ai-target-scope-label"
             className="text-[10px] font-semibold uppercase tracking-wider text-text-faint shrink-0"
           >
             {UI_LABELS.ai.refineTargetLabel}
-          </label>
-          <select
-            id="auteur-ai-target-scope"
-            aria-label={UI_LABELS.ai.refineTargetAria}
-            value={activeTargetKey}
-            onChange={(e) => onTargetKeyChange(e.target.value)}
-            className="min-w-0 flex-1 truncate rounded-lg border border-border-main bg-surface-subtle px-2 py-1 font-mono text-[11px] text-text-body focus:outline-none focus:ring-1 focus:ring-border-main cursor-pointer"
-          >
-            {targetOptions.map((opt) => (
-              <option key={opt.key} value={opt.key}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+          </span>
+          <div ref={scopeMenuContainerRef} className="relative min-w-0 flex-1">
+            <button
+              id="auteur-ai-target-scope"
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={isScopeMenuOpen}
+              aria-label={UI_LABELS.ai.refineTargetAria}
+              onClick={() => {
+                setIsAttachMenuOpen(false);
+                setIsScopeMenuOpen((prev) => !prev);
+              }}
+              className={`w-full inline-flex items-center justify-between gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                isScopeMenuOpen || isScopedToPhase
+                  ? 'border-border-main bg-surface-muted text-text-main'
+                  : 'border-border-main bg-surface text-text-body hover:bg-surface-hover hover:text-text-main'
+              }`}
+            >
+              <span className="truncate">{activeScopeOption?.label}</span>
+              <ChevronDown
+                className={`h-3 w-3 text-text-faint shrink-0 transition-transform duration-150 ${
+                  isScopeMenuOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {isScopeMenuOpen && (
+              <div
+                role="menu"
+                aria-label={UI_LABELS.ai.refineTargetAria}
+                className="absolute bottom-full left-0 mb-1.5 min-w-[172px] w-full max-w-[220px] rounded-xl border border-border-main bg-surface shadow-xl py-1 z-30 text-text-main"
+              >
+                {targetOptions.map((opt) => {
+                  const isActiveScope = opt.key === activeTargetKey;
+                  const scopeHint = UI_LABELS.ai.refineScopeHints[opt.kind];
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={isActiveScope}
+                      onClick={() => {
+                        onTargetKeyChange(opt.key);
+                        setIsScopeMenuOpen(false);
+                      }}
+                      className={`w-full text-left px-2.5 py-1.5 text-[11.5px] flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                        isActiveScope
+                          ? 'bg-surface-muted font-semibold text-text-main'
+                          : 'font-medium text-text-body hover:bg-surface-subtle hover:text-text-main'
+                      }`}
+                    >
+                      <span className="truncate">{opt.label}</span>
+                      <span className="inline-flex items-center gap-1.5 shrink-0">
+                        <span className="font-mono text-[9.5px] text-text-faint">
+                          {scopeHint}
+                        </span>
+                        <span className="inline-flex w-3 justify-center">
+                          {isActiveScope && <Check className="h-3 w-3 text-text-main shrink-0" />}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
           {focus === 'auto' && (
             <div className="flex items-center gap-1 shrink-0">
               <button

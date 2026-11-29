@@ -45,6 +45,7 @@ export {
   resolveEditorJumpTarget,
   shouldShowSettingsLinkForError,
   upsertLoadedSkill,
+  type AiTargetScopeLabels,
 } from './ai/targeting.ts';
 
 export {

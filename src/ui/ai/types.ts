@@ -6,8 +6,8 @@ import type {AssistantMode, StagedSuggestion} from '../../services/scriptTools.t
 
 export type AiTargetScope =
   | {kind: 'whole'; key: 'whole'; label: string}
-  | {kind: 'macro_block'; key: string; id: string; blockIndex: number; header: string; label: string}
-  | {kind: 'macro_state'; key: string; id: string; beatIndex: number; preview: string; label: string};
+  | {kind: 'staging'; key: 'staging'; label: string}
+  | {kind: 'execution'; key: 'execution'; label: string};
 
 export type AuditQuickCheckId = 'all' | AuteurLensPresetId;
 

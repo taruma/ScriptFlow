@@ -24,7 +24,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import type {AuteurDocument, LintRuleOverrides} from '../core/index.ts';
+import type {LintRuleOverrides} from '../core/index.ts';
 import type {BundledExample} from '../data/examples/index.ts';
 import {
   composeAgentContext,
@@ -118,7 +118,6 @@ export interface AiAssistantSidebarProps {
   scriptSessionKey: string;
   rawText: string;
   sceneTitle: string;
-  doc: AuteurDocument;
   readOnly: boolean;
   ruleOverrides?: LintRuleOverrides;
   customScripts: readonly ScriptRecord[];
@@ -151,7 +150,6 @@ export function AiAssistantSidebar({
   scriptSessionKey,
   rawText,
   sceneTitle,
-  doc,
   readOnly,
   ruleOverrides,
   customScripts,
@@ -287,8 +285,13 @@ export function AiAssistantSidebar({
     previewComposedContext?.editorState.diagnosticsFingerprint ?? 'clean';
 
   const targetOptions = useMemo(
-    () => buildAiTargetOptions(doc, UI_LABELS.ai.refineWholeScript),
-    [doc]
+    () =>
+      buildAiTargetOptions({
+        whole: UI_LABELS.ai.refineWholeScript,
+        staging: UI_LABELS.ai.refineStagingScope,
+        execution: UI_LABELS.ai.refineExecutionScope,
+      }),
+    []
   );
   const activeTarget = useMemo(
     () => reconcileTargetScope(selectedTargetKey, targetOptions),
