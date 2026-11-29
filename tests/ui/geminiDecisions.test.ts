@@ -38,10 +38,11 @@ describe('Quick Scan declarative rule catalog & AST matrix builder', () => {
       rawText: INTERROGATION_SCRIPT,
     });
 
-    // Continuous coverage should include eyeline/s0_s1/wear/subtitle_guard, exclude montage_anchor and brief rules
+    // Continuous coverage should include eyeline/s0_s1/wear/diegetic_purity/dialogue_language, exclude montage_anchor and brief rules
     expect(continuousPayload.questions['doc__doc_eyeline_parity']).toBeDefined();
     expect(continuousPayload.questions['doc__doc_s0_s1_handoff']).toBeDefined();
-    expect(continuousPayload.questions['doc__doc_subtitle_guard']).toBeDefined();
+    expect(continuousPayload.questions['doc__doc_diegetic_purity']).toBeDefined();
+    expect(continuousPayload.questions['S1_4__state_dialogue_language']).toBeDefined();
     expect(continuousPayload.questions['doc__doc_brief_specs']).toBeUndefined();
     expect(continuousPayload.questions['doc__doc_brief_media']).toBeUndefined();
     expect(continuousPayload.questions['S1__state_montage_anchor']).toBeUndefined();

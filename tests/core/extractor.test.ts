@@ -169,5 +169,28 @@ Props: Brass compass (ref: @compass)
     );
     expect(inferSceneTopologyFromDocument(parseAuteurScript(''))).toBe('empty');
   });
+
+  it('seeds cameraSlots[slot].firstDescriptor from leading [CAM ##] in [OPENING] when S1 uses a bare hold', () => {
+    const withOpeningCam = parseAuteurScript(`[OPENING]
+[CAM 01] MS at eye level across the kitchen table. Frame-left, Mark sits facing screen-right.
+
+[EXECUTION]
+[CAM 01] -> [ACT] Mark glances up toward Robert
+[CAM 02] MCU on Robert -> [ACT] Robert exhales slowly
+[CAM 01] -> [ACT] Mark nods quietly`);
+
+    const meta = extractMetadata(withOpeningCam);
+    expect(meta.cameraSlots['CAM 01']?.firstDescriptor).toBe(
+      'MS at eye level across the kitchen table'
+    );
+    expect(meta.cameraSlots['CAM 02']?.firstDescriptor).toBe('MCU on Robert');
+
+    const withoutOpeningCam = parseAuteurScript(`[OPENING]
+MS at eye level across the kitchen table. Frame-left, Mark sits facing screen-right.
+
+[EXECUTION]
+[CAM 01] -> [ACT] Mark glances up toward Robert`);
+    expect(extractMetadata(withoutOpeningCam).cameraSlots['CAM 01']?.firstDescriptor).toBe('');
+  });
 });
 

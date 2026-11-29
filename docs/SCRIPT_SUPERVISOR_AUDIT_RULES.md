@@ -117,28 +117,29 @@ Use this checklist when reviewing a script manually or configuring an automated 
 
 ---
 
-## 4. Optional Semantic Quick Scan Rule Layer (`QUICK_SCAN_RULES_VERSION = "0.4.0-qs2"`)
+## 4. Optional Semantic Quick Scan Rule Layer (`QUICK_SCAN_RULES_VERSION = "0.4.0-qs3"`)
 
-Between the 4 synchronous deterministic regex rules (`src/core/linter.ts`) and a full multi-lens Script Supervisor review, Auteur Script defines a portable, model-agnostic catalog of **15 atomic semantic binary rules** in `src/data/knowledge/quick-scan-rules.json` (validated and normalized by `resolveQuickScanRuleCatalog()` in `src/data/knowledge/index.ts`).
+Between the 4 synchronous deterministic regex rules (`src/core/linter.ts`) and a full multi-lens Script Supervisor review, Auteur Script defines a portable, model-agnostic catalog of **16 atomic semantic binary rules** in `src/data/knowledge/quick-scan-rules.json` (validated and normalized by `resolveQuickScanRuleCatalog()` in `src/data/knowledge/index.ts`).
 
 Each rule answers a single yes/no semantic check (`true` = violation detected, `false` = clean), declares an explicit `scope` (`'document' | 'macro_state' | 'sub_state'`), attaches to one of the 5 Audit Lenses or `'brief'`, and specifies topology/presence `when` predicates (`all`, `continuous`, `oner`, `montage`, `has_opening`, `has_intent`, `has_aesthetic`, `has_dialogue`, `has_foley`, `has_action`, `has_action_or_prop`, `has_brief_text`, `has_brief_media`, `sub_is_action`, `sub_is_camera`, `sub_is_foley`, `sub_is_dialogue`, `sub_is_action_or_prop`) so irrelevant checks never fire on the wrong Scene Topology. Each rule also carries an `escalationHint` for handing flagged items off to deep 5-Lens review or surgical patching.
 
 | Scope | Rule ID | Lens | Applicability (`when`) | What Triggers `true` |
 |---|---|---|---|---|
-| `document` | `doc_opening_motion` | `lens5_blocks_grammar` | `has_opening` | `[OPENING]` describes ongoing motion or camera movement instead of a frozen $t = 0$ frame. |
-| `document` | `doc_opening_audio` | `lens5_blocks_grammar` | `has_opening` | `[OPENING]` mentions audible sounds, ambience, foley, or spoken dialogue. |
-| `document` | `doc_intent_shotlist` | `lens5_blocks_grammar` | `has_intent` | `[INTENT]` reads like a multi-step shot list instead of one flowing directorial sentence. |
+| `document` | `doc_opening_motion` | `lens5_blocks_grammar` | `has_opening` | `[OPENING]` writes a multi-step action sequence or camera moves instead of a single opening photograph-of-a-moment (leading `[CAM 01]`/`[CAM]` and captured kinetic energy allowed). |
+| `document` | `doc_opening_audio` | `lens5_blocks_grammar` | `has_opening` | `[OPENING]` mentions audible sounds, ambience, foley, or spoken dialogue (leading `[CAM 01]`/`[CAM]` allowed). |
+| `document` | `doc_intent_shotlist` | `lens5_blocks_grammar` | `has_intent` | `[INTENT]` reads like a multi-step shot list instead of one flowing directorial paragraph. |
 | `document` | `doc_eyeline_parity` | `lens1_spatial_optics` | `continuous` | `[EXECUTION]` flips screen placement or facing yaw vs. `[LOGIC]`/`[OPENING]` without an axis bridge. |
-| `document` | `doc_s0_s1_handoff` | `lens1_spatial_optics` | `continuous`, `has_opening` | Macro-State `S1` contradicts framing, posture, layout, or hand grips locked in `[OPENING]`. |
-| `document` | `doc_subtitle_guard` | `lens4_acoustics_voice` | `has_dialogue` | Spoken `{dialogue}` appears while `[LOGIC]` omits any subtitle policy. |
+| `document` | `doc_s0_s1_handoff` | `lens1_spatial_optics` | `continuous`, `has_opening` | Macro-State `S1` contradicts the camera slot (`[CAM 01]`/`[CAM]`), framing, posture, layout, or hand grips in `[OPENING]`. |
+| `document` | `doc_diegetic_purity` | `lens5_blocks_grammar` | `all` | Script blocks leak framework meta-terms (`Macro-Block`, `Macro-State`, `Sub-State`, `MB#`, `S#`, `Audit Lens`, `Auteur Script`) instead of staying 100% diegetic. |
 | `document` | `doc_wear_persistence` | `lens2_temporal_pacing_wear` | `continuous` | Established physical wear (sweat, blood, mud, bruises, soaked clothes) vanishes from later visible Macro-States without resolution. |
 | `document` | `doc_brief_specs` | `brief` | `has_brief_text` | Script contradicts explicit format, shot-style, line-count, tone, or production constraints in the active Scene Brief. |
-| `document` | `doc_brief_media` | `brief` | `has_brief_media` | Script contradicts character identity, wardrobe, setting, audio identity, or continuation details in attached reference media. |
+| `document` | `doc_brief_media` | `brief` | `has_brief_media` | Script contradicts facial/physical identity, costumed-sheet wardrobe (headshots default to fresh scene wardrobe), setting, audio identity, or continuation details in attached reference media. |
 | `macro_state` | `state_lookbook_bleed` | `lens5_blocks_grammar` | `has_aesthetic` | A Macro-State redundantly restates static wardrobe, film medium, palette, or architecture already locked in `[AESTHETIC]`. |
 | `macro_state` | `state_cam_visibility` | `lens1_spatial_optics` | `has_action` | A Macro-State describes `[ACT]` details physically hidden or unreadable from its active `[CAM]` framing/angle. |
 | `macro_state` | `state_hand_allocation` | `lens3_props_inventory` | `has_action_or_prop` | A character manipulates a distinct handheld prop without naming left hand, right hand, or both hands. |
-| `macro_state` | `state_montage_anchor` | `lens1_spatial_optics` | `montage` | An independent montage Macro-State omits its subject or setting/location cue (`LOC##`). |
+| `macro_state` | `state_montage_anchor` | `lens1_spatial_optics` | `montage` | An independent montage Macro-State omits its subject or setting/shorthand token cue. |
 | `sub_state` | `state_single_dimension` | `lens5_blocks_grammar` | `sub_is_action` | An `[ACT]` Sub-State mixes camera motion/cuts, spoken dialogue, or foley/score instead of chaining with `->`. |
+| `sub_state` | `state_dialogue_language` | `lens4_acoustics_voice` | `sub_is_dialogue` | A spoken `{dialogue}` Sub-State omits an explicit language anchor (`in English` or `in <Language>`). |
 | `sub_state` | `state_ambient_foley` | `lens4_acoustics_voice` | `sub_is_foley` | A `<foley>` Sub-State describes continuous room tone/ambience that belongs in `[AESTHETIC]` `Audio:`. |
 
 ---
