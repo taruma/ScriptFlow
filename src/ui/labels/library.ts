@@ -435,7 +435,19 @@ export const LIBRARY_LABELS = {
     searchAria: 'Search reference assets',
     clearSearchAria: 'Clear asset search',
     allTagsFilter: 'All',
+    pinnedFilter: 'Pinned',
+    pinnedFilterAria: 'Show pinned reference assets only',
     tagFilterGroupAria: 'Filter assets by tag',
+    sortGroupAria: 'Sort reference assets',
+    sortRecent: 'Recent',
+    sortRecentTitle: 'Sort by date added (newest first)',
+    sortLabel: 'Label',
+    sortLabelTitle: 'Sort alphabetically by label (A–Z)',
+    pinTitle: 'Pin to top',
+    unpinTitle: 'Unpin',
+    pinAria: (label: string) => `Pin ${label} to top`,
+    unpinAria: (label: string) => `Unpin ${label}`,
+    pinnedBadge: 'Pinned',
     countSummary: (count: number, totalSize: string) =>
       count === 0
         ? 'No saved images yet'
@@ -447,7 +459,7 @@ export const LIBRARY_LABELS = {
     emptyDesc:
       'Upload recurring character portraits, locations, props, or style frames here—or save any image directly from Scene Brief.',
     emptyFilteredTitle: 'No matching assets',
-    emptyFilteredDesc: 'Try a different label search or clear the active tag filter.',
+    emptyFilteredDesc: 'Try a different label search or clear the active filter.',
     labelPlaceholder: 'Asset label (e.g. Mark Portrait)',
     labelAria: 'Asset label',
     tagInputPlaceholder: 'Add tag… (Enter)',

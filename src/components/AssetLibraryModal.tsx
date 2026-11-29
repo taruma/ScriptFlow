@@ -16,6 +16,7 @@ import {
   Eye,
   Image as ImageIcon,
   Loader2,
+  Pin,
   Plus,
   Search,
   Tag,
@@ -26,10 +27,14 @@ import {
 import {
   collectAssetTagFacets,
   filterReferenceAssets,
+  loadAssetSortMode,
   mergeAssetTags,
   removeAssetTag,
+  saveAssetSortMode,
+  sortReferenceAssetsByMode,
   triggerReferenceAssetDownload,
   useAssetLibrary,
+  type AssetSortMode,
 } from '../ui/assetLibrary.ts';
 import {classifyLocalDropFile, formatByteSize} from '../ui/briefMedia.ts';
 import {UI_LABELS} from '../ui/labels.ts';
@@ -77,7 +82,10 @@ const AssetBlobPreview = memo(function AssetBlobPreview({
 
 interface AssetLibraryCardProps {
   asset: ReferenceAssetRecord;
-  onUpdateMeta: (id: string, patch: {label?: string; tags?: readonly string[]}) => Promise<unknown>;
+  onUpdateMeta: (
+    id: string,
+    patch: {label?: string; tags?: readonly string[]; pinned?: boolean}
+  ) => Promise<unknown>;
   onDownload: (asset: ReferenceAssetRecord) => void;
   onInspect: (asset: ReferenceAssetRecord) => void;
   onRequestDelete: (asset: ReferenceAssetRecord) => void;
@@ -157,8 +165,16 @@ const AssetLibraryCard = memo(function AssetLibraryCard({
     metaParts.push(formatByteSize(asset.sizeBytes));
   }
 
+  const isPinned = Boolean(asset.pinned);
+
   return (
-    <div className="rounded-xl border border-border-main bg-surface-subtle/40 p-2.5 flex flex-col gap-2">
+    <div
+      className={`rounded-xl border p-2.5 flex flex-col gap-2 transition-colors ${
+        isPinned
+          ? 'border-amber-500/45 bg-amber-500/[0.04]'
+          : 'border-border-main bg-surface-subtle/40'
+      }`}
+    >
       {/* Image Preview */}
       <div
         onClick={() => onInspect(asset)}
@@ -179,6 +195,25 @@ const AssetLibraryCard = memo(function AssetLibraryCard({
             <Eye className="h-3.5 w-3.5" />
           </span>
         </div>
+
+        {/* Top-left Pin Toggle */}
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            void onUpdateMeta(asset.id, {pinned: !isPinned});
+          }}
+          aria-label={isPinned ? labels.unpinAria(asset.label) : labels.pinAria(asset.label)}
+          aria-pressed={isPinned}
+          title={isPinned ? labels.unpinTitle : labels.pinTitle}
+          className={`absolute top-1.5 left-1.5 z-10 rounded-md border p-1 transition-colors cursor-pointer ${
+            isPinned
+              ? 'border-amber-500/60 bg-amber-500/90 text-white shadow-sm'
+              : 'bg-surface/90 border-border-main text-text-muted hover:text-amber-600 dark:hover:text-amber-400'
+          }`}
+        >
+          <Pin className="h-3 w-3" />
+        </button>
 
         {/* Top-right Actions: Download + Delete */}
         <div className="absolute top-1.5 right-1.5 flex items-center gap-1 z-10">
@@ -362,6 +397,8 @@ function AssetLibraryModalContent({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [pinnedOnly, setPinnedOnly] = useState(false);
+  const [sortBy, setSortBy] = useState<AssetSortMode>(() => loadAssetSortMode());
   const [dragActive, setDragActive] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [statusNotice, setStatusNotice] = useState<{
@@ -373,6 +410,10 @@ function AssetLibraryModalContent({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const tagFacets = useMemo(() => collectAssetTagFacets(assets), [assets]);
+  const pinnedCount = useMemo(
+    () => assets.reduce((count, item) => count + (item.pinned ? 1 : 0), 0),
+    [assets]
+  );
 
   useEffect(() => {
     if (selectedTag && !tagFacets.some((facet) => facet.tag === selectedTag)) {
@@ -380,10 +421,21 @@ function AssetLibraryModalContent({
     }
   }, [selectedTag, tagFacets]);
 
-  const filteredAssets = useMemo(
-    () => filterReferenceAssets(assets, searchQuery, selectedTag),
-    [assets, searchQuery, selectedTag]
-  );
+  useEffect(() => {
+    if (pinnedOnly && pinnedCount === 0) {
+      setPinnedOnly(false);
+    }
+  }, [pinnedOnly, pinnedCount]);
+
+  const handleSortChange = useCallback((nextSort: AssetSortMode) => {
+    setSortBy(nextSort);
+    saveAssetSortMode(nextSort);
+  }, []);
+
+  const filteredAssets = useMemo(() => {
+    const filtered = filterReferenceAssets(assets, searchQuery, selectedTag, {pinnedOnly});
+    return sortReferenceAssetsByMode(filtered, {sortBy});
+  }, [assets, searchQuery, selectedTag, pinnedOnly, sortBy]);
 
   const totalSizeBytes = useMemo(
     () => assets.reduce((sum, item) => sum + (item.sizeBytes || 0), 0),
@@ -649,33 +701,68 @@ function AssetLibraryModalContent({
               </div>
             )}
 
-            {/* Search & Tag Filter Bar */}
+            {/* Search, Sort & Tag Filter Bar */}
             {assets.length > 0 && (
               <div className="space-y-2">
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-faint" />
-                  <input
-                    type="text"
-                    data-native-undo="true"
-                    value={searchQuery}
-                    onChange={(event) => setSearchQuery(event.target.value)}
-                    placeholder={labels.searchPlaceholder}
-                    aria-label={labels.searchAria}
-                    className={`${UI_TOKENS.input.field} !pl-8 !pr-8 !py-1.5 !text-xs`}
-                  />
-                  {searchQuery && (
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                  <div className="relative flex-1 min-w-[180px]">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-faint" />
+                    <input
+                      type="text"
+                      data-native-undo="true"
+                      value={searchQuery}
+                      onChange={(event) => setSearchQuery(event.target.value)}
+                      placeholder={labels.searchPlaceholder}
+                      aria-label={labels.searchAria}
+                      className={`${UI_TOKENS.input.field} !pl-8 !pr-8 !py-1.5 !text-xs`}
+                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery('')}
+                        aria-label={labels.clearSearchAria}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-text-faint hover:text-text-main cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <div
+                    role="group"
+                    aria-label={labels.sortGroupAria}
+                    className="inline-flex items-center rounded-lg border border-border-main bg-surface-subtle p-0.5 shrink-0"
+                  >
                     <button
                       type="button"
-                      onClick={() => setSearchQuery('')}
-                      aria-label={labels.clearSearchAria}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-text-faint hover:text-text-main cursor-pointer"
+                      onClick={() => handleSortChange('recent')}
+                      title={labels.sortRecentTitle}
+                      aria-pressed={sortBy === 'recent'}
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                        sortBy === 'recent'
+                          ? 'bg-btn-primary-bg text-btn-primary-text shadow-xs'
+                          : 'text-text-muted hover:text-text-main'
+                      }`}
                     >
-                      <X className="h-3.5 w-3.5" />
+                      {labels.sortRecent}
                     </button>
-                  )}
+                    <button
+                      type="button"
+                      onClick={() => handleSortChange('label')}
+                      title={labels.sortLabelTitle}
+                      aria-pressed={sortBy === 'label'}
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                        sortBy === 'label'
+                          ? 'bg-btn-primary-bg text-btn-primary-text shadow-xs'
+                          : 'text-text-muted hover:text-text-main'
+                      }`}
+                    >
+                      {labels.sortLabel}
+                    </button>
+                  </div>
                 </div>
 
-                {tagFacets.length > 0 && (
+                {(tagFacets.length > 0 || pinnedCount > 0) && (
                   <div
                     role="group"
                     aria-label={labels.tagFilterGroupAria}
@@ -684,15 +771,36 @@ function AssetLibraryModalContent({
                     <Tag className="h-3 w-3 text-text-faint shrink-0 mr-0.5" />
                     <button
                       type="button"
-                      onClick={() => setSelectedTag(null)}
+                      onClick={() => {
+                        setSelectedTag(null);
+                        setPinnedOnly(false);
+                      }}
                       className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
-                        selectedTag === null
+                        selectedTag === null && !pinnedOnly
                           ? 'border-btn-primary-bg bg-btn-primary-bg text-btn-primary-text'
                           : 'border-border-main bg-surface text-text-muted hover:text-text-main'
                       }`}
                     >
                       {labels.allTagsFilter} ({assets.length})
                     </button>
+                    {pinnedCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setPinnedOnly((prev) => !prev)}
+                        aria-label={labels.pinnedFilterAria}
+                        aria-pressed={pinnedOnly}
+                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                          pinnedOnly
+                            ? 'border-amber-500/60 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                            : 'border-border-main bg-surface text-text-muted hover:text-text-main'
+                        }`}
+                      >
+                        <Pin className="h-3 w-3" />
+                        <span>
+                          {labels.pinnedFilter} ({pinnedCount})
+                        </span>
+                      </button>
+                    )}
                     {tagFacets.map((facet) => (
                       <button
                         key={facet.tag}

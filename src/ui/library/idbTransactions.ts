@@ -659,7 +659,7 @@ export function idbSaveReferenceAssetDedup(
 export function idbUpdateReferenceAssetMeta(
   db: IDBDatabase,
   id: string,
-  patch: {label?: string; tags?: readonly string[]}
+  patch: {label?: string; tags?: readonly string[]; pinned?: boolean}
 ): Promise<ReferenceAssetRecord | null> {
   if (!db.objectStoreNames.contains(REFERENCE_ASSETS_STORE_NAME)) {
     return Promise.resolve(null);
@@ -677,12 +677,18 @@ export function idbUpdateReferenceAssetMeta(
       const existing = sanitizeReferenceAssetRecord(req.result);
       const nextLabel = patch.label !== undefined ? patch.label.trim() || existing.label : existing.label;
       const nextTags = patch.tags !== undefined ? normalizeScriptTags(patch.tags) : existing.tags;
+      const nextPinned = patch.pinned !== undefined ? patch.pinned : existing.pinned;
+      const hasMetaEdit = patch.label !== undefined || patch.tags !== undefined;
       const next: ReferenceAssetRecord = sanitizeReferenceAssetRecord({
         ...existing,
         label: nextLabel,
         tags: nextTags,
-        updatedAt: Math.max(Date.now(), existing.updatedAt + 1),
+        ...(nextPinned ? {pinned: true} : {pinned: undefined}),
+        updatedAt: hasMetaEdit ? Math.max(Date.now(), existing.updatedAt + 1) : existing.updatedAt,
       });
+      if (!nextPinned) {
+        delete next.pinned;
+      }
       updated = next;
       store.put(next);
     };

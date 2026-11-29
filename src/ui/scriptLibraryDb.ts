@@ -854,6 +854,7 @@ export function createScriptLibraryStore(
         contentHash: cleanHash,
         label: input.label,
         tags: normalizeScriptTags(input.tags),
+        ...(input.pinned === true ? {pinned: true} : {}),
         mimeType: input.mimeType,
         ...(input.fileName ? {fileName: input.fileName} : {}),
         width: input.width,
@@ -887,7 +888,7 @@ export function createScriptLibraryStore(
 
     async updateReferenceAssetMeta(
       id: string,
-      patch: {label?: string; tags?: readonly string[]}
+      patch: {label?: string; tags?: readonly string[]; pinned?: boolean}
     ): Promise<ReferenceAssetRecord | null> {
       const cleanId = id.trim();
       if (!cleanId) return null;
@@ -897,12 +898,18 @@ export function createScriptLibraryStore(
           const assetMap = ensureFallbackAssetsMap();
           const existing = assetMap.get(cleanId);
           if (!existing) return null;
+          const nextPinned = patch.pinned !== undefined ? patch.pinned : existing.pinned;
+          const hasMetaEdit = patch.label !== undefined || patch.tags !== undefined;
           const next = sanitizeReferenceAssetRecord({
             ...existing,
             label: patch.label !== undefined ? patch.label.trim() || existing.label : existing.label,
             tags: patch.tags !== undefined ? normalizeScriptTags(patch.tags) : existing.tags,
-            updatedAt: Math.max(Date.now(), existing.updatedAt + 1),
+            ...(nextPinned ? {pinned: true} : {pinned: undefined}),
+            updatedAt: hasMetaEdit ? Math.max(Date.now(), existing.updatedAt + 1) : existing.updatedAt,
           });
+          if (!nextPinned) {
+            delete next.pinned;
+          }
           assetMap.set(cleanId, next);
           return {...next, tags: [...next.tags]};
         }

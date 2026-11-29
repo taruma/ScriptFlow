@@ -9,6 +9,7 @@ import {
   rehydrateBriefReferencesFromAssetLibrary,
   removeAssetTag,
   saveBriefEntryToAssetLibrary,
+  sortReferenceAssetsByMode,
 } from '../../src/ui/assetLibrary.ts';
 import {
   EMPTY_DRAFT_BRIEF,
@@ -211,6 +212,22 @@ describe('Asset Library store CRUD & hash deduplication', () => {
     expect(updated?.tags).toEqual(['location', 'night', 'rain']);
     expect(updated?.contentHash).toBe(hash1);
 
+    // Pinning floats the asset to the top without mutating createdAt or updatedAt
+    const updatedBeforePin = updated!.updatedAt;
+    const pinned = await store.updateReferenceAssetMeta(a1.asset.id, {pinned: true});
+    expect(pinned?.pinned).toBe(true);
+    expect(pinned?.createdAt).toBe(1000);
+    expect(pinned?.updatedAt).toBe(updatedBeforePin);
+
+    const listedAfterPin = await store.listReferenceAssets();
+    expect(listedAfterPin.map((item) => item.id)).toEqual([a1.asset.id, a2.asset.id]);
+
+    const unpinned = await store.updateReferenceAssetMeta(a1.asset.id, {pinned: false});
+    expect(unpinned?.pinned).toBeUndefined();
+    const listedAfterUnpin = await store.listReferenceAssets();
+    // Unpinned default order is newest date added (createdAt desc)
+    expect(listedAfterUnpin.map((item) => item.id)).toEqual([a2.asset.id, a1.asset.id]);
+
     await store.deleteReferenceAsset(a2.asset.id);
     const remaining = await store.listReferenceAssets();
     expect(remaining).toHaveLength(1);
@@ -263,7 +280,7 @@ describe('Asset Library tag parsing, filtering, Scene Brief dedup, and session r
     expect(facets.map((f) => f.tag)).toEqual(['character', 'lead', 'location', 'night']);
   });
 
-  it('filters assets by label, filename, #tag query, and active tag chip', () => {
+  it('filters assets by label, filename, #tag query, active tag chip, and pinnedOnly', () => {
     expect(filterReferenceAssets(sampleAssets, 'mark', null).map((a) => a.id)).toEqual(['asset-1']);
     expect(filterReferenceAssets(sampleAssets, '#night', null).map((a) => a.id)).toEqual(['asset-2']);
     expect(filterReferenceAssets(sampleAssets, 'diner.jpg', null).map((a) => a.id)).toEqual([
@@ -271,6 +288,95 @@ describe('Asset Library tag parsing, filtering, Scene Brief dedup, and session r
     ]);
     expect(filterReferenceAssets(sampleAssets, '', 'lead').map((a) => a.id)).toEqual(['asset-1']);
     expect(filterReferenceAssets(sampleAssets, 'mark', 'location')).toEqual([]);
+
+    const withPin: ReferenceAssetRecord[] = [
+      {...sampleAssets[0], pinned: true},
+      sampleAssets[1],
+    ];
+    expect(
+      filterReferenceAssets(withPin, '', null, {pinnedOnly: true}).map((a) => a.id)
+    ).toEqual(['asset-1']);
+  });
+
+  it('sorts assets with attached first, then pinned, then recent date added or natural label A–Z', () => {
+    const items: ReferenceAssetRecord[] = [
+      {
+        ...sampleAssets[0],
+        id: 'old-pinned',
+        contentHash: 'h1',
+        label: 'Hero 10',
+        pinned: true,
+        createdAt: 100,
+        updatedAt: 500,
+      },
+      {
+        ...sampleAssets[0],
+        id: 'newest-unpinned',
+        contentHash: 'h2',
+        label: 'Hero 2',
+        createdAt: 400,
+        updatedAt: 400,
+      },
+      {
+        ...sampleAssets[1],
+        id: 'older-attached',
+        contentHash: 'h3',
+        label: 'Zebra Alley',
+        createdAt: 200,
+        updatedAt: 200,
+      },
+      {
+        ...sampleAssets[1],
+        id: 'mid-attached-pinned',
+        contentHash: 'h4',
+        label: 'Alpha Cafe',
+        pinned: true,
+        createdAt: 300,
+        updatedAt: 300,
+      },
+    ];
+
+    // Asset Library (no attachedHashes): Pinned first -> Recent (createdAt desc)
+    expect(sortReferenceAssetsByMode(items, {sortBy: 'recent'}).map((a) => a.id)).toEqual([
+      'mid-attached-pinned',
+      'old-pinned',
+      'newest-unpinned',
+      'older-attached',
+    ]);
+
+    // Asset Library (no attachedHashes): Pinned first -> Natural Label A–Z
+    expect(sortReferenceAssetsByMode(items, {sortBy: 'label'}).map((a) => a.id)).toEqual([
+      'mid-attached-pinned',
+      'old-pinned',
+      'newest-unpinned',
+      'older-attached',
+    ]);
+
+    // Natural numeric label comparison among unpinned items (Hero 2 before Hero 10)
+    const numericItems: ReferenceAssetRecord[] = [
+      {...sampleAssets[0], id: 'h10', contentHash: 'n10', label: 'Hero 10', createdAt: 300},
+      {...sampleAssets[0], id: 'h2', contentHash: 'n2', label: 'Hero 2', createdAt: 200},
+      {...sampleAssets[0], id: 'h1', contentHash: 'n1', label: 'Hero 1', createdAt: 100},
+    ];
+    expect(sortReferenceAssetsByMode(numericItems, {sortBy: 'label'}).map((a) => a.id)).toEqual([
+      'h1',
+      'h2',
+      'h10',
+    ]);
+    expect(sortReferenceAssetsByMode(numericItems, {sortBy: 'recent'}).map((a) => a.id)).toEqual([
+      'h10',
+      'h2',
+      'h1',
+    ]);
+
+    // Scene Brief picker (with attachedHashes): Attached first (pinned attached before unpinned attached),
+    // then unattached pinned, then remaining by active sort
+    const attached = new Set(['h3', 'h4']);
+    expect(
+      sortReferenceAssetsByMode(items, {sortBy: 'recent', attachedHashes: attached}).map(
+        (a) => a.id
+      )
+    ).toEqual(['mid-attached-pinned', 'older-attached', 'old-pinned', 'newest-unpinned']);
   });
 
   it('detects duplicate images already attached in the Scene Brief by contentHash', () => {

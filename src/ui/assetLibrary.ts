@@ -14,10 +14,15 @@ import {
   normalizeAssetHash,
   normalizeScriptTags,
   scriptLibraryDb,
+  sortReferenceAssets,
   type ReferenceAssetRecord,
   type SaveReferenceAssetResult,
   type ScriptLibraryStore,
 } from './scriptLibraryDb.ts';
+
+export type AssetSortMode = 'recent' | 'label';
+
+export const ASSET_SORT_PREF_STORAGE_KEY = 'auteur-asset-library-sort-v1';
 
 export interface AssetTagFacet {
   tag: string;
@@ -78,15 +83,95 @@ export function collectAssetTagFacets(assets: readonly ReferenceAssetRecord[]): 
 }
 
 /**
- * Filters ReferenceAssetRecords by optional search query (matches label, filename, or `#tag`)
- * and optional selected tag chip.
+ * Natural alphabetical label comparator (`Hero 2` sorts before `Hero 10`).
+ */
+export function compareNaturalAssetLabel(a: string, b: string): number {
+  return a.localeCompare(b, undefined, {numeric: true, sensitivity: 'base'});
+}
+
+/**
+ * Loads the persisted Asset Library sort preference (`recent` = date added newest first, `label` = A–Z).
+ */
+export function loadAssetSortMode(): AssetSortMode {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 'recent';
+    const raw = window.localStorage.getItem(ASSET_SORT_PREF_STORAGE_KEY);
+    return raw === 'label' ? 'label' : 'recent';
+  } catch {
+    return 'recent';
+  }
+}
+
+/**
+ * Persists the user's preferred Asset Library sort mode safely.
+ */
+export function saveAssetSortMode(mode: AssetSortMode): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(ASSET_SORT_PREF_STORAGE_KEY, mode);
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+}
+
+/**
+ * Sorts ReferenceAssetRecords with deterministic priority:
+ * 1. Assets already attached in the active Scene Brief (when `attachedHashes` is provided)
+ * 2. Pinned assets
+ * 3. Active sort mode (`recent` = newest `createdAt` date added first; `label` = natural A–Z)
+ */
+export function sortReferenceAssetsByMode(
+  assets: readonly ReferenceAssetRecord[],
+  options?: {
+    sortBy?: AssetSortMode;
+    attachedHashes?: ReadonlySet<string> | null;
+  }
+): ReferenceAssetRecord[] {
+  const sortBy: AssetSortMode = options?.sortBy ?? 'recent';
+  const attachedHashes = options?.attachedHashes ?? null;
+
+  return [...assets].sort((a, b) => {
+    if (attachedHashes && attachedHashes.size > 0) {
+      const aAttached = attachedHashes.has(a.contentHash) ? 1 : 0;
+      const bAttached = attachedHashes.has(b.contentHash) ? 1 : 0;
+      if (aAttached !== bAttached) {
+        return bAttached - aAttached;
+      }
+    }
+
+    const aPinned = a.pinned ? 1 : 0;
+    const bPinned = b.pinned ? 1 : 0;
+    if (aPinned !== bPinned) {
+      return bPinned - aPinned;
+    }
+
+    if (sortBy === 'label') {
+      const labelDiff = compareNaturalAssetLabel(a.label, b.label);
+      if (labelDiff !== 0) return labelDiff;
+      return b.createdAt - a.createdAt || a.id.localeCompare(b.id);
+    }
+
+    return (
+      b.createdAt - a.createdAt ||
+      b.updatedAt - a.updatedAt ||
+      compareNaturalAssetLabel(a.label, b.label) ||
+      a.id.localeCompare(b.id)
+    );
+  });
+}
+
+/**
+ * Filters ReferenceAssetRecords by optional search query (matches label, filename, or `#tag`),
+ * optional selected tag chip, and optional `pinnedOnly` scope.
  */
 export function filterReferenceAssets(
   assets: readonly ReferenceAssetRecord[],
   query: string,
-  selectedTag: string | null
+  selectedTag: string | null,
+  options?: {pinnedOnly?: boolean}
 ): ReferenceAssetRecord[] {
   const cleanTag = selectedTag?.trim().toLowerCase() || null;
+  const pinnedOnly = Boolean(options?.pinnedOnly);
   const rawTerms = query
     .trim()
     .toLowerCase()
@@ -94,6 +179,9 @@ export function filterReferenceAssets(
     .filter((term) => term.length > 0);
 
   return assets.filter((asset) => {
+    if (pinnedOnly && !asset.pinned) {
+      return false;
+    }
     if (cleanTag && !asset.tags.includes(cleanTag)) {
       return false;
     }
@@ -350,7 +438,7 @@ export interface UseAssetLibraryResult {
   }>;
   updateAssetMeta: (
     id: string,
-    patch: {label?: string; tags?: readonly string[]}
+    patch: {label?: string; tags?: readonly string[]; pinned?: boolean}
   ) => Promise<ReferenceAssetRecord | null>;
   deleteAsset: (id: string) => Promise<void>;
 }
@@ -420,10 +508,12 @@ export function useAssetLibrary(enabled = true): UseAssetLibraryResult {
   }, [reload]);
 
   const updateAssetMeta = useCallback(
-    async (id: string, patch: {label?: string; tags?: readonly string[]}) => {
+    async (id: string, patch: {label?: string; tags?: readonly string[]; pinned?: boolean}) => {
       const updated = await scriptLibraryDb.updateReferenceAssetMeta(id, patch);
       if (updated) {
-        setAssets((prev) => prev.map((item) => (item.id === id ? updated : item)));
+        setAssets((prev) =>
+          sortReferenceAssets(prev.map((item) => (item.id === id ? updated : item)))
+        );
         notifyAssetLibraryChanged();
       }
       return updated;

@@ -205,6 +205,10 @@ export function sanitizeReferenceAssetRecord(record: ReferenceAssetRecord): Refe
     updatedAt,
   };
 
+  if (record.pinned === true) {
+    clean.pinned = true;
+  }
+
   if (typeof record.fileName === 'string' && record.fileName.trim().length > 0) {
     clean.fileName = record.fileName.trim();
   }
@@ -216,6 +220,10 @@ export function sortReferenceAssets(
   assets: readonly ReferenceAssetRecord[]
 ): ReferenceAssetRecord[] {
   return [...assets].sort(
-    (a, b) => b.updatedAt - a.updatedAt || b.createdAt - a.createdAt || a.id.localeCompare(b.id)
+    (a, b) =>
+      (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) ||
+      b.createdAt - a.createdAt ||
+      b.updatedAt - a.updatedAt ||
+      a.id.localeCompare(b.id)
   );
 }

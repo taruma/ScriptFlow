@@ -279,6 +279,16 @@ export const AI_LABELS = {
       assetLibraryEmptyFiltered: 'No saved images match this search or tag.',
       assetLibraryAttachButton: 'Attach',
       assetLibraryAttachedBadge: 'Attached',
+      assetLibraryAttachedCount: (count: number) => `${count} in Brief`,
+      assetLibraryAttachAria: (label: string) => `Attach ${label} to Scene Brief`,
+      assetLibraryTileAttachTitle: (label: string, tags: readonly string[]) =>
+        tags.length > 0
+          ? `${label} (${tags.map((tag) => `#${tag}`).join(' ')}) — click to attach`
+          : `${label} — click to attach`,
+      assetLibraryTileAttachedTitle: (label: string, tags: readonly string[]) =>
+        tags.length > 0
+          ? `${label} (${tags.map((tag) => `#${tag}`).join(' ')}) — already attached in Brief`
+          : `${label} — already attached in Brief`,
       assetLibraryDownloadAria: (label: string) => `Download ${label}`,
       saveToLibraryAria: 'Save image to Asset Library',
       saveToLibraryTitle: 'Save image to Asset Library for reuse across scripts',

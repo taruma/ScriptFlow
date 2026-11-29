@@ -45,6 +45,7 @@ export interface ReferenceAssetRecord {
   contentHash: string;
   label: string;
   tags: string[];
+  pinned?: boolean;
   mimeType: string;
   fileName?: string;
   width: number;
@@ -60,6 +61,7 @@ export interface SaveReferenceAssetInput {
   contentHash: string;
   label: string;
   tags?: readonly string[];
+  pinned?: boolean;
   mimeType: string;
   fileName?: string;
   width: number;
@@ -153,7 +155,7 @@ export interface ScriptLibraryStore {
   saveReferenceAsset(input: SaveReferenceAssetInput): Promise<SaveReferenceAssetResult>;
   updateReferenceAssetMeta(
     id: string,
-    patch: {label?: string; tags?: readonly string[]}
+    patch: {label?: string; tags?: readonly string[]; pinned?: boolean}
   ): Promise<ReferenceAssetRecord | null>;
   deleteReferenceAsset(id: string): Promise<void>;
   bulkDeleteReferenceAssets(ids: readonly string[]): Promise<void>;
