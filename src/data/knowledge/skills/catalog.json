@@ -51,7 +51,7 @@
     "category": "module",
     "owns": ["Description -> TOKEN", "mnemonic_tokens"],
     "relatedSkills": ["draft_craft", "image_reference"],
-    "triggerHint": "Load when a script cuts back and forth or recalls recurring locations, wardrobe swaps, or hero props via `Description -> TOKEN` shorthands (e.g., `LAX`, `PRT`, `WR01`) in [AESTHETIC]. Skip for single-location or linear one-way scenes.",
+    "triggerHint": "Load when any [AESTHETIC] dimension (Location, Lighting/Palette, Wardrobe, Prop states) has 2+ competing states and [EXECUTION] jumps back and forth between them via `Description -> TOKEN` shorthands (e.g., `LAX1`/`PRT1`, `NOW1`/`MEM1`, `MR01`/`MR02`). Skip for single-state or linear one-way scenes.",
     "file": "token_mapping.md"
   },
   {
