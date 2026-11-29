@@ -21,12 +21,24 @@ import type {ConfirmDialogRequest} from '../components/ConfirmDialog.tsx';
 import {getBundledExampleById, type BundledExample} from '../data/examples/index.ts';
 import {BLANK_SCRIPT_TEMPLATE, DEFAULT_PRESET} from '../data/presets.ts';
 import {APP_META, UI_LABELS} from './labels.ts';
-import {createScriptId, scriptLibraryDb, type ScriptRecord} from './scriptLibraryDb.ts';
 import {
+  createScriptId,
+  scriptLibraryDb,
+  sortScriptRecords,
+  type ScriptRecord,
+} from './scriptLibraryDb.ts';
+import {
+  applyBulkArchiveUpdate,
+  applyBulkFolderUpdate,
+  applyBulkPinUpdate,
+  applyBulkTagUpdate,
+  applyFolderRename,
   buildDuplicatedScriptRecord,
   createCopyTitle,
+  planFolderRename,
   repairLineageOnDelete,
   type ActiveScriptRef,
+  type ReadOnlyReason,
 } from './scriptLibraryView.ts';
 import type {ScriptSnapshot, SnapshotTrigger} from './scriptSnapshots.ts';
 import type {AnalyzedBackupScriptItem} from './scriptFileIO.ts';
@@ -71,6 +83,8 @@ export interface UseScriptLibraryResult {
   canUndo: boolean;
   canRedo: boolean;
   activeScript: ActiveScriptRef;
+  isActiveArchived: boolean;
+  activeReadOnlyReason: Exclude<ReadOnlyReason, 'narrow'>;
   isReadOnly: boolean;
   sceneTitle: string;
   customScripts: ScriptRecord[];
@@ -125,11 +139,35 @@ export interface UseScriptLibraryResult {
   }) => Promise<ScriptRecord | null>;
   handleRenameScript: (record: ScriptRecord, nextTitle: string) => Promise<void>;
   handleTogglePinScript: (record: ScriptRecord) => Promise<void>;
+  handleToggleArchiveScript: (record: ScriptRecord) => Promise<void>;
+  handleUnarchiveActiveScript: () => Promise<void>;
   handleUpdateScriptMetadata: (
     record: ScriptRecord,
     patch: {folder?: string | null; tags?: string[]; branchNote?: string | null}
   ) => Promise<void>;
   handleUpdateActiveBranchNote: (nextBranchNote: string) => Promise<void>;
+  handleBulkSetFolder: (
+    records: readonly ScriptRecord[],
+    folder: string | null
+  ) => Promise<void>;
+  handleBulkUpdateTag: (
+    records: readonly ScriptRecord[],
+    mode: 'add' | 'remove',
+    tag: string
+  ) => Promise<void>;
+  handleBulkSetArchived: (
+    records: readonly ScriptRecord[],
+    archived: boolean
+  ) => Promise<void>;
+  handleBulkSetPinned: (
+    records: readonly ScriptRecord[],
+    pinned: boolean
+  ) => Promise<void>;
+  handleRenameFolder: (
+    sourceFolder: string,
+    nextFolder: string,
+    onApplied?: (targetFolder: string) => void
+  ) => Promise<void>;
   handleExportScriptTxt: (record: ScriptRecord) => Promise<void>;
   handleBulkExportScripts: (records: readonly ScriptRecord[]) => Promise<void>;
   handleRequestDeleteScript: (record: ScriptRecord) => void;
@@ -187,15 +225,30 @@ export function useScriptLibrary({
   const [sceneTitle, setSceneTitle] = useState<string>(initial.title);
   const [customScripts, setCustomScripts] = useState<ScriptRecord[]>([]);
 
-  const isReadOnly = activeScript.kind !== 'custom';
+  const activeCustomRecord =
+    activeScript.kind === 'custom'
+      ? customScripts.find((record) => record.id === activeScript.id)
+      : undefined;
+  const isActiveArchived = activeCustomRecord?.archived === true;
+  const activeReadOnlyReason: Exclude<ReadOnlyReason, 'narrow'> =
+    activeScript.kind === 'example'
+      ? 'example'
+      : activeScript.kind === 'remote'
+        ? 'remote'
+        : isActiveArchived
+          ? 'archived'
+          : 'none';
+  const isReadOnly = activeReadOnlyReason !== 'none';
 
   // Refs for synchronous access inside debounced autosave, flush events, and read-only guards
   const activeScriptRef = useRef<ActiveScriptRef>(activeScript);
+  const isActiveArchivedRef = useRef<boolean>(isActiveArchived);
   const rawTextRef = useRef<string>(rawText);
   const sceneTitleRef = useRef<string>(sceneTitle);
   const customScriptsRef = useRef<ScriptRecord[]>(customScripts);
 
   activeScriptRef.current = activeScript;
+  isActiveArchivedRef.current = isActiveArchived;
   rawTextRef.current = rawText;
   sceneTitleRef.current = sceneTitle;
   customScriptsRef.current = customScripts;
@@ -225,13 +278,13 @@ export function useScriptLibrary({
     onSwitchToLive,
   });
 
-  // History & Title Mutations (read-only guarded)
+  // History & Title Mutations (read-only guarded for examples, remote previews, and archived scripts)
   const commitRawText = useCallback(
     (
       updater: string | ((prev: string) => string),
       options: Omit<HistoryCommitOptions, 'timestamp'> = {mode: 'checkpoint'}
     ) => {
-      if (activeScriptRef.current.kind !== 'custom') return;
+      if (activeScriptRef.current.kind !== 'custom' || isActiveArchivedRef.current) return;
       setHistory((prev) => {
         const nextText = typeof updater === 'function' ? updater(prev.present) : updater;
         return commitDocumentHistory(prev, nextText, {
@@ -244,17 +297,17 @@ export function useScriptLibrary({
   );
 
   const handleTitleChange = useCallback((nextTitle: string) => {
-    if (activeScriptRef.current.kind !== 'custom') return;
+    if (activeScriptRef.current.kind !== 'custom' || isActiveArchivedRef.current) return;
     setSceneTitle(nextTitle);
   }, []);
 
   const handleUndo = useCallback(() => {
-    if (activeScriptRef.current.kind !== 'custom') return;
+    if (activeScriptRef.current.kind !== 'custom' || isActiveArchivedRef.current) return;
     setHistory((prev) => undoDocumentHistory(prev));
   }, []);
 
   const handleRedo = useCallback(() => {
-    if (activeScriptRef.current.kind !== 'custom') return;
+    if (activeScriptRef.current.kind !== 'custom' || isActiveArchivedRef.current) return;
     setHistory((prev) => redoDocumentHistory(prev));
   }, []);
 
@@ -268,6 +321,7 @@ export function useScriptLibrary({
     handleForkSnapshotAsNewScript,
   } = useLibrarySnapshots({
     activeScriptRef,
+    isActiveArchivedRef,
     rawTextRef,
     sceneTitleRef,
     customScriptsRef,
@@ -298,6 +352,7 @@ export function useScriptLibrary({
     rawText,
     ruleOverrides,
     activeScriptRef,
+    isActiveArchivedRef,
     rawTextRef,
     sceneTitleRef,
     customScriptsRef,
@@ -618,15 +673,197 @@ export function useScriptLibrary({
     [cancelPendingSave, markSavedSnapshot, onToast]
   );
 
-  const handleTogglePinScript = useCallback(async (record: ScriptRecord) => {
-    const latest = customScriptsRef.current.find((item) => item.id === record.id) ?? record;
-    const updated: ScriptRecord = {
-      ...latest,
-      pinned: !latest.pinned,
-    };
-    const saved = await scriptLibraryDb.put(updated);
-    setCustomScripts((prev) => upsertSortedScript(prev, saved));
-  }, []);
+  const commitBulkRecordUpdates = useCallback(
+    async (changedRecords: readonly ScriptRecord[]): Promise<ScriptRecord[]> => {
+      if (changedRecords.length === 0) return [];
+      const savedRecords = await scriptLibraryDb.bulkPut(changedRecords);
+      const savedById = new Map(savedRecords.map((item) => [item.id, item]));
+      const nextList = sortScriptRecords(
+        customScriptsRef.current.map((item) => savedById.get(item.id) ?? item)
+      );
+      customScriptsRef.current = nextList;
+      setCustomScripts(nextList);
+
+      const current = activeScriptRef.current;
+      if (current.kind === 'custom') {
+        const savedActive = savedById.get(current.id);
+        if (savedActive) {
+          isActiveArchivedRef.current = savedActive.archived === true;
+        }
+      }
+      return savedRecords;
+    },
+    []
+  );
+
+  const handleTogglePinScript = useCallback(
+    async (record: ScriptRecord) => {
+      await persistCurrentCustomIfDirty();
+      const latest = customScriptsRef.current.find((item) => item.id === record.id) ?? record;
+      const changed = applyBulkPinUpdate(
+        customScriptsRef.current,
+        new Set([latest.id]),
+        !latest.pinned
+      );
+      await commitBulkRecordUpdates(changed);
+    },
+    [persistCurrentCustomIfDirty, commitBulkRecordUpdates]
+  );
+
+  const handleToggleArchiveScript = useCallback(
+    async (record: ScriptRecord) => {
+      await persistCurrentCustomIfDirty();
+      const latest = customScriptsRef.current.find((item) => item.id === record.id) ?? record;
+      const nextArchived = latest.archived !== true;
+      const changed = applyBulkArchiveUpdate(
+        customScriptsRef.current,
+        new Set([latest.id]),
+        nextArchived
+      );
+      const saved = await commitBulkRecordUpdates(changed);
+      if (saved.length > 0) {
+        onToast(
+          nextArchived
+            ? UI_LABELS.toasts.archivedScript(latest.title)
+            : UI_LABELS.toasts.unarchivedScript(latest.title)
+        );
+      }
+    },
+    [persistCurrentCustomIfDirty, commitBulkRecordUpdates, onToast]
+  );
+
+  const handleUnarchiveActiveScript = useCallback(async () => {
+    const current = activeScriptRef.current;
+    if (current.kind !== 'custom') return;
+    const latest =
+      customScriptsRef.current.find((item) => item.id === current.id) ??
+      (await scriptLibraryDb.get(current.id));
+    if (!latest || latest.archived !== true) return;
+
+    const changed = applyBulkArchiveUpdate(customScriptsRef.current, new Set([latest.id]), false);
+    const saved = await commitBulkRecordUpdates(changed);
+    if (saved.length > 0) {
+      onToast(UI_LABELS.toasts.unarchivedScript(latest.title));
+    }
+  }, [commitBulkRecordUpdates, onToast]);
+
+  const handleBulkSetFolder = useCallback(
+    async (records: readonly ScriptRecord[], folder: string | null) => {
+      if (records.length === 0) return;
+      await persistCurrentCustomIfDirty();
+      const targetIds = new Set(records.map((r) => r.id));
+      const changed = applyBulkFolderUpdate(customScriptsRef.current, targetIds, folder);
+      if (changed.length === 0) return;
+      await commitBulkRecordUpdates(changed);
+      const cleanFolder = folder ? folder.trim().replace(/\s+/g, ' ') : null;
+      onToast(UI_LABELS.toasts.bulkMovedToFolder(changed.length, cleanFolder || null));
+    },
+    [persistCurrentCustomIfDirty, commitBulkRecordUpdates, onToast]
+  );
+
+  const handleBulkUpdateTag = useCallback(
+    async (records: readonly ScriptRecord[], mode: 'add' | 'remove', tag: string) => {
+      if (records.length === 0) return;
+      const cleanTag = tag
+        .trim()
+        .replace(/^#+/, '')
+        .trim()
+        .replace(/\s+/g, ' ')
+        .toLowerCase();
+      if (!cleanTag) return;
+      await persistCurrentCustomIfDirty();
+      const targetIds = new Set(records.map((r) => r.id));
+      const changed = applyBulkTagUpdate(customScriptsRef.current, targetIds, mode, cleanTag);
+      if (changed.length === 0) return;
+      await commitBulkRecordUpdates(changed);
+      onToast(
+        mode === 'add'
+          ? UI_LABELS.toasts.bulkAddedTag(changed.length, cleanTag)
+          : UI_LABELS.toasts.bulkRemovedTag(changed.length, cleanTag)
+      );
+    },
+    [persistCurrentCustomIfDirty, commitBulkRecordUpdates, onToast]
+  );
+
+  const handleBulkSetArchived = useCallback(
+    async (records: readonly ScriptRecord[], archived: boolean) => {
+      if (records.length === 0) return;
+      await persistCurrentCustomIfDirty();
+      const targetIds = new Set(records.map((r) => r.id));
+      const changed = applyBulkArchiveUpdate(customScriptsRef.current, targetIds, archived);
+      if (changed.length === 0) return;
+      await commitBulkRecordUpdates(changed);
+      onToast(
+        archived
+          ? UI_LABELS.toasts.bulkArchivedScripts(changed.length)
+          : UI_LABELS.toasts.bulkUnarchivedScripts(changed.length)
+      );
+    },
+    [persistCurrentCustomIfDirty, commitBulkRecordUpdates, onToast]
+  );
+
+  const handleBulkSetPinned = useCallback(
+    async (records: readonly ScriptRecord[], pinned: boolean) => {
+      if (records.length === 0) return;
+      await persistCurrentCustomIfDirty();
+      const targetIds = new Set(records.map((r) => r.id));
+      const changed = applyBulkPinUpdate(customScriptsRef.current, targetIds, pinned);
+      if (changed.length === 0) return;
+      await commitBulkRecordUpdates(changed);
+      onToast(UI_LABELS.toasts.bulkPinnedScripts(changed.length, pinned));
+    },
+    [persistCurrentCustomIfDirty, commitBulkRecordUpdates, onToast]
+  );
+
+  const handleRenameFolder = useCallback(
+    async (
+      sourceFolder: string,
+      nextFolder: string,
+      onApplied?: (targetFolder: string) => void
+    ) => {
+      await persistCurrentCustomIfDirty();
+      const plan = planFolderRename(customScriptsRef.current, sourceFolder, nextFolder);
+      if (plan.kind === 'noop') return;
+
+      const executeRename = async (isMerge: boolean) => {
+        await persistCurrentCustomIfDirty();
+        const changed = applyFolderRename(
+          customScriptsRef.current,
+          plan.sourceFolder,
+          plan.targetFolder
+        );
+        if (changed.length === 0) return;
+        await commitBulkRecordUpdates(changed);
+        onApplied?.(plan.targetFolder);
+        onToast(
+          isMerge
+            ? UI_LABELS.toasts.mergedFolder(plan.sourceFolder, plan.targetFolder, changed.length)
+            : UI_LABELS.toasts.renamedFolder(plan.sourceFolder, plan.targetFolder, changed.length)
+        );
+      };
+
+      if (plan.kind === 'merge') {
+        onRequestConfirm({
+          title: UI_LABELS.confirm.mergeFolderTitle(plan.sourceFolder, plan.targetFolder),
+          description: UI_LABELS.confirm.mergeFolderDesc(
+            plan.affectedScriptIds.length,
+            plan.targetFolder,
+            plan.targetExistingCount
+          ),
+          confirmLabel: UI_LABELS.confirm.mergeFolderConfirm,
+          cancelLabel: UI_LABELS.confirm.cancel,
+          tone: 'primary',
+          onConfirm: () => {
+            void executeRename(true);
+          },
+        });
+        return;
+      }
+
+      await executeRename(false);
+    },
+    [persistCurrentCustomIfDirty, commitBulkRecordUpdates, onRequestConfirm, onToast]
+  );
 
   const handleUpdateScriptMetadata = useCallback(
     async (
@@ -683,7 +920,7 @@ export function useScriptLibrary({
   const handleUpdateActiveBranchNote = useCallback(
     async (nextBranchNote: string) => {
       const current = activeScriptRef.current;
-      if (current.kind !== 'custom') return;
+      if (current.kind !== 'custom' || isActiveArchivedRef.current) return;
       const latest =
         customScriptsRef.current.find((item) => item.id === current.id) ??
         (await scriptLibraryDb.get(current.id));
@@ -836,6 +1073,8 @@ export function useScriptLibrary({
     canUndo,
     canRedo,
     activeScript,
+    isActiveArchived,
+    activeReadOnlyReason,
     isReadOnly,
     sceneTitle,
     customScripts,
@@ -860,8 +1099,15 @@ export function useScriptLibrary({
     handleDuplicateActiveScript,
     handleRenameScript,
     handleTogglePinScript,
+    handleToggleArchiveScript,
+    handleUnarchiveActiveScript,
     handleUpdateScriptMetadata,
     handleUpdateActiveBranchNote,
+    handleBulkSetFolder,
+    handleBulkUpdateTag,
+    handleBulkSetArchived,
+    handleBulkSetPinned,
+    handleRenameFolder,
     handleExportScriptTxt,
     handleBulkExportScripts,
     handleRequestDeleteScript,

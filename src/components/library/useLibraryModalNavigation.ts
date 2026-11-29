@@ -11,15 +11,21 @@ import type {ScriptRecord} from '../../ui/scriptLibraryDb.ts';
 import {
   buildLibraryRows,
   collectLibraryFacets,
+  collectLibraryRailCounts,
   countExecutionBeatsFast,
   LIBRARY_PAGE_SIZE,
+  loadLibraryPreferences,
   paginateLibraryRows,
   resolveExampleLineage,
   resolveScriptLineage,
+  resolveValidLibraryScope,
+  saveLibraryPreferences,
   stepLibrarySelectionIndex,
   type ActiveScriptRef,
   type LibraryFacets,
-  type LibraryFilterTab,
+  type LibraryListDensity,
+  type LibraryRailCounts,
+  type LibraryRailScope,
   type LibraryRowItem,
   type LibrarySortBy,
   type PaginatedLibraryRows,
@@ -41,17 +47,18 @@ export interface UseLibraryModalNavigationOptions {
 }
 
 export interface UseLibraryModalNavigationResult {
-  filterTab: LibraryFilterTab;
-  setFilterTab: (tab: LibraryFilterTab) => void;
+  railScope: LibraryRailScope;
+  setRailScope: (scope: LibraryRailScope) => void;
+  railCounts: LibraryRailCounts;
   sortBy: LibrarySortBy;
   setSortBy: (sort: LibrarySortBy) => void;
+  density: LibraryListDensity;
+  setDensity: (density: LibraryListDensity) => void;
   query: string;
   setQuery: (query: string) => void;
-  activeFolder: string | null;
-  setActiveFolder: (folder: string | null) => void;
-  activeTag: string | null;
-  setActiveTag: (tag: string | null) => void;
-  clearFacetFilters: () => void;
+  activeTags: readonly string[];
+  toggleTagFilter: (tag: string) => void;
+  clearTagFilters: () => void;
   selectedKey: string | null;
   setSelectedKey: (key: string | null) => void;
   expandedRootIds: ReadonlySet<string>;
@@ -61,7 +68,7 @@ export interface UseLibraryModalNavigationResult {
   toggleBulkMode: () => void;
   exitBulkMode: () => void;
   checkedIds: ReadonlySet<string>;
-  toggleCheckedId: (id: string) => void;
+  toggleCheckedId: (id: string, shiftKey?: boolean) => void;
   toggleSelectAllVisible: () => void;
   isSortMenuOpen: boolean;
   setIsSortMenuOpen: (next: boolean | ((prev: boolean) => boolean)) => void;
@@ -75,6 +82,8 @@ export interface UseLibraryModalNavigationResult {
   registerRowRef: (index: number, el: HTMLDivElement | null) => void;
   facets: LibraryFacets;
   existingFolders: string[];
+  existingTags: string[];
+  existingTagCounts: Readonly<Record<string, number>>;
   filteredRows: LibraryRowItem[];
   paginated: PaginatedLibraryRows;
   visibleBeatCounts: number[];
@@ -82,16 +91,16 @@ export interface UseLibraryModalNavigationResult {
   selectedRow: LibraryRowItem | null;
   visibleCustomRecords: ScriptRecord[];
   selectedBulkRecords: ScriptRecord[];
-  tabCounts: Record<LibraryFilterTab, number>;
-  hasFacetFilters: boolean;
-  hasFacets: boolean;
+  hasTagFilters: boolean;
+  hasAvailableTags: boolean;
   handleOpenRow: (row: LibraryRowItem) => void;
   handleForkAndClose: (example: BundledExample) => void;
   handleShowMore: () => void;
 }
 
 /**
- * Stateful navigation, filtering, facet pruning, pagination, bulk selection,
+ * Stateful navigation, slim-rail scoping, persisted preferences (railScope, sortBy, density),
+ * multi-tag AND filtering, Shift+Click range selection, auto-pruned bulk selection,
  * popover outside-click, scroll-into-view, and keyboard controller for ScriptLibraryModal.
  */
 export function useLibraryModalNavigation({
@@ -104,11 +113,29 @@ export function useLibraryModalNavigation({
   onForkExample,
   onClose,
 }: UseLibraryModalNavigationOptions): UseLibraryModalNavigationResult {
-  const [filterTab, setFilterTab] = useState<LibraryFilterTab>('all');
-  const [sortBy, setSortBy] = useState<LibrarySortBy>('recent');
+  const railCounts = useMemo(
+    () => collectLibraryRailCounts(customScripts, examples),
+    [customScripts, examples]
+  );
+
+  const initialPrefsRef = useRef<ReturnType<typeof loadLibraryPreferences> | null>(null);
+  if (!initialPrefsRef.current) {
+    const loaded = loadLibraryPreferences();
+    initialPrefsRef.current = {
+      ...loaded,
+      railScope: resolveValidLibraryScope(
+        loaded.railScope,
+        railCounts.folders.map((f) => f.name)
+      ),
+    };
+  }
+  const initialPrefs = initialPrefsRef.current;
+
+  const [railScope, setRailScopeState] = useState<LibraryRailScope>(initialPrefs.railScope);
+  const [sortBy, setSortBy] = useState<LibrarySortBy>(initialPrefs.sortBy);
+  const [density, setDensity] = useState<LibraryListDensity>(initialPrefs.density);
   const [query, setQuery] = useState<string>('');
-  const [activeFolder, setActiveFolder] = useState<string | null>(null);
-  const [activeTag, setActiveTag] = useState<string | null>(null);
+  const [activeTags, setActiveTags] = useState<string[]>([]);
   const [visibleLimit, setVisibleLimit] = useState<number>(LIBRARY_PAGE_SIZE);
   const [selectedKey, setSelectedKey] = useState<string | null>(
     () => `${activeScript.kind}:${activeScript.id}`
@@ -125,6 +152,40 @@ export function useLibraryModalNavigation({
   const filterPopoverRef = useRef<HTMLDivElement | null>(null);
   const rowRefs = useRef<Map<number, HTMLDivElement>>(new Map());
   const shouldScrollSelectedIntoViewRef = useRef<boolean>(false);
+  const lastCheckedIdRef = useRef<string | null>(null);
+
+  // Persist remembered browsing preferences (railScope, sortBy, density) — never query or tags
+  useEffect(() => {
+    saveLibraryPreferences({railScope, sortBy, density});
+  }, [railScope, sortBy, density]);
+
+  // If browsing a specific folder that becomes empty (renamed, merged, archived, deleted), fall back to All Active
+  useEffect(() => {
+    if (typeof railScope !== 'object') return;
+    const valid = resolveValidLibraryScope(
+      railScope,
+      railCounts.folders.map((f) => f.name)
+    );
+    if (typeof valid === 'string') {
+      setRailScopeState(valid);
+    } else if (valid.name !== railScope.name) {
+      setRailScopeState(valid);
+    }
+  }, [railScope, railCounts.folders]);
+
+  // Exit bulk mode when switching to read-only Examples rail scope
+  useEffect(() => {
+    if (railScope === 'examples' && isBulkMode) {
+      setIsBulkMode(false);
+      setCheckedIds(new Set());
+      lastCheckedIdRef.current = null;
+    }
+  }, [railScope, isBulkMode]);
+
+  const setRailScope = useCallback((nextScope: LibraryRailScope) => {
+    setRailScopeState(nextScope);
+    lastCheckedIdRef.current = null;
+  }, []);
 
   const lineageIndex = useMemo(
     () => resolveScriptLineage(customScripts, examples),
@@ -159,46 +220,62 @@ export function useLibraryModalNavigation({
     });
   }, [activeScript.kind, activeScript.id, lineageIndex, exampleLineageIndex]);
 
-  const allFacets = useMemo(
-    () => collectLibraryFacets(customScripts, examples, 'all'),
-    [customScripts, examples]
-  );
+  // Global custom facets (across active + archived custom scripts) for folder/tag autocompletes
+  const allCustomFacets = useMemo(() => {
+    const active = collectLibraryFacets(customScripts, [], 'custom', 'all-active');
+    const archived = collectLibraryFacets(customScripts, [], 'custom', 'archived');
+    const folderSet = new Map<string, string>();
+    for (const f of [...active.folders, ...archived.folders]) {
+      const key = f.toLowerCase();
+      if (!folderSet.has(key)) folderSet.set(key, f);
+    }
+    const tagCounts: Record<string, number> = {...active.tagCounts};
+    for (const [tag, count] of Object.entries(archived.tagCounts)) {
+      tagCounts[tag] = (tagCounts[tag] ?? 0) + count;
+    }
+    return {
+      folders: Array.from(folderSet.values()).sort((a, b) =>
+        a.localeCompare(b, undefined, {numeric: true, sensitivity: 'base'})
+      ),
+      tags: Object.keys(tagCounts).sort((a, b) =>
+        a.localeCompare(b, undefined, {numeric: true, sensitivity: 'base'})
+      ),
+      tagCounts,
+    };
+  }, [customScripts]);
 
+  // Scope-local facets for the center-pane Multi-Tag Filter popover
   const facets = useMemo(
-    () => collectLibraryFacets(customScripts, examples, filterTab),
-    [customScripts, examples, filterTab]
+    () => collectLibraryFacets(customScripts, examples, 'all', railScope),
+    [customScripts, examples, railScope]
   );
 
-  // Clear stale folder/tag filters if the last script with that facet was removed or edited
+  // Prune any active tag filters no longer present in the active rail scope
   useEffect(() => {
-    if (
-      activeFolder &&
-      !facets.folders.some((f) => f.toLowerCase() === activeFolder.toLowerCase())
-    ) {
-      setActiveFolder(null);
+    if (activeTags.length === 0) return;
+    const valid = new Set(facets.tags);
+    const next = activeTags.filter((t) => valid.has(t));
+    if (next.length !== activeTags.length) {
+      setActiveTags(next);
     }
-    if (activeTag && !facets.tags.includes(activeTag.toLowerCase())) {
-      setActiveTag(null);
-    }
-  }, [facets, activeFolder, activeTag]);
+  }, [facets.tags, activeTags]);
 
   const filteredRows = useMemo(
     () =>
-      buildLibraryRows(customScripts, examples, filterTab, query, {
+      buildLibraryRows(customScripts, examples, 'all', query, {
+        railScope,
         sortBy,
-        folder: activeFolder,
-        tag: activeTag,
+        tags: activeTags,
         expandedRootIds,
         activeScriptId: activeScript.id,
       }),
     [
       customScripts,
       examples,
-      filterTab,
+      railScope,
       query,
       sortBy,
-      activeFolder,
-      activeTag,
+      activeTags,
       expandedRootIds,
       activeScript.id,
     ]
@@ -230,10 +307,10 @@ export function useLibraryModalNavigation({
     searchInputRef.current?.focus();
   }, []);
 
-  // Reset pagination when filters/search/sort change
+  // Reset pagination when scope/search/sort/tags change
   useEffect(() => {
     setVisibleLimit(LIBRARY_PAGE_SIZE);
-  }, [filterTab, query, sortBy, activeFolder, activeTag]);
+  }, [railScope, query, sortBy, activeTags]);
 
   // Keep keyboard-selected row visible inside the scroll container (never on mount or hover)
   useEffect(() => {
@@ -248,18 +325,27 @@ export function useLibraryModalNavigation({
     rowEl?.scrollIntoView({block: 'nearest'});
   }, [selectedIndex, visibleLimit]);
 
-  // Prune checked IDs if customScripts change (e.g. after delete)
+  const visibleCustomRecords = useMemo(
+    () =>
+      filteredRows
+        .filter((r): r is Extract<LibraryRowItem, {kind: 'custom'}> => r.kind === 'custom')
+        .map((r) => r.record),
+    [filteredRows]
+  );
+
+  // Always prune checkedIds strictly to currently visible custom rows so switching rail/search
+  // can never leave invisible scripts queued for bulk delete or archive.
   useEffect(() => {
     if (checkedIds.size === 0) return;
-    const validIds = new Set(customScripts.map((s) => s.id));
+    const visibleIds = new Set(visibleCustomRecords.map((s) => s.id));
     let changed = false;
     const next = new Set<string>();
     for (const id of checkedIds) {
-      if (validIds.has(id)) next.add(id);
+      if (visibleIds.has(id)) next.add(id);
       else changed = true;
     }
     if (changed) setCheckedIds(next);
-  }, [customScripts, checkedIds]);
+  }, [visibleCustomRecords, checkedIds]);
 
   const handleOpenRow = useCallback(
     (row: LibraryRowItem) => {
@@ -281,18 +367,43 @@ export function useLibraryModalNavigation({
     [onForkExample, onClose]
   );
 
-  const toggleCheckedId = useCallback((id: string) => {
-    setCheckedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
+  const toggleCheckedId = useCallback(
+    (id: string, shiftKey = false) => {
+      if (shiftKey && lastCheckedIdRef.current && lastCheckedIdRef.current !== id) {
+        const anchorIdx = visibleCustomRecords.findIndex((r) => r.id === lastCheckedIdRef.current);
+        const targetIdx = visibleCustomRecords.findIndex((r) => r.id === id);
+        if (anchorIdx !== -1 && targetIdx !== -1) {
+          const [start, end] =
+            anchorIdx < targetIdx ? [anchorIdx, targetIdx] : [targetIdx, anchorIdx];
+          setCheckedIds((prev) => {
+            const next = new Set(prev);
+            for (let i = start; i <= end; i += 1) {
+              next.add(visibleCustomRecords[i].id);
+            }
+            return next;
+          });
+          lastCheckedIdRef.current = id;
+          return;
+        }
+      }
+
+      setCheckedIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      });
+      lastCheckedIdRef.current = id;
+    },
+    [visibleCustomRecords]
+  );
 
   const toggleBulkMode = useCallback(() => {
     setIsBulkMode((prev) => {
-      if (prev) setCheckedIds(new Set());
+      if (prev) {
+        setCheckedIds(new Set());
+        lastCheckedIdRef.current = null;
+      }
       return !prev;
     });
   }, []);
@@ -300,11 +411,19 @@ export function useLibraryModalNavigation({
   const exitBulkMode = useCallback(() => {
     setIsBulkMode(false);
     setCheckedIds(new Set());
+    lastCheckedIdRef.current = null;
   }, []);
 
-  const clearFacetFilters = useCallback(() => {
-    setActiveFolder(null);
-    setActiveTag(null);
+  const toggleTagFilter = useCallback((tag: string) => {
+    const clean = tag.trim().toLowerCase();
+    if (!clean) return;
+    setActiveTags((prev) =>
+      prev.includes(clean) ? prev.filter((item) => item !== clean) : [...prev, clean]
+    );
+  }, []);
+
+  const clearTagFilters = useCallback(() => {
+    setActiveTags([]);
   }, []);
 
   const handleShowMore = useCallback(() => {
@@ -341,35 +460,28 @@ export function useLibraryModalNavigation({
     else rowRefs.current.delete(index);
   }, []);
 
-  const visibleCustomRecords = useMemo(
-    () =>
-      filteredRows
-        .filter((r): r is Extract<LibraryRowItem, {kind: 'custom'}> => r.kind === 'custom')
-        .map((r) => r.record),
-    [filteredRows]
-  );
-
   const selectedBulkRecords = useMemo(
-    () => customScripts.filter((record) => checkedIds.has(record.id)),
-    [customScripts, checkedIds]
+    () => visibleCustomRecords.filter((record) => checkedIds.has(record.id)),
+    [visibleCustomRecords, checkedIds]
   );
 
   const toggleSelectAllVisible = useCallback(() => {
     if (selectedBulkRecords.length === visibleCustomRecords.length) {
       setCheckedIds(new Set());
+      lastCheckedIdRef.current = null;
     } else {
       setCheckedIds(new Set(visibleCustomRecords.map((r) => r.id)));
     }
   }, [selectedBulkRecords.length, visibleCustomRecords]);
 
-  const hasFacetFilters = activeFolder !== null || activeTag !== null;
-  const hasFacets = facets.folders.length > 0 || facets.tags.length > 0;
+  const hasTagFilters = activeTags.length > 0;
+  const hasAvailableTags = facets.tags.length > 0;
 
   useEffect(() => {
-    if (!hasFacets && isFilterMenuOpen) {
+    if (!hasAvailableTags && isFilterMenuOpen) {
       setIsFilterMenuOpen(false);
     }
-  }, [hasFacets, isFilterMenuOpen]);
+  }, [hasAvailableTags, isFilterMenuOpen]);
 
   // Close custom sort popover on outside pointer down
   useEffect(() => {
@@ -383,7 +495,7 @@ export function useLibraryModalNavigation({
     return () => document.removeEventListener('mousedown', handlePointerDown);
   }, [isSortMenuOpen]);
 
-  // Close folder/tag filter popover on outside pointer down
+  // Close tag filter popover on outside pointer down
   useEffect(() => {
     if (!isFilterMenuOpen) return;
     const handlePointerDown = (event: MouseEvent) => {
@@ -431,6 +543,7 @@ export function useLibraryModalNavigation({
         if (isBulkMode) {
           setIsBulkMode(false);
           setCheckedIds(new Set());
+          lastCheckedIdRef.current = null;
           return;
         }
         onClose();
@@ -482,24 +595,19 @@ export function useLibraryModalNavigation({
     onClose,
   ]);
 
-  const tabCounts: Record<LibraryFilterTab, number> = {
-    all: customScripts.length + examples.length,
-    custom: customScripts.length,
-    examples: examples.length,
-  };
-
   return {
-    filterTab,
-    setFilterTab,
+    railScope,
+    setRailScope,
+    railCounts,
     sortBy,
     setSortBy,
+    density,
+    setDensity,
     query,
     setQuery,
-    activeFolder,
-    setActiveFolder,
-    activeTag,
-    setActiveTag,
-    clearFacetFilters,
+    activeTags,
+    toggleTagFilter,
+    clearTagFilters,
     selectedKey,
     setSelectedKey,
     expandedRootIds,
@@ -522,7 +630,9 @@ export function useLibraryModalNavigation({
     filterPopoverRef,
     registerRowRef,
     facets,
-    existingFolders: allFacets.folders,
+    existingFolders: allCustomFacets.folders,
+    existingTags: allCustomFacets.tags,
+    existingTagCounts: allCustomFacets.tagCounts,
     filteredRows,
     paginated,
     visibleBeatCounts,
@@ -530,9 +640,8 @@ export function useLibraryModalNavigation({
     selectedRow,
     visibleCustomRecords,
     selectedBulkRecords,
-    tabCounts,
-    hasFacetFilters,
-    hasFacets,
+    hasTagFilters,
+    hasAvailableTags,
     handleOpenRow,
     handleForkAndClose,
     handleShowMore,

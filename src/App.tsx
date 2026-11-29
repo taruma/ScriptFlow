@@ -6,6 +6,7 @@ import type {
 } from './components/AiAssistantSidebar.tsx';
 import {ConfirmDialog, type ConfirmDialogRequest} from './components/ConfirmDialog.tsx';
 import {LiveDocument} from './components/LiveDocument.tsx';
+import {QuickSwitcherModal} from './components/QuickSwitcherModal.tsx';
 import {ScriptLibraryModal} from './components/ScriptLibraryModal.tsx';
 import {SourceEditor} from './components/SourceEditor.tsx';
 import {TopSlateBar, type ViewMode} from './components/TopSlateBar.tsx';
@@ -38,7 +39,7 @@ import {
   type ImportPreflightResult,
 } from './ui/scriptFileIO.ts';
 import type {ScriptRecord} from './ui/scriptLibraryDb.ts';
-import {getScriptFamilyTree} from './ui/scriptLibraryView.ts';
+import {getScriptFamilyTree, type ReadOnlyReason} from './ui/scriptLibraryView.ts';
 import {
   clearUrlLaunchParamsFromLocation,
   fetchRemoteTextFile,
@@ -126,6 +127,7 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isDebugOpen, setIsDebugOpen] = useState<boolean>(false);
   const [isLibraryOpen, setIsLibraryOpen] = useState<boolean>(false);
+  const [isQuickSwitcherOpen, setIsQuickSwitcherOpen] = useState<boolean>(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState<boolean>(false);
   const [remoteImportUrl, setRemoteImportUrl] = useState<string | null>(null);
   const [remoteImportReport, setRemoteImportReport] = useState<ImportPreflightResult | null>(null);
@@ -187,6 +189,7 @@ export default function App() {
     if (!isNarrow) return;
     setIsAiOpen(false);
     setIsDebugOpen(false);
+    setIsQuickSwitcherOpen(false);
     setIsImportModalOpen(false);
     setRemoteImportUrl(null);
     setRemoteImportReport(null);
@@ -473,6 +476,8 @@ export default function App() {
     viewMode
   );
 
+  const readOnlyReason: ReadOnlyReason = isNarrow ? 'narrow' : library.activeReadOnlyReason;
+
   const activeFamilyCount = useMemo(() => {
     const tree = getScriptFamilyTree(activeScript.id, customScripts, BUNDLED_EXAMPLES);
     if (!tree) return 0;
@@ -480,24 +485,32 @@ export default function App() {
     return tree.exampleFamilyNodes.length > 1 ? tree.exampleFamilyNodes.length : 0;
   }, [activeScript.id, customScripts]);
 
+  const handleToggleQuickSwitcher = useCallback(() => {
+    setIsQuickSwitcherOpen((prev) => !prev);
+  }, []);
+
   const isModalOpen =
     isDebugOpen ||
     confirmRequest !== null ||
     isLibraryOpen ||
+    isQuickSwitcherOpen ||
     isImportModalOpen ||
     pendingAgentImport !== null ||
     isVersionHistoryOpen ||
+    isAiHistoryOpen ||
     isInfoOpen;
 
   useGlobalEditorShortcuts({
     viewMode: effectiveViewMode,
     isReadOnly: effectiveReadOnly,
+    readOnlyReason,
     isNarrowReadOnly: isNarrow,
     isModalOpen,
     commitRawText,
     onSwitchToLive: handleSwitchToLive,
     onUndo: handleUndo,
     onRedo: handleRedo,
+    onToggleQuickSwitcher: isNarrow ? undefined : handleToggleQuickSwitcher,
     onToast: setToastMessage,
   });
 
@@ -505,6 +518,7 @@ export default function App() {
     rawText,
     sceneTitle,
     isReadOnly: effectiveReadOnly,
+    readOnlyReason,
     ruleOverrides: settings.lintRuleOverrides,
     docRef,
     commitRawText,
@@ -677,10 +691,12 @@ export default function App() {
       <TopSlateBar
         title={sceneTitle}
         readOnly={isReadOnly}
+        readOnlyReason={readOnlyReason}
         isNarrow={isNarrow}
         familyBranchCount={activeFamilyCount}
         isVersionHistoryOpen={isVersionHistoryOpen}
         onForkExample={library.handleForkCurrentExample}
+        onUnarchiveActive={() => void library.handleUnarchiveActiveScript()}
         diagnostics={diagnostics}
         onJumpToFirstDiagnostic={handleJumpToFirstDiagnostic}
         viewMode={effectiveViewMode}
@@ -697,6 +713,8 @@ export default function App() {
         onBackupAll={() => void library.handleBackupAll()}
         onOpenLibrary={() => setIsLibraryOpen(true)}
         isLibraryOpen={isLibraryOpen}
+        onOpenQuickSwitcher={isNarrow ? undefined : () => setIsQuickSwitcherOpen(true)}
+        isQuickSwitcherOpen={isQuickSwitcherOpen}
         settings={settings}
         onUpdateSettings={updateSettings}
         onCopyPlainText={mutations.handleCopyPlainText}
@@ -737,6 +755,7 @@ export default function App() {
               onAuditQuickScanBeat={handleAuditQuickScanBeat}
               historyRevision={history.revision}
               readOnly={effectiveReadOnly}
+              readOnlyReason={readOnlyReason}
               narrowReadOnly={isNarrow}
               liveSplitPercent={settings.liveSplitPercent}
               onChangeLiveSplit={handleChangeLiveSplit}
@@ -827,19 +846,49 @@ export default function App() {
           onForkExample={(example) => void library.handleForkExample(example)}
           onNewBlank={() => void library.handleNewBlank()}
           onImportFile={handleOpenManualImportModal}
+          onBackupAll={() => void library.handleBackupAll()}
           onDuplicateScript={(record) => void library.handleDuplicateScript(record)}
           onRenameScript={(record, nextTitle) =>
             void library.handleRenameScript(record, nextTitle)
           }
           onTogglePinScript={(record) => void library.handleTogglePinScript(record)}
+          onToggleArchiveScript={(record) => void library.handleToggleArchiveScript(record)}
           onUpdateScriptMetadata={(record, patch) =>
             void library.handleUpdateScriptMetadata(record, patch)
+          }
+          onBulkSetFolder={(records, folder) =>
+            void library.handleBulkSetFolder(records, folder)
+          }
+          onBulkUpdateTag={(records, mode, tag) =>
+            void library.handleBulkUpdateTag(records, mode, tag)
+          }
+          onBulkSetPinned={(records, pinned) =>
+            void library.handleBulkSetPinned(records, pinned)
+          }
+          onBulkSetArchived={(records, archived) =>
+            void library.handleBulkSetArchived(records, archived)
+          }
+          onRenameFolder={(sourceFolder, nextFolder, onApplied) =>
+            void library.handleRenameFolder(sourceFolder, nextFolder, onApplied)
           }
           onExportScriptTxt={(record) => void library.handleExportScriptTxt(record)}
           onBulkExportScripts={(records) => void library.handleBulkExportScripts(records)}
           onRequestDeleteScript={library.handleRequestDeleteScript}
           onRequestBulkDeleteScripts={library.handleRequestBulkDeleteScripts}
           onRequestClearLibrary={library.handleRequestClearLibrary}
+        />
+      )}
+
+      {!isNarrow && isQuickSwitcherOpen && (
+        <QuickSwitcherModal
+          isOpen={isQuickSwitcherOpen}
+          onClose={() => setIsQuickSwitcherOpen(false)}
+          customScripts={customScripts}
+          examples={BUNDLED_EXAMPLES}
+          activeScript={activeScript}
+          onOpenCustomScript={(record) => void library.handleOpenCustomScript(record)}
+          onOpenExample={(example) => void library.handleOpenExample(example)}
+          onOpenFullLibrary={() => setIsLibraryOpen(true)}
         />
       )}
 
@@ -853,6 +902,7 @@ export default function App() {
             scriptTitle={sceneTitle}
             currentRawText={rawText}
             isReadOnly={effectiveReadOnly}
+            readOnlyReason={readOnlyReason}
             customScripts={customScripts}
             examples={BUNDLED_EXAMPLES}
             onTitleChange={handleTitleChange}
@@ -863,6 +913,7 @@ export default function App() {
             onOpenExample={library.handleOpenExample}
             onForkExample={library.handleForkExample}
             onForkCurrentExample={library.handleForkCurrentExample}
+            onUnarchiveActive={() => void library.handleUnarchiveActiveScript()}
             onSaveMilestone={(label) =>
               library.handleCreateSnapshot({
                 trigger: 'manual',
@@ -913,6 +964,7 @@ export default function App() {
             onClose={handleCloseImportModal}
             activeScript={activeScript}
             activeSceneTitle={sceneTitle}
+            isActiveArchived={library.isActiveArchived}
             customScripts={customScripts}
             examples={BUNDLED_EXAMPLES}
             ruleOverrides={settings.lintRuleOverrides}

@@ -17,6 +17,7 @@ import type {
 } from '../core/types.ts';
 import type {QuickScanResult} from '../services/geminiDecisions.ts';
 import {UI_LABELS} from '../ui/labels.ts';
+import type {ReadOnlyReason} from '../ui/scriptLibraryView.ts';
 import {
   buildLivePatchIndicators,
   type ActiveAiPatchItem,
@@ -68,6 +69,7 @@ interface LiveDocumentProps {
   onAuditQuickScanBeat?: (beatIndex: number) => void;
   historyRevision: number;
   readOnly?: boolean;
+  readOnlyReason?: ReadOnlyReason;
   narrowReadOnly?: boolean;
   liveSplitPercent?: number;
   onChangeLiveSplit?: (nextPercent: number) => void;
@@ -121,6 +123,7 @@ export const LiveDocument = memo(function LiveDocument({
   onAuditQuickScanBeat,
   historyRevision,
   readOnly = false,
+  readOnlyReason,
   narrowReadOnly = false,
   liveSplitPercent = DEFAULT_LIVE_SPLIT_PERCENT,
   onChangeLiveSplit,
@@ -405,6 +408,7 @@ export const LiveDocument = memo(function LiveDocument({
               quickScanIndicatorsByBeatIndex={beatQuickScanIndicatorsByIndex}
               historyRevision={historyRevision}
               readOnly={readOnly}
+              readOnlyReason={readOnlyReason}
               narrowReadOnly={narrowReadOnly}
               onUpdateSubState={onUpdateSubState}
               onInsertSubState={onInsertSubState}

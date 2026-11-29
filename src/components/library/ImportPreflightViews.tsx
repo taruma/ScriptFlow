@@ -28,6 +28,7 @@ export interface SingleScriptImportViewProps {
   report: SingleScriptImportPreflight;
   activeScript: ActiveScriptRef;
   activeSceneTitle: string;
+  isActiveArchived?: boolean;
   customScripts: readonly ScriptRecord[];
   examples: readonly BundledExample[];
   draftTitle: string;
@@ -45,6 +46,7 @@ export function SingleScriptImportView({
   report,
   activeScript,
   activeSceneTitle,
+  isActiveArchived = false,
   customScripts,
   examples,
   draftTitle,
@@ -62,7 +64,7 @@ export function SingleScriptImportView({
   const [showDiagnostics, setShowDiagnostics] = useState(validation.errorCount > 0);
   const [showPreview, setShowPreview] = useState(true);
 
-  const canReplaceCurrent = activeScript.kind === 'custom';
+  const canReplaceCurrent = activeScript.kind === 'custom' && !isActiveArchived;
   const customDuplicates = report.contentDuplicates.filter((d) => d.kind === 'custom');
   const firstCustomDup = customDuplicates[0];
   const firstCustomRecord = firstCustomDup
@@ -310,7 +312,9 @@ export function SingleScriptImportView({
               <div className="mt-0.5 text-[11px] text-text-muted leading-snug">
                 {canReplaceCurrent
                   ? labels.modeReplaceDesc(activeSceneTitle)
-                  : labels.modeReplaceDisabledDesc}
+                  : isActiveArchived
+                    ? labels.modeReplaceDisabledArchivedDesc
+                    : labels.modeReplaceDisabledDesc}
               </div>
             </div>
           </button>
@@ -540,9 +544,16 @@ function BackupScriptRow({
       />
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-serif text-xs font-bold text-text-main truncate">
-            {record.title}
-          </span>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="font-serif text-xs font-bold text-text-main truncate">
+              {record.title}
+            </span>
+            {record.archived && (
+              <span className="shrink-0 rounded border border-amber-500/35 bg-amber-500/10 px-1 py-px font-mono text-[9.5px] font-medium text-amber-600 dark:text-amber-400">
+                {UI_LABELS.library.archivedBadge}
+              </span>
+            )}
+          </div>
           <span className={`rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${statusBadgeClass}`}>
             {labels.backupStatusBadges[status]}
           </span>

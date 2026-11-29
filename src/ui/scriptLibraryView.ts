@@ -1,6 +1,10 @@
 import {parseAuteurScript, type MacroBlockKind} from '../core/index.ts';
 import type {BundledExample} from '../data/examples/index.ts';
-import type {ScriptRecord} from './scriptLibraryDb.ts';
+import {
+  normalizeScriptTags,
+  sanitizeScriptRecord,
+  type ScriptRecord,
+} from './scriptLibraryDb.ts';
 import {
   getScriptFamilyTree,
   repairLineageOnDelete,
@@ -13,11 +17,28 @@ import {
   type ScriptOriginExample,
 } from './library/scriptLineage.ts';
 
+import {
+  DEFAULT_LIBRARY_PREFERENCES,
+  LIBRARY_PREFERENCES_STORAGE_KEY,
+  isSameLibraryRailScope,
+  loadLibraryPreferences,
+  resolveValidLibraryScope,
+  saveLibraryPreferences,
+  type LibraryViewPreferences,
+} from './library/libraryPreferences.ts';
+
 export {
+  DEFAULT_LIBRARY_PREFERENCES,
+  LIBRARY_PREFERENCES_STORAGE_KEY,
   getScriptFamilyTree,
+  isSameLibraryRailScope,
+  loadLibraryPreferences,
   repairLineageOnDelete,
   resolveExampleLineage,
   resolveScriptLineage,
+  resolveValidLibraryScope,
+  saveLibraryPreferences,
+  type LibraryViewPreferences,
   type ScriptFamilyTree,
   type ScriptLineageFamily,
   type ScriptLineageIndex,
@@ -30,7 +51,19 @@ export interface ActiveScriptRef {
   id: string;
 }
 
+export type ReadOnlyReason = 'none' | 'example' | 'remote' | 'archived' | 'narrow';
+
 export type LibraryFilterTab = 'all' | 'custom' | 'examples';
+
+export type LibraryRailScope =
+  | 'all-active'
+  | 'pinned'
+  | 'unfiled'
+  | 'archived'
+  | 'examples'
+  | {kind: 'folder'; name: string};
+
+export type LibraryListDensity = 'compact' | 'comfortable';
 
 export type LibrarySortBy = 'recent' | 'title' | 'beats';
 
@@ -38,6 +71,10 @@ export interface LibraryQueryOptions {
   sortBy?: LibrarySortBy;
   folder?: string | null;
   tag?: string | null;
+  /** Optional multi-tag AND filter (combined with legacy `tag` if both are supplied). */
+  tags?: readonly string[];
+  /** Optional slim-rail navigation scope. When provided, supersedes `filter`. */
+  railScope?: LibraryRailScope;
   expandedRootIds?: ReadonlySet<string>;
   activeScriptId?: string | null;
 }
@@ -54,11 +91,13 @@ export type LibraryRowItem =
       branchNote?: string;
       rootId?: string;
       parentTitle?: string;
+      parentArchived?: boolean;
       originExampleTitle?: string;
       depth?: number;
       branchCount?: number;
       isFamilyExpanded?: boolean;
       pinned?: boolean;
+      archived?: boolean;
       folder?: string;
       tags?: string[];
       matchSnippet?: string;
@@ -93,6 +132,20 @@ export interface LibraryFacets {
   pinnedCount: number;
 }
 
+export interface LibraryRailFolderItem {
+  name: string;
+  count: number;
+}
+
+export interface LibraryRailCounts {
+  allActive: number;
+  pinned: number;
+  unfiled: number;
+  archived: number;
+  examples: number;
+  folders: LibraryRailFolderItem[];
+}
+
 export interface LibraryPreviewStagingBlock {
   name: string;
   kind: MacroBlockKind;
@@ -117,6 +170,17 @@ export const LIBRARY_PAGE_SIZE = 50;
 
 const EXECUTION_HEADER_LINE_REGEX = /^\s*\[(?:EXECUTION|TIMELINE|BEATS|SHOTLIST)\]\s*$/i;
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const NATURAL_TEXT_COLLATOR = new Intl.Collator(undefined, {
+  numeric: true,
+  sensitivity: 'base',
+});
+
+/**
+ * Natural numeric comparator so "Scene 2" sorts before "Scene 10" and "Ep 1" before "Ep 12".
+ */
+export function compareNaturalText(a: string, b: string): number {
+  return NATURAL_TEXT_COLLATOR.compare(a, b) || a.localeCompare(b);
+}
 
 /**
  * Lightweight O(n) execution beat counter that avoids full AST construction.
@@ -207,13 +271,63 @@ export function extractBodyMatchSnippet(rawText: string, normalizedQuery: string
 }
 
 /**
+ * Computes slim-rail navigation counters across active custom scripts, archived scripts,
+ * dynamic active folders (naturally sorted), and bundled examples.
+ */
+export function collectLibraryRailCounts(
+  customScripts: readonly ScriptRecord[],
+  examples: readonly BundledExample[] = []
+): LibraryRailCounts {
+  let allActive = 0;
+  let pinned = 0;
+  let unfiled = 0;
+  let archived = 0;
+  const folderMap = new Map<string, {name: string; count: number}>();
+
+  for (const record of customScripts) {
+    if (record.archived === true) {
+      archived += 1;
+      continue;
+    }
+    allActive += 1;
+    if (record.pinned) pinned += 1;
+    const cleanFolder = record.folder?.trim() ?? '';
+    if (cleanFolder.length === 0) {
+      unfiled += 1;
+    } else {
+      const key = cleanFolder.toLowerCase();
+      const existing = folderMap.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        folderMap.set(key, {name: cleanFolder, count: 1});
+      }
+    }
+  }
+
+  const folders = Array.from(folderMap.values()).sort((a, b) =>
+    compareNaturalText(a.name, b.name)
+  );
+
+  return {
+    allActive,
+    pinned,
+    unfiled,
+    archived,
+    examples: examples.length,
+    folders,
+  };
+}
+
+/**
  * Collects unique folders, tags, item counts, and pinned count across custom scripts
- * and/or bundled examples (optionally scoped to the active LibraryFilterTab).
+ * and/or bundled examples (optionally scoped to the active LibraryFilterTab or LibraryRailScope).
  */
 export function collectLibraryFacets(
   customScripts: readonly ScriptRecord[],
   examples: readonly BundledExample[] = [],
-  filterTab: LibraryFilterTab = 'all'
+  filterTab: LibraryFilterTab = 'all',
+  railScope?: LibraryRailScope
 ): LibraryFacets {
   const folderMap = new Map<string, string>();
   const folderCounts: Record<string, number> = {};
@@ -248,20 +362,46 @@ export function collectLibraryFacets(
     }
   };
 
-  if (filterTab === 'all' || filterTab === 'custom') {
-    for (const record of customScripts) {
-      collectFromItem(record);
+  if (railScope !== undefined) {
+    if (railScope === 'examples') {
+      for (const example of examples) {
+        collectFromItem(example);
+      }
+    } else {
+      for (const record of customScripts) {
+        if (railScope === 'archived') {
+          if (record.archived === true) collectFromItem(record);
+        } else {
+          if (record.archived === true) continue;
+          if (railScope === 'pinned' && !record.pinned) continue;
+          if (railScope === 'unfiled' && (record.folder?.trim().length ?? 0) > 0) continue;
+          if (
+            typeof railScope === 'object' &&
+            (record.folder?.trim().toLowerCase() ?? '') !== railScope.name.trim().toLowerCase()
+          ) {
+            continue;
+          }
+          collectFromItem(record);
+        }
+      }
     }
-  }
-  if (filterTab === 'all' || filterTab === 'examples') {
-    for (const example of examples) {
-      collectFromItem(example);
+  } else {
+    if (filterTab === 'all' || filterTab === 'custom') {
+      for (const record of customScripts) {
+        if (record.archived === true) continue;
+        collectFromItem(record);
+      }
+    }
+    if (filterTab === 'all' || filterTab === 'examples') {
+      for (const example of examples) {
+        collectFromItem(example);
+      }
     }
   }
 
   return {
-    folders: Array.from(folderMap.values()).sort((a, b) => a.localeCompare(b)),
-    tags: Array.from(tagSet).sort((a, b) => a.localeCompare(b)),
+    folders: Array.from(folderMap.values()).sort(compareNaturalText),
+    tags: Array.from(tagSet).sort(compareNaturalText),
     folderCounts,
     tagCounts,
     pinnedCount,
@@ -334,6 +474,9 @@ function buildExampleRowFromNode(
 function buildCustomRowFromNode(
   node: ScriptLineageNode,
   options: {
+    rootIdOverride?: string;
+    depthOverride?: number;
+    parentArchived?: boolean;
     branchCount?: number;
     isFamilyExpanded?: boolean;
     matchSnippet?: string;
@@ -341,6 +484,7 @@ function buildCustomRowFromNode(
   } = {}
 ): Extract<LibraryRowItem, {kind: 'custom'}> {
   const {record} = node;
+  const resolvedDepth = options.depthOverride !== undefined ? options.depthOverride : node.depth;
   return {
     kind: 'custom',
     id: record.id,
@@ -350,15 +494,17 @@ function buildCustomRowFromNode(
     updatedAt: record.updatedAt,
     ...(record.forkedFromId ? {forkedFromId: record.forkedFromId} : {}),
     ...(record.branchNote ? {branchNote: record.branchNote} : {}),
-    rootId: node.rootId,
+    rootId: options.rootIdOverride ?? node.rootId,
     ...(node.parentTitle ? {parentTitle: node.parentTitle} : {}),
+    ...(options.parentArchived ? {parentArchived: true} : {}),
     ...(node.originExample ? {originExampleTitle: node.originExample.title} : {}),
-    ...(options.includeDepth !== false ? {depth: node.depth} : {}),
+    ...(options.includeDepth !== false ? {depth: resolvedDepth} : {}),
     ...(options.branchCount !== undefined && options.branchCount > 0
       ? {branchCount: options.branchCount}
       : {}),
     ...(options.isFamilyExpanded !== undefined ? {isFamilyExpanded: options.isFamilyExpanded} : {}),
     ...(record.pinned ? {pinned: true} : {}),
+    ...(record.archived ? {archived: true} : {}),
     ...(record.folder ? {folder: record.folder} : {}),
     ...(record.tags && record.tags.length > 0 ? {tags: record.tags} : {}),
     ...(options.matchSnippet ? {matchSnippet: options.matchSnippet} : {}),
@@ -366,11 +512,125 @@ function buildCustomRowFromNode(
   };
 }
 
+interface ActiveSubFamily {
+  rootId: string;
+  rootNode: ScriptLineageNode;
+  rootParentArchived: boolean;
+  nodes: Array<{node: ScriptLineageNode; depth: number; parentArchived: boolean}>;
+  familyMaxUpdatedAt: number;
+  branchCount: number;
+}
+
+/**
+ * Projects full custom lineage into active-only families.
+ * If an archived root still has active descendants, promotes each top-most active descendant
+ * into its own visible family root while preserving `parentTitle` and `parentArchived: true`
+ * so active branches never vanish from All Active view.
+ */
+function buildActiveSubFamilies(lineage: ScriptLineageIndex): ActiveSubFamily[] {
+  const result: ActiveSubFamily[] = [];
+
+  for (const family of lineage.families) {
+    const activeSet = new Set<string>();
+    for (const node of family.nodes) {
+      if (node.record.archived !== true) {
+        activeSet.add(node.id);
+      }
+    }
+    if (activeSet.size === 0) continue;
+
+    // Identify top-most active roots in this family (active nodes whose direct parent is absent or archived)
+    const promotedRoots: ScriptLineageNode[] = [];
+    for (const node of family.nodes) {
+      if (!activeSet.has(node.id)) continue;
+      if (!node.parentId || !activeSet.has(node.parentId)) {
+        promotedRoots.push(node);
+      }
+    }
+
+    const activeChildrenByParent = new Map<string, ScriptLineageNode[]>();
+    for (const node of family.nodes) {
+      if (!activeSet.has(node.id)) continue;
+      if (node.parentId && activeSet.has(node.parentId)) {
+        const list = activeChildrenByParent.get(node.parentId) ?? [];
+        list.push(node);
+        activeChildrenByParent.set(node.parentId, list);
+      }
+    }
+
+    for (const subRoot of promotedRoots) {
+      const parentNode = subRoot.parentId ? lineage.nodeById.get(subRoot.parentId) : undefined;
+      const rootParentArchived = parentNode?.record.archived === true;
+      const collected: Array<{node: ScriptLineageNode; depth: number; parentArchived: boolean}> = [];
+      let maxUpdated = subRoot.record.updatedAt;
+
+      const visit = (current: ScriptLineageNode, relDepth: number, isParentArchived: boolean) => {
+        if (current.record.updatedAt > maxUpdated) {
+          maxUpdated = current.record.updatedAt;
+        }
+        collected.push({node: current, depth: relDepth, parentArchived: isParentArchived});
+        const children = activeChildrenByParent.get(current.id) ?? [];
+        for (const child of children) {
+          visit(child, relDepth + 1, false);
+        }
+      };
+
+      visit(subRoot, 0, rootParentArchived);
+      result.push({
+        rootId: subRoot.id,
+        rootNode: subRoot,
+        rootParentArchived,
+        nodes: collected,
+        familyMaxUpdatedAt: maxUpdated,
+        branchCount: Math.max(0, collected.length - 1),
+      });
+    }
+  }
+
+  return result;
+}
+
+function collectRequiredTags(options: LibraryQueryOptions): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  if (options.tag) {
+    const clean = options.tag.trim().toLowerCase();
+    if (clean.length > 0 && !seen.has(clean)) {
+      seen.add(clean);
+      result.push(clean);
+    }
+  }
+  if (options.tags) {
+    for (const raw of options.tags) {
+      const clean = raw.trim().toLowerCase();
+      if (clean.length > 0 && !seen.has(clean)) {
+        seen.add(clean);
+        result.push(clean);
+      }
+    }
+  }
+  return result;
+}
+
+function matchesAllRequiredTags(
+  itemTags: readonly string[] | undefined,
+  requiredTags: readonly string[]
+): boolean {
+  if (requiredTags.length === 0) return true;
+  if (!itemTags || itemTags.length === 0) return false;
+  const itemTagSet = new Set(itemTags.map((t) => t.trim().toLowerCase()));
+  for (const required of requiredTags) {
+    if (!itemTagSet.has(required)) return false;
+  }
+  return true;
+}
+
 /**
  * Filters and orders library rows across titles, branch notes, folders, tags, example metadata, and full script bodies.
- * - Unfiltered browsing groups custom script families under their root with collapsible branch rows,
- *   bubbling recently edited families by `familyMaxUpdatedAt`.
- * - Active search or facet filters flatten and surface every matching script with its parent breadcrumb.
+ * - Unfiltered browsing groups active custom script families under their root with collapsible branch rows,
+ *   bubbling recently edited families by `familyMaxUpdatedAt` and promoting active children of archived roots.
+ * - Active search, multi-tag filters, or scoped rail views (Pinned, Unfiled, Folder, Archived) flatten and surface
+ *   every matching script with its parent breadcrumb.
  */
 export function buildLibraryRows(
   customScripts: readonly ScriptRecord[],
@@ -381,10 +641,32 @@ export function buildLibraryRows(
 ): LibraryRowItem[] {
   const normalizedQuery = query.trim().toLowerCase();
   const sortBy: LibrarySortBy = options.sortBy ?? 'recent';
-  const folderFilter = options.folder ? options.folder.trim().toLowerCase() : null;
-  const tagFilter = options.tag ? options.tag.trim().toLowerCase() : null;
-  const hasCustomFacetFilter = folderFilter !== null || tagFilter !== null;
+  const railScope = options.railScope;
+  const requiredTags = collectRequiredTags(options);
+
+  const effectiveFolderFilter =
+    railScope && typeof railScope === 'object'
+      ? railScope.name.trim().toLowerCase()
+      : options.folder
+        ? options.folder.trim().toLowerCase()
+        : null;
+
+  const includeCustom =
+    railScope !== undefined ? railScope !== 'examples' : filter === 'all' || filter === 'custom';
+  const includeExamples =
+    railScope !== undefined ? railScope === 'examples' : filter === 'all' || filter === 'examples';
+
+  const isScopedCustomSlice =
+    railScope === 'pinned' ||
+    railScope === 'unfiled' ||
+    railScope === 'archived' ||
+    (railScope !== undefined && typeof railScope === 'object');
+
+  const hasCustomFacetFilter =
+    effectiveFolderFilter !== null || requiredTags.length > 0 || isScopedCustomSlice;
   const isUnfilteredBrowse = normalizedQuery.length === 0 && !hasCustomFacetFilter;
+  const isUnfilteredExamplesBrowse =
+    normalizedQuery.length === 0 && effectiveFolderFilter === null && requiredTags.length === 0;
 
   const beatCountCache = sortBy === 'beats' ? new Map<string, number>() : null;
   const getBeatsById = (key: string, rawText: string): number => {
@@ -399,41 +681,46 @@ export function buildLibraryRows(
   const customRows: Extract<LibraryRowItem, {kind: 'custom'}>[] = [];
   const exampleRows: Extract<LibraryRowItem, {kind: 'example'}>[] = [];
 
-  if (filter === 'all' || filter === 'custom') {
+  if (includeCustom) {
     const lineage = resolveScriptLineage(customScripts, examples);
 
     if (isUnfilteredBrowse) {
+      const activeFamilies = buildActiveSubFamilies(lineage);
+      const activeFamilyRootByScriptId = new Map<string, string>();
+      for (const fam of activeFamilies) {
+        for (const entry of fam.nodes) {
+          activeFamilyRootByScriptId.set(entry.node.id, fam.rootId);
+        }
+      }
       const activeNodeRootId =
         options.expandedRootIds === undefined && options.activeScriptId
-          ? (lineage.nodeById.get(options.activeScriptId)?.rootId ?? null)
+          ? (activeFamilyRootByScriptId.get(options.activeScriptId) ?? null)
           : null;
 
-      const sortedFamilies = [...lineage.families].sort((a, b) => {
-        const pinDiff = (b.rootRecord.pinned ? 1 : 0) - (a.rootRecord.pinned ? 1 : 0);
+      const sortedFamilies = [...activeFamilies].sort((a, b) => {
+        const pinDiff = (b.rootNode.record.pinned ? 1 : 0) - (a.rootNode.record.pinned ? 1 : 0);
         if (pinDiff !== 0) return pinDiff;
 
         if (sortBy === 'title') {
           return (
-            a.rootRecord.title.localeCompare(b.rootRecord.title) ||
+            compareNaturalText(a.rootNode.record.title, b.rootNode.record.title) ||
             b.familyMaxUpdatedAt - a.familyMaxUpdatedAt
           );
         }
         if (sortBy === 'beats') {
-          const beatsA = getBeatsById(`custom:${a.rootId}`, a.rootRecord.rawText);
-          const beatsB = getBeatsById(`custom:${b.rootId}`, b.rootRecord.rawText);
+          const beatsA = getBeatsById(`custom:${a.rootId}`, a.rootNode.record.rawText);
+          const beatsB = getBeatsById(`custom:${b.rootId}`, b.rootNode.record.rawText);
           return beatsB - beatsA || b.familyMaxUpdatedAt - a.familyMaxUpdatedAt;
         }
         return (
           b.familyMaxUpdatedAt - a.familyMaxUpdatedAt ||
-          b.rootRecord.updatedAt - a.rootRecord.updatedAt ||
-          b.rootRecord.createdAt - a.rootRecord.createdAt ||
+          b.rootNode.record.updatedAt - a.rootNode.record.updatedAt ||
+          b.rootNode.record.createdAt - a.rootNode.record.createdAt ||
           a.rootId.localeCompare(b.rootId)
         );
       });
 
       for (const family of sortedFamilies) {
-        const rootNode = family.nodes[0];
-        if (!rootNode) continue;
         const isExpanded =
           family.branchCount > 0 &&
           (options.expandedRootIds !== undefined
@@ -441,7 +728,10 @@ export function buildLibraryRows(
             : activeNodeRootId === family.rootId);
 
         customRows.push(
-          buildCustomRowFromNode(rootNode, {
+          buildCustomRowFromNode(family.rootNode, {
+            rootIdOverride: family.rootId,
+            depthOverride: 0,
+            parentArchived: family.rootParentArchived,
             branchCount: family.branchCount,
             isFamilyExpanded: isExpanded,
           })
@@ -449,19 +739,37 @@ export function buildLibraryRows(
 
         if (isExpanded) {
           for (let i = 1; i < family.nodes.length; i += 1) {
-            customRows.push(buildCustomRowFromNode(family.nodes[i]));
+            const entry = family.nodes[i];
+            customRows.push(
+              buildCustomRowFromNode(entry.node, {
+                rootIdOverride: family.rootId,
+                depthOverride: entry.depth,
+                parentArchived: entry.parentArchived,
+              })
+            );
           }
         }
       }
     } else {
+      const wantArchived = railScope === 'archived';
       for (const record of customScripts) {
-        if (folderFilter !== null && (record.folder?.trim().toLowerCase() ?? '') !== folderFilter) {
+        const isArchived = record.archived === true;
+        if (wantArchived ? !isArchived : isArchived) {
+          continue;
+        }
+        if (railScope === 'pinned' && !record.pinned) {
+          continue;
+        }
+        if (railScope === 'unfiled' && (record.folder?.trim().length ?? 0) > 0) {
           continue;
         }
         if (
-          tagFilter !== null &&
-          !(record.tags?.some((t) => t.trim().toLowerCase() === tagFilter) ?? false)
+          effectiveFolderFilter !== null &&
+          (record.folder?.trim().toLowerCase() ?? '') !== effectiveFolderFilter
         ) {
+          continue;
+        }
+        if (!matchesAllRequiredTags(record.tags, requiredTags)) {
           continue;
         }
 
@@ -481,8 +789,10 @@ export function buildLibraryRows(
         const node = lineage.nodeById.get(record.id);
         if (node) {
           const family = lineage.familyByRootId.get(node.rootId);
+          const parentNode = node.parentId ? lineage.nodeById.get(node.parentId) : undefined;
           customRows.push(
             buildCustomRowFromNode(node, {
+              parentArchived: parentNode?.record.archived === true,
               branchCount: node.depth === 0 ? family?.branchCount : undefined,
               matchSnippet,
               includeDepth: false,
@@ -499,6 +809,7 @@ export function buildLibraryRows(
             ...(record.forkedFromId ? {forkedFromId: record.forkedFromId} : {}),
             ...(record.branchNote ? {branchNote: record.branchNote} : {}),
             ...(record.pinned ? {pinned: true} : {}),
+            ...(record.archived ? {archived: true} : {}),
             ...(record.folder ? {folder: record.folder} : {}),
             ...(record.tags && record.tags.length > 0 ? {tags: record.tags} : {}),
             ...(matchSnippet ? {matchSnippet} : {}),
@@ -512,7 +823,7 @@ export function buildLibraryRows(
         if (pinDiff !== 0) return pinDiff;
 
         if (sortBy === 'title') {
-          return a.title.localeCompare(b.title) || b.updatedAt - a.updatedAt;
+          return compareNaturalText(a.title, b.title) || b.updatedAt - a.updatedAt;
         }
         if (sortBy === 'beats') {
           return (
@@ -525,11 +836,11 @@ export function buildLibraryRows(
     }
   }
 
-  if (filter === 'all' || filter === 'examples') {
+  if (includeExamples) {
     const exampleLineage = resolveExampleLineage(examples);
     const exampleById = new Map(examples.map((ex) => [ex.id, ex]));
 
-    if (isUnfilteredBrowse) {
+    if (isUnfilteredExamplesBrowse) {
       const activeExampleRootId =
         options.expandedRootIds === undefined && options.activeScriptId
           ? (exampleLineage.nodeById.get(options.activeScriptId)?.rootId ?? null)
@@ -540,12 +851,12 @@ export function buildLibraryRows(
           ? exampleLineage.families
           : [...exampleLineage.families].sort((a, b) => {
               if (sortBy === 'title') {
-                return a.rootRecord.title.localeCompare(b.rootRecord.title);
+                return compareNaturalText(a.rootRecord.title, b.rootRecord.title);
               }
               return (
                 getBeatsById(`example:${b.rootId}`, b.rootRecord.rawText) -
                   getBeatsById(`example:${a.rootId}`, a.rootRecord.rawText) ||
-                a.rootRecord.title.localeCompare(b.rootRecord.title)
+                compareNaturalText(a.rootRecord.title, b.rootRecord.title)
               );
             });
 
@@ -580,13 +891,13 @@ export function buildLibraryRows(
       }
     } else {
       for (const example of examples) {
-        if (folderFilter !== null && (example.folder?.trim().toLowerCase() ?? '') !== folderFilter) {
+        if (
+          effectiveFolderFilter !== null &&
+          (example.folder?.trim().toLowerCase() ?? '') !== effectiveFolderFilter
+        ) {
           continue;
         }
-        if (
-          tagFilter !== null &&
-          !(example.tags?.some((t) => t.trim().toLowerCase() === tagFilter) ?? false)
-        ) {
+        if (!matchesAllRequiredTags(example.tags, requiredTags)) {
           continue;
         }
 
@@ -618,12 +929,12 @@ export function buildLibraryRows(
       }
 
       if (sortBy === 'title') {
-        exampleRows.sort((a, b) => a.title.localeCompare(b.title));
+        exampleRows.sort((a, b) => compareNaturalText(a.title, b.title));
       } else if (sortBy === 'beats') {
         exampleRows.sort(
           (a, b) =>
             getBeatsById(`example:${b.id}`, b.rawText) - getBeatsById(`example:${a.id}`, a.rawText) ||
-            a.title.localeCompare(b.title)
+            compareNaturalText(a.title, b.title)
         );
       }
     }
@@ -847,3 +1158,448 @@ export function stepLibrarySelectionIndex(
   }
   return (currentIndex + delta + totalCount) % totalCount;
 }
+
+export type TagPickerOption =
+  | {kind: 'existing'; tag: string; count: number}
+  | {kind: 'create'; tag: string};
+
+export interface TagPickerOptionsResult {
+  items: TagPickerOption[];
+  hasExistingMatches: boolean;
+}
+
+/**
+ * Pure option builder for the Tag Autocomplete combobox in LibraryPreviewPane & BulkBar:
+ * - Excludes tags already attached to `currentTags`
+ * - Strips leading `#` from user draft and filters by substring
+ * - Sorts existing tags by frequency descending, then natural alphabetical order
+ * - Appends a `create` option when the normalized draft is new
+ */
+export function buildTagPickerOptions(
+  existingTags: readonly string[],
+  currentTags: readonly string[],
+  draft: string,
+  tagCounts: Readonly<Record<string, number>> = {}
+): TagPickerOptionsResult {
+  const cleanDraft = draft
+    .trim()
+    .replace(/^#+/, '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+
+  const currentSet = new Set(currentTags.map((t) => t.trim().toLowerCase()).filter(Boolean));
+  const available = existingTags
+    .map((t) => t.trim().toLowerCase())
+    .filter((t) => t.length > 0 && !currentSet.has(t));
+
+  const uniqueAvailable = Array.from(new Set(available));
+  const matching =
+    cleanDraft.length > 0
+      ? uniqueAvailable.filter((tag) => tag.includes(cleanDraft))
+      : uniqueAvailable;
+
+  matching.sort((a, b) => {
+    const aStarts = cleanDraft.length > 0 && a.startsWith(cleanDraft) ? 1 : 0;
+    const bStarts = cleanDraft.length > 0 && b.startsWith(cleanDraft) ? 1 : 0;
+    if (aStarts !== bStarts) return bStarts - aStarts;
+    return (tagCounts[b] ?? 0) - (tagCounts[a] ?? 0) || compareNaturalText(a, b);
+  });
+
+  const items: TagPickerOption[] = matching.map((tag) => ({
+    kind: 'existing',
+    tag,
+    count: tagCounts[tag] ?? 0,
+  }));
+
+  const hasExactExisting = cleanDraft.length > 0 && uniqueAvailable.includes(cleanDraft);
+  if (cleanDraft.length > 0 && !currentSet.has(cleanDraft) && !hasExactExisting) {
+    items.push({kind: 'create', tag: cleanDraft});
+  }
+
+  return {
+    items,
+    hasExistingMatches: matching.length > 0,
+  };
+}
+
+export type FolderRenamePlan =
+  | {kind: 'noop'}
+  | {
+      kind: 'rename';
+      sourceFolder: string;
+      targetFolder: string;
+      affectedScriptIds: string[];
+    }
+  | {
+      kind: 'merge';
+      sourceFolder: string;
+      targetFolder: string;
+      affectedScriptIds: string[];
+      targetExistingCount: number;
+    };
+
+/**
+ * Pure planner for renaming a folder in the Slim Rail.
+ * Detects exact no-ops, simple renames (including case-only renames), and collisions
+ * with an existing folder (returned as `kind: 'merge'` so the UI can request confirmation).
+ */
+export function planFolderRename(
+  customScripts: readonly ScriptRecord[],
+  sourceFolder: string,
+  nextFolder: string
+): FolderRenamePlan {
+  const sourceClean = sourceFolder.trim().replace(/\s+/g, ' ');
+  const targetClean = nextFolder.trim().replace(/\s+/g, ' ');
+  if (!sourceClean || !targetClean || sourceClean === targetClean) {
+    return {kind: 'noop'};
+  }
+
+  const sourceLower = sourceClean.toLowerCase();
+  const targetLower = targetClean.toLowerCase();
+  const affectedScriptIds: string[] = [];
+  let targetExistingCount = 0;
+  let canonicalTargetName = targetClean;
+
+  for (const record of customScripts) {
+    const folder = record.folder?.trim().replace(/\s+/g, ' ') ?? '';
+    if (!folder) continue;
+    const lower = folder.toLowerCase();
+    if (lower === sourceLower) {
+      affectedScriptIds.push(record.id);
+    } else if (lower === targetLower) {
+      targetExistingCount += 1;
+      if (targetExistingCount === 1) {
+        canonicalTargetName = folder;
+      }
+    }
+  }
+
+  if (affectedScriptIds.length === 0) {
+    return {kind: 'noop'};
+  }
+
+  if (sourceLower !== targetLower && targetExistingCount > 0) {
+    return {
+      kind: 'merge',
+      sourceFolder: sourceClean,
+      targetFolder: canonicalTargetName,
+      affectedScriptIds,
+      targetExistingCount,
+    };
+  }
+
+  return {
+    kind: 'rename',
+    sourceFolder: sourceClean,
+    targetFolder: targetClean,
+    affectedScriptIds,
+  };
+}
+
+/**
+ * Pure bulk metadata transforms (all strictly preserve `updatedAt` so organizing
+ * never perturbs Recents ordering). Returns ONLY records whose fields actually changed.
+ */
+export function applyBulkFolderUpdate(
+  records: readonly ScriptRecord[],
+  targetIds: ReadonlySet<string>,
+  folder: string | null
+): ScriptRecord[] {
+  const cleanFolder = folder ? folder.trim().replace(/\s+/g, ' ') : '';
+  const nextFolder = cleanFolder.length > 0 ? cleanFolder : undefined;
+  const changed: ScriptRecord[] = [];
+
+  for (const record of records) {
+    if (!targetIds.has(record.id)) continue;
+    const prevFolder = record.folder?.trim().replace(/\s+/g, ' ') || undefined;
+    if (prevFolder === nextFolder) continue;
+
+    const updated: ScriptRecord = {...record};
+    if (nextFolder) {
+      updated.folder = nextFolder;
+    } else {
+      delete updated.folder;
+    }
+    changed.push(sanitizeScriptRecord(updated));
+  }
+
+  return changed;
+}
+
+export function applyBulkTagUpdate(
+  records: readonly ScriptRecord[],
+  targetIds: ReadonlySet<string>,
+  mode: 'add' | 'remove',
+  rawTag: string
+): ScriptRecord[] {
+  const cleanTag = rawTag
+    .trim()
+    .replace(/^#+/, '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+  if (!cleanTag) return [];
+
+  const changed: ScriptRecord[] = [];
+  for (const record of records) {
+    if (!targetIds.has(record.id)) continue;
+    const prevTags = normalizeScriptTags(record.tags);
+    const hasTag = prevTags.includes(cleanTag);
+    if (mode === 'add' && hasTag) continue;
+    if (mode === 'remove' && !hasTag) continue;
+
+    const nextTags =
+      mode === 'add'
+        ? normalizeScriptTags([...prevTags, cleanTag])
+        : prevTags.filter((t) => t !== cleanTag);
+
+    const updated: ScriptRecord = {...record};
+    if (nextTags.length > 0) {
+      updated.tags = nextTags;
+    } else {
+      delete updated.tags;
+    }
+    changed.push(sanitizeScriptRecord(updated));
+  }
+
+  return changed;
+}
+
+export function applyBulkArchiveUpdate(
+  records: readonly ScriptRecord[],
+  targetIds: ReadonlySet<string>,
+  archived: boolean
+): ScriptRecord[] {
+  const changed: ScriptRecord[] = [];
+  for (const record of records) {
+    if (!targetIds.has(record.id)) continue;
+    const prevArchived = record.archived === true;
+    if (prevArchived === archived) continue;
+
+    const updated: ScriptRecord = {...record};
+    if (archived) {
+      updated.archived = true;
+    } else {
+      delete updated.archived;
+    }
+    changed.push(sanitizeScriptRecord(updated));
+  }
+  return changed;
+}
+
+export function applyBulkPinUpdate(
+  records: readonly ScriptRecord[],
+  targetIds: ReadonlySet<string>,
+  pinned: boolean
+): ScriptRecord[] {
+  const changed: ScriptRecord[] = [];
+  for (const record of records) {
+    if (!targetIds.has(record.id)) continue;
+    const prevPinned = record.pinned === true;
+    if (prevPinned === pinned) continue;
+
+    const updated: ScriptRecord = {...record};
+    if (pinned) {
+      updated.pinned = true;
+    } else {
+      delete updated.pinned;
+    }
+    changed.push(sanitizeScriptRecord(updated));
+  }
+  return changed;
+}
+
+export function applyFolderRename(
+  records: readonly ScriptRecord[],
+  sourceFolder: string,
+  targetFolder: string
+): ScriptRecord[] {
+  const sourceLower = sourceFolder.trim().replace(/\s+/g, ' ').toLowerCase();
+  const targetClean = targetFolder.trim().replace(/\s+/g, ' ');
+  if (!sourceLower || !targetClean) return [];
+
+  const targetIds = new Set<string>();
+  for (const record of records) {
+    const folder = record.folder?.trim().replace(/\s+/g, ' ') ?? '';
+    if (folder.toLowerCase() === sourceLower) {
+      targetIds.add(record.id);
+    }
+  }
+  return applyBulkFolderUpdate(records, targetIds, targetClean);
+}
+
+export interface QuickSwitcherOptions {
+  includeArchived?: boolean;
+  includeExamples?: boolean;
+  activeScriptId?: string | null;
+  limit?: number;
+}
+
+export type QuickSwitcherItem =
+  | {
+      kind: 'custom';
+      id: string;
+      title: string;
+      folder?: string;
+      tags?: string[];
+      pinned?: boolean;
+      archived?: boolean;
+      updatedAt: number;
+      matchSnippet?: string;
+      record: ScriptRecord;
+    }
+  | {
+      kind: 'example';
+      id: string;
+      title: string;
+      topology: string;
+      folder?: string;
+      tags?: string[];
+      matchSnippet?: string;
+      example: BundledExample;
+    };
+
+function scoreQuickSwitcherMatch(
+  normalizedQuery: string,
+  title: string,
+  folder: string | undefined,
+  tags: readonly string[] | undefined,
+  branchNote: string | undefined,
+  extraMeta: string | undefined,
+  rawText: string
+): {score: number; matchSnippet?: string} | null {
+  if (!normalizedQuery) {
+    return {score: 0};
+  }
+
+  const lowerTitle = title.toLowerCase();
+  if (lowerTitle === normalizedQuery) return {score: 100};
+  if (lowerTitle.startsWith(normalizedQuery)) return {score: 85};
+  if (lowerTitle.includes(normalizedQuery)) return {score: 70};
+
+  if (folder?.toLowerCase().includes(normalizedQuery)) return {score: 55};
+  if (tags?.some((t) => t.toLowerCase().includes(normalizedQuery))) return {score: 50};
+  if (branchNote?.toLowerCase().includes(normalizedQuery)) return {score: 45};
+  if (extraMeta?.toLowerCase().includes(normalizedQuery)) return {score: 40};
+
+  const snippet = extractBodyMatchSnippet(rawText, normalizedQuery);
+  if (snippet) return {score: 25, matchSnippet: snippet};
+  return null;
+}
+
+/**
+ * Pure query engine for the global Cmd/Ctrl + K Quick Switcher.
+ * - Searches active custom scripts first by default.
+ * - Optional inline toggles add Archived custom scripts and/or Bundled Examples.
+ * - Zero-query mode lists recent active scripts (pinned prioritized, then updatedAt desc).
+ */
+export function buildQuickSwitcherItems(
+  customScripts: readonly ScriptRecord[],
+  examples: readonly BundledExample[],
+  query: string,
+  options: QuickSwitcherOptions = {}
+): QuickSwitcherItem[] {
+  const normalizedQuery = query.trim().toLowerCase();
+  const includeArchived = options.includeArchived === true;
+  const includeExamples = options.includeExamples === true;
+  const limit = Math.max(1, options.limit ?? 40);
+
+  const scoredActive: Array<{item: QuickSwitcherItem; score: number; pinned: number; updatedAt: number}> = [];
+  const scoredArchived: Array<{item: QuickSwitcherItem; score: number; pinned: number; updatedAt: number}> = [];
+  const scoredExamples: Array<{item: QuickSwitcherItem; score: number; order: number}> = [];
+
+  for (const record of customScripts) {
+    const isArchived = record.archived === true;
+    if (isArchived && !includeArchived) continue;
+
+    const match = scoreQuickSwitcherMatch(
+      normalizedQuery,
+      record.title,
+      record.folder,
+      record.tags,
+      record.branchNote,
+      undefined,
+      record.rawText
+    );
+    if (!match) continue;
+
+    const item: QuickSwitcherItem = {
+      kind: 'custom',
+      id: record.id,
+      title: record.title,
+      ...(record.folder ? {folder: record.folder} : {}),
+      ...(record.tags && record.tags.length > 0 ? {tags: record.tags} : {}),
+      ...(record.pinned ? {pinned: true} : {}),
+      ...(isArchived ? {archived: true} : {}),
+      updatedAt: record.updatedAt,
+      ...(match.matchSnippet ? {matchSnippet: match.matchSnippet} : {}),
+      record,
+    };
+
+    const bucket = isArchived ? scoredArchived : scoredActive;
+    bucket.push({
+      item,
+      score: match.score,
+      pinned: record.pinned ? 1 : 0,
+      updatedAt: record.updatedAt,
+    });
+  }
+
+  const sortCustomBucket = (
+    list: Array<{item: QuickSwitcherItem; score: number; pinned: number; updatedAt: number}>
+  ) => {
+    list.sort((a, b) => {
+      if (normalizedQuery.length > 0) {
+        if (b.score !== a.score) return b.score - a.score;
+      } else if (b.pinned !== a.pinned) {
+        return b.pinned - a.pinned;
+      }
+      return b.updatedAt - a.updatedAt || compareNaturalText(a.item.title, b.item.title);
+    });
+  };
+
+  sortCustomBucket(scoredActive);
+  sortCustomBucket(scoredArchived);
+
+  if (includeExamples) {
+    for (let idx = 0; idx < examples.length; idx += 1) {
+      const example = examples[idx];
+      const match = scoreQuickSwitcherMatch(
+        normalizedQuery,
+        example.title,
+        example.folder,
+        example.tags,
+        example.branchNote,
+        `${example.topology} ${example.category ?? ''} ${example.summary}`,
+        example.content
+      );
+      if (!match) continue;
+      scoredExamples.push({
+        item: {
+          kind: 'example',
+          id: example.id,
+          title: example.title,
+          topology: example.topology,
+          ...(example.folder ? {folder: example.folder} : {}),
+          ...(example.tags && example.tags.length > 0 ? {tags: example.tags} : {}),
+          ...(match.matchSnippet ? {matchSnippet: match.matchSnippet} : {}),
+          example,
+        },
+        score: match.score,
+        order: idx,
+      });
+    }
+
+    if (normalizedQuery.length > 0) {
+      scoredExamples.sort((a, b) => b.score - a.score || a.order - b.order);
+    }
+  }
+
+  return [
+    ...scoredActive.map((e) => e.item),
+    ...scoredArchived.map((e) => e.item),
+    ...scoredExamples.map((e) => e.item),
+  ].slice(0, limit);
+}
+

@@ -20,6 +20,7 @@ export const EDITOR_LABELS = {
     fileMenuImportFile: 'Import / Restore...',
     fileMenuFormatScript: 'Format Script',
     fileMenuFormatReadOnlyTitle: 'Bundled examples are read-only — fork to edit before formatting',
+    fileMenuFormatArchivedTitle: 'Archived scripts are read-only — unarchive before formatting',
     fileMenuVersionHistory: 'Version History...',
     fileMenuAiChatHistory: 'AI Chat History...',
     fileMenuExportHeader: 'Export & Library',
@@ -31,6 +32,8 @@ export const EDITOR_LABELS = {
     fileMenuBackupAll: 'Backup All Scripts',
     fileMenuRestoreBackup: 'Restore Backup...',
     fileMenuBrowseLibrary: 'Browse Library...',
+    fileMenuQuickSwitch: 'Quick Switch...',
+    fileMenuTagShortcutK: '⌘K',
     fileMenuToolsHeader: 'Tools & Settings',
     fileMenuJsonIrInspector: 'JSON IR Inspector...',
     fileMenuSettings: 'Settings',
@@ -41,8 +44,15 @@ export const EDITOR_LABELS = {
     fileMenuTagIr: '{}',
     libraryButton: 'Library',
     libraryAria: 'Open Script Library',
+    quickSwitchButton: 'Switch',
+    quickSwitchAria: 'Quick Switch Script (Cmd/Ctrl+K)',
+    quickSwitchTitle: 'Quick Switch Script (⌘K / Ctrl+K)',
     exampleBadge: 'Example',
     exampleBadgeTitle: 'Read-only reference example',
+    archivedBadge: 'Archived',
+    archivedBadgeTitle: 'Archived script — read-only until unarchived',
+    unarchiveButton: 'Unarchive',
+    unarchiveTitle: 'Restore this archived script to active editing',
     forkToEditButton: 'Fork to Edit',
     forkToEditTitle: 'Create an editable copy of this example in My Scripts',
     newBlankScript: 'New Blank Script',
@@ -162,6 +172,8 @@ export const EDITOR_LABELS = {
       'Click any Macro-Block or Sub-State to edit live · Paste any plain-text Auteur Script anywhere to hydrate',
     footerHintReadOnly:
       'Read-only reference example · Click Fork to Edit to make changes, or switch to Source to inspect raw text',
+    footerHintArchivedReadOnly:
+      'Archived script (read-only) · Click Unarchive in the top bar to resume editing',
     footerHintNarrowReadOnly:
       'Read-only view on narrow screens · Open on a wider screen to edit',
   },
@@ -363,12 +375,21 @@ export const EDITOR_LABELS = {
     clearSnapshotsDesc:
       'This will permanently remove all saved snapshots and milestones for this script. Your current script will not be affected.',
     clearSnapshotsConfirm: 'Clear History',
+    mergeFolderTitle: (source: string, target: string) =>
+      `Merge "${source}" into "${target}"?`,
+    mergeFolderDesc: (sourceCount: number, target: string, targetCount: number) =>
+      `Move ${sourceCount} ${sourceCount === 1 ? 'script' : 'scripts'} into existing folder "${target}" (currently ${targetCount} ${targetCount === 1 ? 'script' : 'scripts'}). No scripts will be deleted.`,
+    mergeFolderConfirm: 'Merge Folders',
   },
 
   toasts: {
     scriptHydrated: 'Script pasted and hydrated',
     readOnlyPasteBlocked:
       'Read-only example — click Fork to Edit or create a New Blank Script to paste',
+    archivedReadOnlyPasteBlocked:
+      'This script is archived — click Unarchive in the top bar to edit or paste',
+    archivedReadOnlyAiBlocked:
+      'This script is archived — unarchive it first to apply AI changes',
     narrowReadOnlyPasteBlocked:
       'Read-only on narrow screens — open on a wider screen to edit or paste',
     forkedExample: (title: string) => `Forked "${title}" to My Scripts`,
@@ -379,6 +400,28 @@ export const EDITOR_LABELS = {
     replacedCurrentScriptFromImport: (title: string) =>
       `Replaced "${title}" with imported script — press Undo to revert`,
     renamedScript: (title: string) => `Renamed to "${title}"`,
+    archivedScript: (title: string) => `Archived "${title}"`,
+    unarchivedScript: (title: string) => `Unarchived "${title}"`,
+    bulkArchivedScripts: (count: number) =>
+      `Archived ${count} ${count === 1 ? 'script' : 'scripts'}`,
+    bulkUnarchivedScripts: (count: number) =>
+      `Unarchived ${count} ${count === 1 ? 'script' : 'scripts'}`,
+    bulkMovedToFolder: (count: number, folder: string | null) =>
+      folder
+        ? `Moved ${count} ${count === 1 ? 'script' : 'scripts'} to "${folder}"`
+        : `Removed ${count} ${count === 1 ? 'script' : 'scripts'} from folder`,
+    bulkAddedTag: (count: number, tag: string) =>
+      `Added #${tag} to ${count} ${count === 1 ? 'script' : 'scripts'}`,
+    bulkRemovedTag: (count: number, tag: string) =>
+      `Removed #${tag} from ${count} ${count === 1 ? 'script' : 'scripts'}`,
+    bulkPinnedScripts: (count: number, pinned: boolean) =>
+      pinned
+        ? `Pinned ${count} ${count === 1 ? 'script' : 'scripts'}`
+        : `Unpinned ${count} ${count === 1 ? 'script' : 'scripts'}`,
+    renamedFolder: (from: string, to: string, count: number) =>
+      `Renamed folder "${from}" → "${to}" (${count} ${count === 1 ? 'script' : 'scripts'})`,
+    mergedFolder: (from: string, to: string, count: number) =>
+      `Merged "${from}" into "${to}" (${count} ${count === 1 ? 'script' : 'scripts'})`,
     deletedScript: (title: string) => `Deleted "${title}"`,
     deletedMultipleScripts: (count: number) =>
       `Deleted ${count} ${count === 1 ? 'script' : 'scripts'}`,
@@ -621,6 +664,7 @@ export const EDITOR_LABELS = {
       stageflowTag: 'Sister App',
     } as const,
     shortcuts: [
+      {key: '⌘K / Ctrl+K', desc: 'Quick Switch between scripts'},
       {key: '⌘Z / Ctrl+Z', desc: 'Undo document edit'},
       {key: '⇧⌘Z / Ctrl+Y', desc: 'Redo document edit'},
       {key: '-> / Enter', desc: 'Chain next Sub-State (Live Mode)'},

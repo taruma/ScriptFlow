@@ -21,6 +21,7 @@ export interface ScriptImportModalProps {
   onClose: () => void;
   activeScript: ActiveScriptRef;
   activeSceneTitle: string;
+  isActiveArchived?: boolean;
   customScripts: readonly ScriptRecord[];
   examples: readonly BundledExample[];
   ruleOverrides?: LintRuleOverrides;
@@ -49,6 +50,7 @@ function ScriptImportModalContent({
   onClose,
   activeScript,
   activeSceneTitle,
+  isActiveArchived = false,
   customScripts,
   examples,
   ruleOverrides,
@@ -178,6 +180,7 @@ function ScriptImportModalContent({
     setIsSubmitting(true);
     try {
       if (report.kind === 'single-script') {
+        if (importMode === 'replace' && isActiveArchived) return;
         const finalTitle = draftTitle.trim() || report.suggestedTitle;
         await onCommitSingleScript({
           title: finalTitle,
@@ -216,7 +219,8 @@ function ScriptImportModalContent({
   const canSubmit =
     !isSubmitting &&
     ((report?.kind === 'single-script' &&
-      (importMode === 'replace' || draftTitle.trim().length > 0)) ||
+      ((importMode === 'replace' && !isActiveArchived) ||
+        (importMode === 'new' && draftTitle.trim().length > 0))) ||
       (report?.kind === 'library-backup' && selectedBackupIds.size > 0));
 
   const submitLabel =
@@ -393,6 +397,7 @@ function ScriptImportModalContent({
               report={report}
               activeScript={activeScript}
               activeSceneTitle={activeSceneTitle}
+              isActiveArchived={isActiveArchived}
               customScripts={customScripts}
               examples={examples}
               draftTitle={draftTitle}

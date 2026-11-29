@@ -1,9 +1,19 @@
-import {Check, ChevronDown, ChevronRight, Folder, GitFork, Pin, Square} from 'lucide-react';
+import {
+  Archive,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Folder,
+  GitFork,
+  Pin,
+  Square,
+} from 'lucide-react';
 import {UI_LABELS} from '../../ui/labels.ts';
 import {
   formatRelativeUpdatedTime,
   type ActiveScriptRef,
-  type LibraryFilterTab,
+  type LibraryListDensity,
+  type LibraryRailScope,
   type LibraryRowItem,
   type PaginatedLibraryRows,
 } from '../../ui/scriptLibraryView.ts';
@@ -16,15 +26,16 @@ export interface LibraryRowListProps {
   selectedIndex: number;
   activeScript: ActiveScriptRef;
   openedAt: number;
+  density: LibraryListDensity;
   isBulkMode: boolean;
   checkedIds: ReadonlySet<string>;
   query: string;
-  hasFacetFilters: boolean;
-  filterTab: LibraryFilterTab;
+  hasTagFilters: boolean;
+  railScope: LibraryRailScope;
   registerRowRef: (index: number, el: HTMLDivElement | null) => void;
   onSelectKey: (rowKey: string) => void;
   onToggleExpandFamily: (rootId: string) => void;
-  onToggleCheckedId: (id: string) => void;
+  onToggleCheckedId: (id: string, shiftKey?: boolean) => void;
   onOpenRow: (row: LibraryRowItem) => void;
   onShowMore: () => void;
 }
@@ -36,11 +47,36 @@ function getBranchIndentClass(depth: number): string {
   return 'pl-11';
 }
 
+function resolveEmptyStateMessage(
+  query: string,
+  hasTagFilters: boolean,
+  railScope: LibraryRailScope
+): string {
+  if (query.trim().length > 0 || hasTagFilters) {
+    return UI_LABELS.library.emptySearch;
+  }
+  if (typeof railScope === 'object') {
+    return UI_LABELS.library.emptyFolder(railScope.name);
+  }
+  switch (railScope) {
+    case 'archived':
+      return UI_LABELS.library.emptyArchived;
+    case 'pinned':
+      return UI_LABELS.library.emptyPinned;
+    case 'unfiled':
+      return UI_LABELS.library.emptyUnfiled;
+    case 'examples':
+      return UI_LABELS.library.emptyAll;
+    default:
+      return UI_LABELS.library.emptyCustom;
+  }
+}
+
 /**
  * Scrollable paginated listbox for ScriptLibraryModal:
- * collapsible root families with `[▾ N branches]` toggles, indented child branch rows,
- * bulk checkboxes, active/pinned/example badges, folder/tag chips,
- * full-text match snippet, empty states, and "Show more" pagination button.
+ * - Supports Compact (~40px single-line scanning) and Comfortable editorial rows
+ * - Collapsible root families with `[▾ N branches]` toggles and split-archive parent hints
+ * - Shift+Click range selection in bulk mode
  */
 export function LibraryRowList({
   paginated,
@@ -48,11 +84,12 @@ export function LibraryRowList({
   selectedIndex,
   activeScript,
   openedAt,
+  density,
   isBulkMode,
   checkedIds,
   query,
-  hasFacetFilters,
-  filterTab,
+  hasTagFilters,
+  railScope,
   registerRowRef,
   onSelectKey,
   onToggleExpandFamily,
@@ -60,12 +97,8 @@ export function LibraryRowList({
   onOpenRow,
   onShowMore,
 }: LibraryRowListProps) {
-  const emptyMessage =
-    query.trim().length > 0 || hasFacetFilters
-      ? UI_LABELS.library.emptySearch
-      : filterTab === 'custom'
-        ? UI_LABELS.library.emptyCustom
-        : UI_LABELS.library.emptyAll;
+  const emptyMessage = resolveEmptyStateMessage(query, hasTagFilters, railScope);
+  const isCompact = density === 'compact';
 
   return (
     <div
@@ -87,6 +120,7 @@ export function LibraryRowList({
             const isChecked = row.kind === 'custom' && checkedIds.has(row.id);
             const depth = row.depth ?? 0;
             const isChildBranch = depth >= 1;
+            const isArchivedRow = row.kind === 'custom' && row.archived === true;
             const hasCollapsibleBranches =
               row.depth === 0 &&
               row.rootId !== undefined &&
@@ -98,9 +132,12 @@ export function LibraryRowList({
                 ref={(el) => registerRowRef(index, el)}
                 role="option"
                 aria-selected={isSelected}
-                onClick={() => {
+                onClick={(e) => {
                   if (isBulkMode && row.kind === 'custom') {
-                    onToggleCheckedId(row.id);
+                    if (e.shiftKey) {
+                      e.preventDefault();
+                    }
+                    onToggleCheckedId(row.id, e.shiftKey);
                     onSelectKey(rowKey);
                     return;
                   }
@@ -117,7 +154,7 @@ export function LibraryRowList({
                     onOpenRow(row);
                   }
                 }}
-                className={`relative flex items-start gap-2.5 ${getBranchIndentClass(depth)} pr-3.5 py-2.5 border-l-2 transition-colors cursor-pointer ${
+                className={`relative flex ${isCompact ? 'items-center py-2' : 'items-start py-2.5'} gap-2 ${getBranchIndentClass(depth)} pr-3 border-l-2 transition-colors cursor-pointer select-none ${
                   isSelected
                     ? 'border-l-text-main bg-surface-muted/75'
                     : isChildBranch
@@ -138,10 +175,10 @@ export function LibraryRowList({
                     disabled={row.kind !== 'custom'}
                     onClick={(e) => {
                       e.stopPropagation();
-                      if (row.kind === 'custom') onToggleCheckedId(row.id);
+                      if (row.kind === 'custom') onToggleCheckedId(row.id, e.shiftKey);
                     }}
                     aria-label={UI_LABELS.library.selectRowAria(row.title)}
-                    className={`mt-0.5 shrink-0 ${
+                    className={`${isCompact ? '' : 'mt-0.5'} shrink-0 ${
                       row.kind !== 'custom'
                         ? 'opacity-25 cursor-not-allowed'
                         : 'text-text-muted hover:text-text-main cursor-pointer'
@@ -157,145 +194,217 @@ export function LibraryRowList({
                   </button>
                 )}
 
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex items-center justify-between gap-1.5 min-w-0">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      {isChildBranch && (
-                        <GitFork className="h-3 w-3 text-sky-500/80 shrink-0" />
-                      )}
-                      {row.kind === 'custom' && row.pinned && (
-                        <Pin
-                          aria-label={UI_LABELS.library.pinnedBadge}
-                          className="h-3 w-3 text-text-muted shrink-0"
-                        />
-                      )}
-                      <span className="truncate font-serif text-[13px] font-bold tracking-tight text-text-main">
-                        {row.title}
-                      </span>
-                      {isActive && (
-                        <span className="inline-flex shrink-0 items-center rounded border border-border-main bg-surface-muted px-1.5 py-px font-mono text-[9px] font-semibold uppercase tracking-wide text-text-muted">
-                          {UI_LABELS.library.activeBadge}
-                        </span>
-                      )}
-                    </div>
-
-                    {hasCollapsibleBranches && row.rootId && row.branchCount && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onToggleExpandFamily(row.rootId!);
-                        }}
-                        onDoubleClick={(e) => e.stopPropagation()}
-                        aria-expanded={Boolean(row.isFamilyExpanded)}
-                        aria-label={
-                          row.isFamilyExpanded
-                            ? UI_LABELS.library.collapseBranchesAria(row.title, row.branchCount)
-                            : UI_LABELS.library.expandBranchesAria(row.title, row.branchCount)
-                        }
-                        className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border-main bg-surface-subtle px-1.5 py-0.5 font-mono text-[9.5px] font-medium text-text-muted hover:bg-surface-hover hover:text-text-main transition-colors cursor-pointer"
-                      >
-                        {row.isFamilyExpanded ? (
-                          <ChevronDown className="h-2.5 w-2.5 shrink-0" />
-                        ) : (
-                          <ChevronRight className="h-2.5 w-2.5 shrink-0" />
+                {isCompact ? (
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        {isChildBranch && (
+                          <GitFork className="h-3 w-3 text-sky-500/80 shrink-0" />
                         )}
-                        <span>{UI_LABELS.library.branchCountLabel(row.branchCount)}</span>
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-text-faint tabular-nums">
-                    {row.kind === 'example' ? (
-                      <>
-                        <span className="auteur-phase-logic inline-flex items-center rounded border px-1 py-px text-[9px] font-semibold">
-                          {UI_LABELS.library.exampleBadge}
-                        </span>
-                        <span className="truncate">{row.topology}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>
-                          {beatCount} {UI_LABELS.topBar.beatUnit(beatCount)}
-                        </span>
-                        {row.parentTitle && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="inline-flex items-center gap-0.5 text-text-muted truncate max-w-[140px]">
-                              <span aria-hidden="true">↳</span>
-                              <span className="truncate">
-                                {UI_LABELS.library.fromParentLabel(row.parentTitle)}
-                              </span>
-                            </span>
-                          </>
+                        {row.kind === 'custom' && row.pinned && (
+                          <Pin
+                            aria-label={UI_LABELS.library.pinnedBadge}
+                            className="h-3 w-3 text-text-muted shrink-0"
+                          />
                         )}
-                        {row.folder && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="inline-flex items-center gap-0.5 text-text-muted truncate max-w-[110px]">
-                              <Folder className="h-2.5 w-2.5 shrink-0" />
-                              <span className="truncate">{row.folder}</span>
-                            </span>
-                          </>
+                        {isArchivedRow && (
+                          <Archive
+                            aria-label={UI_LABELS.library.archivedBadge}
+                            className="h-3 w-3 text-text-faint shrink-0"
+                          />
                         )}
-                      </>
-                    ) : (
-                      <>
-                        <span>
-                          {beatCount} {UI_LABELS.topBar.beatUnit(beatCount)}
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span>{formatRelativeUpdatedTime(row.updatedAt, openedAt)}</span>
-                        {row.parentTitle && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="inline-flex items-center gap-0.5 text-text-muted truncate max-w-[140px]">
-                              <span aria-hidden="true">↳</span>
-                              <span className="truncate">
-                                {UI_LABELS.library.fromParentLabel(row.parentTitle)}
-                              </span>
-                            </span>
-                          </>
-                        )}
-                        {row.folder && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="inline-flex items-center gap-0.5 text-text-muted truncate max-w-[110px]">
-                              <Folder className="h-2.5 w-2.5 shrink-0" />
-                              <span className="truncate">{row.folder}</span>
-                            </span>
-                          </>
-                        )}
-                      </>
-                    )}
-                  </div>
-
-                  {row.branchNote && (
-                    <p className="truncate text-[11px] text-text-muted">{row.branchNote}</p>
-                  )}
-
-                  {row.tags && row.tags.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1">
-                      {row.tags.slice(0, 3).map((tag) => (
                         <span
-                          key={tag}
-                          className="rounded border border-border-subtle bg-surface-subtle px-1 py-px font-mono text-[9.5px] text-text-faint"
+                          className={`truncate font-serif text-[12.5px] font-bold tracking-tight ${
+                            isArchivedRow ? 'text-text-muted' : 'text-text-main'
+                          }`}
                         >
-                          #{tag}
+                          {row.title}
                         </span>
-                      ))}
-                      {row.tags.length > 3 && (
-                        <span className="font-mono text-[9.5px] text-text-faint">
-                          +{row.tags.length - 3}
+                        {isActive && (
+                          <span className="font-mono text-[9px] font-semibold uppercase tracking-wide text-text-muted shrink-0">
+                            · {UI_LABELS.library.activeBadge}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0 font-mono text-[10px] text-text-faint tabular-nums">
+                        {hasCollapsibleBranches && row.rootId && row.branchCount ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleExpandFamily(row.rootId!);
+                            }}
+                            onDoubleClick={(e) => e.stopPropagation()}
+                            aria-expanded={Boolean(row.isFamilyExpanded)}
+                            aria-label={
+                              row.isFamilyExpanded
+                                ? UI_LABELS.library.collapseBranchesAria(row.title, row.branchCount)
+                                : UI_LABELS.library.expandBranchesAria(row.title, row.branchCount)
+                            }
+                            className="inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-[9.5px] text-text-muted hover:bg-surface-hover hover:text-text-main transition-colors cursor-pointer"
+                          >
+                            {row.isFamilyExpanded ? (
+                              <ChevronDown className="h-2.5 w-2.5 shrink-0" />
+                            ) : (
+                              <ChevronRight className="h-2.5 w-2.5 shrink-0" />
+                            )}
+                            <span>{row.branchCount}</span>
+                          </button>
+                        ) : null}
+
+                        {row.kind === 'custom' ? (
+                          <>
+                            <span>{beatCount}S</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{formatRelativeUpdatedTime(row.updatedAt, openedAt)}</span>
+                          </>
+                        ) : (
+                          <span>{beatCount}S</span>
+                        )}
+                      </div>
+                    </div>
+
+                    {row.matchSnippet && (
+                      <p className="truncate font-script text-[10.5px] italic text-text-muted">
+                        “{row.matchSnippet}”
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center justify-between gap-1.5 min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        {isChildBranch && (
+                          <GitFork className="h-3 w-3 text-sky-500/80 shrink-0" />
+                        )}
+                        {row.kind === 'custom' && row.pinned && (
+                          <Pin
+                            aria-label={UI_LABELS.library.pinnedBadge}
+                            className="h-3 w-3 text-text-muted shrink-0"
+                          />
+                        )}
+                        {isArchivedRow && (
+                          <Archive
+                            aria-label={UI_LABELS.library.archivedBadge}
+                            className="h-3 w-3 text-text-faint shrink-0"
+                          />
+                        )}
+                        <span
+                          className={`truncate font-serif text-[13px] font-bold tracking-tight ${
+                            isArchivedRow ? 'text-text-muted' : 'text-text-main'
+                          }`}
+                        >
+                          {row.title}
                         </span>
+                        {isActive && (
+                          <span className="inline-flex shrink-0 items-center rounded border border-border-main bg-surface-muted px-1.5 py-px font-mono text-[9px] font-semibold uppercase tracking-wide text-text-muted">
+                            {UI_LABELS.library.activeBadge}
+                          </span>
+                        )}
+                      </div>
+
+                      {hasCollapsibleBranches && row.rootId && row.branchCount && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleExpandFamily(row.rootId!);
+                          }}
+                          onDoubleClick={(e) => e.stopPropagation()}
+                          aria-expanded={Boolean(row.isFamilyExpanded)}
+                          aria-label={
+                            row.isFamilyExpanded
+                              ? UI_LABELS.library.collapseBranchesAria(row.title, row.branchCount)
+                              : UI_LABELS.library.expandBranchesAria(row.title, row.branchCount)
+                          }
+                          className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border-main bg-surface-subtle px-1.5 py-0.5 font-mono text-[9.5px] font-medium text-text-muted hover:bg-surface-hover hover:text-text-main transition-colors cursor-pointer"
+                        >
+                          {row.isFamilyExpanded ? (
+                            <ChevronDown className="h-2.5 w-2.5 shrink-0" />
+                          ) : (
+                            <ChevronRight className="h-2.5 w-2.5 shrink-0" />
+                          )}
+                          <span>{UI_LABELS.library.branchCountLabel(row.branchCount)}</span>
+                        </button>
                       )}
                     </div>
-                  )}
 
-                  {row.matchSnippet && (
-                    <p className="truncate font-script text-[11px] italic text-text-muted">
-                      “{row.matchSnippet}”
-                    </p>
-                  )}
-                </div>
+                    {/* Zero-pill inline metadata line */}
+                    <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-text-faint tabular-nums">
+                      {row.kind === 'example' ? (
+                        <>
+                          <span className="truncate">{row.topology}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            {beatCount} {UI_LABELS.topBar.beatUnit(beatCount)}
+                          </span>
+                          {row.parentTitle && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="inline-flex items-center gap-0.5 text-text-muted truncate max-w-[140px]">
+                                <span aria-hidden="true">↳</span>
+                                <span className="truncate">
+                                  {UI_LABELS.library.fromParentLabel(row.parentTitle)}
+                                </span>
+                              </span>
+                            </>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <span>
+                            {beatCount} {UI_LABELS.topBar.beatUnit(beatCount)}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span>{formatRelativeUpdatedTime(row.updatedAt, openedAt)}</span>
+                          {row.parentTitle && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="inline-flex items-center gap-0.5 text-text-muted truncate max-w-[165px]">
+                                <span aria-hidden="true">↳</span>
+                                <span className="truncate">
+                                  {UI_LABELS.library.fromParentLabel(row.parentTitle)}
+                                  {row.parentArchived
+                                    ? ` ${UI_LABELS.library.parentArchivedSuffix}`
+                                    : ''}
+                                </span>
+                              </span>
+                            </>
+                          )}
+                          {row.folder && typeof railScope !== 'object' && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="inline-flex items-center gap-0.5 text-text-muted truncate max-w-[110px]">
+                                <Folder className="h-2.5 w-2.5 shrink-0" />
+                                <span className="truncate">{row.folder}</span>
+                              </span>
+                            </>
+                          )}
+                        </>
+                      )}
+                    </div>
+
+                    {row.branchNote && (
+                      <p className="truncate text-[11px] text-text-muted">{row.branchNote}</p>
+                    )}
+
+                    {row.tags && row.tags.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5 font-mono text-[9.5px] text-text-faint">
+                        {row.tags.slice(0, 3).map((tag) => (
+                          <span key={tag}>#{tag}</span>
+                        ))}
+                        {row.tags.length > 3 && <span>+{row.tags.length - 3}</span>}
+                      </div>
+                    )}
+
+                    {row.matchSnippet && (
+                      <p className="truncate font-script text-[11px] italic text-text-muted">
+                        “{row.matchSnippet}”
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}

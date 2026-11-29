@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
+  ArchiveRestore,
   ArrowRight,
   BookmarkPlus,
   BookOpen,
@@ -25,6 +26,7 @@ import {
   formatRelativeUpdatedTime,
   getScriptFamilyTree,
   type ActiveScriptRef,
+  type ReadOnlyReason,
 } from '../ui/scriptLibraryView.ts';
 import {
   buildCompactDiffRows,
@@ -46,6 +48,7 @@ export interface VersionHistoryModalProps {
   scriptTitle: string;
   currentRawText: string;
   isReadOnly: boolean;
+  readOnlyReason?: ReadOnlyReason;
   customScripts: readonly ScriptRecord[];
   examples: readonly BundledExample[];
   onTitleChange: (nextTitle: string) => void;
@@ -56,6 +59,7 @@ export interface VersionHistoryModalProps {
   onOpenExample: (example: BundledExample) => Promise<void>;
   onForkExample?: (example: BundledExample) => Promise<void> | void;
   onForkCurrentExample: () => void;
+  onUnarchiveActive?: () => void;
   onSaveMilestone: (label: string) => Promise<ScriptSnapshot | null>;
   onRestoreSnapshot: (snapshot: ScriptSnapshot) => Promise<boolean>;
   onForkSnapshot: (snapshot: ScriptSnapshot) => Promise<unknown>;
@@ -92,6 +96,7 @@ function VersionHistoryModalContent({
   scriptTitle,
   currentRawText,
   isReadOnly,
+  readOnlyReason,
   customScripts,
   examples,
   onTitleChange,
@@ -102,6 +107,7 @@ function VersionHistoryModalContent({
   onOpenExample,
   onForkExample,
   onForkCurrentExample,
+  onUnarchiveActive,
   onSaveMilestone,
   onRestoreSnapshot,
   onForkSnapshot,
@@ -484,13 +490,15 @@ function VersionHistoryModalContent({
     }
   };
 
+  const isExample = activeScript.kind === 'example';
+  const isArchived = readOnlyReason === 'archived';
+
   const handleForkClick = async () => {
-    if (isReadOnly || !selectedSnapshot) return;
+    if (!selectedSnapshot || isExample) return;
     await onForkSnapshot(selectedSnapshot);
     onClose();
   };
 
-  const isExample = activeScript.kind === 'example';
   const lineageTabCount =
     familyTree?.kind === 'custom'
       ? familyTree.totalMembers
@@ -533,7 +541,9 @@ function VersionHistoryModalContent({
                 <p className="text-[11px] text-text-muted truncate">
                   {isExample
                     ? labels.subtitleReadOnly(scriptTitle || APP_META.untitledScene)
-                    : labels.subtitleUnified(snapshots.length, familyMemberCount)}
+                    : isArchived
+                      ? labels.subtitleArchived(scriptTitle || APP_META.untitledScene)
+                      : labels.subtitleUnified(snapshots.length, familyMemberCount)}
                 </p>
               </div>
             </div>
@@ -615,6 +625,14 @@ function VersionHistoryModalContent({
                         className="auteur-phase-logic inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-wide"
                       >
                         {UI_LABELS.topBar.exampleBadge}
+                      </span>
+                    )}
+                    {isArchived && (
+                      <span
+                        title={UI_LABELS.topBar.archivedBadgeTitle}
+                        className="inline-flex shrink-0 items-center rounded-md border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-wide text-amber-600 dark:text-amber-400"
+                      >
+                        {UI_LABELS.topBar.archivedBadge}
                       </span>
                     )}
                   </div>
@@ -707,7 +725,7 @@ function VersionHistoryModalContent({
                 )}
               </div>
 
-              {/* Primary Branch / Fork Action */}
+              {/* Primary Branch / Fork / Unarchive Action */}
               <div className="flex items-center gap-1.5 shrink-0 sm:pt-0.5">
                 {isExample ? (
                   !isReadOnly || activeScript.kind === 'example' ? (
@@ -723,6 +741,15 @@ function VersionHistoryModalContent({
                       <span>{labels.forkToEditButton}</span>
                     </button>
                   ) : null
+                ) : isArchived && onUnarchiveActive ? (
+                  <button
+                    type="button"
+                    onClick={() => onUnarchiveActive()}
+                    className={`${UI_TOKENS.button.primary} inline-flex items-center gap-1.5 py-1.5`}
+                  >
+                    <ArchiveRestore className="h-3.5 w-3.5" />
+                    <span>{labels.unarchiveButton}</span>
+                  </button>
                 ) : (
                   !isReadOnly && (
                     <button
@@ -1018,36 +1045,54 @@ function VersionHistoryModalContent({
             <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
               {/* Left Pane: Save Milestone + Snapshot List */}
               <div className="w-full md:w-[300px] shrink-0 border-b md:border-b-0 md:border-r border-border-subtle flex flex-col bg-surface-subtle/40 min-h-0 max-h-[40%] md:max-h-none">
-                {/* Save Manual Milestone Bar */}
-                {!isReadOnly && (
-                  <div className="p-2.5 border-b border-border-subtle bg-surface shrink-0">
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="text"
-                        data-native-undo="true"
-                        value={milestoneLabel}
-                        onChange={(e) => setMilestoneLabel(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            void handleSaveMilestoneSubmit();
-                          }
-                        }}
-                        placeholder={labels.saveMilestonePlaceholder}
-                        aria-label={labels.saveMilestoneAria}
-                        className={`${UI_TOKENS.input.field} py-1.5 px-2.5 text-[11px]`}
-                      />
+                {/* Save Manual Milestone Bar (or Archived Read-Only Banner) */}
+                {isArchived ? (
+                  <div className="p-2.5 border-b border-border-subtle bg-amber-500/5 shrink-0 space-y-2">
+                    <p className="text-[11px] leading-snug text-text-body">
+                      {labels.archivedBannerDesc}
+                    </p>
+                    {onUnarchiveActive && (
                       <button
                         type="button"
-                        disabled={isSaving}
-                        onClick={() => void handleSaveMilestoneSubmit()}
-                        className={`${UI_TOKENS.button.actionPill} py-1.5 px-2.5 text-[11px]`}
+                        onClick={() => onUnarchiveActive()}
+                        className={`${UI_TOKENS.button.actionPill} py-1 px-2.5 text-[11px]`}
                       >
-                        <BookmarkPlus className="h-3.5 w-3.5 text-text-muted" />
-                        <span>{labels.saveMilestoneButton}</span>
+                        <ArchiveRestore className="h-3.5 w-3.5 text-amber-500" />
+                        <span>{labels.unarchiveButton}</span>
                       </button>
-                    </div>
+                    )}
                   </div>
+                ) : (
+                  !isReadOnly && (
+                    <div className="p-2.5 border-b border-border-subtle bg-surface shrink-0">
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          data-native-undo="true"
+                          value={milestoneLabel}
+                          onChange={(e) => setMilestoneLabel(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              void handleSaveMilestoneSubmit();
+                            }
+                          }}
+                          placeholder={labels.saveMilestonePlaceholder}
+                          aria-label={labels.saveMilestoneAria}
+                          className={`${UI_TOKENS.input.field} py-1.5 px-2.5 text-[11px]`}
+                        />
+                        <button
+                          type="button"
+                          disabled={isSaving}
+                          onClick={() => void handleSaveMilestoneSubmit()}
+                          className={`${UI_TOKENS.button.actionPill} py-1.5 px-2.5 text-[11px]`}
+                        >
+                          <BookmarkPlus className="h-3.5 w-3.5 text-text-muted" />
+                          <span>{labels.saveMilestoneButton}</span>
+                        </button>
+                      </div>
+                    </div>
+                  )
                 )}
 
                 {/* Snapshot List */}
@@ -1379,7 +1424,7 @@ function VersionHistoryModalContent({
                     </div>
 
                     {/* Action Footer */}
-                    {!isReadOnly && (
+                    {(!isReadOnly || isArchived) && (
                       <div className="px-4 py-2.5 border-t border-border-subtle bg-surface flex flex-wrap items-center justify-between gap-2 shrink-0">
                         <span className="text-[10.5px] text-text-faint">{labels.retentionNote}</span>
 
@@ -1392,18 +1437,20 @@ function VersionHistoryModalContent({
                             <GitFork className="h-3.5 w-3.5" />
                             <span>{labels.forkSnapshotButton}</span>
                           </button>
-                          <button
-                            type="button"
-                            disabled={isRestoring || Boolean(restoreDiff?.isIdentical)}
-                            title={
-                              restoreDiff?.isIdentical ? labels.restoreDisabledTitle : undefined
-                            }
-                            onClick={() => void handleRestoreClick()}
-                            className={`${UI_TOKENS.button.primary} inline-flex items-center gap-1.5 py-1.5 disabled:opacity-45 disabled:cursor-not-allowed`}
-                          >
-                            <RotateCcw className="h-3.5 w-3.5" />
-                            <span>{labels.restoreButton}</span>
-                          </button>
+                          {!isReadOnly && (
+                            <button
+                              type="button"
+                              disabled={isRestoring || Boolean(restoreDiff?.isIdentical)}
+                              title={
+                                restoreDiff?.isIdentical ? labels.restoreDisabledTitle : undefined
+                              }
+                              onClick={() => void handleRestoreClick()}
+                              className={`${UI_TOKENS.button.primary} inline-flex items-center gap-1.5 py-1.5 disabled:opacity-45 disabled:cursor-not-allowed`}
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                              <span>{labels.restoreButton}</span>
+                            </button>
+                          )}
                         </div>
                       </div>
                     )}

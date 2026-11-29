@@ -2,6 +2,7 @@ import {useEffect, useRef, useState} from 'react';
 import {
   AlertCircle,
   AlertTriangle,
+  ArchiveRestore,
   BookOpen,
   Braces,
   Check,
@@ -14,6 +15,7 @@ import {
   GitFork,
   Info,
   Redo2,
+  Search,
   Sparkles,
   Undo2,
   Workflow,
@@ -22,6 +24,7 @@ import type {LintDiagnostic} from '../core/types.ts';
 import type {EditorSettings} from '../ui/editorSettings.ts';
 import {APP_META, UI_LABELS} from '../ui/labels.ts';
 import {attachCaptureOutsideDismiss} from '../ui/outsideDismiss.ts';
+import type {ReadOnlyReason} from '../ui/scriptLibraryView.ts';
 import {UI_TOKENS} from '../ui/tokens/ui.ts';
 import {FileMenuDropdown} from './FileMenuDropdown.tsx';
 import {SettingsPopover} from './SettingsPopover.tsx';
@@ -32,10 +35,12 @@ export type CopyFormatKind = 'plain' | 'tagless' | 'json';
 interface TopSlateBarProps {
   title: string;
   readOnly?: boolean;
+  readOnlyReason?: ReadOnlyReason;
   isNarrow?: boolean;
   familyBranchCount?: number;
   isVersionHistoryOpen?: boolean;
   onForkExample?: () => void;
+  onUnarchiveActive?: () => void;
   diagnostics: LintDiagnostic[];
   onJumpToFirstDiagnostic: () => void;
   viewMode: ViewMode;
@@ -53,6 +58,8 @@ interface TopSlateBarProps {
   onRestoreBackup?: () => void;
   onOpenLibrary: () => void;
   isLibraryOpen?: boolean;
+  onOpenQuickSwitcher?: () => void;
+  isQuickSwitcherOpen?: boolean;
   settings: EditorSettings;
   onUpdateSettings: (patch: Partial<EditorSettings>) => void;
   onCopyPlainText: () => void;
@@ -75,10 +82,12 @@ type OpenMenu = 'file' | 'settings' | 'copy' | null;
 export function TopSlateBar({
   title,
   readOnly = false,
+  readOnlyReason,
   isNarrow = false,
   familyBranchCount = 0,
   isVersionHistoryOpen = false,
   onForkExample,
+  onUnarchiveActive,
   diagnostics,
   onJumpToFirstDiagnostic,
   viewMode,
@@ -96,6 +105,8 @@ export function TopSlateBar({
   onRestoreBackup,
   onOpenLibrary,
   isLibraryOpen = false,
+  onOpenQuickSwitcher,
+  isQuickSwitcherOpen = false,
   settings,
   onUpdateSettings,
   onCopyPlainText,
@@ -128,6 +139,7 @@ export function TopSlateBar({
 
   const errorCount = diagnostics.filter((d) => d.severity === 'error').length;
   const warningCount = diagnostics.filter((d) => d.severity === 'warning').length;
+  const isArchived = readOnlyReason === 'archived';
 
   return (
     <header ref={barRef} className={`${UI_TOKENS.layout.appHeader} sticky top-0`}>
@@ -173,6 +185,7 @@ export function TopSlateBar({
               onToggle={() => setOpenMenu((prev) => (prev === 'file' ? null : 'file'))}
               onClose={() => setOpenMenu(null)}
               readOnly={readOnly}
+              readOnlyReason={readOnlyReason}
               onNewBlank={onNewBlank}
               onDuplicateScript={onDuplicateScript}
               onImportFile={onImportFile}
@@ -185,6 +198,7 @@ export function TopSlateBar({
               onBackupAll={onBackupAll}
               onRestoreBackup={onRestoreBackup}
               onBrowseLibrary={onOpenLibrary}
+              onOpenQuickSwitcher={onOpenQuickSwitcher}
               onOpenDebug={onOpenDebug}
               onOpenSettings={() => setOpenMenu('settings')}
             />
@@ -216,13 +230,22 @@ export function TopSlateBar({
                   <span>{familyBranchCount}</span>
                 </span>
               )}
-              {readOnly && (
+              {isArchived ? (
                 <span
-                  title={UI_LABELS.topBar.exampleBadgeTitle}
-                  className="auteur-phase-logic inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-wide"
+                  title={UI_LABELS.topBar.archivedBadgeTitle}
+                  className="inline-flex shrink-0 items-center rounded-md border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-wide text-amber-600 dark:text-amber-400"
                 >
-                  {UI_LABELS.topBar.exampleBadge}
+                  {UI_LABELS.topBar.archivedBadge}
                 </span>
+              ) : (
+                readOnly && (
+                  <span
+                    title={UI_LABELS.topBar.exampleBadgeTitle}
+                    className="auteur-phase-logic inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-wide"
+                  >
+                    {UI_LABELS.topBar.exampleBadge}
+                  </span>
+                )
               )}
             </button>
 
@@ -317,7 +340,20 @@ export function TopSlateBar({
       >
         {!isNarrow && (
           <>
-            {readOnly && onForkExample ? (
+            {isArchived && onUnarchiveActive ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenMenu(null);
+                  onUnarchiveActive();
+                }}
+                title={UI_LABELS.topBar.unarchiveTitle}
+                className={UI_TOKENS.button.forkPill}
+              >
+                <ArchiveRestore className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                <span>{UI_LABELS.topBar.unarchiveButton}</span>
+              </button>
+            ) : readOnly && onForkExample ? (
               <button
                 type="button"
                 onClick={() => {
@@ -363,6 +399,25 @@ export function TopSlateBar({
 
             <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-border-main shrink-0" />
           </>
+        )}
+
+        {/* Quiet Quick Switcher Trigger (Cmd/Ctrl+K) */}
+        {!isNarrow && onOpenQuickSwitcher && (
+          <button
+            type="button"
+            onClick={() => {
+              setOpenMenu(null);
+              onOpenQuickSwitcher();
+            }}
+            title={UI_LABELS.topBar.quickSwitchTitle}
+            aria-label={UI_LABELS.topBar.quickSwitchAria}
+            aria-expanded={isQuickSwitcherOpen}
+            className={
+              isQuickSwitcherOpen ? UI_TOKENS.button.iconPillActive : UI_TOKENS.button.iconPill
+            }
+          >
+            <Search className="h-3.5 w-3.5 text-text-muted shrink-0" />
+          </button>
         )}
 
         {/* Standalone Library Button (StageFlow amber Book icon) */}

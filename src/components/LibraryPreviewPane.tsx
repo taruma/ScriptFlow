@@ -7,6 +7,8 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import {
+  Archive,
+  ArchiveRestore,
   BookOpen,
   Check,
   Code2,
@@ -34,6 +36,7 @@ import {
 } from '../ui/scriptLibraryView.ts';
 import {UI_TOKENS} from '../ui/tokens/ui.ts';
 import {LibraryFolderCombobox} from './library/LibraryFolderCombobox.tsx';
+import {LibraryTagCombobox} from './library/LibraryTagCombobox.tsx';
 import {ScriptLineageTree} from './library/ScriptLineageTree.tsx';
 
 export interface LibraryPreviewPaneProps {
@@ -42,11 +45,13 @@ export interface LibraryPreviewPaneProps {
   readOnly?: boolean;
   openedAt: number;
   existingFolders: readonly string[];
+  existingTags: readonly string[];
+  existingTagCounts?: Readonly<Record<string, number>>;
   customScripts: readonly ScriptRecord[];
   examples: readonly BundledExample[];
   activeScript: ActiveScriptRef;
   activeFolder?: string | null;
-  activeTag?: string | null;
+  activeTags?: readonly string[];
   onToggleFolderFilter?: (folder: string) => void;
   onToggleTagFilter?: (tag: string) => void;
   onOpen: (row: LibraryRowItem) => void;
@@ -55,6 +60,7 @@ export interface LibraryPreviewPaneProps {
   onSelectRowKey: (rowKey: string, expandCustomId?: string) => void;
   onForkExample: (example: BundledExample) => void;
   onTogglePin: (record: ScriptRecord) => void;
+  onToggleArchive?: (record: ScriptRecord) => void;
   onRename: (record: ScriptRecord, nextTitle: string) => void;
   onUpdateMetadata: (
     record: ScriptRecord,
@@ -73,11 +79,13 @@ export const LibraryPreviewPane = memo(function LibraryPreviewPane({
   readOnly = false,
   openedAt,
   existingFolders,
+  existingTags,
+  existingTagCounts,
   customScripts,
   examples,
   activeScript,
   activeFolder = null,
-  activeTag = null,
+  activeTags = [],
   onToggleFolderFilter,
   onToggleTagFilter,
   onOpen,
@@ -86,6 +94,7 @@ export const LibraryPreviewPane = memo(function LibraryPreviewPane({
   onSelectRowKey,
   onForkExample,
   onTogglePin,
+  onToggleArchive,
   onRename,
   onUpdateMetadata,
   onDuplicate,
@@ -96,7 +105,6 @@ export const LibraryPreviewPane = memo(function LibraryPreviewPane({
   const [isRenaming, setIsRenaming] = useState<boolean>(false);
   const [renameDraft, setRenameDraft] = useState<string>('');
   const [branchNoteDraft, setBranchNoteDraft] = useState<string>('');
-  const [tagDraft, setTagDraft] = useState<string>('');
 
   const renameInputRef = useRef<HTMLInputElement | null>(null);
   const previewScrollRef = useRef<HTMLDivElement | null>(null);
@@ -120,7 +128,6 @@ export const LibraryPreviewPane = memo(function LibraryPreviewPane({
   // Reset transient drafts and scroll position whenever the selected script changes
   useEffect(() => {
     setIsRenaming(false);
-    setTagDraft('');
     if (previewScrollRef.current) {
       previewScrollRef.current.scrollTop = 0;
     }
@@ -209,25 +216,9 @@ export const LibraryPreviewPane = memo(function LibraryPreviewPane({
     }
   };
 
-  const commitTag = () => {
-    if (!isCustom) return;
-    const cleaned = tagDraft.trim().replace(/^#+/, '').replace(/\s+/g, ' ').toLowerCase();
-    setTagDraft('');
-    if (!cleaned || currentTags.includes(cleaned)) return;
+  const handleAddTag = (cleaned: string) => {
+    if (!isCustom || !cleaned || currentTags.includes(cleaned)) return;
     onUpdateMetadata(row.record, {tags: [...currentTags, cleaned]});
-  };
-
-  const handleTagKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter' || event.key === ',') {
-      event.preventDefault();
-      event.stopPropagation();
-      commitTag();
-    } else if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      setTagDraft('');
-      event.currentTarget.blur();
-    }
   };
 
   const handleRemoveTag = (tagToRemove: string) => {
@@ -347,6 +338,11 @@ export const LibraryPreviewPane = memo(function LibraryPreviewPane({
                       {UI_LABELS.library.activeBadge}
                     </span>
                   )}
+                  {row.archived === true && (
+                    <span className="inline-flex items-center rounded border border-border-main bg-surface-subtle px-1.5 py-px text-[9.5px] font-semibold uppercase tracking-wide text-text-muted">
+                      {UI_LABELS.library.archivedBadge}
+                    </span>
+                  )}
                   <span>
                     {preview.beatCount} {UI_LABELS.topBar.beatUnit(preview.beatCount)}
                   </span>
@@ -397,23 +393,56 @@ export const LibraryPreviewPane = memo(function LibraryPreviewPane({
           {/* Primary Actions */}
           <div className="flex items-center gap-1.5 shrink-0">
             {isCustom && !readOnly && (
-              <button
-                type="button"
-                onClick={() => onTogglePin(row.record)}
-                title={row.pinned ? UI_LABELS.library.unpinAction : UI_LABELS.library.pinAction}
-                aria-label={
-                  row.pinned
-                    ? UI_LABELS.library.unpinAria(row.title)
-                    : UI_LABELS.library.pinAria(row.title)
-                }
-                className={
-                  row.pinned
-                    ? 'inline-flex items-center justify-center p-1.5 rounded-lg border border-border-main bg-surface-muted text-text-main hover:bg-surface-hover transition-colors cursor-pointer shrink-0'
-                    : UI_TOKENS.button.iconGhost
-                }
-              >
-                {row.pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => onTogglePin(row.record)}
+                  title={row.pinned ? UI_LABELS.library.unpinAction : UI_LABELS.library.pinAction}
+                  aria-label={
+                    row.pinned
+                      ? UI_LABELS.library.unpinAria(row.title)
+                      : UI_LABELS.library.pinAria(row.title)
+                  }
+                  className={
+                    row.pinned
+                      ? 'inline-flex items-center justify-center p-1.5 rounded-lg border border-border-main bg-surface-muted text-text-main hover:bg-surface-hover transition-colors cursor-pointer shrink-0'
+                      : UI_TOKENS.button.iconGhost
+                  }
+                >
+                  {row.pinned ? (
+                    <PinOff className="h-3.5 w-3.5" />
+                  ) : (
+                    <Pin className="h-3.5 w-3.5" />
+                  )}
+                </button>
+                {onToggleArchive && (
+                  <button
+                    type="button"
+                    onClick={() => onToggleArchive(row.record)}
+                    title={
+                      row.archived
+                        ? UI_LABELS.library.unarchiveAction
+                        : UI_LABELS.library.archiveAction
+                    }
+                    aria-label={
+                      row.archived
+                        ? UI_LABELS.library.unarchiveAria(row.title)
+                        : UI_LABELS.library.archiveAria(row.title)
+                    }
+                    className={
+                      row.archived
+                        ? 'inline-flex items-center justify-center p-1.5 rounded-lg border border-border-main bg-surface-muted text-text-main hover:bg-surface-hover transition-colors cursor-pointer shrink-0'
+                        : UI_TOKENS.button.iconGhost
+                    }
+                  >
+                    {row.archived ? (
+                      <ArchiveRestore className="h-3.5 w-3.5" />
+                    ) : (
+                      <Archive className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                )}
+              </>
             )}
 
             {row.kind === 'example' ? (
@@ -470,7 +499,7 @@ export const LibraryPreviewPane = memo(function LibraryPreviewPane({
                   folder={row.folder}
                   tags={currentTags}
                   activeFolder={activeFolder}
-                  activeTag={activeTag}
+                  activeTags={activeTags}
                   onToggleFolderFilter={onToggleFolderFilter}
                   onToggleTagFilter={onToggleTagFilter}
                 />
@@ -512,7 +541,7 @@ export const LibraryPreviewPane = memo(function LibraryPreviewPane({
                 <div className="flex flex-1 flex-wrap items-center gap-1.5 min-w-[160px]">
                   <Tag className="h-3 w-3 text-text-faint shrink-0" />
                   {currentTags.map((tag) => {
-                    const isTagOn = activeTag === tag;
+                    const isTagOn = activeTags.includes(tag);
                     return (
                       <span
                         key={tag}
@@ -551,16 +580,12 @@ export const LibraryPreviewPane = memo(function LibraryPreviewPane({
                       </span>
                     );
                   })}
-                  <input
-                    type="text"
-                    data-native-undo="true"
-                    value={tagDraft}
-                    onChange={(e) => setTagDraft(e.target.value)}
-                    onKeyDown={handleTagKeyDown}
-                    onBlur={commitTag}
-                    placeholder={UI_LABELS.library.tagPlaceholder}
-                    aria-label={UI_LABELS.library.tagInputAria}
-                    className="w-24 min-w-[84px] rounded-md bg-transparent px-1.5 py-0.5 font-mono text-[10.5px] text-text-body placeholder:text-text-faint/80 hover:bg-surface-subtle focus:bg-surface-subtle focus:w-36 focus:outline-none focus:ring-1 focus:ring-border-main transition-all"
+                  <LibraryTagCombobox
+                    rowKey={rowKey ?? row.id}
+                    existingTags={existingTags}
+                    tagCounts={existingTagCounts}
+                    currentTags={currentTags}
+                    onAddTag={handleAddTag}
                   />
                 </div>
               </div>
@@ -578,7 +603,7 @@ export const LibraryPreviewPane = memo(function LibraryPreviewPane({
                   folder={row.folder}
                   tags={row.tags}
                   activeFolder={activeFolder}
-                  activeTag={activeTag}
+                  activeTags={activeTags}
                   onToggleFolderFilter={onToggleFolderFilter}
                   onToggleTagFilter={onToggleTagFilter}
                 />
@@ -631,11 +656,15 @@ export const LibraryPreviewPane = memo(function LibraryPreviewPane({
           )}
         </div>
 
-        {!isCustom && (
+        {!isCustom ? (
           <span className="text-[10.5px] text-text-faint truncate">
             {UI_LABELS.library.previewReadOnlyNote}
           </span>
-        )}
+        ) : row.archived === true ? (
+          <span className="text-[10.5px] text-text-faint truncate">
+            {UI_LABELS.library.previewArchivedNote}
+          </span>
+        ) : null}
       </div>
 
       {/* Scrollable Preview Content */}
@@ -818,7 +847,7 @@ interface PreviewMetadataPillsProps {
   folder?: string;
   tags?: readonly string[];
   activeFolder: string | null;
-  activeTag: string | null;
+  activeTags: readonly string[];
   onToggleFolderFilter?: (folder: string) => void;
   onToggleTagFilter?: (tag: string) => void;
 }
@@ -827,7 +856,7 @@ function PreviewMetadataPills({
   folder,
   tags,
   activeFolder,
-  activeTag,
+  activeTags,
   onToggleFolderFilter,
   onToggleTagFilter,
 }: PreviewMetadataPillsProps) {
@@ -862,7 +891,7 @@ function PreviewMetadataPills({
           </span>
         ))}
       {tags?.map((tag) => {
-        const isTagOn = activeTag === tag;
+        const isTagOn = activeTags.includes(tag);
         return onToggleTagFilter ? (
           <button
             key={tag}

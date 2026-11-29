@@ -64,6 +64,10 @@ export function sanitizeScriptRecord(record: ScriptRecord): ScriptRecord {
     sanitized.pinned = true;
   }
 
+  if (record.archived === true) {
+    sanitized.archived = true;
+  }
+
   if (typeof record.folder === 'string') {
     const cleanFolder = record.folder.trim().replace(/\s+/g, ' ');
     if (cleanFolder.length > 0) {

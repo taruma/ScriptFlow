@@ -26,6 +26,7 @@ import type {CopyFormatKind} from '../components/TopSlateBar.tsx';
 import type {DraftSuggestion, PatchSuggestion, TitleSuggestion} from '../services/scriptTools.ts';
 import {copyTextToClipboard} from './clipboard.ts';
 import {APP_META, UI_LABELS} from './labels.ts';
+import type {ReadOnlyReason} from './scriptLibraryView.ts';
 import {buildAiSnapshotLabel} from './scriptSnapshots.ts';
 import type {UseScriptLibraryResult} from './useScriptLibrary.ts';
 
@@ -33,6 +34,7 @@ export interface UseDocumentMutationsOptions {
   rawText: string;
   sceneTitle: string;
   isReadOnly: boolean;
+  readOnlyReason?: ReadOnlyReason;
   ruleOverrides: LintRuleOverrides;
   docRef: RefObject<AuteurDocument>;
   commitRawText: UseScriptLibraryResult['commitRawText'];
@@ -104,6 +106,7 @@ export function useDocumentMutations({
   rawText,
   sceneTitle,
   isReadOnly,
+  readOnlyReason,
   ruleOverrides,
   docRef,
   commitRawText,
@@ -364,6 +367,10 @@ export function useDocumentMutations({
         ...options,
         phase: 'after',
       });
+      if (readOnlyReason === 'archived') {
+        onToast(UI_LABELS.toasts.archivedReadOnlyAiBlocked);
+        return false;
+      }
       if (isReadOnly) {
         onSkipNextAiReset();
         return onForkCurrentExampleWithContent(suggestion.candidateRawText, {
@@ -405,6 +412,7 @@ export function useDocumentMutations({
     },
     [
       isReadOnly,
+      readOnlyReason,
       rawText,
       sceneTitle,
       commitRawText,
@@ -422,6 +430,10 @@ export function useDocumentMutations({
       const detail = suggestion.title || suggestion.summary;
       const beforeLabel = buildAiSnapshotLabel('ai_draft', detail, {phase: 'before'});
       const afterLabel = buildAiSnapshotLabel('ai_draft', detail, {phase: 'after'});
+      if (readOnlyReason === 'archived') {
+        onToast(UI_LABELS.toasts.archivedReadOnlyAiBlocked);
+        return false;
+      }
       if (isReadOnly) {
         onSkipNextAiReset();
         return onForkCurrentExampleWithContent(suggestion.candidateRawText, {
@@ -457,6 +469,7 @@ export function useDocumentMutations({
     },
     [
       isReadOnly,
+      readOnlyReason,
       rawText,
       sceneTitle,
       commitRawText,
@@ -471,6 +484,10 @@ export function useDocumentMutations({
 
   const handleApplyAiTitleSuggestion = useCallback(
     async (suggestion: TitleSuggestion): Promise<boolean> => {
+      if (readOnlyReason === 'archived') {
+        onToast(UI_LABELS.toasts.archivedReadOnlyAiBlocked);
+        return false;
+      }
       if (isReadOnly) {
         onSkipNextAiReset();
         return onForkCurrentExampleWithContent(rawText, {
@@ -484,6 +501,7 @@ export function useDocumentMutations({
     },
     [
       isReadOnly,
+      readOnlyReason,
       rawText,
       onTitleChange,
       onFlushPendingSave,

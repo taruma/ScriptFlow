@@ -3,6 +3,7 @@ import {isMultiBlockAuteurScript} from '../core/index.ts';
 import type {ViewMode} from '../components/TopSlateBar.tsx';
 import {matchHistoryShortcut} from './historyShortcuts.ts';
 import {UI_LABELS} from './labels.ts';
+import type {ReadOnlyReason} from './scriptLibraryView.ts';
 import type {UseScriptLibraryResult} from './useScriptLibrary.ts';
 
 export function isEditableElement(el: Element | null): boolean {
@@ -25,12 +26,14 @@ export function isWritableEditableElement(el: Element | null): boolean {
 export interface UseGlobalEditorShortcutsOptions {
   viewMode: ViewMode;
   isReadOnly: boolean;
+  readOnlyReason?: ReadOnlyReason;
   isNarrowReadOnly?: boolean;
   isModalOpen: boolean;
   commitRawText: UseScriptLibraryResult['commitRawText'];
   onSwitchToLive: () => void;
   onUndo: () => void;
   onRedo: () => void;
+  onToggleQuickSwitcher?: () => void;
   onToast: (message: string) => void;
 }
 
@@ -39,16 +42,19 @@ export interface UseGlobalEditorShortcutsOptions {
  * - Paste-and-Hydrate (`paste`) with modal, AI sidebar, active-editor, and read-only guards
  * - Document Undo/Redo (`keydown`: Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z, Ctrl+Y) with modal, read-only,
  *   and `[data-native-undo="true"]` guards
+ * - Global Quick Switcher (`keydown`: Cmd/Ctrl+K) with other-modal guard
  */
 export function useGlobalEditorShortcuts({
   viewMode,
   isReadOnly,
+  readOnlyReason,
   isNarrowReadOnly = false,
   isModalOpen,
   commitRawText,
   onSwitchToLive,
   onUndo,
   onRedo,
+  onToggleQuickSwitcher,
   onToast,
 }: UseGlobalEditorShortcutsOptions): void {
   // Global Paste-and-Hydrate with Active-Editor & Read-Only Guards
@@ -78,9 +84,11 @@ export function useGlobalEditorShortcuts({
         }
         event.preventDefault();
         onToast(
-          isNarrowReadOnly
+          isNarrowReadOnly || readOnlyReason === 'narrow'
             ? UI_LABELS.toasts.narrowReadOnlyPasteBlocked
-            : UI_LABELS.toasts.readOnlyPasteBlocked
+            : readOnlyReason === 'archived'
+              ? UI_LABELS.toasts.archivedReadOnlyPasteBlocked
+              : UI_LABELS.toasts.readOnlyPasteBlocked
         );
         return;
       }
@@ -104,7 +112,37 @@ export function useGlobalEditorShortcuts({
 
     document.addEventListener('paste', handleGlobalPaste);
     return () => document.removeEventListener('paste', handleGlobalPaste);
-  }, [viewMode, isReadOnly, isNarrowReadOnly, isModalOpen, commitRawText, onSwitchToLive, onToast]);
+  }, [
+    viewMode,
+    isReadOnly,
+    readOnlyReason,
+    isNarrowReadOnly,
+    isModalOpen,
+    commitRawText,
+    onSwitchToLive,
+    onToast,
+  ]);
+
+  // Global Quick Switcher (Cmd/Ctrl+K)
+  useEffect(() => {
+    if (!onToggleQuickSwitcher) return;
+
+    const handleQuickSwitchKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+      if (event.key.toLowerCase() !== 'k') return;
+
+      const openModals = Array.from(document.querySelectorAll('[aria-modal="true"]'));
+      const hasBlockingModal = openModals.some((el) => !el.hasAttribute('data-quick-switcher'));
+      if (hasBlockingModal) return;
+
+      event.preventDefault();
+      onToggleQuickSwitcher();
+    };
+
+    document.addEventListener('keydown', handleQuickSwitchKeyDown);
+    return () => document.removeEventListener('keydown', handleQuickSwitchKeyDown);
+  }, [onToggleQuickSwitcher]);
 
   // Document-level Undo / Redo keyboard shortcuts (Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z, Ctrl+Y)
   useEffect(() => {

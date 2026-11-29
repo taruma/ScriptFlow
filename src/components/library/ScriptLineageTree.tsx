@@ -120,6 +120,11 @@ export const ScriptLineageTree = memo(function ScriptLineageTree({
                         {UI_LABELS.versionHistory.lineageCurrentBadge}
                       </span>
                     )}
+                    {node.record.archived === true && (
+                      <span className="inline-flex shrink-0 items-center rounded border border-border-subtle bg-surface-subtle px-1 py-px font-mono text-[9px] font-medium uppercase tracking-wide text-text-faint">
+                        {UI_LABELS.library.archivedBadge}
+                      </span>
+                    )}
                   </div>
 
                   {relTime && (

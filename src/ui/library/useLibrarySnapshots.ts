@@ -8,6 +8,7 @@ import {upsertSortedScript, type PersistCurrentCustomOverride} from './useLibrar
 
 export interface UseLibrarySnapshotsOptions {
   activeScriptRef: RefObject<ActiveScriptRef>;
+  isActiveArchivedRef?: RefObject<boolean>;
   rawTextRef: RefObject<string>;
   sceneTitleRef: RefObject<string>;
   customScriptsRef: RefObject<ScriptRecord[]>;
@@ -46,6 +47,7 @@ export interface UseLibrarySnapshotsResult {
  */
 export function useLibrarySnapshots({
   activeScriptRef,
+  isActiveArchivedRef,
   rawTextRef,
   sceneTitleRef,
   customScriptsRef,
@@ -77,6 +79,13 @@ export function useLibrarySnapshots({
         options.scriptId ??
         (activeScriptRef.current.kind === 'custom' ? activeScriptRef.current.id : null);
       if (!targetScriptId) return null;
+      if (
+        !options.scriptId &&
+        activeScriptRef.current.kind === 'custom' &&
+        isActiveArchivedRef?.current
+      ) {
+        return null;
+      }
       const textToSave = options.rawText ?? rawTextRef.current;
       return scriptLibraryDb.saveSnapshot({
         scriptId: targetScriptId,
@@ -85,7 +94,7 @@ export function useLibrarySnapshots({
         rawText: textToSave,
       });
     },
-    [activeScriptRef, rawTextRef]
+    [activeScriptRef, isActiveArchivedRef, rawTextRef]
   );
 
   const handleUpdateSnapshot = useCallback(
@@ -108,6 +117,9 @@ export function useLibrarySnapshots({
       if (current.kind !== 'custom' || current.id !== snapshot.scriptId) {
         return false;
       }
+      if (isActiveArchivedRef?.current) {
+        return false;
+      }
       const beforeText = rawTextRef.current;
       if (beforeText === snapshot.rawText) {
         return false;
@@ -126,7 +138,14 @@ export function useLibrarySnapshots({
       onToast(UI_LABELS.toasts.snapshotRestored);
       return true;
     },
-    [activeScriptRef, rawTextRef, commitRawText, persistCurrentCustomIfDirty, onToast]
+    [
+      activeScriptRef,
+      isActiveArchivedRef,
+      rawTextRef,
+      commitRawText,
+      persistCurrentCustomIfDirty,
+      onToast,
+    ]
   );
 
   const handleForkSnapshotAsNewScript = useCallback(

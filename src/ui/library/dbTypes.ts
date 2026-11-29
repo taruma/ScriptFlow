@@ -32,6 +32,7 @@ export interface ScriptRecord {
   forkedFromId?: string;
   branchNote?: string;
   pinned?: boolean;
+  archived?: boolean;
   folder?: string;
   tags?: string[];
 }

@@ -33,6 +33,7 @@ const BackupScriptRecordSchema = z.object({
   forkedFromId: z.string().trim().min(1).optional(),
   branchNote: z.string().optional(),
   pinned: z.boolean().optional(),
+  archived: z.boolean().optional(),
   folder: z.string().optional(),
   tags: z.array(z.string()).optional(),
 });

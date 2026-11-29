@@ -39,6 +39,7 @@ export interface UseLibraryFileIOOptions {
   rawText: string;
   ruleOverrides?: LintRuleOverrides;
   activeScriptRef: RefObject<ActiveScriptRef>;
+  isActiveArchivedRef?: RefObject<boolean>;
   rawTextRef: RefObject<string>;
   sceneTitleRef: RefObject<string>;
   customScriptsRef: RefObject<ScriptRecord[]>;
@@ -85,6 +86,7 @@ export function useLibraryFileIO({
   rawText,
   ruleOverrides,
   activeScriptRef,
+  isActiveArchivedRef,
   rawTextRef,
   sceneTitleRef,
   customScriptsRef,
@@ -186,7 +188,7 @@ export function useLibraryFileIO({
 
       if (options.mode === 'replace') {
         const current = activeScriptRef.current;
-        if (current.kind !== 'custom') return;
+        if (current.kind !== 'custom' || isActiveArchivedRef?.current) return;
 
         const beforeText = rawTextRef.current;
         const beforeTitle = sceneTitleRef.current;
@@ -231,6 +233,7 @@ export function useLibraryFileIO({
     },
     [
       activeScriptRef,
+      isActiveArchivedRef,
       rawTextRef,
       sceneTitleRef,
       commitRawText,

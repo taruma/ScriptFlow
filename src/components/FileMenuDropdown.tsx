@@ -12,10 +12,12 @@ import {
   FileText,
   FolderArchive,
   History,
+  Search,
   Settings,
   Upload,
 } from 'lucide-react';
 import {UI_LABELS} from '../ui/labels.ts';
+import type {ReadOnlyReason} from '../ui/scriptLibraryView.ts';
 import {UI_TOKENS} from '../ui/tokens/ui.ts';
 
 export interface FileMenuDropdownProps {
@@ -23,6 +25,7 @@ export interface FileMenuDropdownProps {
   onToggle: () => void;
   onClose: () => void;
   readOnly?: boolean;
+  readOnlyReason?: ReadOnlyReason;
   onNewBlank: () => void;
   onDuplicateScript: () => void;
   onImportFile: () => void;
@@ -35,6 +38,7 @@ export interface FileMenuDropdownProps {
   onBackupAll: () => void;
   onRestoreBackup?: () => void;
   onBrowseLibrary: () => void;
+  onOpenQuickSwitcher?: () => void;
   onOpenDebug?: () => void;
   onOpenSettings: () => void;
 }
@@ -115,6 +119,7 @@ export function FileMenuDropdown({
   onToggle,
   onClose,
   readOnly = false,
+  readOnlyReason,
   onNewBlank,
   onDuplicateScript,
   onImportFile,
@@ -126,6 +131,7 @@ export function FileMenuDropdown({
   onDownloadJsonEnvelope,
   onBackupAll,
   onBrowseLibrary,
+  onOpenQuickSwitcher,
   onOpenDebug,
   onOpenSettings,
 }: FileMenuDropdownProps) {
@@ -218,7 +224,9 @@ export function FileMenuDropdown({
               disabled={readOnly}
               title={
                 readOnly
-                  ? UI_LABELS.topBar.fileMenuFormatReadOnlyTitle
+                  ? readOnlyReason === 'archived'
+                    ? UI_LABELS.topBar.fileMenuFormatArchivedTitle
+                    : UI_LABELS.topBar.fileMenuFormatReadOnlyTitle
                   : UI_LABELS.source.formatTitle
               }
               onClick={runAndClose(onFormatScript)}
@@ -299,6 +307,14 @@ export function FileMenuDropdown({
               tag={UI_LABELS.topBar.fileMenuTagJson}
               onClick={runAndClose(onBackupAll)}
             />
+            {onOpenQuickSwitcher && (
+              <MenuRow
+                icon={<Search className="h-3.5 w-3.5 text-sky-500 shrink-0" />}
+                label={UI_LABELS.topBar.fileMenuQuickSwitch}
+                tag={UI_LABELS.topBar.fileMenuTagShortcutK}
+                onClick={runAndClose(onOpenQuickSwitcher)}
+              />
+            )}
             <MenuRow
               icon={<BookOpen className="h-3.5 w-3.5 text-amber-500 shrink-0" />}
               label={UI_LABELS.topBar.fileMenuBrowseLibrary}

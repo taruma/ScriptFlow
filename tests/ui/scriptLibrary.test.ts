@@ -67,21 +67,35 @@ import {
   resolveInitialEditorState,
 } from '../../src/ui/useScriptLibrary.ts';
 import {
+  applyBulkArchiveUpdate,
+  applyBulkFolderUpdate,
+  applyBulkPinUpdate,
+  applyBulkTagUpdate,
+  applyFolderRename,
   buildDuplicatedScriptRecord,
   buildFolderPickerOptions,
   buildLibraryRows,
+  buildQuickSwitcherItems,
+  buildTagPickerOptions,
   collectLibraryFacets,
+  collectLibraryRailCounts,
+  compareNaturalText,
   countExecutionBeatsFast,
   createCopyTitle,
+  DEFAULT_LIBRARY_PREFERENCES,
   extractLibraryScriptPreview,
   filterAndSortLibraryFacets,
   formatRelativeUpdatedTime,
   getScriptFamilyTree,
   LIBRARY_PAGE_SIZE,
+  loadLibraryPreferences,
   paginateLibraryRows,
+  planFolderRename,
   repairLineageOnDelete,
   resolveExampleLineage,
   resolveScriptLineage,
+  resolveValidLibraryScope,
+  saveLibraryPreferences,
   stepLibrarySelectionIndex,
 } from '../../src/ui/scriptLibraryView.ts';
 import {createMemoryStorage} from './aiTestFixtures.ts';
@@ -2246,6 +2260,278 @@ describe('Source Mode Direct File Drop Resolver (resolveSourceDroppedFileContent
     expect(unknownRes.ok).toBe(false);
   });
 });
+
+describe('Library Scale Upgrade: Archive Lifecycle, Slim Rail, Bulk Organization & Quick Switcher', () => {
+  const makeRecord = (
+    id: string,
+    title: string,
+    updatedAt: number,
+    extra: Partial<ScriptRecord> = {}
+  ): ScriptRecord => ({
+    id,
+    title,
+    rawText: `[INTENT]\n${title} premise.\n\n[EXECUTION]\n[CAM 01] MS\n`,
+    createdAt: 1000,
+    updatedAt,
+    ...extra,
+  });
+
+  it('R1 & R2: preserves archived flag through store sanitization, library backup round-trip, legacy backup compatibility, and merge', async () => {
+    const store = createScriptLibraryStore({indexedDB: null, fallbackStorageKey: null});
+
+    await store.bulkPut([
+      makeRecord('s-archived', 'Completed Cut', 4000, {archived: true, folder: 'Season 1'}),
+      makeRecord('s-active', 'Active Cut', 5000, {archived: false}),
+    ]);
+
+    const loaded = await store.list();
+    expect(loaded.find((r) => r.id === 's-archived')?.archived).toBe(true);
+    expect(loaded.find((r) => r.id === 's-active')?.archived).toBeUndefined();
+
+    // Backup round-trip preserves archived: true
+    const backup = createLibraryBackup(loaded, {exportedAt: '2026-11-28T00:00:00.000Z'});
+    const parsed = parseLibraryBackup(JSON.stringify(backup));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.backup.scripts.find((r) => r.id === 's-archived')?.archived).toBe(true);
+    expect(parsed.backup.scripts.find((r) => r.id === 's-active')?.archived).toBeUndefined();
+
+    // Legacy backup without archived field parses cleanly
+    const legacyJson = JSON.stringify({
+      format: AUTEUR_LIBRARY_BACKUP_FORMAT,
+      backupVersion: AUTEUR_LIBRARY_BACKUP_VERSION,
+      exportedAt: '2025-01-01T00:00:00.000Z',
+      scripts: [
+        {
+          id: 'legacy-1',
+          title: 'Legacy Script',
+          rawText: '[INTENT]\nLegacy.',
+          createdAt: 100,
+          updatedAt: 200,
+        },
+      ],
+    });
+    const parsedLegacy = parseLibraryBackup(legacyJson);
+    expect(parsedLegacy.ok).toBe(true);
+    if (parsedLegacy.ok) {
+      expect(parsedLegacy.backup.scripts[0].archived).toBeUndefined();
+    }
+
+    // Merge preserves archived flag on newly added & forked records
+    const merged = mergeLibraryBackup([], [loaded[0], loaded[1]]);
+    expect(merged.added.find((r) => r.id === 's-archived')?.archived).toBe(true);
+  });
+
+  it('R3 & R4: bulk metadata and folder-rename transforms strictly preserve updatedAt and return only changed records', () => {
+    const records: ScriptRecord[] = [
+      makeRecord('a', 'Scene 1', 1111, {folder: 'Act 1', tags: ['noir']}),
+      makeRecord('b', 'Scene 2', 2222, {folder: 'Act 2', tags: ['noir', 'rain'], pinned: true}),
+      makeRecord('c', 'Scene 3', 3333, {archived: true}),
+    ];
+    const allIds = new Set(['a', 'b', 'c']);
+
+    const moved = applyBulkFolderUpdate(records, allIds, 'Act 1');
+    expect(moved.map((r) => r.id)).toEqual(['b', 'c']);
+    expect(moved.find((r) => r.id === 'b')?.updatedAt).toBe(2222);
+    expect(moved.find((r) => r.id === 'c')?.updatedAt).toBe(3333);
+
+    const addedTag = applyBulkTagUpdate(records, allIds, 'add', '#Rain');
+    expect(addedTag.map((r) => r.id)).toEqual(['a', 'c']);
+    expect(addedTag.find((r) => r.id === 'a')?.tags).toEqual(['noir', 'rain']);
+    expect(addedTag.find((r) => r.id === 'a')?.updatedAt).toBe(1111);
+
+    const removedTag = applyBulkTagUpdate(records, allIds, 'remove', 'noir');
+    expect(removedTag.map((r) => r.id)).toEqual(['a', 'b']);
+    expect(removedTag.find((r) => r.id === 'a')?.tags).toBeUndefined();
+    expect(removedTag.find((r) => r.id === 'b')?.tags).toEqual(['rain']);
+    expect(removedTag.find((r) => r.id === 'b')?.updatedAt).toBe(2222);
+
+    const archived = applyBulkArchiveUpdate(records, allIds, true);
+    expect(archived.map((r) => r.id)).toEqual(['a', 'b']);
+    expect(archived.every((r) => r.archived === true)).toBe(true);
+    expect(archived.find((r) => r.id === 'a')?.updatedAt).toBe(1111);
+
+    const unpinned = applyBulkPinUpdate(records, allIds, false);
+    expect(unpinned.map((r) => r.id)).toEqual(['b']);
+    expect(unpinned[0].pinned).toBeUndefined();
+    expect(unpinned[0].updatedAt).toBe(2222);
+
+    const renamed = applyFolderRename(records, 'act 1', 'Opening Act');
+    expect(renamed.map((r) => r.id)).toEqual(['a']);
+    expect(renamed[0].folder).toBe('Opening Act');
+    expect(renamed[0].updatedAt).toBe(1111);
+  });
+
+  it('R5: promotes active child of an archived root into All Active with parentArchived indicator while preserving full lineage tree', () => {
+    const scripts: ScriptRecord[] = [
+      makeRecord('root', 'Original Heist', 1000, {archived: true}),
+      makeRecord('child-active', 'Heist — Rain Rewrite', 3000, {forkedFromId: 'root'}),
+      makeRecord('grandchild-active', 'Heist — Silent Beat', 4000, {forkedFromId: 'child-active'}),
+    ];
+
+    const activeRows = buildLibraryRows(scripts, [], 'custom', '', {
+      railScope: 'all-active',
+      expandedRootIds: new Set(['child-active']),
+    });
+    expect(activeRows.map((r) => r.id)).toEqual(['child-active', 'grandchild-active']);
+    const promotedRoot = activeRows[0];
+    expect(promotedRoot.kind).toBe('custom');
+    if (promotedRoot.kind === 'custom') {
+      expect(promotedRoot.depth).toBe(0);
+      expect(promotedRoot.parentTitle).toBe('Original Heist');
+      expect(promotedRoot.parentArchived).toBe(true);
+      expect(promotedRoot.branchCount).toBe(1);
+    }
+
+    // Archived rail shows the archived root cleanly
+    const archivedRows = buildLibraryRows(scripts, [], 'custom', '', {railScope: 'archived'});
+    expect(archivedRows.map((r) => r.id)).toEqual(['root']);
+
+    // Full lineage tree still links back to the archived root
+    const family = getScriptFamilyTree('grandchild-active', scripts, []);
+    expect(family?.kind).toBe('custom');
+    if (family?.kind === 'custom') {
+      expect(family.root?.id).toBe('root');
+      expect(family.totalMembers).toBe(3);
+    }
+  });
+
+  it('R6: persists rail scope, sort, and density preferences and falls back to all-active when a remembered folder vanishes', () => {
+    const storage = createMemoryStorage();
+    expect(loadLibraryPreferences(storage)).toEqual(DEFAULT_LIBRARY_PREFERENCES);
+
+    saveLibraryPreferences(
+      {railScope: {kind: 'folder', name: 'Season 2'}, sortBy: 'title', density: 'comfortable'},
+      storage
+    );
+    expect(loadLibraryPreferences(storage)).toEqual({
+      railScope: {kind: 'folder', name: 'Season 2'},
+      sortBy: 'title',
+      density: 'comfortable',
+    });
+
+    // Folder exists -> resolves to canonical casing
+    expect(resolveValidLibraryScope({kind: 'folder', name: 'season 2'}, ['Season 1', 'Season 2'])).toEqual({
+      kind: 'folder',
+      name: 'Season 2',
+    });
+
+    // Folder deleted/emptied -> falls back safely to all-active
+    expect(resolveValidLibraryScope({kind: 'folder', name: 'Season 2'}, ['Season 1'])).toBe('all-active');
+
+    // Malformed storage never throws
+    storage.setItem('auteur-script-library-prefs-v1', '{broken-json');
+    expect(loadLibraryPreferences(storage)).toEqual(DEFAULT_LIBRARY_PREFERENCES);
+  });
+
+  it('R7: supports natural numeric sort, multi-tag AND filtering, rail counts, tag autocomplete, and folder rename/merge planning', () => {
+    const scripts: ScriptRecord[] = [
+      makeRecord('s10', 'Scene 10', 1000, {folder: 'Ep 10', tags: ['noir', 'rain']}),
+      makeRecord('s2', 'Scene 2', 2000, {folder: 'Ep 2', tags: ['noir', 'rain', 'night'], pinned: true}),
+      makeRecord('s1', 'Scene 1', 3000, {folder: 'Ep 2', tags: ['noir']}),
+      makeRecord('s-unfiled', 'Loose Idea', 4000, {tags: ['rain']}),
+      makeRecord('s-arch', 'Old Draft', 5000, {folder: 'Ep 2', archived: true, tags: ['noir']}),
+    ];
+
+    expect(compareNaturalText('Scene 2', 'Scene 10')).toBeLessThan(0);
+
+    // Rail counts exclude archived from active buckets and naturally sort folders
+    const counts = collectLibraryRailCounts(scripts, BUNDLED_EXAMPLES);
+    expect(counts.allActive).toBe(4);
+    expect(counts.pinned).toBe(1);
+    expect(counts.unfiled).toBe(1);
+    expect(counts.archived).toBe(1);
+    expect(counts.examples).toBe(BUNDLED_EXAMPLES.length);
+    expect(counts.folders).toEqual([
+      {name: 'Ep 2', count: 2},
+      {name: 'Ep 10', count: 1},
+    ]);
+
+    // Natural sort puts Scene 2 before Scene 10 (and pinned still floats first)
+    const sortedActive = buildLibraryRows(
+      scripts.map((s) => ({...s, pinned: undefined})),
+      [],
+      'custom',
+      '',
+      {railScope: 'all-active', sortBy: 'title'}
+    );
+    expect(sortedActive.map((r) => r.title)).toEqual(['Loose Idea', 'Scene 1', 'Scene 2', 'Scene 10']);
+
+    // Multi-tag AND filter matches only scripts possessing ALL selected tags
+    const noirAndRain = buildLibraryRows(scripts, [], 'custom', '', {
+      railScope: 'all-active',
+      tags: ['noir', 'rain'],
+    });
+    expect(noirAndRain.map((r) => r.id)).toEqual(['s2', 's10']);
+
+    // Tag picker ranks by frequency, excludes existing tags on script, strips '#', and offers create
+    const picker = buildTagPickerOptions(['rain', 'noir', 'night'], ['noir'], '#n', {
+      rain: 3,
+      noir: 3,
+      night: 1,
+    });
+    expect(picker.items).toEqual([
+      {kind: 'existing', tag: 'night', count: 1},
+      {kind: 'existing', tag: 'rain', count: 3},
+      {kind: 'create', tag: 'n'},
+    ]);
+
+    // Folder rename planner detects noop, simple rename, and merge collisions
+    expect(planFolderRename(scripts, 'Ep 2', 'Ep 2')).toEqual({kind: 'noop'});
+    expect(planFolderRename(scripts, 'Ep 10', 'Episode 10')).toEqual({
+      kind: 'rename',
+      sourceFolder: 'Ep 10',
+      targetFolder: 'Episode 10',
+      affectedScriptIds: ['s10'],
+    });
+    expect(planFolderRename(scripts, 'Ep 10', 'ep 2')).toEqual({
+      kind: 'merge',
+      sourceFolder: 'Ep 10',
+      targetFolder: 'Ep 2',
+      affectedScriptIds: ['s10'],
+      targetExistingCount: 3, // includes archived script in Ep 2
+    });
+  });
+
+  it('R8: Quick Switcher returns active scripts first by default, honors Archived/Examples toggles, and extracts body snippets', () => {
+    const scripts: ScriptRecord[] = [
+      makeRecord('active-old-pin', 'Pinned Rooftop', 1000, {pinned: true, folder: 'Pilot'}),
+      makeRecord('active-new', 'Subway Escape', 5000, {
+        rawText: '[INTENT]\nMidnight chase through neon tunnel.\n\n[EXECUTION]\n[CAM 01] WS',
+      }),
+      makeRecord('archived-1', 'Archived Vault', 9000, {archived: true}),
+    ];
+
+    // Default zero-query: active only, pinned first then updatedAt desc
+    const defaultZero = buildQuickSwitcherItems(scripts, BUNDLED_EXAMPLES, '');
+    expect(defaultZero.map((i) => i.id)).toEqual(['active-old-pin', 'active-new']);
+
+    // Including archived appends archived bucket after active scripts
+    const withArchived = buildQuickSwitcherItems(scripts, BUNDLED_EXAMPLES, '', {
+      includeArchived: true,
+    });
+    expect(withArchived.map((i) => i.id)).toEqual([
+      'active-old-pin',
+      'active-new',
+      'archived-1',
+    ]);
+
+    // Including examples appends bundled examples after custom scripts
+    const withExamples = buildQuickSwitcherItems(scripts, BUNDLED_EXAMPLES, 'grand continental', {
+      includeExamples: true,
+    });
+    expect(withExamples.some((i) => i.kind === 'example' && i.title === 'The Grand Continental')).toBe(
+      true
+    );
+
+    // Body text query returns a matchSnippet
+    const bodyMatch = buildQuickSwitcherItems(scripts, BUNDLED_EXAMPLES, 'neon tunnel');
+    expect(bodyMatch).toHaveLength(1);
+    expect(bodyMatch[0].id).toBe('active-new');
+    expect(bodyMatch[0].matchSnippet).toContain('neon tunnel');
+  });
+});
+
 
 
 

@@ -8,6 +8,7 @@ import type {
   LintDiagnostic,
 } from '../core/types.ts';
 import {UI_LABELS} from '../ui/labels.ts';
+import type {ReadOnlyReason} from '../ui/scriptLibraryView.ts';
 import type {
   LiveBeatPatchIndicator,
   LiveInsertionPatchIndicator,
@@ -44,6 +45,7 @@ interface ExecutionPaneProps {
   quickScanIndicatorsByBeatIndex: Map<number, LiveBeatQuickScanIndicator[]>;
   historyRevision: number;
   readOnly?: boolean;
+  readOnlyReason?: ReadOnlyReason;
   narrowReadOnly?: boolean;
   onUpdateSubState: (
     beatIndex: number,
@@ -106,6 +108,7 @@ export const ExecutionPane = memo(function ExecutionPane({
   quickScanIndicatorsByBeatIndex,
   historyRevision,
   readOnly = false,
+  readOnlyReason,
   narrowReadOnly = false,
   onUpdateSubState,
   onInsertSubState,
@@ -471,11 +474,13 @@ export const ExecutionPane = memo(function ExecutionPane({
         <footer className={`mt-8 grid ${EXECUTION_GRID} items-center gap-1.5`}>
           <div className="hidden sm:block" />
           <p className="col-span-2 sm:col-span-1 text-center text-[11px] text-text-faint">
-            {narrowReadOnly
+            {narrowReadOnly || readOnlyReason === 'narrow'
               ? UI_LABELS.document.footerHintNarrowReadOnly
-              : readOnly
-                ? UI_LABELS.document.footerHintReadOnly
-                : UI_LABELS.document.footerHint}
+              : readOnlyReason === 'archived'
+                ? UI_LABELS.document.footerHintArchivedReadOnly
+                : readOnly
+                  ? UI_LABELS.document.footerHintReadOnly
+                  : UI_LABELS.document.footerHint}
           </p>
           <div className="hidden sm:block" />
         </footer>
