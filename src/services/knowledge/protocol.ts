@@ -114,7 +114,7 @@ export const BUILTIN_SCRIPT_TOOLS: readonly ScriptToolDefinition[] = [
     defaultDescription:
       'Presents 1 to 4 concise clarifying questions as an interactive card (single-select by default; set multiSelect: true for combinable choices; every question also includes an additive note field). Calling this tool pauses the turn immediately until the user answers or skips.',
     defaultProtocolGuidance:
-      '- `ask_question`: ONLY call when `<turn_directive>` includes `[Ask First: ON]` or `[Clarifying follow-up]` (or when forced Always On). Calling `ask_question` immediately pauses your turn until the user responds; never stage a draft or patch in the same turn.',
+      '- `ask_question`: available by default in `Plan` and `Write` (gated off in `Audit` unless forced Always On). Call it ONLY when genuine ambiguity would materially change the scene plan, draft, or edit—skip when intent is clear, never re-ask settled prompt/Brief/script details, and ask trivial yes/no checks in prose. Card ergonomics: 1–4 concise questions with 2–5 short plain-language options each (never leak `[CAM 01]`, `<foley>`, `Macro-State`, or `Sub-State`), recommended choice first, `multiSelect: true` only for combinable choices, and never include an "Other" option (every question already has an inline note field). Calling `ask_question` pauses the turn immediately until the user responds; never stage a draft or patch in the same turn.',
   },
   {
     name: 'load_auteur_skill',
@@ -154,7 +154,7 @@ export function buildToolProtocolRuntimeHeader(
   }
 
   lines.push(
-    `- Allowed tools: ${allowedToolNames.map((t) => `\`${t}\``).join(', ')} (per-turn focus routing and Ask First gating are applied via \`<turn_directive>\`).`
+    `- Allowed tools: ${allowedToolNames.map((t) => `\`${t}\``).join(', ')} (per-turn focus routing is applied via \`<turn_directive>\`).`
   );
 
   if (hasTool('propose_script_patch') || hasTool('report_audit_review')) {

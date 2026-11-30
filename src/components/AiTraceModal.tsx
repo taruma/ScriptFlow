@@ -1,5 +1,6 @@
 import {useEffect, useMemo, useState} from 'react';
 import {AlertCircle, Check, Copy, Terminal, X} from 'lucide-react';
+import {normalizeAssistantFocus} from '../services/auteurKnowledge.ts';
 import type {AgentTurnTrace} from '../services/geminiInteractions.ts';
 import {
   estimateTraceCost,
@@ -154,7 +155,7 @@ function AgentTurnTraceBody({
   const reasoningOption =
     REASONING_LEVEL_OPTIONS.find((r) => r.id === trace.reasoningLevel) ??
     REASONING_LEVEL_OPTIONS[1];
-  const focusLabel = UI_LABELS.ai.focusLabels[trace.focus] ?? trace.focus;
+  const focusLabel = UI_LABELS.ai.focusLabels[normalizeAssistantFocus(trace.focus)] ?? trace.focus;
   const modeLabel = UI_LABELS.ai.modes[trace.mode]?.label ?? trace.mode;
 
   const interactionChain = useMemo(() => buildInteractionChain(trace), [trace]);

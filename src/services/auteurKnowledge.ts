@@ -10,6 +10,7 @@ import {
   AUTEUR_KNOWLEDGE_VERSION,
   SCRIPT_TOOL_NAMES,
   assistantModeToFocus,
+  normalizeAssistantFocus,
   type AskQuestionMode,
   type AssistantFocus,
   type AssistantMode,
@@ -59,6 +60,7 @@ export {
   DEFAULT_TOOL_PROTOCOL_CORE,
   SCRIPT_TOOL_NAMES,
   assistantModeToFocus,
+  normalizeAssistantFocus,
   buildRecentEditSummary,
   buildToolProtocolBlock,
   buildToolProtocolRuntimeHeader,
@@ -417,7 +419,7 @@ function buildFocusDirectiveText(
   focusPermittedToolNames: readonly ScriptToolName[],
   allowedToolNames: readonly ScriptToolName[]
 ): string {
-  if (focus === 'auto' || allowedToolNames.length === 0) {
+  if (allowedToolNames.length === 0) {
     return '';
   }
 
@@ -427,12 +429,12 @@ function buildFocusDirectiveText(
       : 'none';
 
   switch (focus) {
-    case 'draft':
-      return `[Focus: Draft] Prioritize drafting a complete canonical v0.4.0 script via \`propose_script_draft\`. Permitted tools this turn: ${permittedList}. Do not call non-permitted tools.`;
-    case 'refine':
-      return `[Focus: Refine] Prioritize targeted edits via \`propose_script_patch\` (using \`get_script_source\` / \`inspect_lens_slice\` when needed). Permitted tools this turn: ${permittedList}. Do not call non-permitted tools.`;
+    case 'plan':
+      return `[Focus: Plan] Brainstorm, discuss craft, clarify open choices via \`ask_question\` when genuinely helpful, and converge on a concise Markdown scene plan. Do NOT call \`propose_script_draft\`, \`propose_script_patch\`, or \`report_audit_review\`. Permitted tools this turn: ${permittedList}.`;
+    case 'write':
+      return `[Focus: Write] Draft a complete canonical v0.4.0 script via \`propose_script_draft\` (on empty scripts or explicit full rewrites) or stage targeted edits via \`propose_script_patch\` (on existing scripts); call \`ask_question\` only when genuine ambiguity would materially change the result. Do NOT call \`report_audit_review\`. Permitted tools this turn: ${permittedList}.`;
     case 'audit':
-      return `[Focus: Audit] Inspect the script via \`inspect_lens_slice\` / \`get_script_source\` and report findings via \`report_audit_review\`. Permitted tools this turn: ${permittedList}. Do not call \`propose_script_patch\`, \`propose_script_draft\`, or \`ask_question\` on this turn.`;
+      return `[Focus: Audit] Inspect the script via \`inspect_lens_slice\` / \`get_script_source\` and report structured findings via \`report_audit_review\`. Permitted tools this turn: ${permittedList}. Do not call \`propose_script_patch\`, \`propose_script_draft\`, or \`ask_question\` on this turn.`;
   }
 }
 
@@ -441,19 +443,19 @@ function buildAskDirectiveText(
   focusPermittedToolNames: readonly ScriptToolName[],
   askQuestionMode: AskQuestionMode
 ): string {
-  if (focus === 'audit' || !focusPermittedToolNames.includes('ask_question')) {
+  if (
+    focus === 'audit' ||
+    !focusPermittedToolNames.includes('ask_question') ||
+    askQuestionMode !== 'followup'
+  ) {
     return '';
   }
 
-  if (askQuestionMode === 'ask_first') {
-    return '[Ask First: ON] The user explicitly requested clarifying questions before drafting or editing. Load `clarifying_interview` first (when available), then call `ask_question` with 1–4 concise, high-leverage directorial questions (2–5 short options each; omit `multiSelect` or set `false` for single-select picks, set `multiSelect: true` when choices combine, and never include an "Other" option since every question already provides an inline additive note field). Do not stage a draft or patch in this same turn—calling `ask_question` pauses the turn immediately until the user answers or skips.';
+  if (focus === 'plan') {
+    return '[Clarifying follow-up] The user just responded to your clarifying questions (answers, additive notes, or Skip & Proceed). Use their direction to refine or converge on a crisp Markdown scene plan; only call `ask_question` again if a critical blocker remains.';
   }
 
-  if (askQuestionMode === 'followup') {
-    return '[Clarifying follow-up] The user just responded to your clarifying questions (answers, additive notes, or Skip & Proceed). If you have enough direction—or if the user skipped with "Your call"—proceed directly to drafting or staging your patch. Only call `ask_question` again if a critical blocker remains.';
-  }
-
-  return '';
+  return '[Clarifying follow-up] The user just responded to your clarifying questions (answers, additive notes, or Skip & Proceed). If you have enough direction—or if the user skipped with "Your call"—proceed directly to drafting or staging your patch. Only call `ask_question` again if a critical blocker remains.';
 }
 
 function buildTurnDirectiveText(focusDirectiveText: string, askDirectiveText: string): string {
@@ -486,10 +488,10 @@ function computeDefaultAutoTools(
   _focus: AssistantFocus,
   _isEmpty: boolean,
   hasAvailableSkills: boolean,
-  _askQuestionMode: AskQuestionMode = 'off'
+  _askQuestionMode: AskQuestionMode = 'auto'
 ): Set<ScriptToolName> {
   // Zone 1 prefix stability: expose all 6 static tools (+ load_auteur_skill when skills exist)
-  // consistently across every focus and editor state; Focus & Ask First rules are enforced in Zone 3
+  // consistently across every focus and editor state; Focus routing is enforced in Zone 3
   // (<turn_directive>) and at runtime inside executeScriptToolCall().
   const tools = new Set<ScriptToolName>([
     'get_script_source',
@@ -514,23 +516,18 @@ function getFocusBaselineTools(
 ): Set<ScriptToolName> {
   const tools = new Set<ScriptToolName>();
 
-  if (focus === 'auto') {
-    tools.add('get_script_source');
-    tools.add('inspect_lens_slice');
-    tools.add('propose_script_patch');
-    tools.add('propose_script_draft');
-    tools.add('report_audit_review');
+  if (focus === 'plan') {
+    if (!isEmpty) {
+      tools.add('get_script_source');
+      tools.add('inspect_lens_slice');
+    }
     tools.add('ask_question');
-  } else if (focus === 'draft') {
+  } else if (focus === 'write') {
     if (!isEmpty) {
       tools.add('get_script_source');
       tools.add('inspect_lens_slice');
     }
     tools.add('propose_script_draft');
-    tools.add('ask_question');
-  } else if (focus === 'refine') {
-    tools.add('get_script_source');
-    tools.add('inspect_lens_slice');
     tools.add('propose_script_patch');
     tools.add('ask_question');
   } else {
@@ -656,7 +653,7 @@ function computeAllowedToolNames(
   focus: AssistantFocus,
   isEmpty: boolean,
   hasAvailableSkills: boolean,
-  askQuestionMode: AskQuestionMode = 'off',
+  askQuestionMode: AskQuestionMode = 'auto',
   toolOverrides?: Partial<Record<ScriptToolName, ScriptToolOverride>>
 ): ScriptToolName[] {
   const resolved = resolveScriptTools({
@@ -842,7 +839,7 @@ export function composeAgentContext(options: ComposeAgentContextOptions): Compos
   const mutedSkills = resolvedSkills.filter((skill) => skill.status === 'muted');
 
   const effectiveAskQuestionMode: AskQuestionMode =
-    options.focus === 'audit' ? 'off' : (options.askQuestionMode ?? 'off');
+    options.focus === 'audit' ? 'off' : (options.askQuestionMode ?? 'auto');
 
   const enforceToolLinterGate = options.enforceToolLinterGate ?? true;
   const resolvedTools = resolveScriptTools({
@@ -977,7 +974,7 @@ export function composeAgentContext(options: ComposeAgentContextOptions): Compos
   };
 
   // Zone 1 Frozen Prefix: strictly cache-stable sections only (no volatile script hash,
-  // no per-turn Brief deltas, and no Ask First rewrites) so system_instruction stays
+  // no per-turn Brief deltas, and no focus rewrites) so system_instruction stays
   // byte-for-byte identical across turns and sessions.
   const systemInstruction = [
     sections.foundationalCraft.text,

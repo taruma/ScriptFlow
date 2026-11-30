@@ -41,7 +41,7 @@ function makeAssistantMessage(
     id,
     role: 'assistant',
     mode: 'refine',
-    focus: 'auto',
+    focus: 'write',
     text: '',
     thoughtSummary: '',
     toolCalls: [],

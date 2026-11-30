@@ -21,7 +21,6 @@ import {
   ShieldAlert,
   Sparkles,
   SquarePen,
-  Wrench,
   X,
 } from 'lucide-react';
 import type {LintRuleOverrides} from '../core/index.ts';
@@ -179,9 +178,8 @@ export function AiAssistantSidebar({
   const totalCustomizationCount = aiSkills.customizationCount + quickScanRules.customizationCount;
   const hasAnyUpstreamUpdate = aiSkills.hasUpstreamUpdate || quickScanRules.hasUpstreamUpdate;
 
-  const [focus, setFocus] = useState<AssistantFocus>('auto');
+  const [focus, setFocus] = useState<AssistantFocus>('write');
   const [selectedTargetKey, setSelectedTargetKey] = useState<string>('whole');
-  const [askFirstEnabled, setAskFirstEnabled] = useState<boolean>(false);
   const [inputValue, setInputValue] = useState<string>('');
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [isContextOpen, setIsContextOpen] = useState<boolean>(false);
@@ -226,10 +224,9 @@ export function AiAssistantSidebar({
 
   const isAskQuestionToolDisabled =
     aiSkills.skillsState.toolOverrides?.ask_question?.activationMode === 'disabled';
-  const effectiveAskFirstEnabled = askFirstEnabled && !isAskQuestionToolDisabled;
 
   const effectivePreviewAskMode: AskQuestionMode =
-    effectiveAskFirstEnabled && focus !== 'audit' ? 'ask_first' : 'off';
+    focus === 'audit' || isAskQuestionToolDisabled ? 'off' : 'auto';
 
   // Compose live agent context lazily only while sidebar is open so closed typing incurs zero composition cost
   const previewComposedContext = useMemo(
@@ -286,6 +283,12 @@ export function AiAssistantSidebar({
   const currentDiagnosticsFingerprint =
     previewComposedContext?.editorState.diagnosticsFingerprint ?? 'clean';
 
+  useEffect(() => {
+    if (isEmpty && focus === 'audit') {
+      setFocus('write');
+    }
+  }, [isEmpty, focus]);
+
   const targetOptions = useMemo(
     () =>
       buildAiTargetOptions({
@@ -304,8 +307,6 @@ export function AiAssistantSidebar({
     () => briefCtrl.setIsBriefOpen(true),
     [briefCtrl.setIsBriefOpen]
   );
-  const handleToggleAskFirst = useCallback(() => setAskFirstEnabled((prev) => !prev), []);
-  const handleClearAskFirst = useCallback(() => setAskFirstEnabled(false), []);
   const handleClearSessionCostTooltip = useCallback(() => setSessionCostTooltip(null), []);
   const handleInspectTrace = useCallback((trace: AiInspectableTrace) => {
     setInspectedTrace(trace);
@@ -326,7 +327,6 @@ export function AiAssistantSidebar({
     setSessionCostTooltip(null);
     shouldAutoScrollRef.current = true;
     setIsScrolledUp(false);
-    setAskFirstEnabled(false);
     composerAttach.clearAllStaged();
   }, [composerAttach.clearAllStaged]);
 
@@ -352,7 +352,6 @@ export function AiAssistantSidebar({
       setSessionCostTooltip(null);
       shouldAutoScrollRef.current = true;
       setIsScrolledUp(false);
-      setAskFirstEnabled(false);
     },
     [briefCtrl.replaceBrief, composerAttach.clearAllStaged]
   );
@@ -397,7 +396,6 @@ export function AiAssistantSidebar({
     onResetChatUi: handleResetChatUi,
     onScriptSwitchReset: handleScriptSwitchReset,
     onDraftApplied: handleDraftApplied,
-    onClearAskFirst: handleClearAskFirst,
     onPersistSession: sessionPersistence.saveSession,
     onHydrateUiState: handleHydrateUiState,
   });
@@ -537,12 +535,9 @@ export function AiAssistantSidebar({
     const trimmed = inputValue.trim();
     if (!trimmed || chat.isStreaming || !composerAttach.canSendAttachments) return;
     const turnAskMode: AskQuestionMode =
-      effectiveAskFirstEnabled && focus !== 'audit' ? 'ask_first' : 'off';
+      focus === 'audit' || isAskQuestionToolDisabled ? 'off' : 'auto';
     const consumed = composerAttach.consumeReadyForSend();
     setInputValue('');
-    if (askFirstEnabled) {
-      setAskFirstEnabled(false);
-    }
     void chat.submitPrompt(trimmed, {
       askQuestionMode: turnAskMode,
       ...(consumed.messageAttachments.length > 0
@@ -561,11 +556,19 @@ export function AiAssistantSidebar({
     composerAttach.canSendAttachments,
     composerAttach.consumeReadyForSend,
     composerAttach.restoreStaged,
-    askFirstEnabled,
-    effectiveAskFirstEnabled,
     focus,
+    isAskQuestionToolDisabled,
     chat.submitPrompt,
   ]);
+
+  const handleProceedToWrite = useCallback(() => {
+    if (chat.isStreaming) return;
+    setFocus('write');
+    void chat.submitPrompt(UI_LABELS.ai.proceedToWritePrompt, {
+      overrideFocus: 'write',
+      askQuestionMode: isAskQuestionToolDisabled ? 'off' : 'auto',
+    });
+  }, [chat.isStreaming, chat.submitPrompt, isAskQuestionToolDisabled]);
 
   const handleComposerKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
@@ -578,10 +581,10 @@ export function AiAssistantSidebar({
   );
 
   const focusMeta =
-    focus === 'auto'
+    focus === 'write'
       ? isEmpty
-        ? UI_LABELS.ai.focuses.autoEmpty
-        : UI_LABELS.ai.focuses.autoActive
+        ? UI_LABELS.ai.focuses.writeEmpty
+        : UI_LABELS.ai.focuses.writeActive
       : UI_LABELS.ai.focuses[focus];
 
   if (!isOpen || !previewComposedContext) {
@@ -775,8 +778,8 @@ export function AiAssistantSidebar({
                 <div className="space-y-3">
                   <div className="rounded-xl border border-dashed border-border-main bg-surface/60 px-4 py-5 text-center space-y-1.5">
                     <div className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-border-main bg-surface text-text-muted mx-auto">
-                      {focus === 'refine' ? (
-                        <Wrench className="h-4 w-4" />
+                      {focus === 'plan' ? (
+                        <Layers className="h-4 w-4" />
                       ) : focus === 'audit' ? (
                         <ShieldAlert className="h-4 w-4" />
                       ) : (
@@ -798,37 +801,59 @@ export function AiAssistantSidebar({
                   />
                 </div>
               ) : (
-                chat.messages.map((msg, idx) => (
-                  <AiThreadMessage
-                    key={msg.id}
-                    msg={msg}
-                    previousMessage={idx > 0 ? chat.messages[idx - 1] : undefined}
-                    rawText={rawText}
-                    ruleOverrides={ruleOverrides}
-                    currentSnapshotHash={currentSnapshotHash}
-                    readOnly={readOnly}
-                    isEmpty={isEmpty}
-                    isRunning={chat.isStreaming}
-                    showThinkingSummary={settings.showThinkingSummary}
-                    showEstimatedCost={settings.showEstimatedCost}
-                    showDebugTrace={settings.showDebugTrace}
-                    onInspectTrace={handleInspectTrace}
-                    onJumpToTarget={onJumpToTarget}
-                    onDeepAuditFromQuickScan={chat.handleDeepAuditFromQuickScan}
-                    onQuickScan={chat.handleQuickScan}
-                    onDismissQuickScan={chat.handleDismissQuickScan}
-                    onApplyPatch={chat.handleApplyPatch}
-                    onApplyAuditFixesBatch={chat.handleApplyAuditFixesBatch}
-                    onApplyDraft={chat.handleApplyDraft}
-                    onApplyTitle={chat.handleApplyTitle}
-                    onSubmitQuestionAnswers={chat.handleSubmitQuestionAnswers}
-                    onSkipQuestion={chat.handleSkipQuestion}
-                    onDismissSuggestion={chat.markSuggestionDismissed}
-                    onQuickAudit={chat.handleQuickAudit}
-                    onOpenSettings={handleOpenSettings}
-                    onInspectAttachment={setInspectedChatAttachment}
-                  />
-                ))
+                chat.messages.map((msg, idx) => {
+                  const isLatestMessage = idx === chat.messages.length - 1;
+                  const hasUnresolvedQuestion = Boolean(
+                    msg.suggestions?.some(
+                      (s) =>
+                        s.kind === 'question' &&
+                        !msg.questionResponses?.[s.id] &&
+                        !(msg.dismissedSuggestionIds ?? []).includes(s.id)
+                    )
+                  );
+                  const canProceedToWrite =
+                    isLatestMessage &&
+                    msg.role === 'assistant' &&
+                    msg.focus === 'plan' &&
+                    msg.text.trim().length > 0 &&
+                    !msg.isStreaming &&
+                    !msg.error &&
+                    !chat.isStreaming &&
+                    !hasUnresolvedQuestion;
+                  return (
+                    <AiThreadMessage
+                      key={msg.id}
+                      msg={msg}
+                      previousMessage={idx > 0 ? chat.messages[idx - 1] : undefined}
+                      rawText={rawText}
+                      ruleOverrides={ruleOverrides}
+                      currentSnapshotHash={currentSnapshotHash}
+                      readOnly={readOnly}
+                      isEmpty={isEmpty}
+                      isRunning={chat.isStreaming}
+                      canProceedToWrite={canProceedToWrite}
+                      showThinkingSummary={settings.showThinkingSummary}
+                      showEstimatedCost={settings.showEstimatedCost}
+                      showDebugTrace={settings.showDebugTrace}
+                      onInspectTrace={handleInspectTrace}
+                      onJumpToTarget={onJumpToTarget}
+                      onDeepAuditFromQuickScan={chat.handleDeepAuditFromQuickScan}
+                      onQuickScan={chat.handleQuickScan}
+                      onDismissQuickScan={chat.handleDismissQuickScan}
+                      onApplyPatch={chat.handleApplyPatch}
+                      onApplyAuditFixesBatch={chat.handleApplyAuditFixesBatch}
+                      onApplyDraft={chat.handleApplyDraft}
+                      onApplyTitle={chat.handleApplyTitle}
+                      onSubmitQuestionAnswers={chat.handleSubmitQuestionAnswers}
+                      onSkipQuestion={chat.handleSkipQuestion}
+                      onDismissSuggestion={chat.markSuggestionDismissed}
+                      onQuickAudit={chat.handleQuickAudit}
+                      onProceedToWrite={handleProceedToWrite}
+                      onOpenSettings={handleOpenSettings}
+                      onInspectAttachment={setInspectedChatAttachment}
+                    />
+                  );
+                })
               )}
               <div ref={threadEndRef} />
             </div>
@@ -861,8 +886,6 @@ export function AiAssistantSidebar({
             briefHasContent={briefCtrl.briefHasContent}
             briefIsActive={briefCtrl.briefIsActive}
             briefSummaryLabel={briefCtrl.briefSummaryLabel}
-            askFirstEnabled={effectiveAskFirstEnabled}
-            askFirstDisabled={isAskQuestionToolDisabled}
             showEstimatedCost={settings.showEstimatedCost}
             sessionCostTurnCount={sessionCost.turnCount}
             formattedSessionCost={formattedSessionCost}
@@ -897,7 +920,6 @@ export function AiAssistantSidebar({
             onQuickScan={chat.handleQuickScan}
             onQuickAudit={chat.handleQuickAudit}
             onOpenBrief={handleOpenBrief}
-            onToggleAskFirst={handleToggleAskFirst}
             onSessionCostMouseEnter={handleSessionCostMouseEnter}
             onSessionCostMouseLeave={handleClearSessionCostTooltip}
             onOpenSettings={handleOpenSettings}

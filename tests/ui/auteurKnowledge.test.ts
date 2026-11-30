@@ -6,6 +6,7 @@ import {
   BUILTIN_AUTEUR_SKILLS,
   DEFAULT_FOUNDATIONAL_CRAFT,
   assistantModeToFocus,
+  normalizeAssistantFocus,
   buildRecentEditSummary,
   composeAgentContext,
   computeAllowedToolNames,
@@ -35,8 +36,15 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
 
   it('keeps Zone 1 systemInstruction & tool declarations frozen across Focus modes while enforcing focusPermittedToolNames via turn_directive', () => {
     expect(assistantModeToFocus('check')).toBe('audit');
-    expect(assistantModeToFocus('refine')).toBe('refine');
-    expect(assistantModeToFocus('draft')).toBe('draft');
+    expect(assistantModeToFocus('refine')).toBe('write');
+    expect(assistantModeToFocus('draft')).toBe('write');
+    expect(normalizeAssistantFocus('plan')).toBe('plan');
+    expect(normalizeAssistantFocus('write')).toBe('write');
+    expect(normalizeAssistantFocus('audit')).toBe('audit');
+    expect(normalizeAssistantFocus('auto')).toBe('write');
+    expect(normalizeAssistantFocus('draft')).toBe('write');
+    expect(normalizeAssistantFocus('refine')).toBe('write');
+    expect(normalizeAssistantFocus(undefined)).toBe('write');
 
     const expectedFrozenTools = [
       'get_script_source',
@@ -48,53 +56,53 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
       'load_auteur_skill',
     ];
 
-    const autoEmpty = composeAgentContext({focus: 'auto', rawText: '   '});
-    const autoExisting = composeAgentContext({focus: 'auto', rawText: INTERROGATION_SCRIPT});
-    const draftEmpty = composeAgentContext({focus: 'draft', rawText: ''});
-    const draftExisting = composeAgentContext({focus: 'draft', rawText: INTERROGATION_SCRIPT});
-    const refineCtx = composeAgentContext({focus: 'refine', rawText: INTERROGATION_SCRIPT});
+    const planEmpty = composeAgentContext({focus: 'plan', rawText: '   '});
+    const planExisting = composeAgentContext({focus: 'plan', rawText: INTERROGATION_SCRIPT});
+    const writeEmpty = composeAgentContext({focus: 'write', rawText: ''});
+    const writeExisting = composeAgentContext({focus: 'write', rawText: INTERROGATION_SCRIPT});
     const auditCtx = composeAgentContext({focus: 'audit', rawText: INTERROGATION_SCRIPT});
 
-    expect(autoEmpty.editorState.isEmpty).toBe(true);
-    expect(autoExisting.editorState.isEmpty).toBe(false);
+    expect(writeEmpty.editorState.isEmpty).toBe(true);
+    expect(writeExisting.editorState.isEmpty).toBe(false);
 
     // Zone 1 tools & systemInstruction stay byte-for-byte identical across every Focus and emptiness state
-    for (const ctx of [autoEmpty, autoExisting, draftEmpty, draftExisting, refineCtx, auditCtx]) {
+    for (const ctx of [planEmpty, planExisting, writeEmpty, writeExisting, auditCtx]) {
       expect(ctx.allowedToolNames).toEqual(expectedFrozenTools);
-      expect(ctx.systemInstruction).toBe(autoExisting.systemInstruction);
+      expect(ctx.systemInstruction).toBe(writeExisting.systemInstruction);
       expect(JSON.stringify(buildToolDeclarationsForContext(ctx))).toBe(
-        JSON.stringify(buildToolDeclarationsForContext(autoExisting))
+        JSON.stringify(buildToolDeclarationsForContext(writeExisting))
       );
     }
 
     // Per-focus permitted sets & Zone 3 <turn_directive> routing
-    expect(autoEmpty.focusPermittedToolNames).toEqual(expectedFrozenTools);
-    expect(autoEmpty.turnContext.focusDirectiveText).toBe('');
-    expect(autoEmpty.turnContext.turnDirectiveText).toBe('');
+    expect(planEmpty.focusPermittedToolNames).toEqual(['ask_question', 'load_auteur_skill']);
+    expect(planEmpty.turnContext.focusDirectiveText).toContain('[Focus: Plan]');
+    expect(planEmpty.turnContext.turnDirectiveText).toContain('<turn_directive>');
 
-    expect(draftEmpty.focusPermittedToolNames).toEqual([
-      'propose_script_draft',
-      'ask_question',
-      'load_auteur_skill',
-    ]);
-    expect(draftEmpty.turnContext.focusDirectiveText).toContain('[Focus: Draft]');
-    expect(draftEmpty.turnContext.turnDirectiveText).toContain('<turn_directive>');
-
-    expect(draftExisting.focusPermittedToolNames).toEqual([
+    expect(planExisting.focusPermittedToolNames).toEqual([
       'get_script_source',
       'inspect_lens_slice',
+      'ask_question',
+      'load_auteur_skill',
+    ]);
+
+    expect(writeEmpty.focusPermittedToolNames).toEqual([
+      'propose_script_patch',
       'propose_script_draft',
       'ask_question',
       'load_auteur_skill',
     ]);
-    expect(refineCtx.focusPermittedToolNames).toEqual([
+    expect(writeEmpty.turnContext.focusDirectiveText).toContain('[Focus: Write]');
+
+    expect(writeExisting.focusPermittedToolNames).toEqual([
       'get_script_source',
       'inspect_lens_slice',
       'propose_script_patch',
+      'propose_script_draft',
       'ask_question',
       'load_auteur_skill',
     ]);
-    expect(refineCtx.turnContext.focusDirectiveText).toContain('[Focus: Refine]');
+    expect(writeExisting.turnContext.focusDirectiveText).toContain('[Focus: Write]');
 
     expect(auditCtx.focusPermittedToolNames).toEqual([
       'get_script_source',
@@ -107,14 +115,14 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
     expect(
       computeFocusPermittedToolNames('audit', false, auditCtx.resolvedTools)
     ).not.toContain('ask_question');
-    expect(computeAllowedToolNames('audit', false, true, 'ask_first')).toContain('ask_question');
+    expect(computeAllowedToolNames('audit', false, true, 'auto')).toContain('ask_question');
 
     // When zero skills are available (all muted), load_auteur_skill is omitted from both declared and permitted tools
     const allMutedOverrides = Object.fromEntries(
       BUILTIN_AUTEUR_SKILLS.map((s) => [s.id, {pinMode: 'muted' as const}])
     );
     const noSkillsCtx = composeAgentContext({
-      focus: 'refine',
+      focus: 'write',
       rawText: INTERROGATION_SCRIPT,
       skillOverrides: allMutedOverrides,
     });
@@ -131,6 +139,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
       'get_script_source',
       'inspect_lens_slice',
       'propose_script_patch',
+      'propose_script_draft',
       'ask_question',
     ]);
   });
@@ -155,7 +164,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
     ].join('\n');
 
     const defaultCtx = composeAgentContext({
-      focus: 'auto',
+      focus: 'write',
       rawText: richScript,
       referenceHandles: ['@video1', '@image1'],
     });
@@ -166,7 +175,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
     );
 
     const ctx = composeAgentContext({
-      focus: 'refine',
+      focus: 'write',
       rawText: richScript,
       skillOverrides: {
         temporal_calibration: {pinMode: 'pinned'},
@@ -225,7 +234,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
 
     // Dynamic enum reflects user custom skill configuration
     const secondTurnCtx = composeAgentContext({
-      focus: 'refine',
+      focus: 'write',
       rawText: INTERROGATION_SCRIPT,
       customSkills: [
         {
@@ -247,19 +256,19 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
 
     // Pinning draft_craft stays static across topologies (no systemInstruction mutation on montage)
     const pinnedEmpty = composeAgentContext({
-      focus: 'auto',
+      focus: 'write',
       rawText: '',
       skillOverrides: {draft_craft: {pinMode: 'pinned'}},
     });
     const pinnedMontage = composeAgentContext({
-      focus: 'auto',
+      focus: 'write',
       rawText: MONTAGE_SCRIPT,
       skillOverrides: {draft_craft: {pinMode: 'pinned'}},
     });
     expect(pinnedEmpty.systemInstruction).toBe(pinnedMontage.systemInstruction);
   });
 
-  it('keeps Zone 1 systemInstruction & tools byte-for-byte cache-stable across script edits, Brief updates, and Ask First toggles', () => {
+  it('keeps Zone 1 systemInstruction & tools byte-for-byte cache-stable across script edits, Brief updates, and focus/follow-up switches', () => {
     const scriptWithLint = [
       '[INTENT]',
       'Create a corridor scene with @image1 as Elena.',
@@ -272,10 +281,10 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
     ].join('\n');
 
     const turn1Ctx = composeAgentContext({
-      focus: 'auto',
+      focus: 'plan',
       rawText: '',
       briefContext: '### Format & Specs\nSingle take.',
-      askQuestionMode: 'ask_first',
+      askQuestionMode: 'followup',
       foundationalCraftOverride: 'Custom director voice override.',
     });
 
@@ -292,12 +301,13 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
     expect(turn1Ctx.systemInstruction).not.toContain('[Focus: Audit]');
     expect(turn1Ctx.turnContext.liveEditorStateMode).toBe('full');
     expect(turn1Ctx.turnContext.briefDelivery).toBe('full');
-    expect(turn1Ctx.turnContext.askDirectiveText).toContain('[Ask First: ON]');
+    expect(turn1Ctx.turnContext.askDirectiveText).toContain('[Clarifying follow-up]');
+    expect(turn1Ctx.turnContext.turnDirectiveText).toContain('[Focus: Plan]');
     expect(turn1Ctx.turnContext.turnDirectiveText).toContain('</turn_directive>');
 
-    // Turn 2: script drafted + lint errors + Brief edited + Ask First turned OFF -> Zone 1 & tools stay identical!
+    // Turn 2: script drafted + lint errors + Brief edited + switched to Write -> Zone 1 & tools stay identical!
     const turn2Ctx = composeAgentContext({
-      focus: 'auto',
+      focus: 'write',
       rawText: scriptWithLint,
       sceneTitle: 'Corridor Standoff',
       hasPreviousInteraction: true,
@@ -305,7 +315,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
       previousRawText: '',
       previousBriefContext: '### Format & Specs\nSingle take.',
       briefContext: '### Format & Specs\nHandheld 35mm take.',
-      askQuestionMode: 'off',
+      askQuestionMode: 'auto',
       foundationalCraftOverride: 'Custom director voice override.',
     });
 
@@ -329,7 +339,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
     expect(turn2Ctx.turnContext.askDirectiveText).toBe('');
 
     const defaultCraftCtx = composeAgentContext({
-      focus: 'refine',
+      focus: 'write',
       rawText: scriptWithLint,
     });
     expect(defaultCraftCtx.sections.foundationalCraft.text).toContain('Macro-State');
@@ -338,7 +348,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
 
     // Turn 3: script, title, diagnostics, and Brief unchanged -> compact 1-line Live Editor State + omitted Brief
     const turn3Ctx = composeAgentContext({
-      focus: 'auto',
+      focus: 'write',
       rawText: scriptWithLint,
       sceneTitle: 'Corridor Standoff',
       hasPreviousInteraction: true,
@@ -360,7 +370,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
     // Turn 4: Brief paused/cleared emits explicit 1-line cleared notice; manual script edit emits diff
     const editedScript = scriptWithLint.replace('Elena steps stage-left', 'Elena pauses');
     const turn4Ctx = composeAgentContext({
-      focus: 'auto',
+      focus: 'write',
       rawText: editedScript,
       sceneTitle: 'Corridor Standoff',
       hasPreviousInteraction: true,
@@ -389,7 +399,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
 
   it('executes load_auteur_skill cleanly across available, active, muted, unknown, and custom skill paths', () => {
     const ctx = composeAgentContext({
-      focus: 'refine',
+      focus: 'write',
       rawText: INTERROGATION_SCRIPT,
       skillOverrides: {
         temporal_calibration: {pinMode: 'pinned'},
@@ -525,7 +535,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
       ...BUILTIN_AUTEUR_SKILLS.map((s) => `${s.name}\n${s.triggerHint}\n${s.body}`),
     ];
 
-    for (const focus of ['auto', 'draft', 'refine', 'audit'] as const) {
+    for (const focus of ['plan', 'write', 'audit'] as const) {
       for (const raw of ['', INTERROGATION_SCRIPT, MONTAGE_SCRIPT]) {
         const ctx = composeAgentContext({focus, rawText: raw});
         textsToCheck.push(ctx.systemInstruction);
@@ -622,7 +632,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
       model: 'gemini-4-hydrogen',
       reasoningLevel: 'medium',
       mode: 'refine',
-      focus: 'auto',
+      focus: 'write',
       prompt: 'Check blocking with our studio rule.',
       rawText: INTERROGATION_SCRIPT,
       previousSnapshotHash: 'prior-hash',
@@ -644,7 +654,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
       },
     });
 
-    expect(result.trace.focus).toBe('auto');
+    expect(result.trace.focus).toBe('write');
     expect(result.trace.mode).toBe('refine');
     expect(result.trace.activeSkillIds).toEqual(['temporal_calibration', 'production_guardrails']);
     expect(result.trace.loadedSkillIds).toEqual(['studio_blocking_rule']);
@@ -892,7 +902,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
       model: 'gemini-4-hydrogen',
       reasoningLevel: 'medium',
       mode: 'draft',
-      focus: 'draft',
+      focus: 'write',
       prompt: 'Draft a tense roadside confrontation.',
       rawText: '',
       createClient: () => fakeClient,
@@ -918,7 +928,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
   it('supports 3-state function tool activation (auto/enabled/disabled), editable protocol, and pure conversation mode', () => {
     // 1. Force Always On (ask_question & propose_script_draft) + Disable (report_audit_review)
     const customCtx = composeAgentContext({
-      focus: 'auto',
+      focus: 'write',
       rawText: INTERROGATION_SCRIPT,
       toolProtocolOverride: '- Custom core staging safety rule.',
       enforceToolLinterGate: false,
@@ -945,23 +955,23 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
     expect(customCtx.sections.toolProtocol.text).toContain('Linter gate override:');
     expect(customCtx.sections.toolProtocol.text).not.toContain('- `report_audit_review`:');
 
-    // Static ask_question protocol rule lives in toolProtocol; Ask First toggles live in turnContext
-    expect(customCtx.sections.toolProtocol.text).toContain('[Ask First: ON]');
+    // Static ask_question protocol rule teaches mechanics in toolProtocol; follow-up directives travel in turnContext
+    expect(customCtx.sections.toolProtocol.text).toContain('available by default in `Plan` and `Write`');
+    expect(customCtx.sections.toolProtocol.text).not.toContain('[Ask First: ON]');
     expect(customCtx.turnContext.askDirectiveText).toBe('');
 
-    // When Ask First IS toggled, turnContext carries the Ask First directive while systemInstruction stays identical
-    const forcedWithAskFirst = composeAgentContext({
-      focus: 'auto',
+    const forcedWithFollowup = composeAgentContext({
+      focus: 'write',
       rawText: INTERROGATION_SCRIPT,
-      askQuestionMode: 'ask_first',
+      askQuestionMode: 'followup',
       toolOverrides: {ask_question: {activationMode: 'enabled'}},
     });
-    expect(forcedWithAskFirst.turnContext.askDirectiveText).toContain('[Ask First: ON]');
-    expect(forcedWithAskFirst.systemInstruction).toBe(
+    expect(forcedWithFollowup.turnContext.askDirectiveText).toContain('[Clarifying follow-up]');
+    expect(forcedWithFollowup.systemInstruction).toBe(
       composeAgentContext({
-        focus: 'auto',
+        focus: 'write',
         rawText: INTERROGATION_SCRIPT,
-        askQuestionMode: 'off',
+        askQuestionMode: 'auto',
         toolOverrides: {ask_question: {activationMode: 'enabled'}},
       }).systemInstruction
     );
@@ -977,7 +987,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
       BUILTIN_AUTEUR_SKILLS.map((s) => [s.id, {pinMode: 'muted' as const}])
     );
     const guardedLoadCtx = composeAgentContext({
-      focus: 'refine',
+      focus: 'write',
       rawText: INTERROGATION_SCRIPT,
       skillOverrides: allMutedSkills,
       toolOverrides: {load_auteur_skill: {activationMode: 'enabled'}},
@@ -992,24 +1002,19 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
       customCtx.resolvedTools.map((t) => [t.name, {activationMode: 'disabled' as const}])
     );
     const pureChatCtx = composeAgentContext({
-      focus: 'auto',
+      focus: 'write',
       rawText: INTERROGATION_SCRIPT,
       toolOverrides: allDisabledTools,
     });
     expect(pureChatCtx.allowedToolNames).toEqual([]);
     expect(buildToolDeclarationsForContext(pureChatCtx)).toEqual([]);
     expect(pureChatCtx.sections.toolProtocol.text).toContain('pure conversation mode');
-    const clarifyingInterviewSkill = BUILTIN_AUTEUR_SKILLS.find(
-      (skill) => skill.id === 'clarifying_interview'
-    );
-    expect(clarifyingInterviewSkill).toBeDefined();
-    expect(clarifyingInterviewSkill?.body).toContain('Drafting Mode');
-    expect(clarifyingInterviewSkill?.body).toContain('Refining Mode');
-    expect(clarifyingInterviewSkill?.body).toContain('plain filmmaking language');
-    expect(clarifyingInterviewSkill?.body).not.toContain('beats');
-    expect(clarifyingInterviewSkill?.body).not.toContain('0.8s–1.2s');
-    expect(clarifyingInterviewSkill?.body).not.toContain('10–14s');
-    expect(clarifyingInterviewSkill?.body).not.toContain('CUT_TO');
+    expect(BUILTIN_AUTEUR_SKILLS).toHaveLength(8);
+    expect(BUILTIN_AUTEUR_SKILLS.find((skill) => skill.id === 'clarifying_interview')).toBeUndefined();
+    expect(customCtx.sections.toolProtocol.text).toContain('recommended choice first');
+    expect(customCtx.sections.toolProtocol.text).toContain('never include an "Other" option');
+    expect(customCtx.sections.toolProtocol.text).toContain('plain-language options');
+    expect(customCtx.sections.toolProtocol.text).not.toContain('clarifying_interview');
     expect(AUTEUR_KNOWLEDGE_VERSION).toBe('0.4.0-k7');
     expect(customCtx.systemInstruction).not.toContain('get_script_overview');
     expect(customCtx.systemInstruction).not.toContain('propose_text_replace');
@@ -1030,7 +1035,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
     ].join('\n');
 
     const unchangedCtx = composeAgentContext({
-      focus: 'auto',
+      focus: 'write',
       rawText: baseScript,
       hasPreviousInteraction: true,
       previousSnapshotHash: toAuteurEnvelope(baseScript).snapshotHash,
@@ -1053,7 +1058,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
     ].join('\n');
 
     const changedCtx = composeAgentContext({
-      focus: 'auto',
+      focus: 'write',
       rawText: manuallyEditedScript,
       hasPreviousInteraction: true,
       previousSnapshotHash: toAuteurEnvelope(baseScript).snapshotHash,
@@ -1075,7 +1080,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
     // When appliedAssistantHash matches the live script, changedSinceLastTurn stays false even if previousSnapshotHash differs
     const appliedHash = toAuteurEnvelope(manuallyEditedScript).snapshotHash;
     const selfAppliedCtx = composeAgentContext({
-      focus: 'auto',
+      focus: 'write',
       rawText: manuallyEditedScript,
       hasPreviousInteraction: true,
       previousSnapshotHash: toAuteurEnvelope(baseScript).snapshotHash,
@@ -1091,7 +1096,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
   });
 
   it('computes deterministic LiveEditorPacingLedger counts across empty, coverage, montage, and oner scripts', () => {
-    const emptyCtx = composeAgentContext({focus: 'auto', rawText: ''});
+    const emptyCtx = composeAgentContext({focus: 'write', rawText: ''});
     expect(emptyCtx.editorState.pacing).toEqual({
       subStateCount: 0,
       actionSubStateCount: 0,
@@ -1128,7 +1133,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
       '[CAM 01] -> [ACT] Mara vaults a fallen crate -> <crate clatter>',
       '[CAM 01] PUSHING IN -> [ACT] Mara slams through the exit door -> <heavy latch>',
     ].join('\n');
-    const onerCtx = composeAgentContext({focus: 'refine', rawText: onerScript});
+    const onerCtx = composeAgentContext({focus: 'write', rawText: onerScript});
     expect(onerCtx.editorState.pacing).toEqual({
       subStateCount: 9,
       actionSubStateCount: 3,

@@ -21,6 +21,7 @@ import {
   formatAiSessionAsMarkdown,
   hydrateSessionFromStorage,
   resolveSessionScriptStatus,
+  sanitizeAiSessionRecord,
   selectAiSessionsToPrune,
   selectRecentSessionsForScript,
   stripBriefMediaForStorage,
@@ -36,7 +37,7 @@ function makeSampleTrace(systemInstruction: string, interactionId = 'int-1'): Ag
     model: 'gemini-4-hydrogen',
     reasoningLevel: 'low',
     mode: 'refine',
-    focus: 'auto',
+    focus: 'write',
     activeSkillIds: [],
     loadedSkillIds: ['draft_craft'],
     startedAt: '2026-11-26T00:00:00.000Z',
@@ -92,14 +93,14 @@ function makeSampleSession(overrides: Partial<AiSessionRecord> = {}): AiSessionR
       id: 'u1',
       role: 'user',
       mode: 'draft',
-      focus: 'auto',
+      focus: 'write',
       text: 'Draft a tense rainy rooftop confrontation.',
     },
     {
       id: 'a1',
       role: 'assistant',
       mode: 'draft',
-      focus: 'auto',
+      focus: 'write',
       text: 'Here is a two-beat confrontation.',
       trace: makeSampleTrace('A'.repeat(260)),
     },
@@ -114,7 +115,7 @@ function makeSampleSession(overrides: Partial<AiSessionRecord> = {}): AiSessionR
     scriptId: 'script-1',
     scriptKind: 'custom',
     scriptTitleSnapshot: 'Rooftop Scene',
-    focus: 'auto',
+    focus: 'write',
     selectedTargetKey: 'whole',
     model: 'gemini-4-hydrogen',
     messageCount: messages.length,
@@ -291,14 +292,14 @@ describe('aiSessions domain & storage codec', () => {
           id: 'u1',
           role: 'user',
           mode: 'refine',
-          focus: 'auto',
+          focus: 'write',
           text: 'Tighten beat 1',
         },
         {
           id: 'a1',
           role: 'assistant',
           mode: 'refine',
-          focus: 'auto',
+          focus: 'write',
           text: 'Done.',
           isStreaming: true,
           toolCalls: [{callId: 'c1', name: 'get_script_overview', arguments: {}, status: 'running'}],
@@ -404,12 +405,12 @@ describe('aiSessions domain & storage codec', () => {
         pinned: true,
         brief: {...EMPTY_DRAFT_BRIEF, specs: 'Anamorphic 2.39:1', subtext: 'Silent grief'},
         messages: [
-          {id: 'u1', role: 'user', mode: 'draft', focus: 'draft', text: 'Use golden sodium streetlights'},
+          {id: 'u1', role: 'user', mode: 'draft', focus: 'write', text: 'Use golden sodium streetlights'},
           {
             id: 'a1',
             role: 'assistant',
             mode: 'draft',
-            focus: 'draft',
+            focus: 'write',
             text: 'Drafted opening.',
             appliedSuggestionIds: ['sug-1'],
             suggestions: [
@@ -487,14 +488,14 @@ describe('aiSessions domain & storage codec', () => {
           id: 'u1',
           role: 'user',
           mode: 'refine',
-          focus: 'auto',
+          focus: 'write',
           text: 'Tighten beat 1 framing.',
         },
         {
           id: 'a1',
           role: 'assistant',
           mode: 'refine',
-          focus: 'auto',
+          focus: 'write',
           text: 'Staged a tighter cut.',
           trace,
         },
@@ -583,7 +584,7 @@ describe('aiSessions domain & storage codec', () => {
           id: 'u1',
           role: 'user',
           mode: 'refine',
-          focus: 'refine',
+          focus: 'write',
           scopeLabel: 'S1',
           text: 'Sharpen the sodium lamp reflection.',
         },
@@ -591,7 +592,7 @@ describe('aiSessions domain & storage codec', () => {
           id: 'a1',
           role: 'assistant',
           mode: 'refine',
-          focus: 'refine',
+          focus: 'write',
           thoughtSummary: 'Checking S1 lookbook references.',
           text: 'Updated S1 with amber reflections.',
           loadedSkills: [{id: 'token_mapping', name: 'Token Mapping', source: 'tool'}],
@@ -802,7 +803,7 @@ describe('aiSessions domain & storage codec', () => {
         id: 'u-att-1',
         role: 'user',
         mode: 'refine',
-        focus: 'auto',
+        focus: 'write',
         text: 'Compare the generated render against my notes.',
         attachments: [
           {
@@ -848,7 +849,7 @@ describe('aiSessions domain & storage codec', () => {
         id: 'a-att-1',
         role: 'assistant',
         mode: 'refine',
-        focus: 'auto',
+        focus: 'write',
         text: 'Looks solid, though S2 pacing runs slightly fast.',
       },
     ];
@@ -918,5 +919,26 @@ describe('aiSessions domain & storage codec', () => {
         processingMode: 'agentic',
       },
     ]);
+  });
+
+  it('migrates legacy stored focus values (auto/draft/refine -> write) across sanitize and hydrate', () => {
+    const legacySession = {
+      ...makeSampleSession({focus: 'write'}),
+      focus: 'auto',
+      messages: [
+        {id: 'u1', role: 'user', mode: 'draft', focus: 'draft', text: 'Draft'},
+        {id: 'a1', role: 'assistant', mode: 'refine', focus: 'refine', text: 'Refine'},
+        {id: 'u2', role: 'user', mode: 'draft', focus: 'plan', text: 'Plan'},
+        {id: 'a2', role: 'assistant', mode: 'check', focus: 'audit', text: 'Audit'},
+      ],
+    } as unknown as AiSessionRecord;
+
+    const sanitized = sanitizeAiSessionRecord(legacySession);
+    expect(sanitized.focus).toBe('write');
+    expect(sanitized.messages.map((m) => m.focus)).toEqual(['write', 'write', 'plan', 'audit']);
+
+    const hydrated = hydrateSessionFromStorage(legacySession);
+    expect(hydrated.focus).toBe('write');
+    expect(hydrated.messages.map((m) => m.focus)).toEqual(['write', 'write', 'plan', 'audit']);
   });
 });

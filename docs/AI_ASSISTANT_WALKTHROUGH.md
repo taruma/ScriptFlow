@@ -1,6 +1,6 @@
 # AI Assistant Walkthrough & Tools Guide
 
-This guide explains how the **ScriptFlow (`v1.1.0`) AI Assistant** works end-to-end—from BYOK setup and unified `Auto` focus routing to the cache-stable 3-Zone prompt architecture, every local script tool, Pinned vs. On-Demand skills, Layer 2.5 Quick Scan, multimodal Scene Brief, pre-send prompt customization, review card & Live Mode indicator workflow, and debug trace inspection.
+This guide explains how the **ScriptFlow (`v1.1.0`) AI Assistant** works end-to-end—from BYOK setup and action-oriented **`Plan · Write · Audit`** focus routing to the cache-stable 3-Zone prompt architecture, every local script tool, Pinned vs. On-Demand skills, Layer 2.5 Quick Scan, multimodal Scene Brief, pre-send prompt customization, review card & Live Mode indicator workflow, and debug trace inspection.
 
 > **Related References**
 > - **Architecture & Data Flow**: [`docs/ARCHITECTURE.md`](ARCHITECTURE.md)
@@ -16,7 +16,7 @@ The AI Assistant is **multi-turn, agentic, and strictly suggestions-first**—no
 
 ### Core Principles
 1. **Plain-Text-as-Truth & Zero Direct Mutation**: None of the AI tools can directly overwrite your editor text. Every draft, targeted patch, find/replace edit, title change, or audit fix is validated against Zod schemas and the deterministic Script Supervisor linter, then staged as a reviewable card (`Apply`, `Apply Title`, `Apply Fix`, `Apply All`, `Fork & Apply`, or `Dismiss`). Clicking **Apply** on script edits automatically saves persistent before- and after-apply Version History snapshots in IndexedDB (skipping blank or redundant pre-apply states) and commits a single undoable history checkpoint (`Cmd/Ctrl+Z`).
-2. **Multi-Turn Memory & 3-Zone Cache Architecture (`previous_interaction_id`)**: Conversation continuity is maintained across user messages via the Gemini Interactions API (`client.interactions.create` with `stream: true`). To maximize Gemini 4 implicit prefix cache hits across turns and sessions, **Zone 1** (`tools` + `system_instruction`: Foundational Craft, Pinned Skills, static Tool & Safety Protocol, and On-Demand Skill Directory) stays byte-for-byte frozen across script edits, Scene Brief changes, and `Ask First` toggles, while **Zone 3** (Round 1 `input`) carries delta-only `<live_editor_state>` (full snapshot on Turn 1 or changes; compact 1-line `snapshotHash` confirmation when unchanged), `<scene_brief>` deltas, and `<turn_directive>` (`[Ask First: ON]`) at the end of **Zone 2** (`previous_interaction_id` history).
+2. **Multi-Turn Memory & 3-Zone Cache Architecture (`previous_interaction_id`)**: Conversation continuity is maintained across user messages via the Gemini Interactions API (`client.interactions.create` with `stream: true`). To maximize Gemini 4 implicit prefix cache hits across turns and sessions, **Zone 1** (`tools` + `system_instruction`: Foundational Craft, Pinned Skills, static Tool & Safety Protocol, and On-Demand Skill Directory) stays byte-for-byte frozen across script edits, Scene Brief changes, and focus tab switches (`Plan` / `Write` / `Audit`), while **Zone 3** (Round 1 `input`) carries delta-only `<live_editor_state>` (full snapshot on Turn 1 or changes; compact 1-line `snapshotHash` confirmation when unchanged), `<scene_brief>` deltas, and `<turn_directive>` (`[Focus: Plan|Write|Audit]` + optional `[Clarifying follow-up]`) at the end of **Zone 2** (`previous_interaction_id` history).
 3. **Agentic Tool Loop (Up to 8 Rounds per Turn)**: Round 1 never dumps your entire script into the chat prompt. Instead, the model receives the cache-stable system instruction plus delta turn context, then pulls only the overview, targeted `v0.4.0` source sections, lens slices, or on-demand craft skills it needs locally in your browser before staging its result.
 4. **3.5-Layer Verification Stack**:
    - **Layer 1 — Grammar & Schema Integrity** (`src/core/parser.ts`, `src/core/irSchemas.ts`, `src/core/patch.ts`): Structural validity, snapshot concurrency (`expectedSnapshotHash`), and valid target IDs (`MB#`, `MB#.#`, `S#`, `S#.#`).
@@ -27,15 +27,15 @@ The AI Assistant is **multi-turn, agentic, and strictly suggestions-first**—no
 ### Turn Execution Lifecycle
 
 ```text
-You send a prompt (in Auto / Draft / Refine / Audit focus)
+You send a prompt (in Plan / Write / Audit focus)
    │
    ▼
 [Pre-Send Composer] composeAgentContext() runs locally:
   • Parses current rawText -> snapshotHash, diagnosticsFingerprint, sceneTopology, lint
   • Resolves every built-in & custom skill into: pinned (active) | on-demand (available) | muted
-  • Resolves exposed tools by Focus (Auto exposes all 7 non-disabled tools consistently)
+  • Keeps all 7 non-disabled tool schemas constant in Zone 1 for cache stability
   • Assembles Zone 1 system_instruction (Craft + Pinned Skills + Static Protocol + Directory)
-  • Assembles Zone 3 delta turnContext (Live Editor State + Scene Brief delta + Ask First directive)
+  • Assembles Zone 3 delta turnContext (Live Editor State + Scene Brief delta + Focus / Follow-up directive)
    │
    ▼
 [Round 1] Streamed request to Gemini Interactions API (previous_interaction_id chained)
@@ -74,30 +74,27 @@ Click the **`Model · Level`** status chip at the bottom-right of the sidebar co
 
 ---
 
-## 3. Unified Focus Bar (`Auto` · `Draft` · `Refine` · `Audit`)
+## 3. Action-Oriented Focus Bar (`Plan` · `Write` · `Audit`)
 
-The sidebar runs **one continuous conversation thread** anchored by a 4-tab **Focus** bar directly below the resizable prompt box at the bottom of the sidebar. You do not need to switch modes after drafting and applying a scene.
+The sidebar runs **one continuous conversation thread** anchored by a 3-tab **Focus** bar directly below the resizable prompt box at the bottom of the sidebar—letting you brainstorm first in **`Plan`**, draft or edit in **`Write`**, and evaluate in **`Audit`** without breaking cache.
 
 ### Focus Modes & Cache-Stable Tool Exposure
 
-To preserve 100% frozen Zone 1 prefix caching across **`Auto`**, **`Draft`**, **`Refine`**, and **`Audit`** (as well as **Deep Audit** escalations), all non-disabled tool declarations stay constant in Zone 1 regardless of which Focus tab or empty/non-empty state you are in. Active Focus routing (`[Focus: Draft]`, `[Focus: Refine]`, `[Focus: Audit]`) is injected dynamically inside Zone 3 `<turn_directive>` alongside `Ask First`, and `executeScriptToolCall()` enforces the Focus-permitted toolset at runtime:
+To preserve 100% frozen Zone 1 prefix caching across **`Plan`**, **`Write`**, and **`Audit`** (as well as **`Proceed to Write`** and **Deep Audit** escalations), all non-disabled tool declarations stay constant in Zone 1 regardless of which Focus tab or empty/non-empty state you are in. Active Focus routing (`[Focus: Plan]`, `[Focus: Write]`, `[Focus: Audit]`) is injected dynamically inside Zone 3 `<turn_directive>`, and `executeScriptToolCall()` enforces the Focus-permitted toolset at runtime:
 
 | Focus | Editor State | Permitted Tools (`<turn_directive>` + Runtime Gate) | Default Skills State | Primary Use Case |
 |---|---|---|---|---|
-| **`Auto`** *(default)* | **Empty or Has Script** | All 7 non-disabled tools (`get_script_source`, `inspect_lens_slice`, `propose_script_patch`, `propose_script_draft`, `report_audit_review`, `ask_question`†, `load_auteur_skill`*) | **On-Demand** *(zero default pinned; loads `draft_craft`, etc. via `load_auteur_skill`)* | Full cache-stable workspace: draft new scenes, run targeted text/AST edits, rename titles, or run audits in one continuous thread without swapping tool schemas between turns. |
-| **`Draft`** | **Empty** | `propose_script_draft`, `ask_question`†, `load_auteur_skill`* | On-Demand | Generate a fresh scene from scratch while keeping Zone 1 cache-locked. |
-| **`Draft`** | **Has Script** | `get_script_source`, `inspect_lens_slice`, `propose_script_draft`, `ask_question`†, `load_auteur_skill`* | On-Demand | Read existing source or lens slices as reference and re-draft a replacement scene from scratch on a non-empty editor. |
-| **`Refine`** | **Has Script** | `get_script_source`, `inspect_lens_slice`, `propose_script_patch`, `ask_question`†, `load_auteur_skill`* | On-Demand | Constrain the assistant strictly to targeted block/state edits, literal/regex `replace_text`, and scene title updates (`title`). |
-| **`Audit`** | **Has Script** | `get_script_source`, `inspect_lens_slice`, `report_audit_review`, `load_auteur_skill`* | On-Demand | Constrain the assistant strictly to Script Supervisor continuity evaluation and clickable fix suggestions without breaking `Auto` cache chains. |
+| **`Plan`** | **Empty or Has Script** | `ask_question`†, `load_auteur_skill`*, plus `get_script_source` & `inspect_lens_slice` when non-empty | **On-Demand** | Read-only brainstorming, beat/topology outlining, and clarifying interviews—mutation (`propose_script_draft`, `propose_script_patch`) and audit (`report_audit_review`) tools stay blocked. Completed plans expose a 1-click **`Proceed to Write →`** button. |
+| **`Write`** *(default)* | **Empty or Has Script** | `propose_script_draft`, `propose_script_patch`, `ask_question`†, `load_auteur_skill`*, plus `get_script_source` & `inspect_lens_slice` when non-empty | **On-Demand** *(loads `draft_craft`, etc. via `load_auteur_skill`)* | Draft a fresh `v0.4.0` scene from scratch or apply targeted edits, multi-state insertions, literal/regex `replace_text`, and scene title updates (`title`). |
+| **`Audit`** | **Has Script** *(disabled when empty)* | `get_script_source`, `inspect_lens_slice`, `report_audit_review`, `load_auteur_skill`* | **On-Demand** | Dedicated Script Supervisor workspace for Quick Scan and 5-lens continuity reviews with clickable dry-run fixes, keeping `ask_question` and mutation tools gated off. |
 
 *\*`load_auteur_skill` is automatically omitted from Zone 1 if zero skills are in the `available` (On-Demand) state (for example, if all skills are pinned or muted).*  
-*†`ask_question` and non-Focus tools remain declared in Zone 1 for frozen prefix caching (shown as **`Cached · Gated in <Focus>`** inside **Context → Function Tools**), but are strictly gated at runtime: `ask_question` is rejected unless **`Ask First`** is toggled ON (injecting `[Ask First: ON]` into Zone 3 `<turn_directive>`, auto-resets after sending), the turn is a `[Clarifying follow-up]`, or `ask_question` is forced **`Always On`** (still suppressed in `Audit` unless forced `Always On`).*
+*†`ask_question` and non-Focus tools remain declared in Zone 1 for frozen prefix caching (shown as **`Cached · Gated in <Focus>`** inside **Context → Function Tools**). `ask_question` is **enabled by default** in **`Plan`** and **`Write`** so the model can invoke it autonomously whenever genuine ambiguity would materially alter the scene or edit (and gated off in **`Audit`** unless forced **`Always On`**).*
 
 ### Contextual Focus Controls
-- **Target Scope Selector (`Auto` / `Refine` on non-empty scripts):** Choose `Whole Script`, `Staging` (Phase 1 `S0` Macro-Blocks), or `Execution` (Phase 2 `S1–SN` Macro-States). When `Staging` or `Execution` is chosen, your prompt is automatically prefixed with `[Target Scope: Phase ... — focus edits on ... unless ... requires minimal continuity alignment.]`.
-- **`Ask First` Toggle (`Auto`, `Draft`, `Refine`):** Sits next to **`Brief`** in the utility bar below the Focus tabs. Toggle it ON before sending to invite 1–4 structured multi-select clarifying questions (`QuestionSuggestionCard`) before the model drafts or edits; it automatically resets to Off once sent.
-- **One-Click `Quick Scan` & `Audit All` Pills (`Auto` on non-empty scripts):** Click **`Quick Scan`** for a ~400ms, zero-output-token Decisions API pre-check (`gemini-decision-1`) across AST-filtered atomic rules + active Scene Brief fidelity without touching `previous_interaction_id`, or click **`Audit All`** to run a full 5-lens Gemini 4 Script Supervisor audit (`overrideFocus: 'audit'`) without leaving `Auto`.
-- **Quick Scan + 6 Quick Audit Lens Pills (`Audit` focus):** One-click triggers for **`Quick Scan`** (Layer 2.5 screening, shown on non-empty scripts) alongside **`All Lenses`** or any individual lens (**`Lens 1 · Spatial`**, **`Lens 2 · Pacing`**, **`Lens 3 · Props`**, **`Lens 4 · Acoustics`**, **`Lens 5 · Grammar`**).
+- **`Proceed to Write →` Handoff (`Plan`):** The latest completed `Plan` reply (when not waiting on an open question card) surfaces a quiet **`Proceed to Write →`** button that switches focus to **`Write`** and executes the agreed plan in the same `previous_interaction_id` thread.
+- **Target Scope Selector (`Write` on non-empty scripts):** Choose `Whole Script`, `Staging` (Phase 1 `S0` Macro-Blocks), or `Execution` (Phase 2 `S1–SN` Macro-States). When `Staging` or `Execution` is chosen, your prompt is automatically prefixed with `[Target Scope: Phase ... — focus edits on ... unless ... requires minimal continuity alignment.]`.
+- **Quick Scan + 6 Quick Audit Lens Pills (`Audit` focus):** One-click triggers for **`Quick Scan`** (Layer 2.5 screening) alongside **`All Lenses`** or any individual lens (**`Lens 1 · Spatial`**, **`Lens 2 · Pacing`**, **`Lens 3 · Props`**, **`Lens 4 · Acoustics`**, **`Lens 5 · Grammar`**).
   - *Quick Scan Escalation:* Results render in an interactive, whole-card collapsible **`QuickScanCard`** (folding into a 1-line summary bar without dismissing Live Mode indicators) starting with a compact overview of the fixed-order lenses (all collapsed by default, issues-first drill-down with **`Show N passed checks`**, **`Expand all`** / **`Collapse all`**), pre-checked flagged/borderline lenses, clickable finding criteria & suspect `S#` jump pills, **`Re-scan`**, a 1-click **`Deep Audit Selected (N)`** (or **`Run Full Deep Audit`**) handoff forwarding tripped checks & suspect `S#` IDs as unverified System-1 leads to Gemini 4, and a 1-click **`Run Standard Audit All instead`** fallback if `v1beta` errors. *(Note: Decisions API has no context caching and omits YouTube video streams—YouTube Brief refs gracefully downgrade to text `@handle` labels.)*
 
 ### Chat Session Lifecycle, IndexedDB History & Read-Only Examples
@@ -115,14 +112,14 @@ To preserve 100% frozen Zone 1 prefix caching across **`Auto`**, **`Draft`**, **
 
 ## 4. Resizable Prompt Box & Dedicated `Scene Brief & References` Modal
 
-At the bottom of the sidebar sits a **resizable prompt box** (`Enter` to send, `Shift+Enter` for a newline) that auto-grows cleanly as you type, includes a top drag-resize handle (double-click to reset to auto-grow), spans full width above a bottom action bar with a **`+` attach button** on the left and **`Send`/`Stop`** on the right (plus drag-and-drop and clipboard image paste directly onto the prompt box) for **turn-scoped attachments** (`Upload file(s)…` with automatic Gemini Files API upload for video/audio/PDF/`>256 KB` docs, `Gemini Cloud Files (48h)…` modal to reuse existing cloud uploads across sessions with live remaining-time / upload-age countdowns, an inline `YouTube URL…` bar, and `Paste Text Section…` modal to wrap pasted screenplays, outlines, or notes in clean `<tag>…</tag>` blocks with click-to-edit staged chips and full history persistence up to `256 KB`; video chips support inline `Static` / `Agentic` toggling, click-to-preview in `BriefMediaLightbox`, and restore automatically to the composer if a turn fails or is stopped while keeping Quick Scan strictly Brief-only), followed by the 4-tab Focus bar, Target Scope / Quick Audit row, **`Brief`** and **`Ask First`** buttons on the left, and the cumulative **Session Cost** badge + **`Model · Level`** settings chip on the right.
+At the bottom of the sidebar sits a **resizable prompt box** (`Enter` to send, `Shift+Enter` for a newline) that auto-grows cleanly as you type, includes a top drag-resize handle (double-click to reset to auto-grow), spans full width above a bottom action bar with a **`+` attach button** on the left and **`Send`/`Stop`** on the right (plus drag-and-drop and clipboard image paste directly onto the prompt box) for **turn-scoped attachments** (`Upload file(s)…` with automatic Gemini Files API upload for video/audio/PDF/`>256 KB` docs, `Gemini Cloud Files (48h)…` modal to reuse existing cloud uploads across sessions with live remaining-time / upload-age countdowns, an inline `YouTube URL…` bar, and `Paste Text Section…` modal to wrap pasted screenplays, outlines, or notes in clean `<tag>…</tag>` blocks with click-to-edit staged chips and full history persistence up to `256 KB`; video chips support inline `Static` / `Agentic` toggling, click-to-preview in `BriefMediaLightbox`, and restore automatically to the composer if a turn fails or is stopped while keeping Quick Scan strictly Brief-only), followed by the 3-tab Focus bar (`Plan · Write · Audit`), Target Scope / Quick Audit row, **`Brief`** button on the left, and the cumulative **Session Cost** badge + **`Model · Level`** settings chip on the right.
 
 ### Editing `Scene Brief & References` (`AiBriefModal`)
 Click **`Brief`** at the bottom-left to open the dedicated **Scene Brief & References** modal (unobstructed by the prompt box and modeled as a mode-agnostic multimodal Reference Pack for cast handles, media attachments, and production constraints):
 
 1. **Include in AI context (On/Off toggle)**:
    - Enabled by default as soon as you populate any Brief field, and can be toggled off anytime without clearing your references or notes (the bottom button shows **`Brief · Off`** while paused).
-   - **Carries across all modes (`Auto`, `Draft`, `Refine`, `Audit`) without busting cache:** When active, your Brief is injected as a delta-only `<scene_brief>` block prepended to Round 1 `input` (sent once when active, updated only when edited, and emitting a 1-line `<scene_brief status="cleared">` notice if paused/cleared mid-session—visible live inside **Context → Live Prompt Preview**), never modifying `system_instruction` or rewriting what you type in the prompt box.
+   - **Carries across all modes (`Plan`, `Write`, `Audit`) without busting cache:** When active, your Brief is injected as a delta-only `<scene_brief>` block prepended to Round 1 `input` (sent once when active, updated only when edited, and emitting a 1-line `<scene_brief status="cleared">` notice if paused/cleared mid-session—visible live inside **Context → Live Prompt Preview**), never modifying `system_instruction` or rewriting what you type in the prompt box.
    - When the Brief is empty or toggled off, **nothing** is injected and your prompt box message is sent verbatim.
 2. **Cast & References (Visual Card Strip + Multimodal Attachments)**:
    - **Drag & Drop / Local Upload (Images & Text):** Drop or pick local **images** (`.jpg`, `.png`, `.webp`, etc. — automatically downscaled in-browser to max `1600px` longest edge at `85%` quality, while already-compact `≤ 1600px` / `≤ 1.5 MB` JPEG/WebP images pass through without lossy re-encoding) or small **text documents** (`.txt`, `.md`, `.json`, `.csv`, `.srt`, `.vtt`, etc., `≤ 256 KB`). Each card shows an aspect-ratio-aware preview tile, editable top-left handle badge (`@image1`, `@doc1`, ...), and **Label** + **Note** inputs directly underneath. Images are fingerprinted with a deterministic **SHA-256 `contentHash`**: dropping or picking an image that is already attached to the Brief is skipped with a duplicate notice instead of creating a duplicate card, and dropping an image that already exists in your local **Reference Asset Library** automatically links its `assetId` and saved label.
@@ -140,7 +137,7 @@ Click **`Brief`** at the bottom-left to open the dedicated **Scene Brief & Refer
    - **`Done`** (or `Esc`): Closes the modal while the **`Brief`** button shows its live status (`Brief`, `Brief · 2 refs`, or `Brief · Off` when paused).
 
 ### Verbatim Prompt Box (Zero Hidden Wrapping)
-Your message in the composer box is **always sent verbatim** (except for an explicit `[Target Scope: ...]` prefix when you select a specific `MB#` or `S#` scope in `Auto` / `Refine` on a non-empty script). Leaving the Brief empty or paused lets you brainstorm, ask craft questions, or draft directly from the prompt box without any automatic template wrapper.
+Your message in the composer box is **always sent verbatim** (except for an explicit `[Target Scope: ...]` prefix when you select a specific `Staging` or `Execution` scope in `Write` on a non-empty script). Leaving the Brief empty or paused lets you brainstorm, ask craft questions, or draft directly from the prompt box without any automatic template wrapper.
 
 ---
 
@@ -150,7 +147,7 @@ All 7 AI tools (`<10 KB` total sanitized JSON Schemas) are dispatched via [`src/
 
 ### 1. `get_script_source` *(Read-Only Plain-Text Source Reader)*
 - **UI Badge:** `Read script source`
-- **Available In:** `Auto` (non-empty), `Draft` (non-empty), `Refine`, `Audit`
+- **Available In:** `Plan` (non-empty), `Write` (non-empty), `Audit`
 - **Arguments:**
   - `targetIds` *(optional)*: Specific Staging Macro-Block or Execution Macro-State IDs (e.g., `["MB0", "MB2", "S3", "S4"]` or header names like `"AESTHETIC"`, `"EXECUTION"`). Omit to read the full canonical `v0.4.0` plain-text script.
   - `annotateIds` *(optional, default `true`)*: Annotates returned Macro-Block headers (`# MB0`) and Macro-State lines (`S3: ...`) so the model sees exact IDs alongside verbatim prose. Pass `false` for raw unannotated canonical text.
@@ -158,7 +155,7 @@ All 7 AI tools (`<10 KB` total sanitized JSON Schemas) are dispatched via [`src/
 
 ### 2. `inspect_lens_slice` *(Read-Only + Multi-Preset Deduplicated Slicing & Co-Located Supervisor Checklists)*
 - **UI Badge:** `Inspect lens slice`
-- **Available In:** `Auto` (non-empty), `Draft` (non-empty), `Refine`, `Audit`
+- **Available In:** `Plan` (non-empty), `Write` (non-empty), `Audit`
 - **Arguments:**
   - `preset` or `presets` (`1`–`5` presets in one deduplicated call): Built-in Script Supervisor presets:
     - `lens1_spatial_optics` — `[LOGIC]`, `[OPENING]`, `[CONTINUITY PROTOCOL]`, `[CAM]`/`[BLOCK]`/`[ACT]`, `resolvedCamera`, referenced tokens, Lens 1 diagnostics
@@ -174,7 +171,7 @@ All 7 AI tools (`<10 KB` total sanitized JSON Schemas) are dispatched via [`src/
 
 ### 3. `propose_script_patch` *(Unified Text-First Edit, Find/Replace & Title Staging)*
 - **UI Badge:** `Stage patch`
-- **Available In:** `Auto` (non-empty), `Refine`
+- **Available In:** `Write`
 - **Arguments:** `{ expectedSnapshotHash, summary, title?, rationale?, ops? }` where `ops[]` supports 8 slim text-first operations compiled locally by `aiPatchCompiler.ts` into canonical `AuteurPatch` objects (preserving legacy AST op fallbacks):
   - Staging: `set_block` (`targetId`, `body`), `insert_block` (`afterId`, `header`, `body`), `delete_block` (`targetId`)
   - Execution: `replace_state` (`targetId`, `line`), `insert_states` (`afterId`, `lines[]` for ordered multi-state inserts + sequential batch ID tracking), `delete_state` (`targetId`), `reorder_state` (`targetId`, `afterId`)
@@ -188,7 +185,7 @@ All 7 AI tools (`<10 KB` total sanitized JSON Schemas) are dispatched via [`src/
 
 ### 4. `propose_script_draft` *(Canonical Plain-Text Draft Compiler & Staging)*
 - **UI Badge:** `Compile draft`
-- **Available In:** `Auto` (empty), `Draft`
+- **Available In:** `Write`
 - **Arguments:** `{ scriptText: string, title?: string, summary?: string }` (canonical `v0.4.0` plain text parsed locally into `AuteurScriptIR`; legacy `{ draft: AuteurScriptDraft }` payloads remain supported as fallback).
 - **Validation & Self-Repair Gate:**
   - Strips outer Markdown fences, rejects leaked `# MB#` / `S#:` annotations or unstructured prose without Macro-Blocks, canonicalizes via `toAuteurEnvelope` / `fromAuteurIR`, and enforces active `ruleOverrides` lint rules.
@@ -197,7 +194,7 @@ All 7 AI tools (`<10 KB` total sanitized JSON Schemas) are dispatched via [`src/
 
 ### 5. `report_audit_review` *(Structured Multi-Lens Audit & Slim Fix Dry-Run)*
 - **UI Badge:** `Stage audit review`
-- **Available In:** `Auto` (non-empty), `Audit`
+- **Available In:** `Audit`
 - **Arguments:** Validated against `AuteurReviewSchema` (`overallSummary` and `issues[]`, each carrying `lens`, `severity`, `targetLevel`, `targetId`, `message`, `rationale`, `repairHint`, and optional slim `suggestedPatch`).
 - **Per-Issue Fix Verification:**
   - Every embedded `suggestedPatch` is compiled via `aiPatchCompiler.ts` and individually dry-run with `rejectOnNewErrors: true` and active `ruleOverrides`.
@@ -215,10 +212,10 @@ All 7 AI tools (`<10 KB` total sanitized JSON Schemas) are dispatched via [`src/
   - `muted` (`Muted`) → returns `{ ok: false, error: 'Skill is muted by the user.', availableSkills }` (strictly honors user Mute).
   - Unknown ID → returns `{ ok: false, error, availableSkills, repairHint }`.
 
-### 7. `ask_question` *(Opt-In Single/Multi-Select Clarifying Interview with Pause & Resume)*
+### 7. `ask_question` *(Default-On Clarifying Interview with Pause & Resume)*
 - **UI Badge:** `Clarifying questions`
-- **Available In:** Declared in `Auto`, `Draft`, and `Refine` so toggling **`Ask First`** never mutates `[tools]`, but **hard-gated ON/OFF at runtime**: rejected with `ok: false` unless **`Ask First`** is toggled ON (`[Ask First: ON]` in Zone 3 `input`; auto-resets after sending), the turn is a `[Clarifying follow-up]`, or `ask_question` is forced **`Always On`** in Context → Function Tools. Always omitted in `Audit`.
-- **Arguments:** `{ intro?: string, questions: [{ question, options[], multiSelect?: boolean }] }` (1–4 concise questions, 2–5 short distinct options each; `multiSelect` defaults to `false` for mutually exclusive picks or `true` when choices combine; redundant `"Other"` options are stripped automatically).
+- **Available In:** Declared in Zone 1 for cache stability; **enabled by default in `Plan` and `Write`** (and gated off in **`Audit`** unless forced **`Always On`** in Context → Function Tools). The model decides autonomously when genuine ambiguity warrants pausing to ask, guided by tool-mechanics rules rather than a fixed checklist of topics.
+- **Arguments:** `{ intro?: string, questions: [{ question, options[], multiSelect?: boolean }] }` (1–4 concise questions, 2–5 short distinct options each with the recommended option first; `multiSelect` defaults to `false` for mutually exclusive picks or `true` when choices combine; redundant `"Other"` options are stripped automatically).
 - **Interactive Card (`QuestionSuggestionCard`) & Pause/Resume Flow:** Calling `ask_question` **immediately pauses the Gemini turn** (buffering any parallel sibling tool results cleanly instead of wasting a Round 2 filler reply). Multi-question cards present a compact **stepped `1 / N` view** (clickable `1`..`N` step pills, **`Back`** / **`Next`** / **`Skip`**, `Enter` in the note box to advance, and **`Skip all`** — using the same single pause/resume round-trip for zero extra token cost). Every question pairs single-pick (`multiSelect: false`) or multi-select (`multiSelect: true`) option chips with an **independent additive note input** (`data-native-undo="true"`) so you can refine any pick without rewriting chips. Click **`Submit Answers`**, **`Skip all`** / **`Skip & Proceed`** (*"Your call"*), or **`Dismiss`**: submitted/skipped answers resume the exact paused `previous_interaction_id` via Interactions API `function_result` (zero separate user chat bubble—the card collapses in place into an **`✓ Answered`** / **`Skipped`** receipt whose expanded view displays every question & answer at a glance). Typing a new message in the composer while paused resolves the open `call_id` cleanly as dismissed so the thread never deadlocks.
 
 ---
@@ -246,7 +243,7 @@ Every turn is assembled deterministically by `composeAgentContext()` ([`src/serv
 |---|---|---|
 | **`<live_editor_state>`** | `Full Snapshot` or `Unchanged · Compact` | Full snapshot (`sceneTitle`, `isEmpty`, `snapshotHash` / `expectedSnapshotHash`, `changedSinceLastTurn` / `appliedAssistantSuggestion`, `changedTargetIds`, automatic **Recent user edits since last turn**, `sceneTopology`, `Staging blocks` (`MB#`), `Camera slots`, counts, and active lint diagnostics) on Turn 1 or whenever the script, title, diagnostics, or a self-applied assistant suggestion changes; otherwise a compact 1-line `snapshotHash` confirmation. |
 | **`<scene_brief>`** | `Full` / `Updated` / `Cached` / `Paused` / `Not Attached` | Mode-agnostic active reference context (`Cast & References`, `Format & Specs`, `Subtext`). Sent once per chain, re-sent only when edited, omitted when unchanged, or replaced with a 1-line `cleared` notice if paused mid-session. |
-| **`<turn_directive>`** | `Ask First` / `Follow-up` / `Off` | `[Ask First: ON]` or `[Clarifying follow-up]` prepended only on those turns so `tools` and `system_instruction` stay identical. |
+| **`<turn_directive>`** | `Focus` / `Follow-up` / `Off` | `[Focus: Plan|Write|Audit]` (and optional `[Clarifying follow-up]` after a question card) prepended to Zone 3 `input` so `tools` and `system_instruction` stay identical. |
 
 ### The 3-State Skill Machine (`pinned | on-demand | muted`)
 
@@ -261,7 +258,6 @@ Every built-in and custom skill resolves into **strictly one mutually exclusive 
 | Skill ID | Category | Default State | What It Provides |
 |---|---|---|---|
 | `draft_craft` | Workflow | **On-Demand** *(load via `load_auteur_skill` or Pin)* | Phase 1 Staging (`[INTENT]` `"Create ..."` paragraph, directive `[LOGIC]`, invariant `[AESTHETIC]` strip-down for linear scenes, `[OPENING]` leading with `[CAM 01]`/`[CAM]`) & Phase 2 Execution (`S1` continuation & silent `[ACT] -> [ACT]` flow) blueprint, pre-flight ledger, and 3 diverse curated examples from `src/data/examples/`. |
-| `clarifying_interview` | Workflow | **On-Demand** *(load via `load_auteur_skill` or Pin)* | Gated on `[Ask First: ON]`: guides 1–4 plain-language directorial questions for both Drafting (new scenes/rewrites) and Refining (edit scope, intensity, continuity ripples) without re-asking settled prompt/Brief details or exposing internal syntax. |
 | `execution_craft` | Module | **On-Demand** | Deep `[EXECUTION]` directing craft: topology `[CAM]` rules, simultaneous vs. sequential `[ACT]` performance & frame visibility, explicit-English `{dialogue}` (`(O.S.)` vs. `(V.O.)`), narrative-intent `<foley>`, and line rhythm. |
 | `video_reference` | Module | **On-Demand** | 3-mode `@videoX` workflow: non-continuation motion/lighting/rhythm steering (without `[CONTINUITY PROTOCOL]`), forward clip extensions (`[CONTINUITY PROTOCOL]` + optional delta `[AESTHETIC]`/`[OPENING]`), and prequel lead-ins converging into `@video1`'s first frame. |
 | `token_mapping` | Module | **On-Demand** | Alphanumeric `letters + digit` `Description -> TOKEN` shorthands (`LAX1`, `PRT1`, `NOW1`, `MEM1`, `MR01`/`MR02`) scoped strictly to 2+ competing `[AESTHETIC]` states with back-and-forth recall, plus human-readable `[EXECUTION]` reuse. |
@@ -280,7 +276,7 @@ Every built-in and custom skill resolves into **strictly one mutually exclusive 
 4. **Function Tools** (`FunctionToolsTab`):
    - **Enforce Linter Gate on Staged Proposals**: Toggle whether mutation tools (`propose_script_patch`, `propose_script_draft`, and `report_audit_review` fixes) reject proposals that introduce deterministic Script Supervisor errors (`rejectOnNewErrors: true`, default On) or allow staging while still enforcing AST schema and `expectedSnapshotHash` concurrency checks.
    - **Core Tool & Safety Protocol**: Inspect the cache-stable auto-synced runtime header (`Active focus`, `Allowed tools`) and edit/reset the foundational safety & self-repair rules.
-   - **3-State Function Tool Activation (`Auto` · `Always On` · `Disabled`)**: Control each of the 7 function tools individually—or bulk-toggle **`Auto all`** / **`Disable all`** (disabling all 7 tools switches the next turn into **Pure Conversation Mode**, omitting `tools` from the Gemini API request for `0` tool schema tokens). Setting `ask_question` to **`Always On`** lets the assistant call it on demand even when `Ask First` is off; setting it to **`Disabled`** disables the sidebar **`Ask First`** toggle as well. `load_auteur_skill` retains a schema guard so it only exposes when at least 1 skill is in the `available` (`On-Demand`) state.
+   - **3-State Function Tool Activation (`Auto` · `Always On` · `Disabled`)**: Control each of the 7 function tools individually—or bulk-toggle **`Auto all`** / **`Disable all`** (disabling all 7 tools switches the next turn into **Pure Conversation Mode**, omitting `tools` from the Gemini API request for `0` tool schema tokens). Setting `ask_question` to **`Always On`** lets the assistant call it across focus modes (including `Audit`); setting it to **`Disabled`** turns off clarifying cards globally. `load_auteur_skill` retains a schema guard so it only exposes when at least 1 skill is in the `available` (`On-Demand`) state.
    - **Per-Tool Prompt Guidance, API Description & JSON Schema Inspection**: Expand any tool card to edit its **Protocol Guidance Bullet** (injected into Tool & Safety Protocol only when active) or its **API FunctionDeclaration Description**, reset that tool, or toggle its read-only sanitized **JSON Schema parameters** viewer (`getToolParametersSchema`).
 5. **Quick Scan Rules** (`QuickScanRulesTabPanel`):
    - Browse the 16 built-in declarative atomic rules (`src/data/knowledge/quick-scan-rules.json`, `QUICK_SCAN_RULES_VERSION = '0.4.0-qs3'`) grouped by Audit Lens (`Lens 1`–`Lens 5`, `Scene Brief & Media`) with scope badges (`Doc`, `Per S#`, `Per S#.#`) and AST `when` condition tags.
@@ -330,17 +326,17 @@ Turn on **`Show Debug Trace`** in **AI Settings**, then click **`Inspect`** on a
 
 ## 8. End-to-End Walkthrough Recipes
 
-### Walkthrough A: Blank Script → Draft → Surgical Refine → Quick Scan & 5-Lens Audit (Zero Tab Switching)
-1. Create a **Blank Script** from the File menu and open the **`AI`** sidebar (defaults to **`Auto`**).
+### Walkthrough A: Plan → Proceed to Write → Surgical Scope Edit → Audit & Quick Scan
+1. Create a **Blank Script** from the File menu and open the **`AI`** sidebar (defaults to **`Write`**, or switch to **`Plan`** first to brainstorm).
 2. Click **`Brief`**, add `@image1` → `Mark` and `@image2` → `Robert` (or drop reference images directly), add Specs (e.g., *"continuous handheld oner in a quiet Japanese cafe, Robert has 1 line"*), and add Subtext notes.
 3. Click **`Context`** if you want to verify pre-send that all 7 tools are ready in **System Instruction** and your **Scene Brief** appears in **Next Turn Context**.
-4. Type your scene idea in the composer (optionally toggling **`Ask First`** ON if you want clarifying questions first) and press `Enter`. Review the staged **Proposed Draft** card and click **Apply**.
-5. Notice the Focus bar now shows **Scope** (`Whole Script`, `Staging`, `Execution`) plus **`Quick Scan`** and **`Audit All`**—still in **`Auto`**, while your active **Brief** stays cached across turns in `previous_interaction_id` (and can be paused anytime via **Brief → Include in AI context**).
+4. In **`Plan`**, discuss your scene idea—if key details are open, the assistant can present a **Clarifying Questions** card automatically—and converge on a Scene Plan, then click **`Proceed to Write →`** (or switch to **`Write`** directly). Review the staged **Proposed Draft** card and click **Apply**.
+5. Notice **`Write`** now shows the **Scope** selector (`Whole Script`, `Staging`, `Execution`) while your active **Brief** stays cached across turns in `previous_interaction_id` (and can be paused anytime via **Brief → Include in AI context**).
 6. Pick `Scope: Execution` and type *"In S4, have Mark set the pen down before shutting the notebook"*. Review the line diff on the **Proposed Patch** card (or hover the Live Mode margin dot) and click **Apply** (undoable via `Cmd/Ctrl+Z`).
-7. Click **`Quick Scan`** for an instant Layer 2.5 screening—then click **`Deep Audit Selected (N)`** (or **`Audit All`** directly) to run a parallel Script Supervisor audit, jump to any `targetId`, and apply individual fixes or **`Apply All (N)`**.
+7. Switch to **`Audit`** and click **`Quick Scan`** for an instant Layer 2.5 screening—then click **`Deep Audit Selected (N)`** (or **`All Lenses`** directly) to run a parallel Script Supervisor audit, jump to any `targetId`, and apply individual fixes or **`Apply All (N)`**.
 
 ### Walkthrough B: Continuing an Existing Video Clip (`@video1`)
-1. On a blank script (or with **`Focus = Draft`**), open **`Brief`** and upload a reference clip via **`Files API`** or paste a YouTube URL (assigned `@video1`), or add a manual text handle `@video1` → *"Clip 1 final frame — Mark gripping the overhead rail"*.
+1. On a blank script in **`Write`** (or after brainstorming in **`Plan`**), open **`Brief`** and upload a reference clip via **`Files API`** or paste a YouTube URL (assigned `@video1`), or add a manual text handle `@video1` → *"Clip 1 final frame — Mark gripping the overhead rail"*.
 2. Describe what happens next in the composer. The assistant sees `video_reference` in the **On-Demand Skill Directory**, loads it automatically via `load_auteur_skill`, includes `[CONTINUITY PROTOCOL]` before `[OPENING]`, keeps `[AESTHETIC]` reduced, and anchors `[OPENING]` to `@video1`'s terminal frame (or you can **Pin** `video_reference` in Context → Skills & Extensions).
 
 ### Walkthrough C: Adding a Custom Studio Skill

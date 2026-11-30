@@ -52,7 +52,7 @@ Before writing a new skill, place the capability in the layer that actually fits
 |---|---|---|
 | **Foundational Craft** (`foundational-craft.md`) | It defines *universal* worldview, mental model, basic 2-phase structure, core inline syntax, or chat adaptation that applies to **every** scene and survives across spec versions. | *Skilled film crew* mental model, Adaptive Discipline Lens, Diegetic Script Boundary, `{dialogue}`, `<foley>`, Beginner/Power-User rules. |
 | **Default-Pinned Skill** (`defaultPinMode: "pinned"`) | It is an *empirical* production habit needed across most generations today, **but** power users or future video models may want to edit, mute, or swap it without altering the foundation. | [`production_guardrails.md`](../src/data/knowledge/skills/production_guardrails.md) (viewport coords, repetition mandate, anti-twitch, dialogue resolution, numbered `[CAM 01]` continuity). |
-| **On-Demand Skill** (`src/data/knowledge/skills/*.md`) | It guides a *situational* workflow, multi-step creative interview, specialized Macro-Block/Tag module, or genre/domain playbook that only some turns need. | `draft_craft`, `clarifying_interview`, `execution_craft`, `video_reference`, `token_mapping`, `image_reference`, `temporal_calibration`, `spatial_fences`. |
+| **On-Demand Skill** (`src/data/knowledge/skills/*.md`) | It guides a *situational* workflow, specialized Macro-Block/Tag module, or genre/domain playbook that only some turns need. | `draft_craft`, `execution_craft`, `video_reference`, `token_mapping`, `image_reference`, `temporal_calibration`, `spatial_fences`. |
 | **Dedicated Function Tool** (`src/services/tools/`) | Judgment in prose is unreliable or wasteful and **deterministic code** should read, compute, validate, transform, or batch data. | `get_script_source`, `inspect_lens_slice`, `propose_script_patch`, `propose_script_draft`, `report_audit_review`, `ask_question`, `load_auteur_skill`. |
 
 ### Developing Custom Function Tools When Prose Isn't Enough
@@ -139,12 +139,11 @@ Use this structure when authoring or upgrading any module or workflow skill:
 
 ## 4. Built-In Skill Catalog (Index)
 
-All 9 built-in skills registered in [`src/data/knowledge/skills/catalog.json`](../src/data/knowledge/skills/catalog.json). Click any link to read or edit its authoritative Markdown file:
+All 8 built-in skills registered in [`src/data/knowledge/skills/catalog.json`](../src/data/knowledge/skills/catalog.json). Click any link to read or edit its authoritative Markdown file:
 
 | Skill ID | Category | Default Pin | Purpose | Source File |
 |---|---|---|---|---|
 | `draft_craft` | `workflow` | `On-Demand` | Phase 1 Staging (including leading `[CAM 01]`/`[CAM]` in `[OPENING]` and invariant `[AESTHETIC]` strip-down) & Phase 2 Execution blueprint, pre-flight ledger, and 3 diverse curated examples. | [`draft_craft.md`](../src/data/knowledge/skills/draft_craft.md) |
-| `clarifying_interview` | `workflow` | `On-Demand` | Plain-language clarifying interview rubric for `ask_question` across Drafting and Refining when `[Ask First: ON]`. | [`clarifying_interview.md`](../src/data/knowledge/skills/clarifying_interview.md) |
 | `execution_craft` | `module` | `On-Demand` | Deep `[EXECUTION]` directing: topology `[CAM]` rules, simultaneous vs. sequential `[ACT]`, explicit-English `{dialogue}` (`(O.S.)` vs. `(V.O.)`), selective `<foley>`, and line rhythm. | [`execution_craft.md`](../src/data/knowledge/skills/execution_craft.md) |
 | `video_reference` | `module` | `On-Demand` | 3-mode `@videoX` handling: non-continuation motion/lighting/rhythm reference, forward extension (`[CONTINUITY PROTOCOL]` with optional delta `[AESTHETIC]`/`[OPENING]`), and prequel lead-ins converging into `@video1`'s first frame. | [`video_reference.md`](../src/data/knowledge/skills/video_reference.md) |
 | `token_mapping` | `module` | `On-Demand` | Alphanumeric `letters + digit` `Description -> TOKEN` shorthands (`LAX1`, `PRT1`, `NOW1`, `MEM1`, `MR01`) for competing `[AESTHETIC]` states with back-and-forth recall. | [`token_mapping.md`](../src/data/knowledge/skills/token_mapping.md) |

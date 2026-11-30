@@ -37,7 +37,7 @@ function makeTrace(systemInstruction: string, interactionId = 'int-1'): AgentTur
     model: 'gemini-4-hydrogen',
     reasoningLevel: 'low',
     mode: 'refine',
-    focus: 'auto',
+    focus: 'write',
     activeSkillIds: [],
     loadedSkillIds: ['draft_craft'],
     startedAt: '2026-11-26T00:00:00.000Z',
@@ -78,14 +78,14 @@ function makeSession(overrides: Partial<AiSessionRecord> = {}): AiSessionRecord 
       id: 'u1',
       role: 'user',
       mode: 'draft',
-      focus: 'auto',
+      focus: 'write',
       text: 'Tighten the rooftop beat.',
     },
     {
       id: 'a1',
       role: 'assistant',
       mode: 'draft',
-      focus: 'auto',
+      focus: 'write',
       text: 'Trimmed the lead-in and added a beat.',
       thoughtSummary: 'Focused on opening lens cut.',
       toolCalls: [
@@ -110,7 +110,7 @@ function makeSession(overrides: Partial<AiSessionRecord> = {}): AiSessionRecord 
     scriptId: 'script-1',
     scriptKind: 'custom',
     scriptTitleSnapshot: 'Rooftop Scene',
-    focus: 'auto',
+    focus: 'write',
     selectedTargetKey: 'whole',
     model: 'gemini-4-hydrogen',
     messageCount: messages.length,
@@ -269,8 +269,8 @@ describe('aiSessionBackup codec & preflight engine', () => {
       title: 'Rooftop Edit',
       updatedAt: 9000,
       messages: [
-        {id: 'u1', role: 'user', mode: 'draft', focus: 'auto', text: 'Completely different prompt'},
-        {id: 'a1', role: 'assistant', mode: 'draft', focus: 'auto', text: 'Different reply'},
+        {id: 'u1', role: 'user', mode: 'draft', focus: 'write', text: 'Completely different prompt'},
+        {id: 'a1', role: 'assistant', mode: 'draft', focus: 'write', text: 'Different reply'},
       ],
     });
     const incomingBrandNew = makeSession({
@@ -432,5 +432,78 @@ describe('aiSessionBackup codec & preflight engine', () => {
     ];
     expect(countSessionsUpdatedSinceBackup(sessions, meta)).toBe(2);
     expect(countSessionsUpdatedSinceBackup(sessions, null)).toBe(0);
+  });
+
+  it('migrates legacy auto/draft/refine focus values on backup & single-session import and preserves duplicate fingerprint parity', () => {
+    const existingHydrated = makeSession({
+      id: 'legacy-dup-1',
+      title: 'Legacy Auto Session',
+      updatedAt: 5000,
+      focus: 'write',
+      messages: [
+        {id: 'u1', role: 'user', mode: 'draft', focus: 'write', text: 'Draft scene'},
+        {id: 'a1', role: 'assistant', mode: 'refine', focus: 'write', text: 'Staged draft.'},
+      ],
+    });
+
+    const legacyBackupJson = JSON.stringify({
+      format: AI_SESSIONS_BACKUP_FORMAT,
+      backupVersion: AI_SESSIONS_BACKUP_VERSION,
+      exportedAt: '2026-11-28T00:00:00.000Z',
+      includesTraces: false,
+      sessions: [
+        {
+          ...existingHydrated,
+          focus: 'auto',
+          messages: [
+            {id: 'u1', role: 'user', mode: 'draft', focus: 'draft', text: 'Draft scene'},
+            {id: 'a1', role: 'assistant', mode: 'refine', focus: 'refine', text: 'Staged draft.'},
+          ],
+        },
+        {
+          ...makeSession({id: 'legacy-plan-1', title: 'Plan Session', updatedAt: 6000, focus: 'plan'}),
+          focus: 'plan',
+          messages: [
+            {id: 'u1', role: 'user', mode: 'draft', focus: 'plan', text: 'Brainstorm'},
+            {id: 'a1', role: 'assistant', mode: 'check', focus: 'audit', text: 'Reviewed'},
+          ],
+        },
+      ],
+    });
+
+    const parsedBackup = parseAiSessionsImport(legacyBackupJson);
+    expect(parsedBackup.ok).toBe(true);
+    if (!parsedBackup.ok) return;
+
+    const migratedAuto = parsedBackup.sessions.find((s) => s.id === 'legacy-dup-1')!;
+    const preservedPlan = parsedBackup.sessions.find((s) => s.id === 'legacy-plan-1')!;
+    expect(migratedAuto.focus).toBe('write');
+    expect(migratedAuto.messages.map((m) => m.focus)).toEqual(['write', 'write']);
+    expect(preservedPlan.focus).toBe('plan');
+    expect(preservedPlan.messages.map((m) => m.focus)).toEqual(['plan', 'audit']);
+
+    const analysis = analyzeAiSessionsImport(parsedBackup, [existingHydrated], {
+      currentScriptSessionKey: 'custom:script-1',
+      customScripts: [],
+      examples: [],
+    });
+    expect(analysis.items.find((i) => i.session.id === 'legacy-dup-1')?.status).toBe('duplicate');
+    expect(analysis.items.find((i) => i.session.id === 'legacy-plan-1')?.status).toBe('new');
+
+    // Legacy single-session full export format
+    const singleExport = JSON.parse(buildAiSessionJsonExport(existingHydrated).content) as Record<
+      string,
+      unknown
+    >;
+    const singleSessionMeta = singleExport.session as Record<string, unknown>;
+    singleSessionMeta.focus = 'refine';
+    const singleMsgs = singleExport.messages as Array<Record<string, unknown>>;
+    singleMsgs[0].focus = 'auto';
+
+    const parsedSingle = parseAiSessionsImport(JSON.stringify(singleExport));
+    expect(parsedSingle.ok).toBe(true);
+    if (!parsedSingle.ok) return;
+    expect(parsedSingle.sessions[0].focus).toBe('write');
+    expect(parsedSingle.sessions[0].messages[0].focus).toBe('write');
   });
 });

@@ -20,7 +20,6 @@ import {
   Code2,
   FileText,
   Film,
-  HelpCircle,
   Image as ImageIcon,
   Loader2,
   Music,
@@ -28,7 +27,6 @@ import {
   Plus,
   ScanSearch,
   Settings2,
-  ShieldAlert,
   Square,
   Upload,
   X,
@@ -46,7 +44,7 @@ import {UI_TOKENS} from '../../../ui/tokens/ui.ts';
 import type {NewReferenceEntryDraft} from '../brief/briefHelpers.ts';
 import {YouTubeAttachmentBar} from '../brief/YouTubeAttachmentBar.tsx';
 
-const ASSISTANT_FOCUSES: readonly AssistantFocus[] = ['auto', 'draft', 'refine', 'audit'];
+const ASSISTANT_FOCUSES: readonly AssistantFocus[] = ['plan', 'write', 'audit'];
 
 export interface AiComposerDockProps {
   composerRef: RefObject<HTMLTextAreaElement | null>;
@@ -61,8 +59,6 @@ export interface AiComposerDockProps {
   briefHasContent: boolean;
   briefIsActive: boolean;
   briefSummaryLabel: string | undefined;
-  askFirstEnabled: boolean;
-  askFirstDisabled?: boolean;
   showEstimatedCost: boolean;
   sessionCostTurnCount: number;
   formattedSessionCost: string;
@@ -97,7 +93,6 @@ export interface AiComposerDockProps {
   onQuickScan: () => void | Promise<void>;
   onQuickAudit: (checkId: AuditQuickCheckId) => void;
   onOpenBrief: () => void;
-  onToggleAskFirst: () => void;
   onSessionCostMouseEnter: (event: ReactMouseEvent<HTMLElement>) => void;
   onSessionCostMouseLeave: () => void;
   onOpenSettings: () => void;
@@ -116,8 +111,6 @@ export const AiComposerDock = memo(function AiComposerDock({
   briefHasContent,
   briefIsActive,
   briefSummaryLabel,
-  askFirstEnabled,
-  askFirstDisabled = false,
   showEstimatedCost,
   sessionCostTurnCount,
   formattedSessionCost,
@@ -152,7 +145,6 @@ export const AiComposerDock = memo(function AiComposerDock({
   onQuickScan,
   onQuickAudit,
   onOpenBrief,
-  onToggleAskFirst,
   onSessionCostMouseEnter,
   onSessionCostMouseLeave,
   onOpenSettings,
@@ -193,7 +185,7 @@ export const AiComposerDock = memo(function AiComposerDock({
   }, [isAttachMenuOpen]);
 
   useEffect(() => {
-    if (isEmpty || (focus !== 'auto' && focus !== 'refine')) {
+    if (isEmpty || focus !== 'write') {
       setIsScopeMenuOpen(false);
     }
   }, [isEmpty, focus]);
@@ -648,23 +640,26 @@ export const AiComposerDock = memo(function AiComposerDock({
         </div>
       </div>
 
-      {/* 4-Tab Focus Bar (Auto | Draft | Refine | Audit) */}
+      {/* 3-Tab Focus Bar (Plan | Write | Audit) */}
       <div
         role="group"
         aria-label={UI_LABELS.ai.focusAria}
-        className={`${UI_TOKENS.button.segmentedGroup} grid grid-cols-4 w-full`}
+        className={`${UI_TOKENS.button.segmentedGroup} grid grid-cols-3 w-full`}
       >
         {ASSISTANT_FOCUSES.map((item) => {
           const active = focus === item;
+          const disabled = item === 'audit' && isEmpty;
           return (
             <button
               key={item}
               type="button"
+              disabled={disabled}
               aria-pressed={active}
+              title={disabled ? UI_LABELS.ai.auditDisabledEmptyTitle : undefined}
               onClick={() => onFocusChange(item)}
               className={`${
                 active ? UI_TOKENS.button.segmentedItemActive : UI_TOKENS.button.segmentedItem
-              } justify-center`}
+              } justify-center disabled:opacity-40 disabled:cursor-not-allowed`}
             >
               <span>{UI_LABELS.ai.focusLabels[item]}</span>
             </button>
@@ -673,7 +668,7 @@ export const AiComposerDock = memo(function AiComposerDock({
       </div>
 
       {/* Contextual Scope / Quick Audit Controls */}
-      {!isEmpty && (focus === 'auto' || focus === 'refine') && (
+      {!isEmpty && focus === 'write' && (
         <div className="flex items-center gap-2">
           <span
             id="auteur-ai-target-scope-label"
@@ -746,30 +741,6 @@ export const AiComposerDock = memo(function AiComposerDock({
               </div>
             )}
           </div>
-          {focus === 'auto' && (
-            <div className="flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                disabled={isStreaming}
-                onClick={onQuickScan}
-                title={UI_LABELS.ai.quickScanTitle}
-                className={`${UI_TOKENS.ai.pillButton} text-[10px] py-1 px-2`}
-              >
-                <ScanSearch className="h-3 w-3 text-text-faint" />
-                <span>{UI_LABELS.ai.quickScanButton}</span>
-              </button>
-              <button
-                type="button"
-                disabled={isStreaming}
-                onClick={() => onQuickAudit('all')}
-                title={UI_LABELS.ai.quickAuditAllTitle}
-                className={`${UI_TOKENS.ai.pillButton} text-[10px] py-1 px-2`}
-              >
-                <ShieldAlert className="h-3 w-3 text-text-faint" />
-                <span>{UI_LABELS.ai.quickAuditAllButton}</span>
-              </button>
-            </div>
-          )}
         </div>
       )}
 
@@ -811,7 +782,7 @@ export const AiComposerDock = memo(function AiComposerDock({
         </div>
       )}
 
-      {/* Bottom Utility Row: Brief + Ask First Toggle | Session Cost + Model Settings Chip */}
+      {/* Bottom Utility Row: Brief | Session Cost + Model Settings Chip */}
       <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-border-subtle">
         <div className="flex items-center gap-1.5 shrink-0">
           <button
@@ -837,32 +808,6 @@ export const AiComposerDock = memo(function AiComposerDock({
                 (briefHasContent ? UI_LABELS.ai.briefPausedLabel : UI_LABELS.ai.briefToggle)}
             </span>
           </button>
-
-          {focus !== 'audit' && (
-            <button
-              type="button"
-              disabled={askFirstDisabled}
-              aria-pressed={!askFirstDisabled && askFirstEnabled}
-              aria-label={UI_LABELS.ai.askFirstAria(
-                !askFirstDisabled && askFirstEnabled,
-                askFirstDisabled
-              )}
-              title={
-                askFirstDisabled ? UI_LABELS.ai.askFirstDisabledTitle : UI_LABELS.ai.askFirstTitle
-              }
-              onClick={onToggleAskFirst}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 font-medium text-[11px] transition-colors shrink-0 ${
-                askFirstDisabled
-                  ? 'border-border-subtle bg-surface-subtle text-text-faint opacity-50 cursor-not-allowed'
-                  : askFirstEnabled
-                    ? 'auteur-phase-logic cursor-pointer'
-                    : 'border-border-main bg-surface text-text-muted hover:bg-surface-hover hover:text-text-main cursor-pointer'
-              }`}
-            >
-              <HelpCircle className="h-3 w-3" />
-              <span>{UI_LABELS.ai.askFirstToggle}</span>
-            </button>
-          )}
         </div>
 
         <div className="flex items-center gap-1.5 min-w-0">

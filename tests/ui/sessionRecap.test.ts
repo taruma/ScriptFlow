@@ -9,14 +9,14 @@ describe('sessionRecap builder', () => {
         id: 'u1',
         role: 'user',
         mode: 'draft',
-        focus: 'auto',
+        focus: 'write',
         text: 'First draft prompt: nocturnal harbor pier with flickering lantern.',
       },
       {
         id: 'a1',
         role: 'assistant',
         mode: 'draft',
-        focus: 'auto',
+        focus: 'write',
         text: 'Clarifying a few choices first.',
         appliedSuggestionIds: ['q1'],
         questionResponses: {
@@ -40,7 +40,7 @@ describe('sessionRecap builder', () => {
         id: 'u2',
         role: 'user',
         mode: 'refine',
-        focus: 'refine',
+        focus: 'write',
         scopeLabel: 'S1',
         attachments: [
           {
@@ -83,7 +83,7 @@ describe('sessionRecap builder', () => {
         id: 'a2',
         role: 'assistant',
         mode: 'refine',
-        focus: 'refine',
+        focus: 'write',
         text: 'Updated S1 with foghorn.',
         appliedSuggestionIds: ['p1'],
         suggestions: [
@@ -134,12 +134,12 @@ describe('sessionRecap builder', () => {
 
   it('respects maxChars budget while keeping first prompt and most recent turns', () => {
     const messages: AiChatMessage[] = [
-      {id: 'u0', role: 'user', mode: 'draft', focus: 'auto', text: 'ANCHOR_FIRST_PROMPT'},
+      {id: 'u0', role: 'user', mode: 'draft', focus: 'write', text: 'ANCHOR_FIRST_PROMPT'},
       ...Array.from({length: 12}, (_, i) => ({
         id: `u-${i + 1}`,
         role: 'user' as const,
         mode: 'refine' as const,
-        focus: 'refine' as const,
+        focus: 'write' as const,
         text: `TURN_${i + 1} ${'x'.repeat(300)}`,
       })),
     ];

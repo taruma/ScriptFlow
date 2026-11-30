@@ -4,18 +4,9 @@
     "name": "Draft Craft & Curated Examples",
     "category": "workflow",
     "owns": ["whole_scene_drafting", "pre_flight_ledger"],
-    "relatedSkills": ["clarifying_interview", "execution_craft", "temporal_calibration", "production_guardrails"],
+    "relatedSkills": ["execution_craft", "temporal_calibration", "production_guardrails"],
     "triggerHint": "Load BEFORE calling propose_script_draft for a new scene or full rewrite: Phase 1 Staging & Phase 2 Execution blueprint, related specialist skills, pre-flight ledger, and 3 diverse curated examples.",
     "file": "draft_craft.md"
-  },
-  {
-    "id": "clarifying_interview",
-    "name": "Clarifying Interview",
-    "category": "workflow",
-    "owns": ["clarifying_interview"],
-    "relatedSkills": ["draft_craft", "temporal_calibration"],
-    "triggerHint": "ONLY load when <turn_directive> includes [Ask First: ON] (or ask_question is forced ON): guides 1–4 plain-language directorial questions for both Drafting (new scenes/rewrites) and Refining (scope, intensity, continuity ripples) without re-asking settled details.",
-    "file": "clarifying_interview.md"
   },
   {
     "id": "execution_craft",
@@ -85,7 +76,7 @@
       "cut_latency_floor",
       "anti_float_pacing"
     ],
-    "relatedSkills": ["draft_craft", "execution_craft", "clarifying_interview"],
+    "relatedSkills": ["draft_craft", "execution_craft"],
     "triggerHint": "Load when sizing or adjusting scene pacing and clip duration: even-distribution tempo dial, multi-[CAM] rapid-cut density contrast, spoken dialogue word budget (~2-2.5 words/sec), and anti-float kinetic pacing.",
     "file": "temporal_calibration.md"
   },

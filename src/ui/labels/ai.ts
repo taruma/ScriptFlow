@@ -17,44 +17,42 @@ export const AI_LABELS = {
         : `Context & Skills: ${activeCount} active skills`,
     focusAria: 'Assistant focus',
     focusLabels: {
-      auto: 'Auto',
-      draft: 'Draft',
-      refine: 'Refine',
+      plan: 'Plan',
+      write: 'Write',
       audit: 'Audit',
     } as const,
+    auditDisabledEmptyTitle: 'Write or paste a script first before running an audit',
     focuses: {
-      autoEmpty: {
+      plan: {
+        placeholder:
+          'Brainstorm premise, camera topology, blocking, or beat structure before writing...',
+        emptyTitle: 'Plan the Scene First',
+        emptyDesc:
+          'Brainstorm beats, camera coverage, and lookbook ideas in conversation—or answer quick clarifying cards—before staging any script edits.',
+      },
+      writeEmpty: {
         placeholder: 'Describe your scene idea, or open Brief below to add cast refs and specs...',
-        emptyTitle: 'Draft an Auteur Script',
+        emptyTitle: 'Write an Auteur Script',
         emptyDesc:
           'Describe the premise, cast, and look—or open Brief below for @ref handles, specs, and subtext. Drafts compile with live lint checks before applying.',
       },
-      autoActive: {
+      writeActive: {
         placeholder:
-          'Ask to refine Macro-States or Sub-States, audit continuity, draft a fresh scene, or discuss craft...',
-        emptyTitle: 'Unified Auteur Assistant',
+          'Describe a new draft, targeted Macro-State / Sub-State edit, rewrite, or scene title change...',
+        emptyTitle: 'Write & Refine Script',
         emptyDesc:
-          'Ask for targeted edits, run a Script Supervisor audit, draft from a brief, or discuss camera and blocking. Every script change is staged with a diff before applying.',
-      },
-      draft: {
-        placeholder: 'Describe the scene premise, characters, look, and camera topology...',
-        emptyTitle: 'Draft a new scene',
-        emptyDesc:
-          'Provide a scene idea and optional Brief / Refs to compile a lint-checked v0.4.0 script ready to preview and apply.',
-      },
-      refine: {
-        placeholder: 'Describe a targeted edit, rewrite, or continuity fix...',
-        emptyTitle: 'Targeted script refinement',
-        emptyDesc:
-          'Ask for camera tightening, sharper blocking, dialogue polish, or lookbook updates. Edits are staged with a diff before applying.',
+          'Ask for targeted edits, rewrites, or a fresh draft from a brief. Every script change is staged with a diff before applying.',
       },
       audit: {
         placeholder: 'Ask for a custom Script Supervisor check or click a lens below...',
         emptyTitle: 'Script Supervisor audit',
         emptyDesc:
-          'Run a full 5-lens audit or focus on a single lens to surface clickable issues and dry-run fixes.',
+          'Run Quick Scan or a full 5-lens audit to surface clickable issues and dry-run fixes.',
       },
     },
+    proceedToWriteButton: 'Proceed to Write',
+    proceedToWriteTitle: 'Switch to Write mode and execute the agreed plan',
+    proceedToWritePrompt: 'Proceed with the agreed plan and write the script.',
     skillSources: {
       passive: 'Auto',
       pinned: 'Pinned',
@@ -99,8 +97,6 @@ export const AI_LABELS = {
       staging: 'S0',
       execution: 'S1–SN',
     } as const,
-    quickAuditAllButton: 'Audit All',
-    quickAuditAllTitle: 'Run a full 5-lens Script Supervisor audit without leaving Auto focus',
     quickScanButton: 'Quick Scan',
     quickScanTitle:
       'Run a fast (~400ms, $0 output) Decisions API semantic craft & Brief pre-check across atomic rules',
@@ -185,16 +181,6 @@ export const AI_LABELS = {
       `${isOpen ? 'Close' : 'Open'} Scene Brief & References${
         hasContent ? (isActive ? ' (active)' : ' (paused)') : ''
       }`,
-    askFirstToggle: 'Ask First',
-    askFirstTitle:
-      'Have the assistant ask multi-select clarifying questions before drafting or editing (resets after sending)',
-    askFirstDisabledTitle:
-      'Clarifying questions (ask_question) is disabled in Context → Function Tools',
-    askFirstAria: (enabled: boolean, disabled = false) =>
-      disabled
-        ? 'Ask clarifying questions first (disabled in Context → Function Tools)'
-        : `Ask clarifying questions first (${enabled ? 'on for next send' : 'off'})`,
-    askFirstBadge: 'Ask First',
     briefTray: {
       dialogAria: 'Scene Brief & References',
       title: 'Scene Brief & References',
@@ -203,7 +189,7 @@ export const AI_LABELS = {
       doneButton: 'Done',
       regionAria: 'Scene brief and references',
       enableLabel: 'Include in AI context',
-      enableDesc: 'Applies as reference context across Auto, Draft, Refine, and Audit turns',
+      enableDesc: 'Applies as reference context across Plan, Write, and Audit turns',
       enableAria: 'Include Scene Brief and References in AI context',
       pausedHint: 'Paused — your notes are saved here and will not be sent until turned back on.',
       refsHeading: 'Cast & References',
@@ -613,14 +599,14 @@ export const AI_LABELS = {
         linterGateBypassedBadge: 'Bypassed',
         coreProtocolHeading: 'Core Tool & Safety Protocol',
         coreProtocolDesc:
-          'Foundational tool-use safety rules injected into the cache-stable System Instruction whenever at least one tool is active. Focus routing, Ask First, and expectedSnapshotHash travel per turn to keep this prefix frozen.',
+          'Foundational tool-use safety rules injected into the cache-stable System Instruction whenever at least one tool is active. Focus routing and expectedSnapshotHash travel per turn to keep this prefix frozen.',
         coreProtocolRuntimeHeaderLabel: 'Auto-Synced Runtime Header (Cache-Stable Preview)',
         coreProtocolTextareaAria: 'Core Tool and Safety Protocol instructions',
         pureChatNotice:
           'All tools are currently inactive or disabled — the next turn runs in Pure Conversation Mode with zero tool schemas sent.',
         toolsListHeading: 'Function Tools',
         toolsListDesc:
-          'Control per-tool activation (Auto keeps all 7 tools declared in Zone 1 for cache stability while enforcing Focus & Ask First per turn via Turn Directive; Always On forces permission across focus modes; Disabled removes schema & guidance) and customize each tool’s prompt guidance or API description.',
+          'Control per-tool activation (Auto keeps all 7 tools declared in Zone 1 for cache stability while enforcing Focus routing per turn via Turn Directive; Always On forces permission across focus modes; Disabled removes schema & guidance) and customize each tool’s prompt guidance or API description.',
         activationModeGroupAria: (label: string) => `Activation mode for ${label}`,
         activationModes: {
           auto: 'Auto',
@@ -806,7 +792,7 @@ export const AI_LABELS = {
         'No active Scene Brief attached. Open Brief in the sidebar to add cast refs, specs, or additional instructions.',
       cachedSceneBrief:
         'Scene Brief already sent earlier in this conversation chain and remains cached in history.',
-      emptyTurnDirective: 'Auto focus & Ask First OFF — no turn directive will be prepended.',
+      emptyTurnDirective: 'No turn directive will be prepended.',
       emptyActiveSkills:
         'No pinned skills. All non-muted skills stay in the On-Demand Skill Directory until you pin one.',
       emptyAvailableSkills: 'All non-muted skills are currently pinned.',

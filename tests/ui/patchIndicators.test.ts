@@ -142,7 +142,7 @@ describe('Quiet AI Patch Indicators & Word Diff', () => {
         id: 'm1',
         role: 'assistant',
         mode: 'refine',
-        focus: 'refine',
+        focus: 'write',
         text: 'Proposed edits.',
         suggestions: [activeRefine, appliedPatch, dismissedPatch, stalePatch],
         appliedSuggestionIds: ['p-applied'],

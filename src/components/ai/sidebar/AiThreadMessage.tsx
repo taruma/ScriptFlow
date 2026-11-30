@@ -1,6 +1,7 @@
 import {memo, useEffect, useState} from 'react';
 import {
   AlertCircle,
+  ArrowRight,
   Check,
   Copy,
   History,
@@ -56,6 +57,7 @@ export interface AiThreadMessageProps {
   readOnly: boolean;
   isEmpty: boolean;
   isRunning: boolean;
+  canProceedToWrite?: boolean;
   showThinkingSummary: boolean;
   showEstimatedCost: boolean;
   showDebugTrace: boolean;
@@ -88,6 +90,7 @@ export interface AiThreadMessageProps {
   onSkipQuestion: (messageId: string, suggestion: QuestionSuggestion) => void;
   onDismissSuggestion: (messageId: string, suggestionId: string) => void;
   onQuickAudit: (checkId: AuditQuickCheckId) => void;
+  onProceedToWrite?: () => void;
   onOpenSettings: () => void;
   onInspectAttachment?: (item: ChatMessageAttachment) => void;
 }
@@ -101,6 +104,7 @@ export const AiThreadMessage = memo(function AiThreadMessage({
   readOnly,
   isEmpty,
   isRunning,
+  canProceedToWrite = false,
   showThinkingSummary,
   showEstimatedCost,
   showDebugTrace,
@@ -117,6 +121,7 @@ export const AiThreadMessage = memo(function AiThreadMessage({
   onSkipQuestion,
   onDismissSuggestion,
   onQuickAudit,
+  onProceedToWrite,
   onOpenSettings,
   onInspectAttachment,
 }: AiThreadMessageProps) {
@@ -143,7 +148,7 @@ export const AiThreadMessage = memo(function AiThreadMessage({
       }
     };
 
-    const hasBadges = Boolean(msg.scopeLabel || msg.briefSummary || msg.askFirst);
+    const hasBadges = Boolean(msg.scopeLabel || msg.briefSummary);
 
     return (
       <div className="flex justify-end items-end gap-1 group/usermsg">
@@ -177,11 +182,6 @@ export const AiThreadMessage = memo(function AiThreadMessage({
               {msg.briefSummary && (
                 <span className="rounded border px-1.5 py-0.5 font-mono text-[10px] auteur-phase-aesthetic">
                   {msg.briefSummary}
-                </span>
-              )}
-              {msg.askFirst && (
-                <span className="rounded border px-1.5 py-0.5 font-mono text-[10px] auteur-phase-logic">
-                  {UI_LABELS.ai.askFirstBadge}
                 </span>
               )}
             </div>
@@ -410,6 +410,21 @@ export const AiThreadMessage = memo(function AiThreadMessage({
               />
             );
           })}
+        </div>
+      )}
+
+      {canProceedToWrite && onProceedToWrite && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            disabled={isRunning}
+            onClick={onProceedToWrite}
+            title={UI_LABELS.ai.proceedToWriteTitle}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--phase-aesthetic-border)] bg-[var(--phase-aesthetic-bg)] px-3 py-1.5 text-[11px] font-semibold text-[var(--phase-aesthetic-text)] hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+          >
+            <span>{UI_LABELS.ai.proceedToWriteButton}</span>
+            <ArrowRight className="h-3 w-3" />
+          </button>
         </div>
       )}
 

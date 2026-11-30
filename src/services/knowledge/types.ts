@@ -13,8 +13,8 @@ import type {
 export const AUTEUR_KNOWLEDGE_VERSION = '0.4.0-k7';
 
 export type AssistantMode = 'refine' | 'check' | 'draft';
-export type AssistantFocus = 'auto' | 'draft' | 'refine' | 'audit';
-export type AskQuestionMode = 'off' | 'ask_first' | 'followup';
+export type AssistantFocus = 'plan' | 'write' | 'audit';
+export type AskQuestionMode = 'auto' | 'followup' | 'off';
 
 export const SCRIPT_TOOL_NAMES = [
   'get_script_source',
@@ -34,7 +34,6 @@ export type ToolResolutionStatus = 'active' | 'inactive' | 'disabled';
 
 export type ToolActivationReason =
   | 'auto_focus'
-  | 'auto_ask_first'
   | 'auto_available_skills'
   | 'forced_on'
   | 'inactive_focus'
@@ -252,6 +251,16 @@ export interface ComposedAgentContext {
 }
 
 /**
+ * Normalizes stored or external focus values (including legacy `'auto' | 'draft' | 'refine'`)
+ * onto the 3-mode AssistantFocus enum (`'plan' | 'write' | 'audit'`).
+ */
+export function normalizeAssistantFocus(value: unknown): AssistantFocus {
+  if (value === 'plan') return 'plan';
+  if (value === 'audit') return 'audit';
+  return 'write';
+}
+
+/**
  * Maps legacy 3-tab AssistantMode values onto the unified AssistantFocus enum.
  */
 export function assistantModeToFocus(mode: AssistantMode): AssistantFocus {
@@ -259,8 +268,7 @@ export function assistantModeToFocus(mode: AssistantMode): AssistantFocus {
     case 'check':
       return 'audit';
     case 'refine':
-      return 'refine';
     case 'draft':
-      return 'draft';
+      return 'write';
   }
 }

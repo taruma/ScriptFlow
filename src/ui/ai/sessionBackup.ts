@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import {computeSnapshotHash, type ValidationIssue} from '../../core/index.ts';
 import type {BundledExample} from '../../data/examples/index.ts';
+import {normalizeAssistantFocus} from '../../services/auteurKnowledge.ts';
 import type {ScriptRecord} from '../library/dbTypes.ts';
 import {formatExportTimestamp} from '../scriptLibraryCodec.ts';
 import {
@@ -314,7 +315,7 @@ function reconstructRecordFromSingleSessionExport(
     scriptId: data.session.scriptId ?? '',
     scriptKind: data.session.scriptKind ?? 'custom',
     scriptTitleSnapshot: data.session.scriptTitleSnapshot ?? 'Untitled Scene',
-    focus: (data.session.focus as AiSessionRecord['focus']) ?? 'auto',
+    focus: normalizeAssistantFocus(data.session.focus),
     selectedTargetKey: data.session.selectedTargetKey ?? 'whole',
     model: (data.session.model as AiSessionRecord['model']) ?? 'gemini-4-hydrogen',
     messageCount: data.session.messageCount ?? restoredMessages.length,

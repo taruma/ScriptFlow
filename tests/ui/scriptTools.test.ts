@@ -568,17 +568,60 @@ describe('Phase 3A hardening: JSON Schema sanitization & lint-gated draft stagin
   });
 });
 
-describe('ask_question opt-in clarifying workflow', () => {
+describe('ask_question default-on clarifying workflow and 3-mode focus gating', () => {
   const sampleScript = TEST_CRAFT_EXEMPLARS['interrogation-coverage'].content;
 
-  it('keeps Zone 1 tools frozen across Auto/Draft/Refine/Audit while gating execution via focusPermittedToolNames & Ask First', () => {
-    for (const focus of ['auto', 'draft', 'refine'] as const) {
+  it('keeps Zone 1 tools frozen across Plan/Write/Audit while gating execution via focusPermittedToolNames', () => {
+    for (const focus of ['plan', 'write'] as const) {
       const ctx = composeAgentContext({focus, rawText: sampleScript});
       expect(ctx.allowedToolNames).toContain('ask_question');
       expect(ctx.focusPermittedToolNames).toContain('ask_question');
       expect(buildToolDeclarationsForContext(ctx).map((t) => t.name)).toContain('ask_question');
       expect(ctx.turnContext.askDirectiveText).toBe('');
     }
+
+    // Plan blocks propose_script_draft, propose_script_patch, and report_audit_review at runtime
+    const planCtx = composeAgentContext({focus: 'plan', rawText: sampleScript});
+    expect(planCtx.focusPermittedToolNames).toEqual([
+      'get_script_source',
+      'inspect_lens_slice',
+      'ask_question',
+      'load_auteur_skill',
+    ]);
+    expect(planCtx.turnContext.turnDirectiveText).toContain('[Focus: Plan]');
+
+    for (const blockedTool of [
+      {name: 'propose_script_draft', arguments: {scriptText: '[INTENT]\nTest'}},
+      {name: 'propose_script_patch', arguments: {title: 'Blocked in Plan'}},
+      {name: 'report_audit_review', arguments: {overallSummary: 'Blocked', issues: []}},
+    ]) {
+      const res = executeScriptToolCall(blockedTool, {
+        mode: 'refine',
+        rawText: sampleScript,
+        composedContext: planCtx,
+      });
+      expect(res.ok).toBe(false);
+      expect(String((res.result as {error?: string}).error)).toContain('plan focus');
+    }
+
+    // Write permits draft/patch/ask_question and blocks report_audit_review
+    const writeCtx = composeAgentContext({focus: 'write', rawText: sampleScript});
+    expect(writeCtx.focusPermittedToolNames).toEqual([
+      'get_script_source',
+      'inspect_lens_slice',
+      'propose_script_patch',
+      'propose_script_draft',
+      'ask_question',
+      'load_auteur_skill',
+    ]);
+    expect(writeCtx.turnContext.turnDirectiveText).toContain('[Focus: Write]');
+
+    const writeAuditBlocked = executeScriptToolCall(
+      {name: 'report_audit_review', arguments: {overallSummary: 'Blocked in Write', issues: []}},
+      {mode: 'refine', rawText: sampleScript, composedContext: writeCtx}
+    );
+    expect(writeAuditBlocked.ok).toBe(false);
+    expect(String((writeAuditBlocked.result as {error?: string}).error)).toContain('write focus');
 
     const auditDefault = composeAgentContext({focus: 'audit', rawText: sampleScript});
     // Zone 1 stays frozen (declared tools include all 7 tools), while runtime permission excludes ask_question / patch / draft
@@ -589,32 +632,28 @@ describe('ask_question opt-in clarifying workflow', () => {
     expect(auditDefault.focusPermittedToolNames).not.toContain('propose_script_draft');
     expect(auditDefault.turnContext.turnDirectiveText).toContain('[Focus: Audit]');
 
-    const askFirstAuto = composeAgentContext({
-      focus: 'auto',
-      rawText: sampleScript,
-      askQuestionMode: 'ask_first',
-    });
-    expect(askFirstAuto.focusPermittedToolNames).toContain('ask_question');
-    expect(askFirstAuto.turnContext.askDirectiveText).toContain('[Ask First: ON]');
-    expect(askFirstAuto.turnContext.turnDirectiveText).toContain('<turn_directive>');
-    expect(buildToolDeclarationsForContext(askFirstAuto).map((t) => t.name)).toContain(
-      'ask_question'
-    );
-
-    const followupDraft = composeAgentContext({
-      focus: 'draft',
+    const followupWrite = composeAgentContext({
+      focus: 'write',
       rawText: '',
       askQuestionMode: 'followup',
     });
-    expect(followupDraft.focusPermittedToolNames).toContain('ask_question');
-    expect(followupDraft.turnContext.askDirectiveText).toContain('[Clarifying follow-up]');
-    expect(followupDraft.turnContext.turnDirectiveText).toContain('[Focus: Draft]');
+    expect(followupWrite.focusPermittedToolNames).toContain('ask_question');
+    expect(followupWrite.turnContext.askDirectiveText).toContain('[Clarifying follow-up]');
+    expect(followupWrite.turnContext.turnDirectiveText).toContain('[Focus: Write]');
 
-    // Audit focus suppresses Ask First & blocks non-audit tools at runtime unless forced Always On
+    const followupPlan = composeAgentContext({
+      focus: 'plan',
+      rawText: '',
+      askQuestionMode: 'followup',
+    });
+    expect(followupPlan.turnContext.askDirectiveText).toContain('Markdown scene plan');
+    expect(followupPlan.turnContext.turnDirectiveText).toContain('[Focus: Plan]');
+
+    // Audit focus suppresses ask_question & blocks non-audit tools at runtime unless forced Always On
     const auditBlocked = composeAgentContext({
       focus: 'audit',
       rawText: sampleScript,
-      askQuestionMode: 'ask_first',
+      askQuestionMode: 'followup',
     });
     expect(auditBlocked.focusPermittedToolNames).not.toContain('ask_question');
     expect(auditBlocked.turnContext.askDirectiveText).toBe('');
@@ -635,7 +674,7 @@ describe('ask_question opt-in clarifying workflow', () => {
         name: 'ask_question',
         arguments: {questions: [{question: 'Topology?', options: ['Oner', 'Coverage']}]},
       },
-      {mode: 'check', rawText: sampleScript, askQuestionMode: 'ask_first', composedContext: auditBlocked}
+      {mode: 'check', rawText: sampleScript, askQuestionMode: 'auto', composedContext: auditBlocked}
     );
     expect(auditAskBlocked.ok).toBe(false);
 
@@ -657,8 +696,8 @@ describe('ask_question opt-in clarifying workflow', () => {
   });
 
   it('validates, sanitizes, stages, and supersedes QuestionSuggestion cards cleanly', () => {
-    const defaultCtx = composeAgentContext({focus: 'draft', rawText: ''});
-    const blocked = executeScriptToolCall(
+    const defaultCtx = composeAgentContext({focus: 'write', rawText: ''});
+    const explicitlyOff = executeScriptToolCall(
       {
         name: 'ask_question',
         arguments: {
@@ -667,10 +706,10 @@ describe('ask_question opt-in clarifying workflow', () => {
       },
       {mode: 'draft', rawText: '', askQuestionMode: 'off', composedContext: defaultCtx}
     );
-    expect(blocked.ok).toBe(false);
+    expect(explicitlyOff.ok).toBe(false);
 
-    // Omitting askQuestionMode also stays blocked when ask_question is not forced Always On
-    const omittedModeBlocked = executeScriptToolCall(
+    // Default-on: omitting askQuestionMode permits ask_question in Plan and Write
+    const defaultAllowed = executeScriptToolCall(
       {
         name: 'ask_question',
         arguments: {
@@ -679,11 +718,11 @@ describe('ask_question opt-in clarifying workflow', () => {
       },
       {mode: 'draft', rawText: '', composedContext: defaultCtx}
     );
-    expect(omittedModeBlocked.ok).toBe(false);
+    expect(defaultAllowed.ok).toBe(true);
 
-    // Forced Always On permits ask_question even when Ask First toggle is off
+    // Forced Always On permits ask_question even when askQuestionMode is explicitly 'off'
     const forcedCtx = composeAgentContext({
-      focus: 'auto',
+      focus: 'write',
       rawText: sampleScript,
       toolOverrides: {ask_question: {activationMode: 'enabled'}},
     });
@@ -699,9 +738,9 @@ describe('ask_question opt-in clarifying workflow', () => {
     expect(forcedAllowed.ok).toBe(true);
 
     const askCtx = composeAgentContext({
-      focus: 'draft',
+      focus: 'plan',
       rawText: '',
-      askQuestionMode: 'ask_first',
+      askQuestionMode: 'auto',
     });
 
     // Rejects invalid/too-few options after stripping "Other"
@@ -712,7 +751,7 @@ describe('ask_question opt-in clarifying workflow', () => {
           questions: [{question: 'Pick one?', options: ['Only one', 'Other']}],
         },
       },
-      {mode: 'draft', rawText: '', askQuestionMode: 'ask_first', composedContext: askCtx}
+      {mode: 'draft', rawText: '', askQuestionMode: 'auto', composedContext: askCtx}
     );
     expect(invalid.ok).toBe(false);
 
@@ -737,7 +776,7 @@ describe('ask_question opt-in clarifying workflow', () => {
       {
         mode: 'draft',
         rawText: '',
-        askQuestionMode: 'ask_first',
+        askQuestionMode: 'auto',
         composedContext: askCtx,
         createSuggestionId: () => 'q-sug-1',
         onStageSuggestion: (item) => staged.push(item),
@@ -1348,8 +1387,8 @@ describe('get_script_source, text-first propose_script_draft, and unified propos
 
   it('loads draft_craft with 3 diverse curated examples identically across topologies without mutating systemInstruction', () => {
     const montageScript = TEST_CRAFT_EXEMPLARS['heist-montage'].content;
-    const emptyCtx = composeAgentContext({focus: 'auto', rawText: ''});
-    const montageCtx = composeAgentContext({focus: 'auto', rawText: montageScript});
+    const emptyCtx = composeAgentContext({focus: 'write', rawText: ''});
+    const montageCtx = composeAgentContext({focus: 'write', rawText: montageScript});
 
     // Frozen systemInstruction stays identical even across montage vs empty topology
     expect(montageCtx.systemInstruction).toBe(emptyCtx.systemInstruction);
@@ -1375,20 +1414,12 @@ describe('get_script_source, text-first propose_script_draft, and unified propos
     expect(onMontage.result.content).toBe(onEmpty.result.content);
   });
 
-  it('parses ask_question multiSelect flags, builds structured function_result payloads, and loads clarifying_interview dynamically', () => {
+  it('parses ask_question multiSelect flags and builds structured function_result payloads', () => {
     const askCtx = composeAgentContext({
-      focus: 'auto',
+      focus: 'write',
       rawText: '',
-      askQuestionMode: 'ask_first',
+      askQuestionMode: 'auto',
     });
-
-    const loadedInterview = executeScriptToolCall(
-      {name: 'load_auteur_skill', arguments: {skillId: 'clarifying_interview'}},
-      {mode: 'draft', rawText: '', composedContext: askCtx}
-    );
-    expect(loadedInterview.ok).toBe(true);
-    expect(String(loadedInterview.result.content)).toContain('Drafting Mode');
-    expect(String(loadedInterview.result.content)).toContain('Refining Mode');
 
     const askResult = executeScriptToolCall(
       {
@@ -1408,7 +1439,7 @@ describe('get_script_source, text-first propose_script_draft, and unified propos
           ],
         },
       },
-      {mode: 'draft', rawText: '', askQuestionMode: 'ask_first', composedContext: askCtx}
+      {mode: 'draft', rawText: '', askQuestionMode: 'auto', composedContext: askCtx}
     );
 
     expect(askResult.ok).toBe(true);

@@ -18,13 +18,10 @@ import type {
  */
 export function focusToLegacyMode(focus: AssistantFocus, isEmpty: boolean): AssistantMode {
   switch (focus) {
-    case 'draft':
-      return 'draft';
     case 'audit':
       return 'check';
-    case 'refine':
-      return 'refine';
-    case 'auto':
+    case 'plan':
+    case 'write':
       return isEmpty ? 'draft' : 'refine';
   }
 }

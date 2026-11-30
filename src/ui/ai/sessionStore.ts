@@ -1,5 +1,8 @@
 import type {BundledExample} from '../../data/examples/index.ts';
-import type {AssistantFocus} from '../../services/auteurKnowledge.ts';
+import {
+  normalizeAssistantFocus,
+  type AssistantFocus,
+} from '../../services/auteurKnowledge.ts';
 import type {PendingQuestionPause} from '../../services/gemini/interactionTypes.ts';
 import type {QuestionSuggestion, StagedSuggestion} from '../../services/scriptTools.ts';
 import {
@@ -229,10 +232,13 @@ export function normalizeMessagesForStorage(messages: readonly AiChatMessage[]):
     const normalizedToolCalls = msg.toolCalls?.map((call) =>
       call.status === 'running' ? {...call, status: 'stopped' as const} : {...call}
     );
+    const normalizedFocus = normalizeAssistantFocus(msg.focus);
     return {
       ...msg,
+      focus: normalizedFocus,
       isStreaming: false,
       ...(normalizedToolCalls ? {toolCalls: normalizedToolCalls} : {}),
+      ...(msg.trace ? {trace: {...msg.trace, focus: normalizeAssistantFocus(msg.trace.focus)}} : {}),
     };
   });
 }
@@ -355,6 +361,7 @@ export function compactSessionForStorage(record: AiSessionRecord): AiSessionReco
   const clean: AiSessionRecord = {
     ...record,
     schemaVersion: AI_SESSION_SCHEMA_VERSION,
+    focus: normalizeAssistantFocus(record.focus),
     title: record.title.trim() || deriveAiSessionTitle(compactedMessages, record.scriptTitleSnapshot),
     scriptTitleSnapshot: record.scriptTitleSnapshot.trim() || 'Untitled Scene',
     messageCount: compactedMessages.length,
@@ -381,17 +388,28 @@ export function compactSessionForStorage(record: AiSessionRecord): AiSessionReco
 export function hydrateSessionFromStorage(record: AiSessionRecord): AiSessionRecord {
   const dict = record.traceSystemInstructions ?? {};
   const hydratedMessages = (Array.isArray(record.messages) ? record.messages : []).map((msg) => {
+    const normalizedFocus = normalizeAssistantFocus(msg.focus);
     const baseMsg: AiChatMessage = {
       ...msg,
+      focus: normalizedFocus,
       isStreaming: false,
     };
     if (!baseMsg.trace || !Array.isArray(baseMsg.trace.rounds) || baseMsg.trace.rounds.length === 0) {
-      return baseMsg;
+      return baseMsg.trace
+        ? {
+            ...baseMsg,
+            trace: {
+              ...baseMsg.trace,
+              focus: normalizeAssistantFocus(baseMsg.trace.focus),
+            },
+          }
+        : baseMsg;
     }
     return {
       ...baseMsg,
       trace: {
         ...baseMsg.trace,
+        focus: normalizeAssistantFocus(baseMsg.trace.focus),
         rounds: baseMsg.trace.rounds.map((round) => {
           const rawSys = round.request?.systemInstruction;
           const resolvedSys =
@@ -421,6 +439,7 @@ export function hydrateSessionFromStorage(record: AiSessionRecord): AiSessionRec
 
   return {
     ...record,
+    focus: normalizeAssistantFocus(record.focus),
     messages: hydratedMessages,
     brief: hydratedBrief,
     continuity: record.continuity ?? {},
@@ -479,7 +498,7 @@ export function sanitizeAiSessionRecord(record: AiSessionRecord): AiSessionRecor
       typeof record.scriptTitleSnapshot === 'string' && record.scriptTitleSnapshot.trim().length > 0
         ? record.scriptTitleSnapshot.trim()
         : 'Untitled Scene',
-    focus: record.focus ?? 'auto',
+    focus: normalizeAssistantFocus(record.focus),
     selectedTargetKey:
       typeof record.selectedTargetKey === 'string' && record.selectedTargetKey.trim().length > 0
         ? record.selectedTargetKey

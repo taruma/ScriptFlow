@@ -264,7 +264,7 @@ describe('aiSkillsStore mutations & upstream version detection', () => {
 
     // Feed into composeAgentContext to verify end-to-end integration
     const composed = composeAgentContext({
-      focus: 'refine',
+      focus: 'write',
       rawText: '[OPENING]\nWet alley.\n\n1. Rain hits glass.',
       skillOverrides: state.skillOverrides,
       customSkills: state.customSkills,
@@ -346,11 +346,11 @@ describe('aiAssistant Phase 2 skill helpers', () => {
 
 describe('Phase 3 unified Focus & mode-agnostic Scene Brief / References helpers', () => {
   it('maps AssistantFocus to legacy AssistantMode accurately for empty and non-empty scripts', () => {
-    expect(focusToLegacyMode('draft', false)).toBe('draft');
+    expect(focusToLegacyMode('plan', true)).toBe('draft');
+    expect(focusToLegacyMode('plan', false)).toBe('refine');
+    expect(focusToLegacyMode('write', true)).toBe('draft');
+    expect(focusToLegacyMode('write', false)).toBe('refine');
     expect(focusToLegacyMode('audit', false)).toBe('check');
-    expect(focusToLegacyMode('refine', false)).toBe('refine');
-    expect(focusToLegacyMode('auto', true)).toBe('draft');
-    expect(focusToLegacyMode('auto', false)).toBe('refine');
   });
 
   it('extracts normalized reference handles, formats reference lines, and computes next @imageN handle', () => {
@@ -422,7 +422,7 @@ describe('Phase 3 unified Focus & mode-agnostic Scene Brief / References helpers
       subtext: 'Robert only speaks once',
     });
 
-    for (const focus of ['auto', 'draft', 'refine', 'audit'] as const) {
+    for (const focus of ['plan', 'write', 'audit'] as const) {
       const withBrief = composeAgentContext({
         focus,
         rawText: '[OPENING]\nRainy cafe.\n\n[EXECUTION]\n1. Mark waits.',
@@ -451,7 +451,7 @@ describe('Phase 3 unified Focus & mode-agnostic Scene Brief / References helpers
 
   it('keeps skills strictly On-Demand unless explicitly Pinned or Muted and normalizes on_demand alias', () => {
     const composed = composeAgentContext({
-      focus: 'auto',
+      focus: 'write',
       rawText: '',
       referenceHandles: ['@video1', '@image1'],
     });
@@ -462,7 +462,7 @@ describe('Phase 3 unified Focus & mode-agnostic Scene Brief / References helpers
     );
 
     const pinnedAndMuted = composeAgentContext({
-      focus: 'auto',
+      focus: 'write',
       rawText: '',
       referenceHandles: ['@video1', '@image1'],
       skillOverrides: {
@@ -718,7 +718,7 @@ describe('src/data/knowledge markdown catalog loader', () => {
     expect(countCustomizations(DEFAULT_AI_SKILLS_STATE)).toBe(0);
 
     const defaultComposed = composeAgentContext({
-      focus: 'auto',
+      focus: 'write',
       rawText: '',
       skillOverrides: DEFAULT_AI_SKILLS_STATE.skillOverrides,
     });
@@ -731,7 +731,7 @@ describe('src/data/knowledge markdown catalog loader', () => {
     expect(demotedToAuto.skillOverrides.production_guardrails).toEqual({pinMode: 'auto'});
     expect(countCustomizations(demotedToAuto)).toBe(1);
     const autoComposed = composeAgentContext({
-      focus: 'auto',
+      focus: 'write',
       rawText: '',
       skillOverrides: demotedToAuto.skillOverrides,
     });
@@ -742,7 +742,7 @@ describe('src/data/knowledge markdown catalog loader', () => {
     expect(mutedState.skillOverrides.production_guardrails).toEqual({pinMode: 'muted'});
     expect(countCustomizations(mutedState)).toBe(1);
     const mutedComposed = composeAgentContext({
-      focus: 'auto',
+      focus: 'write',
       rawText: '',
       skillOverrides: mutedState.skillOverrides,
     });

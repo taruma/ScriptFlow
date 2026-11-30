@@ -1,6 +1,10 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import type {AuteurLensPresetId, LintRuleOverrides} from '../../../core/index.ts';
-import type {AskQuestionMode, AssistantFocus} from '../../../services/auteurKnowledge.ts';
+import {
+  normalizeAssistantFocus,
+  type AskQuestionMode,
+  type AssistantFocus,
+} from '../../../services/auteurKnowledge.ts';
 import {
   AUDIT_LENS_PRESET_IDS,
   buildQuickScanEscalationPrompt,
@@ -145,7 +149,6 @@ export interface UseAiChatOrchestratorOptions {
   onResetChatUi: () => void;
   onScriptSwitchReset: () => void;
   onDraftApplied: () => void;
-  onClearAskFirst: () => void;
   onPersistSession?: (record: AiSessionRecord) => void | Promise<unknown>;
   onHydrateUiState?: (state: {
     focus: AssistantFocus;
@@ -234,7 +237,6 @@ export function useAiChatOrchestrator({
   onResetChatUi,
   onScriptSwitchReset,
   onDraftApplied,
-  onClearAskFirst,
   onPersistSession,
   onHydrateUiState,
 }: UseAiChatOrchestratorOptions): AiChatOrchestrator {
@@ -560,7 +562,7 @@ export function useAiChatOrchestrator({
       }
 
       onHydrateUiState?.({
-        focus: session.focus,
+        focus: normalizeAssistantFocus(session.focus),
         selectedTargetKey: session.selectedTargetKey || 'whole',
         brief: session.brief,
       });
@@ -954,7 +956,7 @@ export function useAiChatOrchestrator({
       const effectiveAskMode: AskQuestionMode =
         activeFocus === 'audit' || isAskQuestionDisabled
           ? 'off'
-          : (options?.askQuestionMode ?? 'off');
+          : (options?.askQuestionMode ?? 'auto');
       const trimmed = rawUserPrompt.trim();
       if (!trimmed || isStreaming) return;
 
@@ -966,7 +968,7 @@ export function useAiChatOrchestrator({
       const useTargetScope =
         !options?.displayText &&
         !isEmpty &&
-        (activeFocus === 'auto' || activeFocus === 'refine') &&
+        activeFocus === 'write' &&
         activeTarget.kind !== 'whole';
 
       const effectivePrompt = useTargetScope
@@ -995,7 +997,6 @@ export function useAiChatOrchestrator({
         ...(composerMessageAttachments.length > 0
           ? {attachments: composerMessageAttachments}
           : {}),
-        ...(effectiveAskMode === 'ask_first' ? {askFirst: true} : {}),
       };
 
       // Safe composer escape hatch: resolve any paused/dismissed ask_question call_id cleanly
@@ -1237,7 +1238,6 @@ export function useAiChatOrchestrator({
           answers,
         })
       );
-      onClearAskFirst();
 
       const isAskQuestionDisabled =
         skillsState.toolOverrides?.ask_question?.activationMode === 'disabled';
@@ -1293,7 +1293,6 @@ export function useAiChatOrchestrator({
       focus,
       isEmpty,
       isStreaming,
-      onClearAskFirst,
       skillsState.toolOverrides,
       submitPrompt,
     ]

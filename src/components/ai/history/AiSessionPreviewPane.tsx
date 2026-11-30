@@ -21,6 +21,9 @@ import {
   X,
 } from 'lucide-react';
 import {
+  normalizeAssistantFocus,
+} from '../../../services/auteurKnowledge.ts';
+import {
   formatSceneBriefContext,
   hasDraftBriefContent,
   type AiChatMessage,
@@ -128,7 +131,8 @@ export function AiSessionPreviewPane({
   }
 
   const modelOption = getGeminiModelOption(session.model);
-  const focusLabel = UI_LABELS.ai.focusLabels[session.focus] ?? session.focus;
+  const focusLabel =
+    UI_LABELS.ai.focusLabels[normalizeAssistantFocus(session.focus)] ?? session.focus;
   const timeLabel = formatRelativeUpdatedTime(session.updatedAt);
   const hasBrief = hasDraftBriefContent(session.brief);
   const briefText = hasBrief ? formatSceneBriefContext(session.brief) : '';
@@ -538,7 +542,8 @@ function HistoryMessageRow({
 
   if (msg.role === 'user') {
     const isCopied = copiedKey === `prompt:${msg.id}`;
-    const hasMeta = Boolean(msg.scopeLabel || msg.briefSummary || msg.focus !== 'auto');
+    const normalizedFocus = normalizeAssistantFocus(msg.focus);
+    const hasMeta = Boolean(msg.scopeLabel || msg.briefSummary || normalizedFocus !== 'write');
     return (
       <div className="flex justify-end items-end gap-1 group/histuser">
         {msg.text.trim().length > 0 && (
@@ -563,9 +568,9 @@ function HistoryMessageRow({
         <div className="max-w-[88%] rounded-2xl rounded-br-sm border border-border-main bg-surface px-3 py-2 text-xs text-text-main shadow-2xs space-y-1">
           {hasMeta && (
             <div className="flex flex-wrap items-center gap-1.5">
-              {msg.focus !== 'auto' && (
+              {normalizedFocus !== 'write' && (
                 <span className="rounded border border-border-subtle bg-surface-subtle px-1.5 py-0.5 font-mono text-[9.5px] uppercase text-text-muted">
-                  {UI_LABELS.ai.focusLabels[msg.focus] ?? msg.focus}
+                  {UI_LABELS.ai.focusLabels[normalizedFocus]}
                 </span>
               )}
               {msg.scopeLabel && (

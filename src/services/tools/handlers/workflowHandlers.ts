@@ -110,13 +110,13 @@ export function runAskQuestion(
   nextId: () => string
 ): ScriptToolExecutionResult {
   const askTool = context.composedContext?.resolvedTools.find((t) => t.name === 'ask_question');
-  if ((context.askQuestionMode ?? 'off') === 'off' && askTool?.reason !== 'forced_on') {
+  if (context.askQuestionMode === 'off' && askTool?.reason !== 'forced_on') {
     return {
       ok: false,
       toolName: 'ask_question',
       result: {
         ok: false,
-        error: 'ask_question is OFF for this turn (Ask First is not enabled).',
+        error: 'ask_question is OFF for this turn.',
         repairHint:
           'Do not call ask_question on this turn. Proceed directly with drafting, editing, auditing, or answering in prose.',
       },

@@ -511,7 +511,7 @@ describe('geminiInteractions streaming agent client', () => {
     expect(trace.model).toBe('gemini-4-neon');
     expect(trace.reasoningLevel).toBe('high');
     expect(trace.mode).toBe('refine');
-    expect(trace.focus).toBe('refine');
+    expect(trace.focus).toBe('write');
     expect(trace.activeSkillIds).toEqual(['production_guardrails']);
     expect(trace.loadedSkillIds).toEqual([]);
     expect(trace.startedAt).toBe('2026-11-20T10:00:00.025Z');
@@ -542,7 +542,7 @@ describe('geminiInteractions streaming agent client', () => {
       'load_auteur_skill',
     ]);
     expect(String(trace.rounds[0].request.input)).toContain('<live_editor_state>');
-    expect(String(trace.rounds[0].request.input)).toContain('[Focus: Refine]');
+    expect(String(trace.rounds[0].request.input)).toContain('[Focus: Write]');
     expect(String(trace.rounds[0].request.input)).toContain('Have Nadia cross the room.');
     expect(trace.rounds[0].toolCalls).toHaveLength(1);
     expect(trace.rounds[0].toolCalls[0].ok).toBe(false);
@@ -677,7 +677,7 @@ describe('geminiInteractions streaming agent client', () => {
       model: 'gemini-4-hydrogen',
       reasoningLevel: 'low',
       mode: 'refine',
-      focus: 'auto',
+      focus: 'write',
       prompt: 'Let us brainstorm lighting moods only.',
       rawText: SAMPLE_SCRIPT,
       toolOverrides: allDisabled,
@@ -691,7 +691,7 @@ describe('geminiInteractions streaming agent client', () => {
     expect(result.trace.rounds[0].request.toolNames).toEqual([]);
   });
 
-  it('keeps system_instruction and tools byte-for-byte identical between Turn 1 and Turn 2 across script edits, Brief changes, and Ask First toggles', async () => {
+  it('keeps system_instruction and tools byte-for-byte identical between Turn 1 and Turn 2 across Plan -> Write switches, script edits, and Brief changes', async () => {
     const capturedRequests: Array<Record<string, unknown>> = [];
     let turnCounter = 0;
     const fakeClient: InteractionsClientLike = {
@@ -723,11 +723,11 @@ describe('geminiInteractions streaming agent client', () => {
       model: 'gemini-4-hydrogen',
       reasoningLevel: 'medium',
       mode: 'draft',
-      focus: 'auto',
-      prompt: 'Ask clarifying questions before drafting.',
+      focus: 'plan',
+      prompt: 'Brainstorm a single-take diner scene.',
       rawText: '',
       briefContext: '### Format & Specs\nSingle take.',
-      askQuestionMode: 'ask_first',
+      askQuestionMode: 'auto',
       createClient: () => fakeClient,
     });
 
@@ -737,8 +737,8 @@ describe('geminiInteractions streaming agent client', () => {
       model: 'gemini-4-hydrogen',
       reasoningLevel: 'medium',
       mode: 'refine',
-      focus: 'auto',
-      prompt: 'Now apply the pacing edit.',
+      focus: 'write',
+      prompt: 'Proceed with the agreed plan and apply the pacing edit.',
       rawText: editedScript,
       sceneTitle: 'Updated Scene',
       previousInteractionId: turn1.interactionId ?? undefined,
@@ -747,7 +747,7 @@ describe('geminiInteractions streaming agent client', () => {
       previousSceneTitle: '',
       previousBriefContext: '### Format & Specs\nSingle take.',
       briefContext: '### Format & Specs\nHandheld 35mm take.',
-      askQuestionMode: 'off',
+      askQuestionMode: 'followup',
       createClient: () => fakeClient,
     });
 
@@ -756,11 +756,12 @@ describe('geminiInteractions streaming agent client', () => {
     expect(JSON.stringify(capturedRequests[1].tools)).toBe(
       JSON.stringify(capturedRequests[0].tools)
     );
-    expect(String(capturedRequests[0].input)).toContain('[Ask First: ON]');
+    expect(String(capturedRequests[0].input)).toContain('[Focus: Plan]');
     expect(String(capturedRequests[0].input)).toContain('<scene_brief>');
     expect(String(capturedRequests[1].input)).toContain('<live_editor_state>');
     expect(String(capturedRequests[1].input)).toContain('<scene_brief status="updated">');
-    expect(String(capturedRequests[1].input)).not.toContain('[Ask First: ON]');
+    expect(String(capturedRequests[1].input)).toContain('[Focus: Write]');
+    expect(String(capturedRequests[1].input)).toContain('[Clarifying follow-up]');
   });
 
   it('pauses immediately when ask_question succeeds (preserving sibling tool calls) and resumes directly via function_result', async () => {
@@ -786,7 +787,7 @@ describe('geminiInteractions streaming agent client', () => {
                   type: 'function_call',
                   id: 'call-skill-1',
                   name: 'load_auteur_skill',
-                  arguments: {skillId: 'clarifying_interview'},
+                  arguments: {skillId: 'draft_craft'},
                 },
               },
               {
@@ -837,10 +838,10 @@ describe('geminiInteractions streaming agent client', () => {
       model: 'gemini-4-hydrogen',
       reasoningLevel: 'medium',
       mode: 'draft',
-      focus: 'auto',
+      focus: 'write',
       prompt: 'Draft a tense train station farewell.',
       rawText: '',
-      askQuestionMode: 'ask_first',
+      askQuestionMode: 'auto',
       createClient: () => fakeClient,
     });
 
@@ -858,7 +859,7 @@ describe('geminiInteractions streaming agent client', () => {
       model: 'gemini-4-hydrogen',
       reasoningLevel: 'medium',
       mode: 'draft',
-      focus: 'auto',
+      focus: 'write',
       prompt: '',
       rawText: '',
       askQuestionMode: 'followup',
@@ -1028,7 +1029,7 @@ describe('geminiInteractions streaming agent client', () => {
         model: 'gemini-3.5-flash-lite',
         reasoningLevel: 'high',
         mode: 'draft',
-        focus: 'auto',
+        focus: 'write',
         prompt: 'Create script from video.',
         rawText: '',
         callbacks: {
@@ -1070,7 +1071,7 @@ describe('geminiInteractions streaming agent client', () => {
         model: 'gemini-4-hydrogen',
         reasoningLevel: 'low',
         mode: 'refine',
-        focus: 'auto',
+        focus: 'write',
         prompt: 'Tighten S1.',
         rawText: SAMPLE_SCRIPT,
         createClient: () => incompleteClient,
@@ -1095,7 +1096,7 @@ describe('geminiInteractions streaming agent client', () => {
         model: 'gemini-4-hydrogen',
         reasoningLevel: 'low',
         mode: 'refine',
-        focus: 'auto',
+        focus: 'write',
         prompt: 'Tighten S1.',
         rawText: SAMPLE_SCRIPT,
         createClient: () => emptyCompletedClient,
@@ -1123,7 +1124,7 @@ describe('geminiInteractions streaming agent client', () => {
       model: 'gemini-4-hydrogen',
       reasoningLevel: 'low',
       mode: 'refine',
-      focus: 'auto',
+      focus: 'write',
       prompt: 'Add rain',
       rawText: SAMPLE_SCRIPT,
       createClient: () => fakeClient,
@@ -1134,7 +1135,7 @@ describe('geminiInteractions streaming agent client', () => {
       model: 'gemini-4-hydrogen',
       reasoningLevel: 'low',
       mode: 'refine',
-      focus: 'auto',
+      focus: 'write',
       prompt: 'Continue rain idea',
       rawText: SAMPLE_SCRIPT,
       priorSessionRecap: '<prior_session_recap>\nEarlier chat note.\n</prior_session_recap>',
@@ -1315,7 +1316,7 @@ describe('geminiInteractions streaming agent client', () => {
       model: 'gemini-4-hydrogen',
       reasoningLevel: 'medium',
       mode: 'refine',
-      focus: 'auto',
+      focus: 'write',
       prompt: 'Tighten the action slightly.',
       rawText: manuallyEditedScript,
       previousInteractionId: 'int-before-edit',
@@ -1446,7 +1447,7 @@ describe('geminiInteractions streaming agent client', () => {
       model: 'gemini-4-hydrogen',
       reasoningLevel: 'medium',
       mode: 'refine',
-      focus: 'auto',
+      focus: 'write',
       prompt: 'Adjust Miller action.',
       rawText: SAMPLE_SCRIPT,
       priorSessionRecap: '<prior_session_recap>\nEarlier session summary.\n</prior_session_recap>',
@@ -1516,7 +1517,7 @@ describe('geminiInteractions streaming agent client', () => {
       model: 'gemini-4-hydrogen',
       reasoningLevel: 'low',
       mode: 'refine',
-      focus: 'auto',
+      focus: 'write',
       prompt: 'Ease the door open.',
       rawText: appliedScript,
       previousInteractionId: 'int-prev-draft',
@@ -1572,7 +1573,7 @@ describe('geminiInteractions streaming agent client', () => {
       model: 'gemini-4-hydrogen',
       reasoningLevel: 'low',
       mode: 'refine',
-      focus: 'auto',
+      focus: 'write',
       prompt: 'Close the door instead.',
       rawText: manualPostApply,
       previousInteractionId: 'int-prev-draft',
