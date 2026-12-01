@@ -452,10 +452,10 @@ function buildAskDirectiveText(
   }
 
   if (focus === 'plan') {
-    return '[Clarifying follow-up] The user just responded to your clarifying questions (answers, additive notes, or Skip & Proceed). Use their direction to refine or converge on a crisp Markdown scene plan; only call `ask_question` again if a critical blocker remains.';
+    return '[Clarifying follow-up] The user just responded to your clarifying questions (answers, custom notes, or Skip & Proceed). Use their direction to refine or converge on a crisp Markdown scene plan; feel free to call `ask_question` again if a meaningful downstream choice depends on what they just picked.';
   }
 
-  return '[Clarifying follow-up] The user just responded to your clarifying questions (answers, additive notes, or Skip & Proceed). If you have enough direction—or if the user skipped with "Your call"—proceed directly to drafting or staging your patch. Only call `ask_question` again if a critical blocker remains.';
+  return '[Clarifying follow-up] The user just responded to your clarifying questions (answers, custom notes, or Skip & Proceed). If you have enough direction—or if the user skipped with "Your call"—proceed directly to drafting or staging your patch. You may call `ask_question` again if an important downstream choice depends on their answer.';
 }
 
 function buildTurnDirectiveText(focusDirectiveText: string, askDirectiveText: string): string {

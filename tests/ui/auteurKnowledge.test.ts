@@ -957,6 +957,8 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
 
     // Static ask_question protocol rule teaches mechanics in toolProtocol; follow-up directives travel in turnContext
     expect(customCtx.sections.toolProtocol.text).toContain('available by default in `Plan` and `Write`');
+    expect(customCtx.sections.toolProtocol.text).toContain('MUST be mutually independent');
+    expect(customCtx.sections.toolProtocol.text).toContain('free-text comment/custom-answer input');
     expect(customCtx.sections.toolProtocol.text).not.toContain('[Ask First: ON]');
     expect(customCtx.turnContext.askDirectiveText).toBe('');
 
@@ -967,6 +969,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
       toolOverrides: {ask_question: {activationMode: 'enabled'}},
     });
     expect(forcedWithFollowup.turnContext.askDirectiveText).toContain('[Clarifying follow-up]');
+    expect(forcedWithFollowup.turnContext.askDirectiveText).toContain('downstream choice depends');
     expect(forcedWithFollowup.systemInstruction).toBe(
       composeAgentContext({
         focus: 'write',

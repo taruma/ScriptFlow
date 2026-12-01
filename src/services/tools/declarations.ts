@@ -265,7 +265,7 @@ function buildStaticToolDeclarationsMap(): Record<
           questions: {
             type: 'array',
             description:
-              '1 to 4 concise clarifying questions (single-select by default; set multiSelect: true when choices combine; additive note field included automatically).',
+              '1 to 4 concise, mutually independent clarifying questions (later questions in the same card must not depend on an earlier question\'s answer—defer dependent follow-ups to a subsequent round; single-select by default; set multiSelect: true when choices combine; a free-text custom-answer/comment input is always shown automatically on every question).',
             items: {
               type: 'object',
               properties: {
@@ -275,7 +275,8 @@ function buildStaticToolDeclarationsMap(): Record<
                 },
                 options: {
                   type: 'array',
-                  description: '2 to 5 short, distinct options (no "Other" option).',
+                  description:
+                    '2 to 5 short, distinct options (do not add an "Other" option—every question automatically includes a custom-answer/comment input).',
                   items: {type: 'string'},
                 },
                 multiSelect: {
