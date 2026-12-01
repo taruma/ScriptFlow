@@ -44,6 +44,8 @@ const SingleSessionExportSchema = z.object({
     title: z.string().optional(),
     titleIsCustom: z.boolean().optional(),
     pinned: z.boolean().optional(),
+    forkedFromSessionId: z.string().optional(),
+    forkedFromScriptTitle: z.string().optional(),
     createdAt: z.union([z.string(), z.number()]).optional(),
     updatedAt: z.union([z.string(), z.number()]).optional(),
     scriptSessionKey: z.string(),
@@ -309,6 +311,12 @@ function reconstructRecordFromSingleSessionExport(
     title: data.session.title ?? '',
     ...(data.session.titleIsCustom ? {titleIsCustom: true} : {}),
     ...(data.session.pinned ? {pinned: true} : {}),
+    ...(data.session.forkedFromSessionId
+      ? {forkedFromSessionId: data.session.forkedFromSessionId}
+      : {}),
+    ...(data.session.forkedFromScriptTitle
+      ? {forkedFromScriptTitle: data.session.forkedFromScriptTitle}
+      : {}),
     createdAt,
     updatedAt,
     scriptSessionKey: data.session.scriptSessionKey,

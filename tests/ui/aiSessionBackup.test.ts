@@ -18,6 +18,7 @@ import {
   computeAiSessionsStorageStats,
   countSessionsUpdatedSinceBackup,
   estimateCleanupImpact,
+  forkAiSessionForScript,
   formatBackupByteSize,
   hasSessionTraces,
   parseAiSessionsImport,
@@ -505,5 +506,59 @@ describe('aiSessionBackup codec & preflight engine', () => {
     if (!parsedSingle.ok) return;
     expect(parsedSingle.sessions[0].focus).toBe('write');
     expect(parsedSingle.sessions[0].messages[0].focus).toBe('write');
+  });
+
+  it('preserves fork lineage across backup and single-session exports/imports while remaining backward-compatible with legacy backups', () => {
+    const scriptASession = makeSession({
+      id: 'sess-a',
+      title: 'Beat 1 Brainstorm',
+      scriptSessionKey: 'custom:script-1',
+      scriptId: 'script-1',
+      scriptTitleSnapshot: 'Rooftop Scene',
+    });
+
+    const scriptBFork = forkAiSessionForScript(scriptASession, {
+      targetScriptSessionKey: 'custom:script-2',
+      targetScriptTitle: 'Rooftop Scene (Branch B)',
+      sourceScriptTitle: 'Rooftop Scene',
+      now: 9000,
+      generateId: () => 'sess-b-fork',
+    });
+
+    // Multi-session backup round-trip
+    const backup = buildAiSessionsBackupExport([scriptBFork], {includeTraces: true});
+    expect(backup.payload.backupVersion).toBe(AI_SESSIONS_BACKUP_VERSION);
+    const parsedBackup = parseAiSessionsImport(backup.content);
+    expect(parsedBackup.ok).toBe(true);
+    if (!parsedBackup.ok) return;
+
+    expect(parsedBackup.sessions[0].forkedFromSessionId).toBe('sess-a');
+    expect(parsedBackup.sessions[0].forkedFromScriptTitle).toBe('Rooftop Scene');
+
+    // Forked session on Script B is treated as 'new' alongside Script A's original session
+    const analysis = analyzeAiSessionsImport(parsedBackup, [scriptASession], {
+      currentScriptSessionKey: 'custom:script-2',
+      customScripts: CUSTOM_SCRIPTS,
+      examples: EXAMPLES,
+    });
+    expect(analysis.newCount).toBe(1);
+    expect(analysis.duplicateCount).toBe(0);
+    expect(analysis.items[0].status).toBe('new');
+
+    // Single-session full payload export round-trip
+    const singleExport = buildAiSessionJsonExport(scriptBFork);
+    const parsedSingle = parseAiSessionsImport(singleExport.content);
+    expect(parsedSingle.ok).toBe(true);
+    if (!parsedSingle.ok) return;
+    expect(parsedSingle.sessions[0].forkedFromSessionId).toBe('sess-a');
+    expect(parsedSingle.sessions[0].forkedFromScriptTitle).toBe('Rooftop Scene');
+
+    // Legacy v1 backup without fork lineage fields still imports cleanly
+    const legacyBackup = buildAiSessionsBackupExport([scriptASession], {includeTraces: false});
+    const parsedLegacy = parseAiSessionsImport(legacyBackup.content);
+    expect(parsedLegacy.ok).toBe(true);
+    if (!parsedLegacy.ok) return;
+    expect(parsedLegacy.sessions[0].forkedFromSessionId).toBeUndefined();
+    expect(parsedLegacy.sessions[0].forkedFromScriptTitle).toBeUndefined();
   });
 });

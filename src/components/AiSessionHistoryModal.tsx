@@ -2,6 +2,7 @@ import {lazy, Suspense, useEffect, useMemo, useState} from 'react';
 import {
   Clock,
   FolderArchive,
+  GitFork,
   HardDrive,
   History,
   Pin,
@@ -17,6 +18,7 @@ import {
   computeAiSessionsStorageStats,
   countSessionsUpdatedSinceBackup,
   filterAiSessions,
+  forkAiSessionForScript,
   formatBackupByteSize,
   readLastAiHistoryBackupMeta,
   resolveSessionScriptStatus,
@@ -46,6 +48,7 @@ export interface AiSessionHistoryModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentScriptSessionKey: string;
+  currentScriptTitle: string;
   customScripts: readonly ScriptRecord[];
   examples: readonly BundledExample[];
   refreshNonce?: number;
@@ -55,6 +58,7 @@ export interface AiSessionHistoryModalProps {
     session: AiSessionRecord
   ) => void;
   onSessionsChanged?: () => void;
+  onToast?: (message: string) => void;
 }
 
 export function AiSessionHistoryModal(props: AiSessionHistoryModalProps) {
@@ -65,12 +69,14 @@ export function AiSessionHistoryModal(props: AiSessionHistoryModalProps) {
 function AiSessionHistoryModalContent({
   onClose,
   currentScriptSessionKey,
+  currentScriptTitle,
   customScripts,
   examples,
   refreshNonce = 0,
   onLoadInSidebar,
   onSwitchScriptAndLoad,
   onSessionsChanged,
+  onToast,
 }: Omit<AiSessionHistoryModalProps, 'isOpen'>) {
   const labels = UI_LABELS.ai.history;
   const {settings} = useAiSettings();
@@ -86,6 +92,7 @@ function AiSessionHistoryModalContent({
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isCleanupOpen, setIsCleanupOpen] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [isForking, setIsForking] = useState(false);
   const [lastBackupMeta, setLastBackupMeta] = useState<AiHistoryLastBackupMeta | null>(() =>
     readLastAiHistoryBackupMeta()
   );
@@ -276,6 +283,34 @@ function AiSessionHistoryModalContent({
       onSwitchScriptAndLoad({kind: 'custom', record: summary.liveCustomScript}, summary.session);
     } else if (summary.liveExample) {
       onSwitchScriptAndLoad({kind: 'example', example: summary.liveExample}, summary.session);
+    }
+  };
+
+  const handleForkToCurrentScript = async (summary: ResolvedAiSessionSummary) => {
+    if (isForking) return;
+    setIsForking(true);
+    try {
+      const existingTargetTitles = sessions
+        .filter((s) => s.scriptSessionKey === currentScriptSessionKey)
+        .map((s) => s.title);
+      const forked = forkAiSessionForScript(summary.session, {
+        targetScriptSessionKey: currentScriptSessionKey,
+        targetScriptTitle: currentScriptTitle,
+        sourceScriptTitle: summary.resolvedScriptTitle,
+        existingTargetTitles,
+      });
+      const saved = await scriptLibraryDb.saveAiSession(forked);
+      const updatedList = await scriptLibraryDb.listAiSessions();
+      setSessions(updatedList);
+      onSessionsChanged?.();
+      onToast?.(labels.forkedToScriptToast(currentScriptTitle.trim() || 'Untitled Scene'));
+      onLoadInSidebar(saved, false);
+    } catch (error) {
+      if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+        console.warn('[AiSessionHistoryModal] Failed to fork AI session:', error);
+      }
+    } finally {
+      setIsForking(false);
     }
   };
 
@@ -507,6 +542,14 @@ function AiSessionHistoryModalContent({
                             {session.pinned && (
                               <Pin className="h-3 w-3 text-[var(--phase-continuity-text)] shrink-0" />
                             )}
+                            {session.forkedFromScriptTitle && (
+                              <span
+                                title={labels.forkedFromBadge(session.forkedFromScriptTitle)}
+                                className="inline-flex shrink-0 text-text-faint"
+                              >
+                                <GitFork className="h-3 w-3" />
+                              </span>
+                            )}
                             <span className="truncate">{session.title}</span>
                           </span>
                           <span className="text-[10px] text-text-faint tabular-nums shrink-0">
@@ -548,10 +591,13 @@ function AiSessionHistoryModalContent({
             {/* Right Pane: Preview & Actions */}
             <AiSessionPreviewPane
               summary={selectedSummary}
+              currentScriptTitle={currentScriptTitle}
+              isForking={isForking}
               showThinkingSummary={settings.showThinkingSummary}
               showEstimatedCost={settings.showEstimatedCost}
               onLoadInSidebar={handleLoadInSidebar}
               onSwitchScriptAndLoad={handleSwitchScriptAndLoad}
+              onForkToCurrentScript={handleForkToCurrentScript}
               onRenameSession={handleRenameSession}
               onTogglePinSession={handleTogglePin}
               onRequestDeleteSession={handleRequestDelete}

@@ -13,6 +13,7 @@ export {
   deriveAiSessionTitle,
   describeStagedSuggestion,
   filterAiSessions,
+  forkAiSessionForScript,
   formatAiSessionAsMarkdown,
   hydrateSessionFromStorage,
   isValidStoredAiSession,
@@ -39,6 +40,7 @@ export {
   type AiSessionScriptStatus,
   type AiSessionToolUsageStat,
   type BuiltAiSessionExport,
+  type ForkAiSessionOptions,
   type ResolvedAiSessionSummary,
 } from './ai/sessionStore.ts';
 export {

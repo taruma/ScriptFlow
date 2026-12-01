@@ -11,6 +11,7 @@ import {
   Download,
   FileCode2,
   FileText,
+  GitFork,
   History,
   Pencil,
   Pin,
@@ -51,10 +52,13 @@ import {ReasoningAccordion} from '../sidebar/ReasoningAccordion.tsx';
 
 export interface AiSessionPreviewPaneProps {
   summary: ResolvedAiSessionSummary | null;
+  currentScriptTitle: string;
+  isForking?: boolean;
   showThinkingSummary: boolean;
   showEstimatedCost: boolean;
   onLoadInSidebar: (summary: ResolvedAiSessionSummary) => void;
   onSwitchScriptAndLoad: (summary: ResolvedAiSessionSummary) => void;
+  onForkToCurrentScript: (summary: ResolvedAiSessionSummary) => Promise<void> | void;
   onRenameSession: (id: string, nextTitle: string) => Promise<void> | void;
   onTogglePinSession: (id: string, nextPinned: boolean) => Promise<void> | void;
   onRequestDeleteSession: (summary: ResolvedAiSessionSummary) => void;
@@ -63,10 +67,13 @@ export interface AiSessionPreviewPaneProps {
 
 export function AiSessionPreviewPane({
   summary,
+  currentScriptTitle,
+  isForking = false,
   showThinkingSummary,
   showEstimatedCost,
   onLoadInSidebar,
   onSwitchScriptAndLoad,
+  onForkToCurrentScript,
   onRenameSession,
   onTogglePinSession,
   onRequestDeleteSession,
@@ -241,6 +248,17 @@ export function AiSessionPreviewPane({
             <BookOpen className="h-2.5 w-2.5 shrink-0" />
             <span className="truncate max-w-[220px]">{scriptStatusText}</span>
           </span>
+          {session.forkedFromScriptTitle && (
+            <span
+              title={labels.forkedFromBadge(session.forkedFromScriptTitle)}
+              className="inline-flex items-center gap-1 rounded border border-border-subtle bg-surface-subtle px-1.5 py-0.5 text-text-muted"
+            >
+              <GitFork className="h-2.5 w-2.5 shrink-0 text-text-faint" />
+              <span className="truncate max-w-[180px]">
+                {labels.forkedFromBadge(session.forkedFromScriptTitle)}
+              </span>
+            </span>
+          )}
           <span className="text-text-faint">·</span>
           <span className="font-mono">{modelOption.shortLabel}</span>
           <span className="text-text-faint">·</span>
@@ -492,29 +510,61 @@ export function AiSessionPreviewPane({
         </div>
 
         <div className="flex items-center gap-2">
-          {isOtherExisting && (
-            <button
-              type="button"
-              onClick={() => onSwitchScriptAndLoad(summary)}
-              className={UI_TOKENS.button.secondary}
-            >
-              <span className="inline-flex items-center gap-1.5">
-                <ArrowRightLeft className="h-3.5 w-3.5" />
-                <span>{labels.switchScriptAndLoadButton}</span>
-              </span>
-            </button>
-          )}
+          {isCurrent ? (
+            <>
+              <button
+                type="button"
+                disabled={isForking}
+                onClick={() => void onForkToCurrentScript(summary)}
+                title={labels.forkChatTitle}
+                className={`${UI_TOKENS.button.secondary} disabled:opacity-50 disabled:cursor-not-allowed`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <GitFork className="h-3.5 w-3.5" />
+                  <span>{labels.forkChatButton}</span>
+                </span>
+              </button>
 
-          <button
-            type="button"
-            onClick={() => onLoadInSidebar(summary)}
-            className={UI_TOKENS.button.primary}
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <Play className="h-3 w-3 fill-current" />
-              <span>{labels.loadInSidebarButton}</span>
-            </span>
-          </button>
+              <button
+                type="button"
+                onClick={() => onLoadInSidebar(summary)}
+                className={UI_TOKENS.button.primary}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Play className="h-3 w-3 fill-current" />
+                  <span>{labels.loadInSidebarButton}</span>
+                </span>
+              </button>
+            </>
+          ) : (
+            <>
+              {isOtherExisting && (
+                <button
+                  type="button"
+                  onClick={() => onSwitchScriptAndLoad(summary)}
+                  className={UI_TOKENS.button.secondary}
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <ArrowRightLeft className="h-3.5 w-3.5" />
+                    <span>{labels.switchScriptAndLoadButton}</span>
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                disabled={isForking}
+                onClick={() => void onForkToCurrentScript(summary)}
+                title={labels.forkToThisScriptTitle(currentScriptTitle)}
+                className={`${UI_TOKENS.button.primary} disabled:opacity-50 disabled:cursor-not-allowed`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <GitFork className="h-3.5 w-3.5" />
+                  <span>{labels.forkToThisScriptButton}</span>
+                </span>
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>

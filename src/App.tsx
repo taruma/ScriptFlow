@@ -943,12 +943,14 @@ export default function App() {
             isOpen={isAiHistoryOpen}
             onClose={() => setIsAiHistoryOpen(false)}
             currentScriptSessionKey={aiScriptSessionKey}
+            currentScriptTitle={sceneTitle}
             customScripts={customScripts}
             examples={BUNDLED_EXAMPLES}
             refreshNonce={aiHistoryRefreshNonce}
             onLoadInSidebar={handleLoadAiSessionInSidebar}
             onSwitchScriptAndLoad={handleSwitchScriptAndLoadAiSession}
             onSessionsChanged={handleBumpAiSessionsChanged}
+            onToast={setToastMessage}
           />
         </Suspense>
       )}

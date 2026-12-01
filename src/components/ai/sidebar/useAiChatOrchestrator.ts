@@ -256,6 +256,8 @@ export function useAiChatOrchestrator({
     titleIsCustom?: boolean;
     pinned?: boolean;
     hasOmittedMedia?: boolean;
+    forkedFromSessionId?: string;
+    forkedFromScriptTitle?: string;
   } | null>(null);
   const needsRecapBridgeRef = useRef<boolean>(false);
   const crossScriptSourceRef = useRef<CrossScriptSourceInfo | null>(null);
@@ -331,6 +333,10 @@ export function useAiChatOrchestrator({
         turnCount: snapshotMessages.filter((m) => m.role === 'user').length,
         estimatedCostUsd: 0,
         ...(meta?.hasOmittedMedia ? {hasOmittedMedia: true} : {}),
+        ...(meta?.forkedFromSessionId ? {forkedFromSessionId: meta.forkedFromSessionId} : {}),
+        ...(meta?.forkedFromScriptTitle
+          ? {forkedFromScriptTitle: meta.forkedFromScriptTitle}
+          : {}),
         messages: [...snapshotMessages],
         brief: ctx.brief,
         continuity: {
@@ -535,14 +541,16 @@ export function useAiChatOrchestrator({
           titleIsCustom: session.titleIsCustom,
           pinned: session.pinned,
           hasOmittedMedia: session.hasOmittedMedia,
+          forkedFromSessionId: session.forkedFromSessionId,
+          forkedFromScriptTitle: session.forkedFromScriptTitle,
         };
         setActiveSessionId(session.id);
 
-        needsRecapBridgeRef.current = false;
+        const c = session.continuity ?? {};
+        needsRecapBridgeRef.current = !c.lastInteractionId && normalizedMessages.length > 0;
         crossScriptSourceRef.current = null;
         setCrossScriptSource(null);
 
-        const c = session.continuity ?? {};
         pendingQuestionRef.current = c.pendingQuestion ?? null;
         lastInteractionIdRef.current = c.lastInteractionId;
         lastTurnSnapshotHashRef.current = c.lastTurnSnapshotHash;
@@ -770,16 +778,19 @@ export function useAiChatOrchestrator({
           if (!attemptPrompt.trim() && fallbackPromptOnExpired) {
             attemptPrompt = fallbackPromptOnExpired;
           }
+          const isCrossScriptBridge = Boolean(crossScriptSourceRef.current);
           attemptRecap = buildPriorSessionRecap(priorMessagesForRecap, {
-            originalScriptTitle: crossScriptSourceRef.current?.originalScriptTitle,
+            originalScriptTitle:
+              crossScriptSourceRef.current?.originalScriptTitle ??
+              activeSessionMetaRef.current?.forkedFromScriptTitle,
             currentScriptTitle: sceneTitle,
-            isCrossScript: true,
+            isCrossScript: isCrossScriptBridge,
             hasOmittedMedia:
               Boolean(activeSessionMetaRef.current?.hasOmittedMedia) ||
               hasExpiredBriefFiles ||
               hasExpiredOrOmittedMessageMedia,
           });
-          bridgedKind = 'cross_script';
+          bridgedKind = isCrossScriptBridge ? 'cross_script' : 'expired_chain';
         }
 
         let result;

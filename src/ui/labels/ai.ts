@@ -1082,6 +1082,14 @@ export const AI_LABELS = {
       selectPrompt: 'Select a session to inspect prompts, replies, Brief notes, and Trace logs.',
       loadInSidebarButton: 'Load in Sidebar',
       switchScriptAndLoadButton: 'Switch Script & Load',
+      forkToThisScriptButton: 'Fork to This Script',
+      forkToThisScriptTitle: (scriptTitle: string) =>
+        `Create an independent copy of this chat for "${scriptTitle}" and open it in the sidebar`,
+      forkChatButton: 'Fork Chat',
+      forkChatTitle:
+        'Create an independent copy of this chat on the current script and open it in the sidebar',
+      forkedFromBadge: (scriptTitle: string) => `Forked from ${scriptTitle}`,
+      forkedToScriptToast: (scriptTitle: string) => `Forked AI chat to "${scriptTitle}".`,
       copyPromptButton: 'Copy',
       copiedPromptButton: 'Copied',
       copyBriefButton: 'Copy Brief',

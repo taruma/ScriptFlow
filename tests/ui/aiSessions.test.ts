@@ -18,6 +18,7 @@ import {
   compactSessionForStorage,
   describeStagedSuggestion,
   filterAiSessions,
+  forkAiSessionForScript,
   formatAiSessionAsMarkdown,
   hydrateSessionFromStorage,
   resolveSessionScriptStatus,
@@ -940,5 +941,139 @@ describe('aiSessions domain & storage codec', () => {
     const hydrated = hydrateSessionFromStorage(legacySession);
     expect(hydrated.focus).toBe('write');
     expect(hydrated.messages.map((m) => m.focus)).toEqual(['write', 'write', 'plan', 'audit']);
+  });
+
+  it('forks a session onto another script with detached deep-cloned state, preserved Gemini continuity, and lineage metadata', () => {
+    const source = makeSampleSession({
+      id: 'sess-script-a',
+      title: 'Opening Rooftop Exploration',
+      titleIsCustom: false,
+      pinned: true,
+      createdAt: 1000,
+      updatedAt: 2000,
+      scriptSessionKey: 'custom:script-a',
+      scriptId: 'script-a',
+      scriptKind: 'custom',
+      scriptTitleSnapshot: 'Script A',
+      brief: {
+        ...EMPTY_DRAFT_BRIEF,
+        specs: '35mm anamorphic',
+        subtext: 'Quiet dread',
+      },
+      messages: [
+        {id: 'u1', role: 'user', mode: 'refine', focus: 'write', text: 'Tighten beat 1'},
+        {id: 'a1', role: 'assistant', mode: 'refine', focus: 'write', text: 'Staged beat 1 update.'},
+      ],
+      continuity: {
+        lastInteractionId: 'int-script-a-turn-2',
+        lastTurnSnapshotHash: 'hash-a',
+        lastTurnRawText: '[INTENT] Script A',
+        lastTurnSceneTitle: 'Script A',
+        lastTurnDiagnosticsFingerprint: 'diag-a',
+        lastTurnBriefContext: 'brief-a',
+        sentAttachmentFingerprints: ['fp-img-1'],
+      },
+    });
+
+    const forked = forkAiSessionForScript(source, {
+      targetScriptSessionKey: 'custom:script-b',
+      targetScriptTitle: 'Script B (Alternate Ending)',
+      sourceScriptTitle: 'Script A (Live Title)',
+      existingTargetTitles: [],
+      now: 9000,
+      generateId: () => 'sess-script-b-fork-1',
+    });
+
+    // Identity, ownership, timestamps, and unpinned defaults
+    expect(forked.id).toBe('sess-script-b-fork-1');
+    expect(forked.scriptSessionKey).toBe('custom:script-b');
+    expect(forked.scriptId).toBe('script-b');
+    expect(forked.scriptKind).toBe('custom');
+    expect(forked.scriptTitleSnapshot).toBe('Script B (Alternate Ending)');
+    expect(forked.createdAt).toBe(9000);
+    expect(forked.updatedAt).toBe(9000);
+    expect(forked.pinned).toBeUndefined();
+    expect(forked.title).toBe('Opening Rooftop Exploration');
+    expect(forked.titleIsCustom).toBeUndefined();
+    expect(forked.forkedFromSessionId).toBe('sess-script-a');
+    expect(forked.forkedFromScriptTitle).toBe('Script A (Live Title)');
+
+    // Native Gemini continuity & diff anchors preserved intact
+    expect(forked.continuity).toEqual(source.continuity);
+
+    // Deep-clone isolation: mutating fork never mutates Script A's source session
+    forked.messages[0].text = 'Mutated in Script B';
+    forked.brief.specs = '16mm handheld';
+    forked.continuity.sentAttachmentFingerprints?.push('fp-new');
+    expect(source.messages[0].text).toBe('Tighten beat 1');
+    expect(source.brief.specs).toBe('35mm anamorphic');
+    expect(source.continuity.sentAttachmentFingerprints).toEqual(['fp-img-1']);
+
+    // Storage round-trip & sanitization preserve fork lineage
+    const compacted = compactSessionForStorage(forked);
+    expect(compacted.forkedFromSessionId).toBe('sess-script-a');
+    expect(compacted.forkedFromScriptTitle).toBe('Script A (Live Title)');
+    const sanitized = sanitizeAiSessionRecord(compacted);
+    expect(sanitized.forkedFromSessionId).toBe('sess-script-a');
+    expect(sanitized.forkedFromScriptTitle).toBe('Script A (Live Title)');
+    const hydrated = hydrateSessionFromStorage(sanitized);
+    expect(hydrated.forkedFromSessionId).toBe('sess-script-a');
+    expect(hydrated.forkedFromScriptTitle).toBe('Script A (Live Title)');
+
+    // Search filter matches forkedFromScriptTitle
+    const resolved = [
+      resolveSessionScriptStatus(hydrated, 'custom:script-b', [], []),
+    ];
+    expect(filterAiSessions(resolved, {query: 'Script A (Live Title)', filter: 'all'})).toHaveLength(1);
+
+    // Exports include fork lineage cleanly
+    const md = formatAiSessionAsMarkdown(hydrated);
+    expect(md).toContain('- **Forked from:** Script A (Live Title)');
+
+    const jsonExport = JSON.parse(
+      buildAiSessionJsonExport(hydrated).content
+    ) as AiSessionJsonExportPayload;
+    expect(jsonExport.session.forkedFromSessionId).toBe('sess-script-a');
+    expect(jsonExport.session.forkedFromScriptTitle).toBe('Script A (Live Title)');
+
+    const convExport = JSON.parse(
+      buildAiSessionConversationJsonExport(hydrated).content
+    ) as AiSessionConversationJsonPayload;
+    expect(convExport.session.forkedFromSessionId).toBe('sess-script-a');
+    expect(convExport.session.forkedFromScriptTitle).toBe('Script A (Live Title)');
+  });
+
+  it('disambiguates colliding fork titles on same-script or repeated forks and keeps legacy records compatible', () => {
+    const source = makeSampleSession({
+      id: 'sess-same-1',
+      title: 'Lighting Pass',
+      scriptSessionKey: 'custom:script-a',
+      scriptId: 'script-a',
+      scriptTitleSnapshot: 'Script A',
+    });
+
+    const fork1 = forkAiSessionForScript(source, {
+      targetScriptSessionKey: 'custom:script-a',
+      targetScriptTitle: 'Script A',
+      existingTargetTitles: ['Lighting Pass'],
+      generateId: () => 'sess-same-fork-1',
+    });
+    expect(fork1.title).toBe('Lighting Pass (Fork)');
+    expect(fork1.titleIsCustom).toBe(true);
+
+    const fork2 = forkAiSessionForScript(source, {
+      targetScriptSessionKey: 'custom:script-a',
+      targetScriptTitle: 'Script A',
+      existingTargetTitles: ['Lighting Pass', 'Lighting Pass (Fork)'],
+      generateId: () => 'sess-same-fork-2',
+    });
+    expect(fork2.title).toBe('Lighting Pass (Fork 2)');
+    expect(fork2.titleIsCustom).toBe(true);
+
+    // Legacy record without fork fields still sanitizes cleanly with no spurious properties
+    const legacySanitized = sanitizeAiSessionRecord(source);
+    expect(legacySanitized.forkedFromSessionId).toBeUndefined();
+    expect(legacySanitized.forkedFromScriptTitle).toBeUndefined();
+    expect(formatAiSessionAsMarkdown(legacySanitized)).not.toContain('**Forked from:**');
   });
 });

@@ -70,6 +70,8 @@ export interface AiSessionRecord {
   title: string;
   titleIsCustom?: boolean;
   pinned?: boolean;
+  forkedFromSessionId?: string;
+  forkedFromScriptTitle?: string;
   createdAt: number;
   updatedAt: number;
   scriptSessionKey: string;
@@ -377,6 +379,8 @@ export function compactSessionForStorage(record: AiSessionRecord): AiSessionReco
   if (!hasDictEntries) delete clean.traceSystemInstructions;
   if (!clean.pinned) delete clean.pinned;
   if (!clean.titleIsCustom) delete clean.titleIsCustom;
+  if (!clean.forkedFromSessionId?.trim()) delete clean.forkedFromSessionId;
+  if (!clean.forkedFromScriptTitle?.trim()) delete clean.forkedFromScriptTitle;
 
   return clean;
 }
@@ -477,6 +481,16 @@ export function sanitizeAiSessionRecord(record: AiSessionRecord): AiSessionRecor
   const scriptSessionKey = record.scriptSessionKey.trim() || `${scriptKind}:${scriptId}`;
   const messages = normalizeMessagesForStorage(Array.isArray(record.messages) ? record.messages : []);
 
+  const forkedFromSessionId =
+    typeof record.forkedFromSessionId === 'string' && record.forkedFromSessionId.trim().length > 0
+      ? record.forkedFromSessionId.trim()
+      : undefined;
+  const forkedFromScriptTitle =
+    typeof record.forkedFromScriptTitle === 'string' &&
+    record.forkedFromScriptTitle.trim().length > 0
+      ? record.forkedFromScriptTitle.trim()
+      : undefined;
+
   const sanitized: AiSessionRecord = {
     id,
     schemaVersion:
@@ -489,6 +503,8 @@ export function sanitizeAiSessionRecord(record: AiSessionRecord): AiSessionRecor
         : deriveAiSessionTitle(messages, record.scriptTitleSnapshot),
     ...(record.titleIsCustom === true ? {titleIsCustom: true} : {}),
     ...(record.pinned === true ? {pinned: true} : {}),
+    ...(forkedFromSessionId ? {forkedFromSessionId} : {}),
+    ...(forkedFromScriptTitle ? {forkedFromScriptTitle} : {}),
     createdAt,
     updatedAt,
     scriptSessionKey,
@@ -532,6 +548,112 @@ export function sanitizeAiSessionRecord(record: AiSessionRecord): AiSessionRecor
   };
 
   return sanitized;
+}
+
+function deepCloneJsonSafe<T>(value: T): T {
+  if (typeof structuredClone === 'function') {
+    try {
+      return structuredClone(value);
+    } catch {
+      // Fall through to JSON clone
+    }
+  }
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function disambiguateForkTitle(
+  baseTitle: string,
+  takenTitles: ReadonlySet<string>,
+  forceSuffix: boolean
+): {title: string; disambiguated: boolean} {
+  const clean = baseTitle.trim() || 'AI Session';
+  if (!forceSuffix && !takenTitles.has(clean)) {
+    return {title: clean, disambiguated: false};
+  }
+  let candidate = `${clean} (Fork)`;
+  let counter = 2;
+  while (takenTitles.has(candidate)) {
+    candidate = `${clean} (Fork ${counter})`;
+    counter += 1;
+  }
+  return {title: candidate, disambiguated: true};
+}
+
+export interface ForkAiSessionOptions {
+  targetScriptSessionKey: string;
+  targetScriptTitle: string;
+  /** Optional live title of the source script (falls back to `source.scriptTitleSnapshot`). */
+  sourceScriptTitle?: string;
+  /** Existing session titles on the target script so collisions get a clean `(Fork)` suffix. */
+  existingTargetTitles?: Iterable<string>;
+  now?: number;
+  generateId?: () => string;
+}
+
+/**
+ * Pure session fork builder: creates a fully detached, deep-cloned copy of `source`
+ * bound to `targetScriptSessionKey` while preserving full `continuity` (including
+ * `lastInteractionId`, `lastTurn*` diff anchors, and `pendingQuestion`) so the forked
+ * chat continues natively on Gemini Interactions API without mutating the parent session.
+ */
+export function forkAiSessionForScript(
+  source: AiSessionRecord,
+  options: ForkAiSessionOptions
+): AiSessionRecord {
+  const hydrated = hydrateSessionFromStorage(sanitizeAiSessionRecord(source));
+  const now = options.now ?? Date.now();
+  const nextId = (options.generateId ?? createAiSessionId)();
+  const parsedTarget = parseScriptSessionKey(options.targetScriptSessionKey);
+  const targetScriptSessionKey =
+    options.targetScriptSessionKey.trim() || `${parsedTarget.kind}:${parsedTarget.id}`;
+  const targetScriptTitle = options.targetScriptTitle.trim() || 'Untitled Scene';
+  const originScriptTitle =
+    options.sourceScriptTitle?.trim() || hydrated.scriptTitleSnapshot.trim() || 'Untitled Scene';
+  const isSameScript = targetScriptSessionKey === hydrated.scriptSessionKey;
+
+  const takenTitles = new Set<string>();
+  if (options.existingTargetTitles) {
+    for (const t of options.existingTargetTitles) {
+      const trimmed = t.trim();
+      if (trimmed) takenTitles.add(trimmed);
+    }
+  }
+  const {title, disambiguated} = disambiguateForkTitle(
+    hydrated.title,
+    takenTitles,
+    isSameScript && takenTitles.size === 0
+  );
+
+  const clonedMessages = deepCloneJsonSafe(hydrated.messages);
+  const clonedBrief = deepCloneJsonSafe(hydrated.brief);
+  const clonedContinuity = deepCloneJsonSafe(hydrated.continuity ?? {});
+
+  const forked: AiSessionRecord = {
+    id: nextId,
+    schemaVersion: AI_SESSION_SCHEMA_VERSION,
+    title,
+    ...(hydrated.titleIsCustom || disambiguated ? {titleIsCustom: true} : {}),
+    forkedFromSessionId: hydrated.id,
+    forkedFromScriptTitle: originScriptTitle,
+    createdAt: now,
+    updatedAt: now,
+    scriptSessionKey: targetScriptSessionKey,
+    scriptId: parsedTarget.id,
+    scriptKind: parsedTarget.kind,
+    scriptTitleSnapshot: targetScriptTitle,
+    focus: hydrated.focus,
+    selectedTargetKey: hydrated.selectedTargetKey,
+    model: hydrated.model,
+    messageCount: clonedMessages.length,
+    turnCount: clonedMessages.filter((msg) => msg.role === 'user').length,
+    estimatedCostUsd: hydrated.estimatedCostUsd,
+    ...(hydrated.hasOmittedMedia ? {hasOmittedMedia: true} : {}),
+    messages: clonedMessages,
+    brief: clonedBrief,
+    continuity: clonedContinuity,
+  };
+
+  return hydrateSessionFromStorage(compactSessionForStorage(sanitizeAiSessionRecord(forked)));
 }
 
 export function sortAiSessions(sessions: readonly AiSessionRecord[]): AiSessionRecord[] {
@@ -641,6 +763,7 @@ export function filterAiSessions(
       session.title.toLowerCase().includes(needle) ||
       resolvedScriptTitle.toLowerCase().includes(needle) ||
       session.scriptTitleSnapshot.toLowerCase().includes(needle) ||
+      (session.forkedFromScriptTitle?.toLowerCase().includes(needle) ?? false) ||
       session.brief.specs.toLowerCase().includes(needle) ||
       session.brief.subtext.toLowerCase().includes(needle)
     ) {
@@ -700,6 +823,9 @@ export function formatAiSessionAsMarkdown(
     `# ${session.title}`,
     '',
     `- **Script:** ${session.scriptTitleSnapshot}${scriptStatusLabel ? ` (${scriptStatusLabel})` : ''}`,
+    ...(session.forkedFromScriptTitle
+      ? [`- **Forked from:** ${session.forkedFromScriptTitle}`]
+      : []),
     `- **Model:** \`${session.model}\` · **Focus:** ${session.focus}`,
     `- **Updated:** ${new Date(session.updatedAt).toISOString()}`,
     `- **Turns:** ${session.turnCount}`,
@@ -791,6 +917,8 @@ export interface AiSessionJsonExportPayload {
     title: string;
     titleIsCustom?: boolean;
     pinned?: boolean;
+    forkedFromSessionId?: string;
+    forkedFromScriptTitle?: string;
     createdAt: string;
     updatedAt: string;
     scriptSessionKey: string;
@@ -926,6 +1054,12 @@ export function buildAiSessionJsonExport(
       title: compacted.title,
       ...(compacted.titleIsCustom ? {titleIsCustom: true} : {}),
       ...(compacted.pinned ? {pinned: true} : {}),
+      ...(compacted.forkedFromSessionId
+        ? {forkedFromSessionId: compacted.forkedFromSessionId}
+        : {}),
+      ...(compacted.forkedFromScriptTitle
+        ? {forkedFromScriptTitle: compacted.forkedFromScriptTitle}
+        : {}),
       createdAt: new Date(compacted.createdAt).toISOString(),
       updatedAt: new Date(compacted.updatedAt).toISOString(),
       scriptSessionKey: compacted.scriptSessionKey,
@@ -1092,6 +1226,8 @@ export interface AiSessionConversationJsonPayload {
     createdAt: string;
     updatedAt: string;
     scriptTitleSnapshot: string;
+    forkedFromSessionId?: string;
+    forkedFromScriptTitle?: string;
     resolvedScriptTitle?: string;
     scriptStatus?: AiSessionScriptStatus;
     focus: AssistantFocus;
@@ -1471,6 +1607,12 @@ export function buildAiSessionConversationJsonExport(
       createdAt: new Date(hydrated.createdAt).toISOString(),
       updatedAt: new Date(hydrated.updatedAt).toISOString(),
       scriptTitleSnapshot: hydrated.scriptTitleSnapshot,
+      ...(hydrated.forkedFromSessionId
+        ? {forkedFromSessionId: hydrated.forkedFromSessionId}
+        : {}),
+      ...(hydrated.forkedFromScriptTitle
+        ? {forkedFromScriptTitle: hydrated.forkedFromScriptTitle}
+        : {}),
       ...(options?.resolvedScriptTitle ? {resolvedScriptTitle: options.resolvedScriptTitle} : {}),
       ...(options?.scriptStatus ? {scriptStatus: options.scriptStatus} : {}),
       focus: hydrated.focus,
