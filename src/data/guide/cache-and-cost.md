@@ -17,6 +17,6 @@ ScriptFlow isolates static instructions (`System Instruction` + tool schemas) in
 
 ## Reading Cache & Cost Telemetry
 
-- **Inline Pills (`X% hit` / `0% miss`)**: Shown beside each turn's cost badge and the bottom cumulative session badge whenever **Show estimated cost** is enabled in AI Settings.
-- **Hover Tooltip**: Hover either pill to see `Cache: X% hit · Y% miss (-$saved)`, fresh `Input (miss)` tokens, and discounted `Cached (hit)` tokens.
+- **Inline Turn Pills (`X% hit` / `0% miss`)**: Shown beside each turn's cost badge whenever **Show estimated cost** is enabled in AI Settings.
+- **Hover Tooltip**: Hover any turn cost badge or the bottom cumulative session cost pill to see `Cache: X% hit · Y% miss (-$saved)`, fresh `Input (miss)` tokens, and discounted `Cached (hit)` tokens.
 - **AI Trace Inspector (`Inspect` button)**: Turn on **Show Debug Trace** in AI Settings to inspect the turn-level **Cache** bar and per-round `X% hit` pills on every **Round** card—making it easy to spot which round broke cache or triggered retries.

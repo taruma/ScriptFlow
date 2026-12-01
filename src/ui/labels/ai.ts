@@ -427,8 +427,6 @@ export const AI_LABELS = {
       cacheColdMiss: '0% hit (miss)',
       cacheSavedCompact: (usd: string) => `-${usd}`,
       turnCacheBadgeAria: (label: string) => `Cache hit rate ${label}`,
-      sessionCacheBadgeAria: (label: string, turns: number) =>
-        `Session cache hit rate ${label} across ${turns} ${turns === 1 ? 'turn' : 'turns'}`,
       rowToolInput: 'Tool input',
       rowOutput: 'Output',
       rowThinking: 'Thinking',
