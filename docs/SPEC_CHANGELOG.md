@@ -28,12 +28,11 @@ Locked baseline specification for **Auteur Script `v0.4.0`** (`AUTEUR_IR_SCHEMA_
 - **4 Scene Topologies** (`docs/GLOSSARY.md`, `docs/SCRIPT_SUPERVISOR_AUDIT_RULES.md`):
   - **Continuous Oner** (`continuous_oner`, Moving Oner Law), **Multi-Camera Coverage** (`multi_camera_coverage`), **Parallel Cross-Cutting** ($A_k \parallel B_k$, dual independent State Ledgers classified structurally under `multi_camera_coverage`), and **Discontinuous Montage** (`discontinuous_montage`), plus deterministic IR edge states `'mixed'` and `'empty'`.
 - **Deterministic Script Supervisor Linter & 5-Lens Audit Methodology** (`docs/SCRIPT_SUPERVISOR_AUDIT_RULES.md`):
-  - Declarative `LINT_RULE_REGISTRY` with 5 isolated, pure rules across `Lens 1`–`Lens 5`:
+  - Declarative `LINT_RULE_REGISTRY` with 4 isolated, pure rules across `Lens 1`, `Lens 4`, and `Lens 5`:
     1. `viewport-coordinate-purity` (`Lens 1`, default `error`)
     2. `camera-redefinition-guard` (`Lens 1`, default `warning`)
     3. `macro-state-resolution` (`Lens 4`, default `warning`)
-    4. `multimodal-reference-isolation` (`Lens 5`, phase-contextual default: Staging `warning` / Execution `error`)
-    5. `frozen-first-frame-purity` (`Lens 5`, default `error`)
+    4. `multimodal-reference-isolation` (`Lens 5`, Declare-Once-in-Staging: repeating an already-declared `@ref` across Staging blocks emits `warning` except `[CONTINUITY PROTOCOL]`; Execution `@ref` leaks emit `error`)
   - Per-rule severity override contract (`LintRuleOverrides`: `'off' | 'warning' | 'error'`) applied consistently across live editing, `toAuteurEnvelope()`, `compileAuteurDraft()`, `applyAuteurPatch()`, and `sliceAuteurScript()`.
   - Complete 5-Lens Script Supervisor checklist and genre tempo / cut-latency calibration table.
 - **Programmatic JSON IR, Transactional Patch Engine & Composable Lens Slicer** (`docs/JSON_IR_SPEC.md`):
@@ -43,8 +42,8 @@ Locked baseline specification for **Auteur Script `v0.4.0`** (`AUTEUR_IR_SCHEMA_
   - Non-mutating `projectAuteurPatchPreview()` returning `PatchPreviewProjection` across Staging and Execution changes and insertion seams.
   - Composable `sliceAuteurEnvelope()` / `sliceAuteurScript()` supporting surgical `macroStateIds` filtering (preserving inherited `resolvedCamera` from earlier unsliced states) and `includeStaging` toggling alongside 5 built-in `AUDIT_LENS_PRESETS` (`lens1_spatial_optics` through `lens5_blocks_grammar`), `validateAuteurReview()`, and Zod-derived JSON Schema registry (`getAuteurJsonSchemas()` exporting `draft`, `ir`, `envelope`, `patch`, `review`).
 - **Craft Knowledge Pack, Quick Scan Rule Catalog & Reference Scripts**:
-  - Versioned Craft Knowledge Pack baseline (`AUTEUR_KNOWLEDGE_VERSION = "0.4.0-k6"`) bundling foundational craft rules (including Beginner & Power-User Adaptation) and 7 modular skills (`draft_craft`, `draft_interview`, `video_continuation`, `token_mapping`, `character_reference`, `temporal_calibration`, `spatial_fences`).
-  - Declarative atomic semantic Quick Scan catalog (`QUICK_SCAN_RULES_VERSION = "0.4.0-qs2"`) with 15 topology- and presence-gated binary (`true`/`false`) rules across `Lens 1`–`Lens 5` and `brief` (`document`, `macro_state`, and `sub_state` scopes).
+  - Versioned Craft Knowledge Pack (`AUTEUR_KNOWLEDGE_VERSION = "0.4.0-k7"`) bundling foundational craft rules (including Beginner & Power-User Adaptation) and 8 modular skills (`draft_craft`, `execution_craft`, `video_reference`, `token_mapping`, `image_reference`, `temporal_calibration`, `spatial_fences`, and default-pinned `production_guardrails`).
+  - Declarative atomic semantic Quick Scan catalog (`QUICK_SCAN_RULES_VERSION = "0.4.0-qs3"`) with 16 topology- and presence-gated binary (`true`/`false`) rules across `Lens 1`–`Lens 5` and `brief` (`document`, `macro_state`, and `sub_state` scopes).
   - 6 verbatim JSON bundled example families (10 scripts in `src/data/examples/catalog.json`) plus canonical zero-false-positive test exemplars in `tests/fixtures/craftExemplars.ts`.
 
 ### Changed & Deprecated (vs. Pre-`0.4.0` Drafts)
