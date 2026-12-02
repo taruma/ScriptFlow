@@ -71,7 +71,12 @@ describe('Bundled Agent Context Profile catalog and per-profile storage', () => 
     if (parsed.ok) {
       expect(parsed.warnings).toEqual([]);
       expect(parsed.pack.skills?.customSkills).toHaveLength(4);
-      expect(parsed.pack.quickScanRules?.customRules).toHaveLength(0);
+      expect(parsed.pack.quickScanRules?.customRules.map((r) => r.id)).toEqual([
+        'audio_space_singleton',
+        'audio_language_isolation',
+        'audio_syntax_purity',
+        'audio_repetition_mandate',
+      ]);
     }
   });
 
@@ -174,7 +179,8 @@ describe('Bundled Agent Context Profile catalog and per-profile storage', () => 
     ]);
     expect(audioBaseline.skills.skillOverrides.draft_craft?.pinMode).toBe('muted');
     expect(audioBaseline.skills.skillOverrides.audio_guardrails?.pinMode).toBe('pinned');
-    expect(Object.keys(audioBaseline.quickScanRules.ruleOverrides)).toHaveLength(9);
+    expect(Object.keys(audioBaseline.quickScanRules.ruleOverrides)).toHaveLength(12);
+    expect(audioBaseline.quickScanRules.customRules).toHaveLength(4);
 
     // Mutate audio state and persist under audio's scoped keys
     const editedAudioSkills = setFoundationalCraftOverride(
