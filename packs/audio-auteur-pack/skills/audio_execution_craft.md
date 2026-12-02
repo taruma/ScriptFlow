@@ -1,31 +1,28 @@
 # Audio Execution Directing Craft
 
-Detailed playbook for directing `[EXECUTION]` lines across spoken drama, singing, rap, overlaps, BGM, and spatial foley.
+Detailed playbook for directing `[EXECUTION]` lines across spoken drama, singing, rap, BGM/scoring, environmental continuity, and spatial foley.
 
-## Vocal Modes & Phrasing
-- **Three Explicit Verbs**:
-  - `Speaker says in <Language> (delivery) {line}` for speech, whispers, shouts, and spoken breaks inside songs.
-  - `Speaker sings in <Language> (delivery, vocal technique) {lyrics}` for melody, hooks, harmonies, and sustained notes.
-  - `Speaker raps in <Language> (delivery, flow) {lyrics}` for rhythmic rap verses and cadence switches.
-- **Technique Inside `(delivery)` + Expressive `{...}`**: Put *staccato*, *falsetto flip*, *chest-belt*, *vocal fry*, *vibrato*, *melisma*, *breathy*, or *raspy* inside `(delivery)`, and shape vocal phrasing directly inside `{...}` using punctuation (`—`, `...`, `!`, `?`, `~`) and **vowel elongation** (`helloooooo`, `knoooow~`, `돌려놔아—!`) where musically expressive.
-- **Nonverbal `[VOCAL]` Discipline**: Place breaths, inhales, gasps, swallows, sobs, scoffs, and laughs in `[VOCAL]` outside `{...}` at exact dramatic turns (`[VOCAL] Sora sharp inhale held behind teeth`), never adding unrequested text interjections (`"uh"`, `"sigh"`) into `{...}`.
+## The Audio Triad (`[SPACE] -> [ACT] -> [AUDIO]`)
+- **1. `[SPACE]` (Once at Macro-State Start)**: Opens each Macro-State (immediately after optional `[0.0s:7.0s]`) to aggregate room acoustics, vibe, proximity (`close-mic`, `foreground`, `across the table`, `distant`), optional broad stereo contrast (`left`, `center`, `right` only when wide separation matters), or channel/occlusion filters (`over landline`, `muffled behind door`). Keep multiple conversational turns inside one Macro-State when the scene beat stays cohesive—never repeat `[SPACE]` mid-line.
+- **2. `[ACT]` (Physical Action & Implicit Audio)**: Directs physical/blocking movement (`[ACT] Mark slides the dark rum bottle across the oak`). Let the renderer infer natural physical sound from `[ACT]`, and follow `[ACT]` with `<sound>` when an explicit impact, texture, or acoustic punctuation is essential (`[ACT] Arthur shoves back his heavy wooden chair -> <chair legs bark violently across floorboards>`).
+- **3. `[AUDIO]` (`{dialogue}` & `<audio cue>`)**:
+  - **Three Vocal Verbs**: `says` (speech, whispers, shouts, spoken song tags), `sings` (melody, hooks, belts, vibrato), `raps` (rhythmic verses, double-time flow).
+  - **Technique Inside `(delivery)` + Expressive `{...}`**: Put *staccato*, *falsetto flip*, *chest-belt*, *vocal fry*, *vibrato*, *melisma*, *breathy*, or *raspy* inside `(delivery)`—never repeat character accents from `[VOICES]` here. Shape phrasing inside `{...}` with punctuation (`—`, `...`, `!`, `?`, `~`) and vowel elongation (`knoooow~`, `나야아!`).
+  - **Descriptive Audio & Silence Cues (`<...>`)**: Write material-grounded foley (`<heavy iron grate scraping wet stone>`), nonverbal human vocal sounds (`<Rosa sharp icy inhale>`, `<Robert long defeated exhale>`, `<Arthur hearty rolling laugh>`), and intentional timed audible holds (`<he holds his breath for 2 seconds>`, `<2 seconds of dead cabin stillness with hearth embers popping>`) inside `<...>`.
 
-## Overlap Drama & Interrupted Banter
-- **Zero-Gap Cutoffs (`—`)**: For rapid banter, end the interrupted line mid-thought with `—` (`{diamond cutter and not—}`) and launch the interrupting speaker immediately on the next line.
-- **True Simultaneous Speech (`[OVERLAP]`)**: Prefix the Macro-State with `[OVERLAP]` and **separate speakers stereo-left vs. stereo-right** (`mid-left` vs. `mid-right`), keeping overlapping clauses short (**2–6 words** or staggered phrases) so both voices remain clear rather than muddy.
-- **Cutting Through a Collision**: Follow an `[OVERLAP]` peak with a sharp volume drop, physical impact (`<glass slam>`), or crisp single-speaker punchline to release the collision cleanly.
+## Bilingual Code-Switching & Song Lyric Flow
+- **Split Languages into Separate `{line}` Sub-States**: When a bilingual speaker switches languages mid-turn, emit separate `in <Language>` Sub-States in sequence (`Samira says in Persian (taut fierce tremor) {Bashe, Arthur—tamoom shod!} -> Samira says in English (raw edge) {It is ending, paper hats or not!}`).
+- **Native Song Prosody & BPM Pocket**: In bilingual or translated pop/rap songs, fit syllable counts, stress, internal rhymes, and open ending vowels (`아`, `어`, `오`, `야~`) to the exact bar/BPM pocket of the counterpart vocal (e.g. matching `7–8` syllable Korean pockets to `7–8` syllable English hooks at `~132 BPM`) rather than writing stiff literal translations.
+- **Duet Sequencing & Interrupted Banter (`—`)**: For rapid dramatic interruptions, end the interrupted line mid-thought with `—` and trigger the interrupter immediately next. For duets in Songs, use crisp call-and-response or alternating phrases (`Rosa sings ... -> Evan sings ...`) so both voices remain clear.
 
-## Music, BGM & Score Envelopes
-- **Initial Motif vs. Development**: Open instrumental beds with `(score)` or `[MUS]` naming 1–3 clear timbres, groove/BPM (when helpful), and spatial placement; use `[MUS]` downstream for drops, swells, ducking under dialogue, and clean endings (`[MUS] full band hits one staccato stab -> [PAUSE] abrupt dry cutoff`).
-- **Event-Driven BGM**: Tie music shifts to story triggers—pulsing low in tension, surging when a door blows open, ducking under shouts, cutting dead on a threat, slamming back in on physical impact.
-- **Strict Partial-Score Envelopes**: When music belongs *only* in the middle (or only after a cue), state explicit boundaries in `[LOGIC]`, `[AESTHETIC]`, and `[EXECUTION]` (e.g., `No music 0s-13s`, `[MUS]` entering at `13s`, fading out completely by `32s`, and `zero music` through the ending).
-
-## Spatial Acoustics & Material Foley
-- **Acoustic Space & Channel Shifts**: Track `[SPACE]` movements (`far-left`, `mid-left`, `center`, `mid-right`, `far-right`, `overhead`, `behind`), proximity (`razor-close`, `twenty feet behind`), and channel/occlusion shifts (`helmet interior`, `crackling short-range comms`, `muffled behind steel hatch`).
-- **Material-Grounded Foley**: Write `<foley>` as `source/action + texture + resonance/decay` (`<heavy iron grate scraping over wet stone>`, `<rubber spatula slapping hollow marble>`), avoiding vague *"rich effects"* piles.
+## Audio Repetition Mandate (`[AMBIENT]` & Music Re-Anchoring)
+- **Periodic `[AMBIENT]` Re-Anchoring**: You do not need `[AMBIENT]` on every line, but after several lines of dialogue/action—and especially during quiet holds or no-action beats—restate the active environmental bed (`[AMBIENT] Cold pine wind moans outside while dry logs crackle softly`) to preserve scene continuity.
+- **Music (`[MUSIC]`, `[BGM]`, `(<description>)`)**: Describe music directly inside parentheses—`(<wide stereo plucked synth motif and 808 swell>)`—never write `(score)` or append the word `score`. Use `[MUSIC]` or `[BGM]` for explicit structural music shifts (entry, ducking, abrupt silence cutoff, fade-in, fade-out).
+- **Song Mode `(...)` Sandwiching**: In Songs or when requested, bracket every Macro-State line with an opening `(<groove/instrument bed>)` right after `[SPACE]` and a closing `(<turnaround/riser/transition>)` at the end.
+- **Periodic Music Re-Anchoring in Drama**: Whenever background music continues under a multi-state scene, restate `[MUSIC]` / `[BGM]` / `(<description>)` shifts every few Macro-States so underscore stays alive—while holding zero music cues during intentional silent stretches.
 
 ## Common Pitfalls
-- Avoid `[SING] Kira {lyrics}` or `Kira says {lyrics}` when she is singing -> Prefer `Kira sings in English (delivery) {lyrics}`.
-- Avoid stacking two 15-word paragraphs inside `[OVERLAP]` -> Prefer crisp `mid-left` vs. `mid-right` separation with short staggered overlapping clauses.
-- Avoid constant flat BGM under dialogue -> Prefer ducking under speech and cutting/swelling on explicit dramatic events.
-- Avoid letting music bleed into a requested dry opening or ending -> Prefer explicit window boundaries and a `zero music` closing `[AMB]` anchor.
+- Avoid abstract pause markers without audible description -> Prefer `<2 seconds of cold wind groaning outside and six ragged breaths>`.
+- Avoid `(sparse 808 groove score)` -> Prefer `(sparse 808 sub-bass and sharp trap claps)`.
+- Avoid `Arthur says in English (thick Scottish accent, roar)` -> Prefer `(wounded roar)` with `thick Scottish accent` locked in `[VOICES]`.
+- Avoid fine-grained stereo panning filler -> Prefer `[SPACE] around the oak table; Rosa left, Arthur right` or proximity cues (`close-mic`, `distant`).
