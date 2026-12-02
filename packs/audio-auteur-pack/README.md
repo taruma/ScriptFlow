@@ -1,6 +1,6 @@
 # Audio Auteur Script — Agent Context Pack (Markdown Review Staging)
 
-This folder holds the human-reviewable Markdown sources for the **Audio Auteur Script** `auteur-agent-context-pack` before generating the importable `.json` pack.
+This folder holds the human-reviewable Markdown sources for the **Audio Auteur Script** `auteur-agent-context-pack`, compiled to [`../audio-auteur-pack.json`](../audio-auteur-pack.json).
 
 ## Scope & Design Contract
 - **Purpose**: Model-agnostic **Text-to-Audio** script authoring inside ScriptFlow (narrative soundscapes, multi-character audio drama, dry solo vocal, action + event-driven BGM, songs, and rap).
@@ -36,9 +36,9 @@ All 8 visual built-in skills are set to `pinMode: "muted"` so visual `[CAM]`/`[A
 - `token_mapping` → `muted`
 
 ### 4. Quick Scan Rules (`quickScanRules.ruleOverrides`)
-Visual-only Quick Scan rules are disabled (`enabled: false`), while universal document/Brief checks stay active (zero custom Quick Scan rules added):
-- **Muted (`enabled: false`)**: `doc_opening_motion`, `doc_opening_audio`, `doc_eyeline_parity`, `doc_s0_s1_handoff`, `doc_wear_persistence`, `state_single_dimension`
-- **Kept Active**: `doc_intent_shotlist`, `doc_diegetic_purity`, `doc_brief_specs`, `doc_brief_media`, `state_lookbook_bleed`
+Visual-only Quick Scan rules are disabled (`enabled: false`), while universal and audio-relevant checks stay active (zero custom Quick Scan rules added):
+- **Muted (`enabled: false`)**: `doc_opening_motion`, `doc_opening_audio`, `doc_eyeline_parity`, `doc_s0_s1_handoff`, `doc_wear_persistence`, `state_single_dimension`, `state_cam_visibility`, `state_hand_allocation`, `state_montage_anchor`
+- **Kept Active**: `doc_intent_shotlist`, `doc_diegetic_purity`, `doc_brief_specs`, `doc_brief_media`, `state_lookbook_bleed`, `state_dialogue_language`, `state_ambient_foley`
 
 ---
 

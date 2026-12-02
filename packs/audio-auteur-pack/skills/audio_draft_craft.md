@@ -39,7 +39,7 @@ Exclusions: No background music, no room ambience, no sound effects
 ```text
 [EXECUTION]
 [TIME] 0s-5s -> [AMB] Soft rain patters on glass -> [SPACE] Elena mid-left -> Elena says in English (flat, tight) {You left the spare keys.} -> [VOCAL] Elena brittle exhale
-[TIME] 13s-19s -> [MUS] Low solo cello sustain enters quietly beneath rain -> [OVERLAP] [SPACE] Marcus mid-right -> Marcus says in English (defensive rush) {I stayed three extra months to—} -> [SPACE] Elena mid-left -> Elena says in English (talking over Marcus, sharp) {You couldn't even look at me!} -> <footstep on bare wood>
+[TIME] 13s-19s -> [MUS] Low solo cello sustain enters quietly beneath rain -> [OVERLAP] -> [SPACE] Marcus mid-right -> Marcus says in English (defensive rush) {I stayed three extra months to—} -> [SPACE] Elena mid-left -> Elena says in English (talking over Marcus, sharp) {You couldn't even look at me!} -> <footstep on bare wood>
 [TIME] 30s-32s -> [PAUSE] 1.5 seconds of quiet rain as cello fades completely out -> <keys set softly on wood>
 ```
 
