@@ -54,6 +54,7 @@ import {
   type AiSessionRecord,
   type ResolvedAiSessionSummary,
 } from '../ui/aiSessions.ts';
+import {useAiContextProfile} from '../ui/aiContextProfiles.ts';
 import {useAiSkills} from '../ui/aiSkillsStore.ts';
 import {UI_LABELS} from '../ui/labels.ts';
 import type {ActiveAiPatchItem} from '../ui/patchIndicators.ts';
@@ -170,8 +171,15 @@ export function AiAssistantSidebar({
   onRegisterLivePatchActions,
 }: AiAssistantSidebarProps) {
   const aiSettings = useAiSettings();
-  const aiSkills = useAiSkills();
-  const quickScanRules = useQuickScanRulesStore();
+  const contextProfile = useAiContextProfile();
+  const aiSkills = useAiSkills({
+    storageKey: contextProfile.storageKeys.skillsStorageKey,
+    defaultState: contextProfile.baselineStates.skills,
+  });
+  const quickScanRules = useQuickScanRulesStore({
+    storageKey: contextProfile.storageKeys.quickScanStorageKey,
+    defaultState: contextProfile.baselineStates.quickScanRules,
+  });
   const {settings, hasApiKey} = aiSettings;
 
   const totalCustomizationCount = aiSkills.customizationCount + quickScanRules.customizationCount;
@@ -642,17 +650,24 @@ export function AiAssistantSidebar({
               <button
                 type="button"
                 onClick={() => handleOpenContext('preview')}
-                title={UI_LABELS.ai.contextButtonTitle}
-                aria-label={UI_LABELS.ai.contextButtonAria(
+                title={UI_LABELS.ai.contextButtonProfileTitle(contextProfile.activeProfile.name)}
+                aria-label={UI_LABELS.ai.contextButtonProfileAria(
+                  contextProfile.activeProfile.name,
                   previewComposedContext.activeSkills.length,
                   totalCustomizationCount
                 )}
-                className={UI_TOKENS.ai.statusChip}
+                className={
+                  contextProfile.activeProfile.isDefault
+                    ? UI_TOKENS.ai.statusChip
+                    : `${UI_TOKENS.ai.statusChip} !border-[var(--phase-continuity-border)] !bg-[var(--phase-continuity-bg)] !text-[var(--phase-continuity-text)]`
+                }
               >
-                <Layers className="h-3 w-3 text-text-faint" />
-                <span>{UI_LABELS.ai.contextButton}</span>
+                <Layers className="h-3 w-3 opacity-80" />
+                <span>
+                  {UI_LABELS.ai.contextButtonWithProfile(contextProfile.activeProfile.shortLabel)}
+                </span>
                 {previewComposedContext.activeSkills.length > 0 && (
-                  <span className="font-mono text-[10px] text-text-faint tabular-nums">
+                  <span className="font-mono text-[10px] opacity-75 tabular-nums">
                     {previewComposedContext.activeSkills.length}
                   </span>
                 )}
@@ -964,6 +979,9 @@ export function AiAssistantSidebar({
             isOpen={isContextOpen}
             onClose={() => setIsContextOpen(false)}
             initialTab={contextInitialTab}
+            activeProfileId={contextProfile.activeProfileId}
+            profiles={contextProfile.profiles}
+            onSelectProfile={contextProfile.selectProfile}
             composedContext={previewComposedContext}
             skillsState={aiSkills.skillsState}
             customizationCount={aiSkills.customizationCount}

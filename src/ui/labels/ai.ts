@@ -10,11 +10,18 @@ export const AI_LABELS = {
     settingsChipAria: (modelLabel: string, levelLabel: string) =>
       `AI Settings: ${modelLabel}, ${levelLabel} reasoning`,
     contextButton: 'Context',
+    contextButtonWithProfile: (profileLabel: string) => profileLabel,
     contextButtonTitle: 'Inspect live prompt context, craft instructions, and extension skills',
+    contextButtonProfileTitle: (profileName: string) =>
+      `Active Context Profile: ${profileName}. Click to inspect or switch profiles.`,
     contextButtonAria: (activeCount: number, customCount: number) =>
       customCount > 0
         ? `Context & Skills: ${activeCount} active skills, ${customCount} ${customCount === 1 ? 'customization' : 'customizations'}`
         : `Context & Skills: ${activeCount} active skills`,
+    contextButtonProfileAria: (profileName: string, activeCount: number, customCount: number) =>
+      customCount > 0
+        ? `Context Profile (${profileName}): ${activeCount} active skills, ${customCount} ${customCount === 1 ? 'customization' : 'customizations'}`
+        : `Context Profile (${profileName}): ${activeCount} active skills`,
     focusAria: 'Assistant focus',
     focusLabels: {
       plan: 'Plan',
@@ -574,6 +581,12 @@ export const AI_LABELS = {
       title: 'Agent Context & Skills',
       subtitle: 'Inspect the cache-stable system instruction and delta turn context sent on the next turn, and customize Auteur craft or extension skills.',
       closeAria: 'Close Agent Context & Skills',
+      profiles: {
+        sectionLabel: 'Context Profile',
+        defaultBadge: 'Default',
+        switchedNotice: (profileName: string) => `Switched to ${profileName} profile.`,
+        switcherAria: 'Switch AI context profile',
+      },
       tabsAria: 'Context inspector sections',
       tabPreview: 'Live Prompt Preview',
       tabCraft: 'Foundational Craft',

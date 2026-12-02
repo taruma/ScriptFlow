@@ -21,6 +21,11 @@ import {
   type AuteurAgentContextPack,
 } from './ui/agentContextCodec.ts';
 import {resolveEditorJumpTarget} from './ui/aiAssistant.ts';
+import {
+  getProfileBaselineStates,
+  getProfileStorageKeys,
+  loadActiveAiProfileId,
+} from './ui/aiContextProfiles.ts';
 import type {AiSessionRecord} from './ui/aiSessions.ts';
 import {loadStoredAiSkills, saveStoredAiSkills, type AiSkillsState} from './ui/aiSkillsStore.ts';
 import {useEditorSettings} from './ui/editorSettings.ts';
@@ -288,12 +293,23 @@ export default function App() {
           return;
         }
 
+        const activeProfileId = loadActiveAiProfileId();
+        const storageKeys = getProfileStorageKeys(activeProfileId);
+        const baseline = getProfileBaselineStates(activeProfileId);
         setPendingAgentImport({
           filename: initialUrlAction.filename,
           pack: parsed.pack,
           warnings: parsed.warnings,
-          currentSkills: loadStoredAiSkills(),
-          currentQuickScanRules: loadStoredQuickScanRulesState(),
+          currentSkills: loadStoredAiSkills(
+            undefined,
+            storageKeys.skillsStorageKey,
+            baseline.skills
+          ),
+          currentQuickScanRules: loadStoredQuickScanRulesState(
+            undefined,
+            storageKeys.quickScanStorageKey,
+            baseline.quickScanRules
+          ),
         });
       })();
 
@@ -625,11 +641,17 @@ export default function App() {
         pendingAgentImport.currentSkills,
         pendingAgentImport.currentQuickScanRules
       );
+      const activeProfileId = loadActiveAiProfileId();
+      const storageKeys = getProfileStorageKeys(activeProfileId);
       if (applied.skillsChanged) {
-        saveStoredAiSkills(applied.skills);
+        saveStoredAiSkills(applied.skills, undefined, storageKeys.skillsStorageKey);
       }
       if (applied.quickScanChanged) {
-        saveStoredQuickScanRulesState(applied.quickScanRules);
+        saveStoredQuickScanRulesState(
+          applied.quickScanRules,
+          undefined,
+          storageKeys.quickScanStorageKey
+        );
       }
       setPendingAgentImport(null);
       setToastMessage(UI_LABELS.toasts.urlLaunchAgentsImported(impactSummaryText));

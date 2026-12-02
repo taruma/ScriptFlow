@@ -1,4 +1,4 @@
-import {useCallback, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {
   BUNDLED_QUICK_SCAN_RULES,
   QUICK_SCAN_RULE_LENSES,
@@ -350,36 +350,43 @@ export function sanitizeQuickScanRulesState(input: unknown): QuickScanRulesState
   };
 }
 
+function cloneQuickScanRulesState(state: QuickScanRulesState): QuickScanRulesState {
+  const ruleOverrides: Record<string, QuickScanRuleOverride> = {};
+  for (const [id, override] of Object.entries(state.ruleOverrides)) {
+    ruleOverrides[id] = {...override};
+  }
+  return {
+    rulesVersion: state.rulesVersion,
+    ruleOverrides,
+    customRules: state.customRules.map((rule) => ({...rule})),
+  };
+}
+
 export function loadStoredQuickScanRulesState(
-  storage?: KeyValueStorageLike | null
+  storage?: KeyValueStorageLike | null,
+  storageKey: string = QUICK_SCAN_RULES_STORAGE_KEY,
+  fallbackDefault: QuickScanRulesState = DEFAULT_QUICK_SCAN_RULES_STATE
 ): QuickScanRulesState {
   const store = resolveStorage(storage);
-  const raw = safeGet(store, QUICK_SCAN_RULES_STORAGE_KEY);
+  const raw = safeGet(store, storageKey);
   if (!raw) {
-    return {
-      ...DEFAULT_QUICK_SCAN_RULES_STATE,
-      ruleOverrides: {},
-      customRules: [],
-    };
+    return cloneQuickScanRulesState(fallbackDefault);
   }
   try {
     return sanitizeQuickScanRulesState(JSON.parse(raw));
   } catch {
-    return {
-      ...DEFAULT_QUICK_SCAN_RULES_STATE,
-      ruleOverrides: {},
-      customRules: [],
-    };
+    return cloneQuickScanRulesState(fallbackDefault);
   }
 }
 
 export function saveStoredQuickScanRulesState(
   state: QuickScanRulesState,
-  storage?: KeyValueStorageLike | null
+  storage?: KeyValueStorageLike | null,
+  storageKey: string = QUICK_SCAN_RULES_STORAGE_KEY
 ): QuickScanRulesState {
   const normalized = sanitizeQuickScanRulesState(state);
   const store = resolveStorage(storage);
-  safeSet(store, QUICK_SCAN_RULES_STORAGE_KEY, JSON.stringify(normalized));
+  safeSet(store, storageKey, JSON.stringify(normalized));
   return normalized;
 }
 
@@ -555,7 +562,12 @@ export function resetAllQuickScanRulesInState(): QuickScanRulesState {
   };
 }
 
-export function useQuickScanRulesStore(): {
+export interface UseQuickScanRulesStoreOptions {
+  storageKey?: string;
+  defaultState?: QuickScanRulesState;
+}
+
+export function useQuickScanRulesStore(options?: UseQuickScanRulesStoreOptions): {
   rulesState: QuickScanRulesState;
   customizationCount: number;
   hasUpstreamUpdate: boolean;
@@ -576,12 +588,26 @@ export function useQuickScanRulesStore(): {
   resetAllRules: () => void;
   acknowledgeRulesUpdate: () => void;
 } {
+  const storageKey = options?.storageKey ?? QUICK_SCAN_RULES_STORAGE_KEY;
+  const defaultState = options?.defaultState ?? DEFAULT_QUICK_SCAN_RULES_STATE;
+
+  const storageKeyRef = useRef(storageKey);
+  const defaultStateRef = useRef(defaultState);
+  storageKeyRef.current = storageKey;
+  defaultStateRef.current = defaultState;
+
   const [rulesState, setRulesState] = useState<QuickScanRulesState>(() =>
-    loadStoredQuickScanRulesState()
+    loadStoredQuickScanRulesState(undefined, storageKey, defaultState)
   );
 
+  useEffect(() => {
+    setRulesState(loadStoredQuickScanRulesState(undefined, storageKey, defaultState));
+  }, [storageKey, defaultState]);
+
   const commit = useCallback((updater: (prev: QuickScanRulesState) => QuickScanRulesState) => {
-    setRulesState((prev) => saveStoredQuickScanRulesState(updater(prev)));
+    setRulesState((prev) =>
+      saveStoredQuickScanRulesState(updater(prev), undefined, storageKeyRef.current)
+    );
   }, []);
 
   const setRuleEnabled = useCallback(
@@ -641,7 +667,7 @@ export function useQuickScanRulesStore(): {
   );
 
   const resetAllRules = useCallback(() => {
-    commit(() => resetAllQuickScanRulesInState());
+    commit(() => cloneQuickScanRulesState(defaultStateRef.current));
   }, [commit]);
 
   const acknowledgeRulesUpdate = useCallback(() => {

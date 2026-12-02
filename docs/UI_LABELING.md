@@ -100,3 +100,5 @@ Shell theme names and atmosphere subtitles live in `THEME_OPTIONS` (`Light`, `Wa
 3. **Add a new canonical Macro-Block kind**:
    - Add its `caption` and semantic `badgeClass` to `MACRO_BLOCK_META` in `src/ui/labels/meta.ts` (ensuring the badge CSS class defines `--phase-*` tokens for all 4 themes in `src/index.css`).
    - Update Section 3 of this document to keep the reference table in sync.
+4. **AI Context Profile labels (`src/ui/labels/ai.ts`)**:
+   - `UI_LABELS.ai.contextButtonWithProfile` / `contextButtonProfileTitle` / `contextButtonProfileAria` drive the active profile label in `AiAssistantSidebar`, while `UI_LABELS.ai.contextInspector.profiles` drives the bundled Context Profile switcher inside `AiContextInspectorModal`.

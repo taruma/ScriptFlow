@@ -1,0 +1,18 @@
+[
+  {
+    "id": "cinema",
+    "name": "Cinema",
+    "shortLabel": "Cinema",
+    "description": "Default visual Auteur Script directing, camera continuity, spatial blocking, and 5-Lens Script Supervisor craft.",
+    "isDefault": true,
+    "packFile": null
+  },
+  {
+    "id": "audio",
+    "name": "Audio Auteur",
+    "shortLabel": "Audio",
+    "description": "Text-to-Audio storytelling, binaural soundscapes, overlap drama, event-driven BGM, singing, and rap.",
+    "isDefault": false,
+    "packFile": "audio-auteur-pack.json"
+  }
+]

@@ -12,6 +12,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
+import type {BundledAgentContextProfile} from '../data/profiles/index.ts';
 import type {
   ComposedAgentContext,
   CustomAuteurSkill,
@@ -61,6 +62,9 @@ export interface AiContextInspectorModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialTab?: ContextInspectorTabId;
+  activeProfileId?: string;
+  profiles?: readonly BundledAgentContextProfile[];
+  onSelectProfile?: (profileId: string) => void;
   composedContext: ComposedAgentContext;
   skillsState: AiSkillsState;
   customizationCount: number;
@@ -109,6 +113,9 @@ export function AiContextInspectorModal({
   isOpen,
   onClose,
   initialTab = 'preview',
+  activeProfileId,
+  profiles,
+  onSelectProfile,
   composedContext,
   skillsState,
   customizationCount,
@@ -166,6 +173,10 @@ export function AiContextInspectorModal({
   const skillsTabRef = useRef<SkillsManagerTabHandle | null>(null);
   const labels = UI_LABELS.ai.contextInspector;
   const effectiveQuickScanRulesState = quickScanRulesState ?? DEFAULT_QUICK_SCAN_RULES_STATE;
+  const selectedProfile =
+    profiles?.find((item) => item.id === activeProfileId) ??
+    profiles?.find((item) => item.isDefault) ??
+    profiles?.[0];
 
   // Sync active tab whenever the modal opens with a requested initialTab
   useEffect(() => {
@@ -494,6 +505,59 @@ export function AiContextInspectorModal({
               </button>
             </div>
           </div>
+
+          {/* Bundled Context Profile Switcher */}
+          {profiles && profiles.length > 0 && onSelectProfile && selectedProfile && (
+            <div className="border-b border-border-subtle bg-surface-subtle/70 px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider shrink-0">
+                  {labels.profiles.sectionLabel}
+                </span>
+                <div
+                  role="group"
+                  aria-label={labels.profiles.switcherAria}
+                  className={`${UI_TOKENS.button.segmentedGroup} inline-flex`}
+                >
+                  {profiles.map((profile) => {
+                    const isActive = profile.id === selectedProfile.id;
+                    return (
+                      <button
+                        key={profile.id}
+                        type="button"
+                        aria-pressed={isActive}
+                        onClick={() => {
+                          if (isActive) return;
+                          onSelectProfile(profile.id);
+                          skillsTabRef.current?.closeForm();
+                          setTransferNotice({
+                            tone: 'success',
+                            message: labels.profiles.switchedNotice(profile.name),
+                          });
+                        }}
+                        className={
+                          isActive
+                            ? UI_TOKENS.button.segmentedItemActive
+                            : UI_TOKENS.button.segmentedItem
+                        }
+                      >
+                        <span>{profile.name}</span>
+                        {profile.isDefault && (
+                          <span className="rounded bg-surface-muted px-1 py-0.25 text-[9.5px] font-medium text-text-faint">
+                            {labels.profiles.defaultBadge}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              {selectedProfile.description && (
+                <p className="text-[11px] text-text-muted leading-snug truncate max-w-full">
+                  {selectedProfile.description}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Export / Import Status Banner */}
           {transferNotice && (

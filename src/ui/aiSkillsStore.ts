@@ -1,4 +1,4 @@
-import {useCallback, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {
   AUTEUR_KNOWLEDGE_VERSION,
   BUILTIN_AUTEUR_SKILLS,
@@ -371,36 +371,53 @@ export function sanitizeAiSkillsState(input: unknown): AiSkillsState {
   };
 }
 
-export function loadStoredAiSkills(storage?: KeyValueStorageLike | null): AiSkillsState {
+function cloneSkillsState(state: AiSkillsState): AiSkillsState {
+  const skillOverrides: Record<string, SkillOverride> = {};
+  for (const [id, override] of Object.entries(state.skillOverrides)) {
+    skillOverrides[id] = {...override};
+  }
+  const toolOverrides: Partial<Record<ScriptToolName, ScriptToolOverride>> = {};
+  for (const [name, override] of Object.entries(state.toolOverrides)) {
+    if (override) {
+      toolOverrides[name as ScriptToolName] = {...override};
+    }
+  }
+  return {
+    knowledgeVersion: state.knowledgeVersion,
+    foundationalCraftOverride: state.foundationalCraftOverride,
+    skillOverrides,
+    customSkills: state.customSkills.map((skill) => ({...skill})),
+    toolProtocolOverride: state.toolProtocolOverride,
+    enforceToolLinterGate: state.enforceToolLinterGate,
+    toolOverrides,
+  };
+}
+
+export function loadStoredAiSkills(
+  storage?: KeyValueStorageLike | null,
+  storageKey: string = AI_SKILLS_STORAGE_KEY,
+  fallbackDefault: AiSkillsState = DEFAULT_AI_SKILLS_STATE
+): AiSkillsState {
   const store = resolveStorage(storage);
-  const raw = safeGet(store, AI_SKILLS_STORAGE_KEY);
+  const raw = safeGet(store, storageKey);
   if (!raw) {
-    return {
-      ...DEFAULT_AI_SKILLS_STATE,
-      skillOverrides: {},
-      customSkills: [],
-      toolOverrides: {},
-    };
+    return cloneSkillsState(fallbackDefault);
   }
   try {
     return sanitizeAiSkillsState(JSON.parse(raw));
   } catch {
-    return {
-      ...DEFAULT_AI_SKILLS_STATE,
-      skillOverrides: {},
-      customSkills: [],
-      toolOverrides: {},
-    };
+    return cloneSkillsState(fallbackDefault);
   }
 }
 
 export function saveStoredAiSkills(
   state: AiSkillsState,
-  storage?: KeyValueStorageLike | null
+  storage?: KeyValueStorageLike | null,
+  storageKey: string = AI_SKILLS_STORAGE_KEY
 ): AiSkillsState {
   const store = resolveStorage(storage);
   const normalized = sanitizeAiSkillsState(state);
-  safeSet(store, AI_SKILLS_STORAGE_KEY, JSON.stringify(normalized));
+  safeSet(store, storageKey, JSON.stringify(normalized));
   return normalized;
 }
 
@@ -806,7 +823,12 @@ export function hasUpstreamKnowledgeUpdate(state: AiSkillsState): boolean {
 // React Hook
 // ---------------------------------------------------------------------------
 
-export function useAiSkills(): {
+export interface UseAiSkillsOptions {
+  storageKey?: string;
+  defaultState?: AiSkillsState;
+}
+
+export function useAiSkills(options?: UseAiSkillsOptions): {
   skillsState: AiSkillsState;
   customizationCount: number;
   toolCustomizationCount: number;
@@ -830,86 +852,151 @@ export function useAiSkills(): {
   resetAll: () => void;
   acknowledgeUpdate: () => void;
 } {
-  const [skillsState, setSkillsState] = useState<AiSkillsState>(() => loadStoredAiSkills());
+  const storageKey = options?.storageKey ?? AI_SKILLS_STORAGE_KEY;
+  const defaultState = options?.defaultState ?? DEFAULT_AI_SKILLS_STATE;
 
-  const setFoundationalCraft = useCallback((value: string | null) => {
-    setSkillsState((prev) => saveStoredAiSkills(setFoundationalCraftOverride(prev, value)));
+  const storageKeyRef = useRef(storageKey);
+  const defaultStateRef = useRef(defaultState);
+  storageKeyRef.current = storageKey;
+  defaultStateRef.current = defaultState;
+
+  const [skillsState, setSkillsState] = useState<AiSkillsState>(() =>
+    loadStoredAiSkills(undefined, storageKey, defaultState)
+  );
+
+  useEffect(() => {
+    setSkillsState(loadStoredAiSkills(undefined, storageKey, defaultState));
+  }, [storageKey, defaultState]);
+
+  const commit = useCallback((updater: (prev: AiSkillsState) => AiSkillsState) => {
+    setSkillsState((prev) => saveStoredAiSkills(updater(prev), undefined, storageKeyRef.current));
   }, []);
 
-  const setPinMode = useCallback((skillId: string, pinMode: SkillPinMode) => {
-    setSkillsState((prev) => saveStoredAiSkills(setSkillPinMode(prev, skillId, pinMode)));
-  }, []);
+  const setFoundationalCraft = useCallback(
+    (value: string | null) => {
+      commit((prev) => setFoundationalCraftOverride(prev, value));
+    },
+    [commit]
+  );
 
-  const setAllPinModes = useCallback((pinMode: 'auto' | 'muted') => {
-    setSkillsState((prev) => saveStoredAiSkills(setAllSkillsPinMode(prev, pinMode)));
-  }, []);
+  const setPinMode = useCallback(
+    (skillId: string, pinMode: SkillPinMode) => {
+      commit((prev) => setSkillPinMode(prev, skillId, pinMode));
+    },
+    [commit]
+  );
 
-  const setBodyOverride = useCallback((skillId: string, bodyOverride: string | null) => {
-    setSkillsState((prev) => saveStoredAiSkills(setSkillBodyOverride(prev, skillId, bodyOverride)));
-  }, []);
+  const setAllPinModes = useCallback(
+    (pinMode: 'auto' | 'muted') => {
+      commit((prev) => setAllSkillsPinMode(prev, pinMode));
+    },
+    [commit]
+  );
 
-  const resetSkill = useCallback((skillId: string) => {
-    setSkillsState((prev) => saveStoredAiSkills(resetSkillOverride(prev, skillId)));
-  }, []);
+  const setBodyOverride = useCallback(
+    (skillId: string, bodyOverride: string | null) => {
+      commit((prev) => setSkillBodyOverride(prev, skillId, bodyOverride));
+    },
+    [commit]
+  );
 
-  const saveCustomSkill = useCallback((skill: CustomAuteurSkill, editingId?: string) => {
-    setSkillsState((prev) => saveStoredAiSkills(upsertCustomSkill(prev, skill, editingId)));
-  }, []);
+  const resetSkill = useCallback(
+    (skillId: string) => {
+      commit((prev) => resetSkillOverride(prev, skillId));
+    },
+    [commit]
+  );
 
-  const removeCustomSkill = useCallback((skillId: string) => {
-    setSkillsState((prev) => saveStoredAiSkills(deleteCustomSkill(prev, skillId)));
-  }, []);
+  const saveCustomSkill = useCallback(
+    (skill: CustomAuteurSkill, editingId?: string) => {
+      commit((prev) => upsertCustomSkill(prev, skill, editingId));
+    },
+    [commit]
+  );
 
-  const setToolProtocol = useCallback((value: string | null) => {
-    setSkillsState((prev) => saveStoredAiSkills(setToolProtocolOverride(prev, value)));
-  }, []);
+  const removeCustomSkill = useCallback(
+    (skillId: string) => {
+      commit((prev) => deleteCustomSkill(prev, skillId));
+    },
+    [commit]
+  );
 
-  const setEnforceLinterGate = useCallback((enforce: boolean) => {
-    setSkillsState((prev) => saveStoredAiSkills(setEnforceToolLinterGate(prev, enforce)));
-  }, []);
+  const setToolProtocol = useCallback(
+    (value: string | null) => {
+      commit((prev) => setToolProtocolOverride(prev, value));
+    },
+    [commit]
+  );
 
-  const setToolMode = useCallback((toolName: ScriptToolName, mode: ToolActivationMode) => {
-    setSkillsState((prev) => saveStoredAiSkills(setToolActivationMode(prev, toolName, mode)));
-  }, []);
+  const setEnforceLinterGate = useCallback(
+    (enforce: boolean) => {
+      commit((prev) => setEnforceToolLinterGate(prev, enforce));
+    },
+    [commit]
+  );
 
-  const setAllToolModes = useCallback((mode: 'auto' | 'disabled') => {
-    setSkillsState((prev) => saveStoredAiSkills(setAllToolsActivationMode(prev, mode)));
-  }, []);
+  const setToolMode = useCallback(
+    (toolName: ScriptToolName, mode: ToolActivationMode) => {
+      commit((prev) => setToolActivationMode(prev, toolName, mode));
+    },
+    [commit]
+  );
+
+  const setAllToolModes = useCallback(
+    (mode: 'auto' | 'disabled') => {
+      commit((prev) => setAllToolsActivationMode(prev, mode));
+    },
+    [commit]
+  );
 
   const setToolDescription = useCallback(
     (toolName: ScriptToolName, description: string | null) => {
-      setSkillsState((prev) =>
-        saveStoredAiSkills(setToolDescriptionOverride(prev, toolName, description))
-      );
+      commit((prev) => setToolDescriptionOverride(prev, toolName, description));
     },
-    []
+    [commit]
   );
 
-  const setToolGuidance = useCallback((toolName: ScriptToolName, guidance: string | null) => {
-    setSkillsState((prev) =>
-      saveStoredAiSkills(setToolProtocolGuidanceOverride(prev, toolName, guidance))
-    );
-  }, []);
+  const setToolGuidance = useCallback(
+    (toolName: ScriptToolName, guidance: string | null) => {
+      commit((prev) => setToolProtocolGuidanceOverride(prev, toolName, guidance));
+    },
+    [commit]
+  );
 
-  const resetTool = useCallback((toolName: ScriptToolName) => {
-    setSkillsState((prev) => saveStoredAiSkills(resetToolOverride(prev, toolName)));
-  }, []);
+  const resetTool = useCallback(
+    (toolName: ScriptToolName) => {
+      commit((prev) => resetToolOverride(prev, toolName));
+    },
+    [commit]
+  );
 
   const resetAllTools = useCallback(() => {
-    setSkillsState((prev) => saveStoredAiSkills(resetAllToolsAndProtocol(prev)));
-  }, []);
+    commit((prev) => {
+      const base = cloneSkillsState(defaultStateRef.current);
+      return {
+        ...prev,
+        knowledgeVersion: AUTEUR_KNOWLEDGE_VERSION,
+        toolProtocolOverride: base.toolProtocolOverride,
+        enforceToolLinterGate: base.enforceToolLinterGate,
+        toolOverrides: base.toolOverrides,
+      };
+    });
+  }, [commit]);
 
-  const replaceSkillsState = useCallback((nextState: AiSkillsState) => {
-    setSkillsState(() => saveStoredAiSkills(nextState));
-  }, []);
+  const replaceSkillsState = useCallback(
+    (nextState: AiSkillsState) => {
+      commit(() => nextState);
+    },
+    [commit]
+  );
 
   const resetAll = useCallback(() => {
-    setSkillsState(() => saveStoredAiSkills(resetAllAiSkills()));
-  }, []);
+    commit(() => cloneSkillsState(defaultStateRef.current));
+  }, [commit]);
 
   const acknowledgeUpdate = useCallback(() => {
-    setSkillsState((prev) => saveStoredAiSkills(acknowledgeUpstreamKnowledgeUpdate(prev)));
-  }, []);
+    commit((prev) => acknowledgeUpstreamKnowledgeUpdate(prev));
+  }, [commit]);
 
   return {
     skillsState,
