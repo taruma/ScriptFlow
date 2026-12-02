@@ -192,6 +192,44 @@ Wardrobe Mapping: Evan in mustard track jacket -> EV01
     expect(beat.subStates[3].tag).toBe('STATE OUT');
   });
 
+  it('parses says, sings, and raps dialogue verbs while omitting verb when says', () => {
+    const spoken = parseSubState('Ada says in English (low) {Found it.}', 0);
+    expect(spoken.kind).toBe('dialogue');
+    expect(spoken.dialogue).toEqual({
+      speaker: 'Ada',
+      language: 'English',
+      modifiers: '(low)',
+      line: 'Found it.',
+    });
+    expect('verb' in (spoken.dialogue ?? {})).toBe(false);
+
+    const sung = parseSubState('Maya sings in English (soft vibrato) {Stay~}', 1);
+    expect(sung).toMatchObject({
+      kind: 'dialogue',
+      body: 'Stay~',
+      dialogue: {
+        speaker: 'Maya',
+        verb: 'sings',
+        language: 'English',
+        modifiers: '(soft vibrato)',
+        line: 'Stay~',
+      },
+    });
+
+    const rapped = parseSubState('Jae raps in Korean (syncopated flow) {시간은 가는데!}', 2);
+    expect(rapped).toMatchObject({
+      kind: 'dialogue',
+      body: '시간은 가는데!',
+      dialogue: {
+        speaker: 'Jae',
+        verb: 'raps',
+        language: 'Korean',
+        modifiers: '(syncopated flow)',
+        line: '시간은 가는데!',
+      },
+    });
+  });
+
   it('detects multi-block canonical Auteur Scripts vs inline snippets for paste hydration', () => {
     expect(CANONICAL_STAGING_HEADERS).toContain('AESTHETIC');
     expect(CANONICAL_STAGING_HEADERS).toContain('INTENT');

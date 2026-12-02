@@ -68,7 +68,7 @@ Do not conflate **Macro-Blocks**, **Macro-States**, **Sub-States**, **Sub-State 
 19. **The Core Dimensions (`v0.4.0` Canonical Inline Syntax)**:
     - **Camera**: `[CAM 01] …` (continuous/coverage) or `[CAM] …` (montage)
     - **Performance**: `[ACT] Subject active-verb …`
-    - **Spoken Dialogue**: `Speaker says (delivery) {line}` (curly braces only, never quotes; supports `in Language`, `(O.S.)`, `(V.O.)`)
+    - **Spoken / Sung / Rapped Dialogue**: `Speaker says|sings|raps (delivery) {line}` (curly braces only, never quotes; `says` default; supports `in Language`, `(O.S.)`, `(V.O.)`)
     - **Diegetic Foley**: `<short physical sound description>` (selective friction, triggers, and impacts)
     - **Opt-In Score**: `(instrumental description)` (only when music is requested)
     - **Opt-In On-Screen Text**: `【Exact text】` (only when visible titles/signs are requested)

@@ -22,7 +22,7 @@ Locked baseline specification for **Auteur Script `v0.4.0`** (`AUTEUR_IR_SCHEMA_
   - Locked standalone Macro-Block header regex (`/^\[([A-Z0-9 _-]+)\]$/`) and Open Block Principle staging extensions (`[INTENT]`, `[LOGIC]`, `[AESTHETIC]`, `[OPENING]`, `[CONTINUITY PROTOCOL]`, `[CHARACTERS]`, `[REFERENCES]`, `[STAGE]`, `[UNUSED MATERIALS]`, and custom uppercase headers).
   - Overloaded chaining operator (`->` / `→`): splits atomic Sub-States inside `[EXECUTION]` while declaring shorthand lookbook token mappings (`Description -> TOKEN`, semicolon-delimited) inside `[AESTHETIC]`.
   - Structured `[AESTHETIC]` `Key: Value` rows with lossless freeform fallback (`key: null`).
-  - Canonical inline Sub-State delimiters: curly-brace spoken dialogue (`Speaker says [in Language] [modifiers] {line}`), diegetic `<foley>`, opt-in `(score)`, and opt-in `【on-screen text】`.
+  - Canonical inline Sub-State delimiters: curly-brace vocal dialogue (`Speaker says|sings|raps [in Language] [modifiers] {line}`, defaulting to `says` with optional `verb?: 'says' | 'sings' | 'raps'` in `DialogueParts` / `DialogueSubStateIR`), diegetic `<foley>`, opt-in `(score)`, and opt-in `【on-screen text】`.
   - Phase 1 multimodal reference bindings (`@ref as Name (voice: @audio)`).
   - Non-destructive whitespace formatter (`formatAuteurScript()`), canonical plain-text export (`exportPlainText()`), and tagless export (`exportTagless()`) with automatic bare-camera-hold cleanup so lines never start with a dangling `->`.
 - **4 Scene Topologies** (`docs/GLOSSARY.md`, `docs/SCRIPT_SUPERVISOR_AUDIT_RULES.md`):

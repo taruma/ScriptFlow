@@ -1,5 +1,6 @@
 import type {
   CameraTransitionKind,
+  DialogueVerb,
   MacroBlockKind,
   SceneTopology,
   SubStateKind,
@@ -115,6 +116,7 @@ export interface GraphStagingBlockItem {
 
 export interface SculptedDialogueData {
   speaker: string;
+  verb?: DialogueVerb;
   language?: string;
   extensions: string[];
   delivery: string[];

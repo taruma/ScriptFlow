@@ -42,6 +42,5 @@ Visual-only Quick Scan rules are disabled (`enabled: false`), while universal do
 
 ---
 
-## Known Parser Note (Transparent Implementation Detail)
-- Spoken lines (`Speaker says in <Lang> (delivery) {line}`) match ScriptFlow's `DIALOGUE_REGEX` natively.
-- Sung (`Speaker sings ... {lyrics}`) and rapped (`Speaker raps ... {lyrics}`) lines parse cleanly as valid Sub-States in ScriptFlow today, though `DIALOGUE_REGEX` only highlights `says` until/unless `says|sings|raps` is added to `src/core/` later.
+## Native Parser & Graph View Support
+- Spoken (`Speaker says in <Lang> (delivery) {line}`), sung (`Speaker sings ... {lyrics}`), and rapped (`Speaker raps ... {lyrics}`) lines all match ScriptFlow's `DIALOGUE_REGEX` natively—getting full Live/Source syntax highlighting, JSON IR round-tripping, and speaker/verb badges (`sings` / `raps`) in Graph View.

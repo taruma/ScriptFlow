@@ -1149,5 +1149,37 @@ Featuring @img1 as Detective.
     expect(merged.nodes.every((n) => n.draggable === false)).toBe(true);
     expect(merged.nodes.every((n) => n.selectable === false)).toBe(true);
   });
+
+  it('populates SculptedDialogueData.verb and links speaker objects for sings and raps lines', () => {
+    const raw = `[INTENT]
+Featuring @image1 as Maya and @image2 as Jae.
+
+[EXECUTION]
+[MUS] Rhodes swell -> Maya sings in English (soft vibrato) {Stay~} -> Jae raps in Korean (syncopated flow) {시간은 가는데!} -> <vinyl flick>`;
+
+    const model = buildModelFromRaw(raw);
+    const subStates = model.macroStates[0].subStates;
+    expect(subStates[1].dimension).toBe('dialogue');
+    expect(subStates[1].dialogue).toMatchObject({
+      speaker: 'Maya',
+      verb: 'sings',
+      language: 'English',
+      delivery: ['soft vibrato'],
+      line: 'Stay~',
+    });
+    expect(subStates[2].dimension).toBe('dialogue');
+    expect(subStates[2].dialogue).toMatchObject({
+      speaker: 'Jae',
+      verb: 'raps',
+      language: 'Korean',
+      delivery: ['syncopated flow'],
+      line: '시간은 가는데!',
+    });
+
+    const maya = model.railObjects.find((o) => o.matchToken === 'Maya')!;
+    const jae = model.railObjects.find((o) => o.matchToken === 'Jae')!;
+    expect(maya.callSites.some((cs) => cs.display === 'S1.2')).toBe(true);
+    expect(jae.callSites.some((cs) => cs.display === 'S1.3')).toBe(true);
+  });
 });
 

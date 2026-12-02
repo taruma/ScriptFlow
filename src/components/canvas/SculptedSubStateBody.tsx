@@ -17,7 +17,7 @@ export const SculptedSubStateBody = memo(function SculptedSubStateBody({
 
   // 1. DIALOGUE — Screenplay Centered Micro-Block
   if (subState.dimension === 'dialogue' && subState.dialogue) {
-    const {speaker, language, extensions, delivery, line} = subState.dialogue;
+    const {speaker, verb, language, extensions, delivery, line} = subState.dialogue;
     const directSpeakerObj = objectById[`obj-char-${speaker}`];
     const speakerLower = speaker.trim().toLowerCase();
     const speakerObj =
@@ -54,6 +54,12 @@ export const SculptedSubStateBody = memo(function SculptedSubStateBody({
           ) : (
             <span className="text-[11px] font-bold uppercase tracking-wider text-text-main">
               {speaker}
+            </span>
+          )}
+
+          {(verb === 'sings' || verb === 'raps') && (
+            <span className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] font-medium text-text-muted">
+              {verb}
             </span>
           )}
 

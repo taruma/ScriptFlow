@@ -226,10 +226,13 @@ export const Tier2SubStateIRSchema = Tier2SubStateDraftSchema.extend({
   id: z.string().min(1),
 });
 
+export const DialogueVerbSchema = z.enum(['says', 'sings', 'raps']);
+
 export const DialogueSubStateDraftSchema = z.object({
   id: z.string().min(1).optional(),
   dimension: z.literal('dialogue'),
   speaker: z.string().trim().min(1),
+  verb: DialogueVerbSchema.optional(),
   language: z.string().trim().min(1).optional(),
   modifiers: z.string().trim().min(1).optional(),
   line: z.string().min(1),

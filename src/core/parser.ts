@@ -2,6 +2,7 @@ import type {
   AuteurDocument,
   CameraMeta,
   DialogueParts,
+  DialogueVerb,
   ExecutionBeat,
   ExecutionSection,
   MacroBlockKind,
@@ -88,9 +89,9 @@ export const CHAIN_SPLIT_REGEX = /\s*(?:->|→)\s*/;
 /** Leading bracketed Sub-State tag, e.g. [CAM 01], [ACT], [STATE IN] */
 export const SUBSTATE_TAG_REGEX = /^\[([A-Z0-9 _-]+)\](?:\s+(.*))?$/;
 
-/** Locked v0.4.0 spoken dialogue regex supporting multi-word speakers, language, and varied modifiers */
+/** Locked v0.4.0 vocal dialogue regex supporting multi-word speakers, says/sings/raps, language, and varied modifiers */
 export const DIALOGUE_REGEX =
-  /^(?<speaker>[A-Za-z0-9 _-]+?)\s+says(?:\s+in\s+(?<lang>[A-Za-z-]+))?(?:[\s,]+(?<mods>[^{]+?))?\s*\{(?<line>[^}]+)\}$/;
+  /^(?<speaker>[A-Za-z0-9 _-]+?)\s+(?<verb>says|sings|raps)(?:\s+in\s+(?<lang>[A-Za-z-]+))?(?:[\s,]+(?<mods>[^{]+?))?\s*\{(?<line>[^}]+)\}$/;
 
 /** Diegetic foley/SFX enclosed in angle brackets */
 export const FOLEY_REGEX = /^<([^<>]+)>$/;
@@ -219,12 +220,14 @@ export function parseDialogueSubState(segment: string): DialogueParts | null {
   if (!match || !match.groups) return null;
 
   const speaker = match.groups.speaker.trim();
+  const verb = match.groups.verb as DialogueVerb | undefined;
   const language = match.groups.lang?.trim() || undefined;
   const modifiers = match.groups.mods?.trim() || undefined;
   const line = match.groups.line;
 
   return {
     speaker,
+    ...(verb && verb !== 'says' ? {verb} : {}),
     ...(language ? {language} : {}),
     ...(modifiers ? {modifiers} : {}),
     line,

@@ -440,5 +440,61 @@ MS on Miller seated frame-left facing screen-right.
       expect(mutedDraft.diagnostics).toHaveLength(0);
     }
   });
+
+  it('round-trips sings and raps dialogue verbs losslessly through IR and compileAuteurDraft', () => {
+    const raw = `[INTENT]
+Create a musical duet.
+
+[LOGIC]
+Preserve vocal phrasing.
+
+[AESTHETIC]
+Music Palette: Dusty Rhodes
+
+[EXECUTION]
+[MUS] Rhodes swell -> Maya sings in English (soft vibrato) {Stay~} -> Jae raps in Korean (syncopated flow) {시간은 가는데!} -> <vinyl flick>`;
+
+    const ir = toAuteurIR(raw);
+    const subStates = ir.executionMacroBlock?.macroStates[0].subStates ?? [];
+    expect(subStates[1]).toMatchObject({
+      dimension: 'dialogue',
+      speaker: 'Maya',
+      verb: 'sings',
+      language: 'English',
+      modifiers: '(soft vibrato)',
+      line: 'Stay~',
+    });
+    expect(subStates[2]).toMatchObject({
+      dimension: 'dialogue',
+      speaker: 'Jae',
+      verb: 'raps',
+      language: 'Korean',
+      modifiers: '(syncopated flow)',
+      line: '시간은 가는데!',
+    });
+    expect(fromAuteurIR(ir)).toBe(raw);
+
+    const compiled = compileAuteurDraft({
+      stagingMacroBlocks: [
+        {header: 'INTENT', format: 'prose', body: 'Short music scene.'},
+      ],
+      executionMacroBlock: {
+        header: 'EXECUTION',
+        macroStates: [
+          {
+            subStates: [
+              {dimension: 'dialogue', speaker: 'Maya', verb: 'sings', language: 'English', line: 'Go~'},
+              {dimension: 'dialogue', speaker: 'Jae', verb: 'raps', language: 'Korean', line: '가자!'},
+              {dimension: 'foley', sound: 'snare hit'},
+            ],
+          },
+        ],
+      },
+    });
+    expect(compiled.ok).toBe(true);
+    if (compiled.ok) {
+      expect(compiled.rawText).toContain('Maya sings in English {Go~} -> Jae raps in Korean {가자!} -> <snare hit>');
+    }
+  });
 });
 

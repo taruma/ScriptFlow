@@ -147,7 +147,7 @@ Headers validate against `StagingHeaderSchema` (`MACRO_HEADER_NAME_REGEX`, expli
 | `light` | `subStateTag: "LIGHT"`, `content: string` *(non-empty in Draft)* | `[LIGHT] <content>` |
 | `state_boundary` | `subStateTag: "STATE IN" \| "STATE OUT"`, `content: string` *(non-empty in Draft)* | `[STATE IN] <content>` / `[STATE OUT] <content>` |
 | `tier2` | `subStateTag: string` (`MACRO_HEADER_NAME_REGEX`, e.g., `PROP`, `FOCUS`, `SPEED`, `ENV`, `CROWD`, `VFX`, `TRANS`), `content: string` | `[<TAG>] <content>` |
-| `dialogue` | `speaker: string`, `language?: string`, `modifiers?: string`, `line: string` | `Speaker says [in Language] [modifiers] {line}` |
+| `dialogue` | `speaker: string`, `verb?: "says" \| "sings" \| "raps"`, `language?: string`, `modifiers?: string`, `line: string` | `Speaker <verb\|says> [in Language] [modifiers] {line}` |
 | `foley` | `sound: string` | `<sound>` |
 | `score` | `cue: string` | `(cue)` |
 | `onscreen_text` | `text: string` | `【text】` |

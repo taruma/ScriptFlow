@@ -526,6 +526,7 @@ export function buildGraphSceneModel(
         const {extensions, delivery} = parseDialogueModifiers(sub.dialogue.modifiers);
         dialogue = {
           speaker: sub.dialogue.speaker,
+          ...(sub.dialogue.verb && sub.dialogue.verb !== 'says' ? {verb: sub.dialogue.verb} : {}),
           ...(sub.dialogue.language ? {language: sub.dialogue.language} : {}),
           extensions,
           delivery,

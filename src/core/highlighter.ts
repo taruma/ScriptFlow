@@ -267,10 +267,10 @@ export function tokenizeSubStateSegment(
     out.push({kind: 'score', text: core});
   } else if (DIALOGUE_REGEX.test(core)) {
     const braceIdx = core.indexOf('{');
-    const saysMatch = /\s+says\b/.exec(core);
-    if (braceIdx !== -1 && saysMatch) {
-      out.push({kind: 'speaker', text: core.slice(0, saysMatch.index)});
-      out.push({kind: 'verb', text: core.slice(saysMatch.index, braceIdx)});
+    const verbMatch = /\s+(?:says|sings|raps)\b/.exec(core);
+    if (braceIdx !== -1 && verbMatch) {
+      out.push({kind: 'speaker', text: core.slice(0, verbMatch.index)});
+      out.push({kind: 'verb', text: core.slice(verbMatch.index, braceIdx)});
       out.push(
         ...tokenizeInlineFragments(core.slice(braceIdx), aestheticTokens, {
           flagBannedViewport: false,

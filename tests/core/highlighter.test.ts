@@ -106,4 +106,20 @@ describe('Pure Live Syntax & Clause-Underline Tokenizer', () => {
     const valueOnly = 'Warm tungsten -> LIT02';
     expect(flattenSpans(tokenizeAestheticValue(valueOnly))).toBe(valueOnly);
   });
+
+  it('tokenizes sings and raps dialogue verbs losslessly with speaker, verb, and dialogue spans', () => {
+    const sungLine = 'Maya sings in English (soft vibrato) {Stay~} -> <piano fade>';
+    const sungSpans = tokenizeExecutionLine(sungLine, []);
+    expect(flattenSpans(sungSpans)).toBe(sungLine);
+    expect(sungSpans.find((s) => s.kind === 'speaker')?.text).toBe('Maya');
+    expect(sungSpans.find((s) => s.kind === 'verb')?.text).toBe(' sings in English (soft vibrato) ');
+    expect(sungSpans.some((s) => s.tone === 'dialogue' && s.text.includes('Stay~'))).toBe(true);
+
+    const rapLine = 'Jae raps in Korean (syncopated flow) {시간은 가는데!}';
+    const rapSpans = tokenizeExecutionLine(rapLine, []);
+    expect(flattenSpans(rapSpans)).toBe(rapLine);
+    expect(rapSpans.find((s) => s.kind === 'speaker')?.text).toBe('Jae');
+    expect(rapSpans.find((s) => s.kind === 'verb')?.text).toBe(' raps in Korean (syncopated flow) ');
+    expect(rapSpans.some((s) => s.tone === 'dialogue' && s.text.includes('시간은 가는데!'))).toBe(true);
+  });
 });

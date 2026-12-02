@@ -147,6 +147,7 @@ function subStateNodeToIR(node: SubStateNode, macroStateId: string): SubStateIR 
         id,
         dimension: 'dialogue',
         speaker: node.dialogue?.speaker ?? 'Speaker',
+        ...(node.dialogue?.verb && node.dialogue.verb !== 'says' ? {verb: node.dialogue.verb} : {}),
         ...(node.dialogue?.language ? {language: node.dialogue.language} : {}),
         ...(node.dialogue?.modifiers ? {modifiers: node.dialogue.modifiers} : {}),
         line: node.dialogue?.line ?? node.body,
@@ -214,7 +215,8 @@ export function renderSubState(subState: SubStateDraft | SubStateIR): string {
       return content.length > 0 ? `[${tag}] ${content}` : `[${tag}]`;
     }
     case 'dialogue': {
-      const parts: string[] = [`${sanitizeSingleLine(subState.speaker)} says`];
+      const verb = subState.verb ?? 'says';
+      const parts: string[] = [`${sanitizeSingleLine(subState.speaker)} ${verb}`];
       if (subState.language && subState.language.trim().length > 0) {
         parts.push(`in ${sanitizeSingleLine(subState.language)}`);
       }

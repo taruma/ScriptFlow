@@ -56,7 +56,7 @@ Inside each `[EXECUTION]` Macro-State line, `parseSubState()` classifies each `-
 | **Diegetic Foley (`foley`)** | `<short physical sound description>` | `FOLEY_REGEX = /^<([^<>]+)>$/` *(requires non-whitespace inner text)* |
 | **On-Screen Text (`onscreen_text`)** | `【Exact text】` | `ONSCREEN_TEXT_REGEX = /^【([^】]+)】$/` |
 | **Opt-in Score (`score`)** | `(instrumental description)` | `SCORE_REGEX = /^\(([^()]+)\)$/` *(spanning the full Sub-State; requires non-whitespace inner text)* |
-| **Spoken Dialogue (`dialogue`)** | `Speaker says (delivery) {line}` (with optional `in Language`, `(O.S.)`, `(V.O.)`, or `O.S. (delivery)`) | `DIALOGUE_REGEX = /^(?<speaker>[A-Za-z0-9 _-]+?)\s+says(?:\s+in\s+(?<lang>[A-Za-z-]+))?(?:[\s,]+(?<mods>[^{]+?))?\s*\{(?<line>[^}]+)\}$/` |
+| **Vocal Dialogue (`dialogue`)** | `Speaker says\|sings\|raps (delivery) {line}` (with optional `in Language`, `(O.S.)`, `(V.O.)`, or `O.S. (delivery)`) | `DIALOGUE_REGEX = /^(?<speaker>[A-Za-z0-9 _-]+?)\s+(?<verb>says\|sings\|raps)(?:\s+in\s+(?<lang>[A-Za-z-]+))?(?:[\s,]+(?<mods>[^{]+?))?\s*\{(?<line>[^}]+)\}$/` (`verb` defaults to `'says'` when omitted in `DialogueParts`) |
 | **Plain Fallback (`plain`)** | Unstructured inline segment | Any trimmed segment matching none of the rules above; preserved losslessly as `kind: 'plain'` (`dimension: 'plain'`). |
 
 ---

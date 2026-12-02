@@ -51,8 +51,11 @@ export interface CameraMeta {
   descriptor: string;
 }
 
+export type DialogueVerb = 'says' | 'sings' | 'raps';
+
 export interface DialogueParts {
   speaker: string;
+  verb?: DialogueVerb;
   language?: string;
   modifiers?: string;
   line: string;
