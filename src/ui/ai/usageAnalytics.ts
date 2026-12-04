@@ -20,7 +20,7 @@ import type {AiSessionsStorageStats} from './sessionBackup.ts';
 import type {ResolvedAiSessionSummary} from './sessionStore.ts';
 import type {AiChatMessage} from './types.ts';
 
-export type UsageTimeRange = '7d' | '30d' | '90d' | 'all';
+export type UsageTimeRange = '7d' | 'this_month' | '30d' | '90d' | 'all';
 export type UsageScopeFilter = 'all' | 'current_script';
 
 export interface UsageTimelineBucket {
@@ -300,6 +300,11 @@ function getLocalDayStartMs(ms: number): number {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0).getTime();
 }
 
+function getLocalMonthStartMs(ms: number): number {
+  const d = new Date(ms);
+  return new Date(d.getFullYear(), d.getMonth(), 1, 0, 0, 0, 0).getTime();
+}
+
 function formatMonthDay(ms: number): string {
   const d = new Date(ms);
   return `${SHORT_MONTHS[d.getMonth()]} ${d.getDate()}`;
@@ -315,6 +320,8 @@ function getRangeCutoffMs(range: UsageTimeRange, nowMs: number): number | null {
   switch (range) {
     case '7d':
       return todayStart - 6 * DAY_MS;
+    case 'this_month':
+      return getLocalMonthStartMs(nowMs);
     case '30d':
       return todayStart - 29 * DAY_MS;
     case '90d':
@@ -341,6 +348,26 @@ function buildTimeBuckets(
       buckets.push({
         key: `day-${startMs}`,
         label: SHORT_WEEKDAYS[d.getDay()],
+        fullLabel: formatMonthDayYear(startMs),
+        startMs,
+        endMs,
+      });
+    }
+    return buckets;
+  }
+
+  if (range === 'this_month') {
+    const nowDate = new Date(nowMs);
+    const year = nowDate.getFullYear();
+    const month = nowDate.getMonth();
+    const dayOfMonth = nowDate.getDate();
+    const buckets: TimeBucketSpec[] = [];
+    for (let day = 1; day <= dayOfMonth; day++) {
+      const startMs = new Date(year, month, day, 0, 0, 0, 0).getTime();
+      const endMs = new Date(year, month, day + 1, 0, 0, 0, 0).getTime() - 1;
+      buckets.push({
+        key: `day-${startMs}`,
+        label: formatMonthDay(startMs),
         fullLabel: formatMonthDayYear(startMs),
         startMs,
         endMs,

@@ -1305,6 +1305,7 @@ export const AI_LABELS = {
       rangeGroupAria: 'Time range',
       ranges: {
         '7d': '7D',
+        this_month: 'This Month',
         '30d': '30D',
         '90d': '90D',
         all: 'All',

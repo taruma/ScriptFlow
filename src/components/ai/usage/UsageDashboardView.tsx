@@ -186,7 +186,7 @@ export function UsageDashboardView({
             aria-label={labels.rangeGroupAria}
             className={UI_TOKENS.button.segmentedGroup}
           >
-            {(['7d', '30d', '90d', 'all'] as const).map((r) => {
+            {(['7d', 'this_month', '30d', '90d', 'all'] as const).map((r) => {
               const active = range === r;
               return (
                 <button
@@ -197,8 +197,8 @@ export function UsageDashboardView({
                   onClick={() => setRange(r)}
                   className={
                     active
-                      ? `${UI_TOKENS.button.segmentedItemActive} !text-[11px] font-mono`
-                      : `${UI_TOKENS.button.segmentedItem} !text-[11px] font-mono`
+                      ? `${UI_TOKENS.button.segmentedItemActive} !text-[11px]`
+                      : `${UI_TOKENS.button.segmentedItem} !text-[11px]`
                   }
                 >
                   {labels.ranges[r]}

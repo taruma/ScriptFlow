@@ -313,6 +313,40 @@ describe('usageAnalytics', () => {
     expect(currentOnly.turnCount).toBe(2);
     expect(currentOnly.topScripts).toHaveLength(1);
     expect(currentOnly.topScripts[0].scriptSessionKey).toBe('custom:script-1');
+
+    // 'this_month' includes calendar month-to-date (Dec 1-4) and excludes Nov 30
+    const prevMonthSession = makeSession({
+      id: 's-nov',
+      updatedAt: Date.parse('2026-11-30T23:00:00.000Z'),
+      messages: [
+        {id: 'u-nov', role: 'user', mode: 'draft', focus: 'write', text: 'Nov turn'},
+        {
+          id: 'a-nov',
+          role: 'assistant',
+          mode: 'draft',
+          focus: 'write',
+          text: 'Nov reply',
+          trace: makeTrace({
+            startedAt: '2026-11-30T10:00:00.000Z',
+            usage: {total_input_tokens: 999, total_output_tokens: 1},
+          }),
+        },
+      ],
+    });
+    const resolvedWithNov = [
+      ...resolved,
+      resolveSessionScriptStatus(prevMonthSession, 'custom:script-1', SCRIPTS, []),
+    ];
+    const thisMonth = computeAiUsageReport({
+      resolvedSessions: resolvedWithNov,
+      range: 'this_month',
+      scope: 'all',
+      nowMs,
+    });
+    expect(thisMonth.timeline).toHaveLength(new Date(nowMs).getDate());
+    expect(thisMonth.turnCount).toBe(2);
+    expect(thisMonth.quickScanCount).toBe(1);
+    expect(thisMonth.totalTokens).toBe(5000 + 2600 + 1000);
   });
 
   it('computes Studio Usage metrics across scripts, topologies, snapshots, assets, and storage', () => {
