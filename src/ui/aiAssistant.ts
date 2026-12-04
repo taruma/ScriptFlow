@@ -7,6 +7,7 @@ export {
   STREAM_STICKY_BOTTOM_THRESHOLD_PX,
   type AiChatMessage,
   type AiLoadedSkillItem,
+  type AiMessageUsageSnapshot,
   type AiTargetScope,
   type AiToolCallItem,
   type AuditQuickCheckId,

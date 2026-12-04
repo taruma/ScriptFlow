@@ -23,6 +23,7 @@ export const EDITOR_LABELS = {
     fileMenuFormatArchivedTitle: 'Archived scripts are read-only — unarchive before formatting',
     fileMenuVersionHistory: 'Version History...',
     fileMenuAiChatHistory: 'AI Chat History...',
+    fileMenuUsageDashboard: 'Usage Dashboard...',
     fileMenuExportHeader: 'Export & Library',
     fileMenuDownloadSubmenu: 'Download',
     fileMenuDownloadCanonical: 'Canonical .txt',

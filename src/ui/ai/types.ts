@@ -3,6 +3,7 @@ import type {AssistantFocus} from '../../services/auteurKnowledge.ts';
 import type {QuickScanResult, QuickScanTrace} from '../../services/geminiDecisions.ts';
 import type {AgentTurnTrace, GeminiErrorCode} from '../../services/geminiInteractions.ts';
 import type {AssistantMode, StagedSuggestion} from '../../services/scriptTools.ts';
+import type {PricingModelId} from '../aiPricing.ts';
 
 export type AiTargetScope =
   | {kind: 'whole'; key: 'whole'; label: string}
@@ -125,6 +126,15 @@ export interface StagedComposerAttachment {
   attachment?: ReferenceAttachment;
 }
 
+export interface AiMessageUsageSnapshot {
+  model: PricingModelId;
+  startedAt: string;
+  durationMs?: number;
+  focus: AssistantFocus;
+  kind: 'turn' | 'quick_scan';
+  usage: Record<string, number>;
+}
+
 export interface AiChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -149,6 +159,8 @@ export interface AiChatMessage {
   trace?: AgentTurnTrace;
   quickScan?: QuickScanResult;
   quickScanTrace?: QuickScanTrace;
+  /** Compact usage telemetry preserved even if heavy raw API traces are stripped. */
+  usageSnapshot?: AiMessageUsageSnapshot;
   quickScanDismissed?: boolean;
   quickScanErrorFallback?: boolean;
   isStreaming?: boolean;

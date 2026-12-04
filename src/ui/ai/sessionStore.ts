@@ -241,6 +241,14 @@ export function normalizeMessagesForStorage(messages: readonly AiChatMessage[]):
       isStreaming: false,
       ...(normalizedToolCalls ? {toolCalls: normalizedToolCalls} : {}),
       ...(msg.trace ? {trace: {...msg.trace, focus: normalizeAssistantFocus(msg.trace.focus)}} : {}),
+      ...(msg.usageSnapshot
+        ? {
+            usageSnapshot: {
+              ...msg.usageSnapshot,
+              focus: normalizeAssistantFocus(msg.usageSnapshot.focus),
+            },
+          }
+        : {}),
     };
   });
 }
@@ -1391,6 +1399,21 @@ function buildTurnMetrics(
     return {
       toolRounds: 0,
       durationMs: msg.quickScanTrace.durationMs,
+      inputTokens: est?.usage.inputTokens ?? 0,
+      cachedTokens: est?.usage.cachedTokens ?? 0,
+      nonCachedInputTokens: est?.usage.nonCachedInputTokens ?? 0,
+      cacheHitRate: est?.cacheHitRate ?? null,
+      estimatedCacheSavingsUsd: est?.cacheSavingsUsd ?? 0,
+      outputTokens: est?.usage.outputTokens ?? 0,
+      thoughtTokens: est?.usage.thoughtTokens ?? 0,
+      estimatedCostUsd: est?.totalCostUsd ?? 0,
+    };
+  }
+  if (msg.usageSnapshot) {
+    const est = estimateTraceCost(msg.usageSnapshot, fallbackNowMs);
+    return {
+      toolRounds: 0,
+      durationMs: msg.usageSnapshot.durationMs ?? 0,
       inputTokens: est?.usage.inputTokens ?? 0,
       cachedTokens: est?.usage.cachedTokens ?? 0,
       nonCachedInputTokens: est?.usage.nonCachedInputTokens ?? 0,

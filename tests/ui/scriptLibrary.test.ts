@@ -1724,6 +1724,43 @@ describe('scriptLibraryDb aiSessions store (detached from script deletion)', () 
     expect((await store.listAiSessions()).map((s) => s.id)).toEqual(['auto-new']);
   });
 
+  it('retains all AI sessions without silent auto-pruning when maxAuto is omitted and lists all snapshots across scripts', async () => {
+    vi.stubGlobal('window', {localStorage: createMemoryStorage()});
+    vi.stubGlobal('IDBKeyRange', {only: (value: string) => ({only: value})});
+
+    const mockIdb = createMockIndexedDbFactory();
+    const store = createScriptLibraryStore({
+      indexedDB: mockIdb.factory,
+      fallbackStorageKey: 'test-no-autoprune-v1',
+    });
+
+    for (let i = 1; i <= 5; i++) {
+      await store.saveAiSession(
+        makeTestAiSession({id: `sess-${i}`, updatedAt: i * 100})
+      );
+    }
+    const allSessions = await store.listAiSessions();
+    expect(allSessions).toHaveLength(5);
+
+    await store.saveSnapshot({
+      scriptId: 'script-a',
+      trigger: 'manual',
+      label: 'Milestone A',
+      rawText: '[INTENT]\nA',
+      createdAt: 1000,
+    });
+    await store.saveSnapshot({
+      scriptId: 'script-b',
+      trigger: 'ai_patch',
+      label: 'AI Patch B',
+      rawText: '[INTENT]\nB',
+      createdAt: 2000,
+    });
+
+    const allSnaps = await store.listAllSnapshots();
+    expect(allSnaps.map((s) => s.scriptId)).toEqual(['script-b', 'script-a']);
+  });
+
   it('reconciles stranded fallback AI sessions back into IndexedDB', async () => {
     const memoryStorage = createMemoryStorage();
     vi.stubGlobal('window', {localStorage: memoryStorage});

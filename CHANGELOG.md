@@ -10,6 +10,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [Unreleased]
+
+### Added
+- **Interactive AI & Studio Usage Dashboard (`src/ui/ai/usageAnalytics.ts`, `src/components/ai/usage/*`, `AiSessionHistoryModal.tsx`, `FileMenuDropdown.tsx`, `AiComposerDock.tsx`)**:
+  - Added a **`[ Sessions | Usage ]`** mode switcher inside **`AiSessionHistoryModal`**, wired **`File ▾ → Usage Dashboard...`**, and made the AI sidebar's **Session Cost** pill (`~$...`) clickable to open straight to **`Usage`**.
+  - Built two interactive sub-views styled in ScriptFlow's 4-theme editorial aesthetic with zero external charting dependencies:
+    - **AI Usage**: `7D | 30D | 90D | All` and `All Scripts | This Script` filters, 4 Hero KPI cards (Total Tokens with composition bar, Estimated Spend, Context Cache Hit Rate & `$` saved, Reasoning & Pace), an interactive stacked SVG **`Activity Over Time`** chart (`Tokens` vs. `Est. Spend` with clickable series toggles, hover tooltips, and click-to-pin period inspection), interactive **`Token Anatomy`** & clickable **`Model Mix`** SVG donut charts (filter by model), **`Workflow by Focus`** (`Plan` / `Write` / `Audit`), sortable **`Top Scripts by AI Usage`** (click to jump to sessions), and **`Tools & Skills Activity`**.
+    - **Studio**: Library KPI cards (Scripts, Written Scale in Macro-States / Sub-States / words / Macro-Blocks, Version Snapshots via `scriptLibraryDb.listAllSnapshots()`, and Local Storage footprint), a dual-series **`Studio Rhythm`** SVG chart, **`Scene Topologies`** & **`Storage Footprint`** donut charts (with a quick **`Clean up AI Traces`** action), and a sortable **Library Craft Ledger**.
+- **Compact `usageSnapshot` Preservation on Trace Strip (`src/ui/ai/types.ts`, `src/ui/ai/sessionBackup.ts`, `src/ui/aiPricing.ts`, `src/ui/ai/sessionStore.ts`)**:
+  - Stripping heavy raw API traces (`stripTracesFromSession`) now preserves a compact per-turn `usageSnapshot` (model, timestamp, duration, focus, and numeric token counts) so token, cache, and model analytics remain intact after storage cleanup.
+
+### Changed
+- **Retained AI Session History Without Silent Auto-Pruning (`src/ui/scriptLibraryDb.ts`)**:
+  - Removed the silent `MAX_AUTO_AI_SESSIONS = 100` auto-prune on `saveAiSession` so saved AI sessions and usage history remain intact until explicitly cleaned up via **`Clean up`** or deleted.
+
+---
+
 ## [1.2.0] - 2026-12-01
 
 ### Added

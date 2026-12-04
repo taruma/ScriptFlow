@@ -91,6 +91,7 @@ export interface AiComposerDockProps {
   onQuickScan: () => void | Promise<void>;
   onQuickAudit: (checkId: AuditQuickCheckId) => void;
   onOpenBrief: () => void;
+  onOpenUsageDashboard?: () => void;
   onSessionCostMouseEnter: (event: ReactMouseEvent<HTMLElement>) => void;
   onSessionCostMouseLeave: () => void;
   onOpenSettings: () => void;
@@ -141,6 +142,7 @@ export const AiComposerDock = memo(function AiComposerDock({
   onQuickScan,
   onQuickAudit,
   onOpenBrief,
+  onOpenUsageDashboard,
   onSessionCostMouseEnter,
   onSessionCostMouseLeave,
   onOpenSettings,
@@ -808,17 +810,20 @@ export const AiComposerDock = memo(function AiComposerDock({
 
         <div className="flex items-center gap-1.5 min-w-0">
           {showEstimatedCost && sessionCostTurnCount > 0 && (
-            <span
+            <button
+              type="button"
+              onClick={onOpenUsageDashboard}
+              title={UI_LABELS.ai.cost.sessionBadgeTitle}
               aria-label={UI_LABELS.ai.cost.sessionBadgeAria(
                 formattedSessionCost,
                 sessionCostTurnCount
               )}
               onMouseEnter={onSessionCostMouseEnter}
               onMouseLeave={onSessionCostMouseLeave}
-              className="inline-flex items-center rounded-lg border border-border-subtle bg-surface-subtle px-2 py-1 font-mono text-[10px] font-medium text-text-muted tabular-nums hover:border-border-main hover:text-text-main transition-colors cursor-default select-none shrink-0"
+              className="inline-flex items-center rounded-lg border border-border-subtle bg-surface-subtle px-2 py-1 font-mono text-[10px] font-medium text-text-muted tabular-nums hover:border-border-main hover:bg-surface hover:text-text-main transition-colors cursor-pointer select-none shrink-0"
             >
               {formattedSessionCost}
-            </span>
+            </button>
           )}
 
           <button

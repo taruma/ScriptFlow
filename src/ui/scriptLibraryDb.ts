@@ -1,7 +1,6 @@
 import {exportPlainText} from '../core/index.ts';
 import {BUNDLED_EXAMPLES} from '../data/examples/index.ts';
 import {
-  MAX_AUTO_AI_SESSIONS,
   compactSessionForStorage,
   hydrateSessionFromStorage,
   sanitizeAiSessionRecord,
@@ -83,6 +82,7 @@ import {
   idbGetReferenceAssetByHash,
   idbList,
   idbListAiSessions,
+  idbListAllSnapshots,
   idbListReferenceAssets,
   idbListSnapshots,
   idbPutAiSessionAndPrune,
@@ -552,6 +552,18 @@ export function createScriptLibraryStore(
       );
     },
 
+    async listAllSnapshots(): Promise<ScriptSnapshot[]> {
+      return runWithFallback(
+        (db) => idbListAllSnapshots(db),
+        () => {
+          const snapMap = ensureFallbackSnapshotsMap();
+          return sortScriptSnapshots(
+            Array.from(snapMap.values()).map((snap) => ({...snap}))
+          );
+        }
+      );
+    },
+
     async saveSnapshot(input: SaveSnapshotInput): Promise<ScriptSnapshot | null> {
       const cleanScriptId = input.scriptId.trim();
       if (!cleanScriptId) return null;
@@ -684,12 +696,15 @@ export function createScriptLibraryStore(
         throw new Error('Cannot store an AiSessionRecord with an empty id.');
       }
       const compacted = compactSessionForStorage(sanitized);
-      const existing = await store.listAiSessions();
-      const withoutCurrent = existing.filter((item) => item.id !== compacted.id);
-      const pruneIds = selectAiSessionsToPrune(
-        [compacted, ...withoutCurrent],
-        options?.maxAuto ?? MAX_AUTO_AI_SESSIONS
-      );
+      let pruneIds: string[] = [];
+      if (typeof options?.maxAuto === 'number') {
+        const existing = await store.listAiSessions();
+        const withoutCurrent = existing.filter((item) => item.id !== compacted.id);
+        pruneIds = selectAiSessionsToPrune(
+          [compacted, ...withoutCurrent],
+          options.maxAuto
+        );
+      }
 
       return runWithFallback(
         (db) => idbPutAiSessionAndPrune(db, compacted, pruneIds),

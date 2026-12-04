@@ -51,6 +51,7 @@ interface TopSlateBarProps {
   onFormatScript: () => void;
   onOpenVersionHistory: () => void;
   onOpenAiHistory?: () => void;
+  onOpenUsageDashboard?: () => void;
   onDownloadCanonical: () => void;
   onDownloadTagless: () => void;
   onDownloadJsonEnvelope: () => void;
@@ -99,6 +100,7 @@ export function TopSlateBar({
   onFormatScript,
   onOpenVersionHistory,
   onOpenAiHistory,
+  onOpenUsageDashboard,
   onDownloadCanonical,
   onDownloadTagless,
   onDownloadJsonEnvelope,
@@ -194,6 +196,7 @@ export function TopSlateBar({
               onFormatScript={onFormatScript}
               onVersionHistory={onOpenVersionHistory}
               onAiChatHistory={onOpenAiHistory}
+              onUsageDashboard={onOpenUsageDashboard}
               onDownloadCanonical={onDownloadCanonical}
               onDownloadTagless={onDownloadTagless}
               onDownloadJsonEnvelope={onDownloadJsonEnvelope}

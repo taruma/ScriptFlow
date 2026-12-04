@@ -155,17 +155,36 @@ const EXAMPLES: BundledExample[] = [
 ];
 
 describe('aiSessionBackup codec & preflight engine', () => {
-  it('preserves recorded estimatedCostUsd in compactSessionForStorage when traces are absent', () => {
+  it('preserves recorded estimatedCostUsd and compact usageSnapshot when traces are stripped', () => {
     const withTraces = compactSessionForStorage(makeSession());
     expect(withTraces.estimatedCostUsd).toBeGreaterThan(0);
 
     const stripped = stripTracesFromSession(withTraces);
     expect(hasSessionTraces(stripped)).toBe(false);
     expect(stripped.estimatedCostUsd).toBe(withTraces.estimatedCostUsd);
+    expect(stripped.messages[1].trace).toBeUndefined();
+    expect(stripped.messages[1].usageSnapshot).toMatchObject({
+      model: 'gemini-4-hydrogen',
+      focus: 'write',
+      kind: 'turn',
+      usage: {
+        total_input_tokens: 1500,
+        total_cached_tokens: 1000,
+        total_output_tokens: 220,
+        total_thought_tokens: 80,
+      },
+    });
     expect(stripped.messages[1].thoughtSummary).toBe('Focused on opening lens cut.');
     expect(stripped.messages[1].toolCalls).toHaveLength(1);
     expect(stripped.messages[1].loadedSkills).toHaveLength(1);
     expect(stripped.brief.specs).toBe('Single take, 35mm');
+
+    const convAfterStrip = buildAiSessionConversationJsonExport(stripped);
+    const parsedConv = JSON.parse(convAfterStrip.content) as {
+      conversation: Array<{metrics?: {inputTokens: number; cachedTokens: number}}>;
+    };
+    expect(parsedConv.conversation[1].metrics?.inputTokens).toBe(1500);
+    expect(parsedConv.conversation[1].metrics?.cachedTokens).toBe(1000);
   });
 
   it('selects sessions cleanly by scope (all, current_script, pinned, selected)', () => {

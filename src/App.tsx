@@ -145,7 +145,7 @@ export default function App() {
   const [remoteImportReport, setRemoteImportReport] = useState<ImportPreflightResult | null>(null);
   const [pendingAgentImport, setPendingAgentImport] = useState<PendingAgentUrlImport | null>(null);
   const [isVersionHistoryOpen, setIsVersionHistoryOpen] = useState<boolean>(false);
-  const [isAiHistoryOpen, setIsAiHistoryOpen] = useState<boolean>(false);
+  const [aiHistoryModalTab, setAiHistoryModalTab] = useState<'sessions' | 'usage' | null>(null);
   const [aiHistoryRefreshNonce, setAiHistoryRefreshNonce] = useState<number>(0);
   const [pendingAiSessionLoad, setPendingAiSessionLoad] =
     useState<ExternalAiSessionLoadRequest | null>(null);
@@ -209,6 +209,7 @@ export default function App() {
     setIsInfoOpen(false);
     setIsVersionHistoryOpen(false);
     setIsAssetLibraryOpen(false);
+    setAiHistoryModalTab(null);
   }, [isNarrow]);
 
   const handleToggleAi = useCallback(() => {
@@ -521,7 +522,7 @@ export default function App() {
     isImportModalOpen ||
     pendingAgentImport !== null ||
     isVersionHistoryOpen ||
-    isAiHistoryOpen ||
+    aiHistoryModalTab !== null ||
     isInfoOpen;
 
   useGlobalEditorShortcuts({
@@ -664,7 +665,11 @@ export default function App() {
   }, []);
 
   const handleOpenAiHistory = useCallback(() => {
-    setIsAiHistoryOpen(true);
+    setAiHistoryModalTab('sessions');
+  }, []);
+
+  const handleOpenUsageDashboard = useCallback(() => {
+    setAiHistoryModalTab('usage');
   }, []);
 
   const handleConsumePendingAiSessionLoad = useCallback(() => {
@@ -676,7 +681,7 @@ export default function App() {
       const nonce = ++aiSessionLoadNonceRef.current;
       setHasOpenedAi(true);
       setIsAiOpen(true);
-      setIsAiHistoryOpen(false);
+      setAiHistoryModalTab(null);
       setPendingAiSessionLoad({
         nonce,
         session,
@@ -695,7 +700,7 @@ export default function App() {
         target.kind === 'custom'
           ? `custom:${target.record.id}`
           : `example:${target.example.id}`;
-      setIsAiHistoryOpen(false);
+      setAiHistoryModalTab(null);
       setHasOpenedAi(true);
       setIsAiOpen(true);
       if (sessionToLoad) {
@@ -737,6 +742,7 @@ export default function App() {
         onFormatScript={mutations.handleFormatScript}
         onOpenVersionHistory={() => setIsVersionHistoryOpen(true)}
         onOpenAiHistory={isNarrow ? undefined : handleOpenAiHistory}
+        onOpenUsageDashboard={isNarrow ? undefined : handleOpenUsageDashboard}
         onDownloadCanonical={library.handleDownloadCanonical}
         onDownloadTagless={library.handleDownloadTagless}
         onDownloadJsonEnvelope={library.handleDownloadJsonEnvelope}
@@ -847,6 +853,7 @@ export default function App() {
               externalLoadRequest={pendingAiSessionLoad}
               onConsumeExternalLoadRequest={handleConsumePendingAiSessionLoad}
               onOpenHistoryModal={handleOpenAiHistory}
+              onOpenUsageDashboard={handleOpenUsageDashboard}
               onOpenAssetLibrary={() => setIsAssetLibraryOpen(true)}
               onSwitchToScript={handleSwitchScriptAndLoadAiSession}
               onSessionsChanged={handleBumpAiSessionsChanged}
@@ -959,11 +966,12 @@ export default function App() {
         </Suspense>
       )}
 
-      {!isNarrow && isAiHistoryOpen && (
+      {!isNarrow && aiHistoryModalTab !== null && (
         <Suspense fallback={null}>
           <AiSessionHistoryModal
-            isOpen={isAiHistoryOpen}
-            onClose={() => setIsAiHistoryOpen(false)}
+            isOpen={true}
+            initialTab={aiHistoryModalTab}
+            onClose={() => setAiHistoryModalTab(null)}
             currentScriptSessionKey={aiScriptSessionKey}
             currentScriptTitle={sceneTitle}
             customScripts={customScripts}
@@ -971,6 +979,10 @@ export default function App() {
             refreshNonce={aiHistoryRefreshNonce}
             onLoadInSidebar={handleLoadAiSessionInSidebar}
             onSwitchScriptAndLoad={handleSwitchScriptAndLoadAiSession}
+            onOpenCustomScript={(record) => {
+              setAiHistoryModalTab(null);
+              void library.handleOpenCustomScript(record);
+            }}
             onSessionsChanged={handleBumpAiSessionsChanged}
             onToast={setToastMessage}
           />

@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {
   AlignLeft,
+  BarChart3,
   BookOpen,
   Braces,
   ChevronDown,
@@ -33,6 +34,7 @@ export interface FileMenuDropdownProps {
   onFormatScript: () => void;
   onVersionHistory: () => void;
   onAiChatHistory?: () => void;
+  onUsageDashboard?: () => void;
   onDownloadCanonical: () => void;
   onDownloadTagless: () => void;
   onDownloadJsonEnvelope: () => void;
@@ -128,6 +130,7 @@ export function FileMenuDropdown({
   onFormatScript,
   onVersionHistory,
   onAiChatHistory,
+  onUsageDashboard,
   onDownloadCanonical,
   onDownloadTagless,
   onDownloadJsonEnvelope,
@@ -244,6 +247,13 @@ export function FileMenuDropdown({
                 icon={<History className="h-3.5 w-3.5 text-violet-500 shrink-0" />}
                 label={UI_LABELS.topBar.fileMenuAiChatHistory}
                 onClick={runAndClose(onAiChatHistory)}
+              />
+            )}
+            {onUsageDashboard && (
+              <MenuRow
+                icon={<BarChart3 className="h-3.5 w-3.5 text-sky-500 shrink-0" />}
+                label={UI_LABELS.topBar.fileMenuUsageDashboard}
+                onClick={runAndClose(onUsageDashboard)}
               />
             )}
           </div>

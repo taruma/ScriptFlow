@@ -286,6 +286,32 @@ export function idbListSnapshots(db: IDBDatabase, scriptId: string): Promise<Scr
   });
 }
 
+export function idbListAllSnapshots(db: IDBDatabase): Promise<ScriptSnapshot[]> {
+  if (!db.objectStoreNames.contains(SCRIPT_SNAPSHOTS_STORE_NAME)) {
+    return Promise.resolve([]);
+  }
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(SCRIPT_SNAPSHOTS_STORE_NAME, 'readonly');
+    const store = tx.objectStore(SCRIPT_SNAPSHOTS_STORE_NAME);
+    const index = store.index(SCRIPT_SNAPSHOTS_SCRIPT_ID_INDEX);
+    const req = index.openCursor(null);
+    const results: ScriptSnapshot[] = [];
+
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (cursor) {
+        if (isValidStoredSnapshot(cursor.value)) {
+          results.push(sanitizeSnapshot(cursor.value));
+        }
+        cursor.continue();
+      } else {
+        resolve(sortScriptSnapshots(results));
+      }
+    };
+    req.onerror = () => reject(req.error ?? new Error('Failed to list all script snapshots.'));
+  });
+}
+
 export function idbBulkPutSnapshots(
   db: IDBDatabase,
   snapshots: readonly ScriptSnapshot[]

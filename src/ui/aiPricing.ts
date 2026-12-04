@@ -336,6 +336,7 @@ export function estimateTraceCost(
   trace:
     | Pick<AgentTurnTrace, 'model' | 'usage' | 'startedAt'>
     | Pick<QuickScanTrace, 'model' | 'usage' | 'startedAt'>
+    | {model: PricingModelId; usage?: Record<string, unknown>; startedAt?: string}
     | undefined,
   fallbackNowMs: number = Date.now()
 ): TurnCostEstimate | null {
@@ -347,13 +348,14 @@ export function estimateTraceCost(
 
 /**
  * Aggregates cumulative estimated USD cost and token totals across all assistant
- * turns with usage telemetry (Interactions API turns + Decisions API Quick Scans).
+ * turns with usage telemetry (Interactions API turns, Quick Scans, or stripped `usageSnapshot`).
  */
 export function aggregateSessionCost(
   messages: ReadonlyArray<{
     role: string;
     trace?: Pick<AgentTurnTrace, 'model' | 'usage' | 'startedAt'>;
     quickScanTrace?: Pick<QuickScanTrace, 'model' | 'usage' | 'startedAt'>;
+    usageSnapshot?: {model: PricingModelId; usage?: Record<string, unknown>; startedAt?: string};
   }>,
   fallbackNowMs: number = Date.now()
 ): SessionCostSummary {
@@ -375,7 +377,10 @@ export function aggregateSessionCost(
 
   for (const msg of messages) {
     if (msg.role !== 'assistant') continue;
-    const estimate = estimateTraceCost(msg.trace ?? msg.quickScanTrace, fallbackNowMs);
+    const estimate = estimateTraceCost(
+      msg.trace ?? msg.quickScanTrace ?? msg.usageSnapshot,
+      fallbackNowMs
+    );
     if (!estimate) continue;
     turnCount += 1;
     totalCostUsd += estimate.totalCostUsd;

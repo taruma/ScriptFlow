@@ -18,7 +18,7 @@ import {
   type AiSessionRecord,
   type ResolvedAiSessionSummary,
 } from './sessionStore.ts';
-import {EMPTY_DRAFT_BRIEF, type AiChatMessage} from './types.ts';
+import {EMPTY_DRAFT_BRIEF, type AiChatMessage, type AiMessageUsageSnapshot} from './types.ts';
 
 export const AI_SESSIONS_BACKUP_FORMAT = 'auteur-ai-sessions-backup' as const;
 export const AI_SESSIONS_BACKUP_VERSION = 1 as const;
@@ -172,16 +172,87 @@ export function hasSessionTraces(record: AiSessionRecord): boolean {
   return record.messages.some((msg) => Boolean(msg.trace || msg.quickScanTrace));
 }
 
+function sanitizeNumericUsageFields(
+  usage: Record<string, unknown> | undefined
+): Record<string, number> | null {
+  if (!usage || typeof usage !== 'object' || Array.isArray(usage)) {
+    return null;
+  }
+  const clean: Record<string, number> = {};
+  let hasField = false;
+  for (const [key, val] of Object.entries(usage)) {
+    if (typeof val === 'number' && Number.isFinite(val) && val >= 0) {
+      clean[key] = val;
+      hasField = true;
+    }
+  }
+  return hasField ? clean : null;
+}
+
+/**
+ * Extracts a compact per-turn usage snapshot from a message's `trace`,
+ * `quickScanTrace`, or existing `usageSnapshot` so token counts, cache hits,
+ * model, focus, and timing survive raw trace stripping.
+ */
+export function extractUsageSnapshotFromMessage(
+  msg: AiChatMessage
+): AiMessageUsageSnapshot | undefined {
+  const source = msg.trace ?? msg.quickScanTrace;
+  if (source) {
+    const cleanUsage = sanitizeNumericUsageFields(source.usage);
+    if (!cleanUsage) return msg.usageSnapshot;
+    const isQuickScan = Boolean(msg.quickScanTrace && !msg.trace);
+    const durationMs =
+      typeof source.durationMs === 'number' &&
+      Number.isFinite(source.durationMs) &&
+      source.durationMs >= 0
+        ? source.durationMs
+        : undefined;
+    const focusSource = msg.trace?.focus ?? msg.focus;
+    return {
+      model: source.model,
+      startedAt: typeof source.startedAt === 'string' ? source.startedAt : '',
+      ...(durationMs !== undefined ? {durationMs} : {}),
+      focus: normalizeAssistantFocus(focusSource),
+      kind: isQuickScan ? 'quick_scan' : 'turn',
+      usage: cleanUsage,
+    };
+  }
+  if (msg.usageSnapshot) {
+    const cleanUsage = sanitizeNumericUsageFields(msg.usageSnapshot.usage);
+    if (!cleanUsage) return undefined;
+    const durationMs =
+      typeof msg.usageSnapshot.durationMs === 'number' &&
+      Number.isFinite(msg.usageSnapshot.durationMs) &&
+      msg.usageSnapshot.durationMs >= 0
+        ? msg.usageSnapshot.durationMs
+        : undefined;
+    return {
+      model: msg.usageSnapshot.model,
+      startedAt: typeof msg.usageSnapshot.startedAt === 'string' ? msg.usageSnapshot.startedAt : '',
+      ...(durationMs !== undefined ? {durationMs} : {}),
+      focus: normalizeAssistantFocus(msg.usageSnapshot.focus ?? msg.focus),
+      kind: msg.usageSnapshot.kind === 'quick_scan' ? 'quick_scan' : 'turn',
+      usage: cleanUsage,
+    };
+  }
+  return undefined;
+}
+
 /**
  * Removes raw API traces (`trace`, `quickScanTrace`, `traceSystemInstructions`) while
  * preserving conversation text, thinking summaries, tool calls, suggestions, Brief,
- * continuity, and previously recorded `estimatedCostUsd`.
+ * continuity, compact `usageSnapshot` telemetry, and previously recorded `estimatedCostUsd`.
  */
 export function stripTracesFromSession(record: AiSessionRecord): AiSessionRecord {
   const sanitized = sanitizeAiSessionRecord(record);
   const strippedMessages: AiChatMessage[] = sanitized.messages.map((msg) => {
+    const usageSnapshot = extractUsageSnapshotFromMessage(msg);
     const {trace: _trace, quickScanTrace: _qsTrace, ...rest} = msg;
-    return rest;
+    return {
+      ...rest,
+      ...(usageSnapshot ? {usageSnapshot} : {}),
+    };
   });
 
   const {traceSystemInstructions: _sysDict, ...restRecord} = sanitized;

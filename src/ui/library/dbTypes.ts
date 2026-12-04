@@ -129,6 +129,7 @@ export interface ScriptLibraryStore {
   bulkDelete(ids: readonly string[]): Promise<void>;
   clearAll(): Promise<void>;
   listSnapshots(scriptId: string): Promise<ScriptSnapshot[]>;
+  listAllSnapshots(): Promise<ScriptSnapshot[]>;
   saveSnapshot(input: SaveSnapshotInput): Promise<ScriptSnapshot | null>;
   updateSnapshot(
     id: string,

@@ -1,5 +1,6 @@
 import {lazy, Suspense, useEffect, useMemo, useState} from 'react';
 import {
+  BarChart3,
   Clock,
   FolderArchive,
   GitFork,
@@ -39,6 +40,7 @@ import {AiSessionBackupModal} from './ai/history/AiSessionBackupModal.tsx';
 import {AiSessionCleanupModal} from './ai/history/AiSessionCleanupModal.tsx';
 import {AiSessionImportModal} from './ai/history/AiSessionImportModal.tsx';
 import {AiSessionPreviewPane} from './ai/history/AiSessionPreviewPane.tsx';
+import {UsageDashboardView} from './ai/usage/UsageDashboardView.tsx';
 
 const AiTraceModal = lazy(() =>
   import('./AiTraceModal.tsx').then((mod) => ({default: mod.AiTraceModal}))
@@ -46,6 +48,7 @@ const AiTraceModal = lazy(() =>
 
 export interface AiSessionHistoryModalProps {
   isOpen: boolean;
+  initialTab?: 'sessions' | 'usage';
   onClose: () => void;
   currentScriptSessionKey: string;
   currentScriptTitle: string;
@@ -57,6 +60,7 @@ export interface AiSessionHistoryModalProps {
     target: {kind: 'custom'; record: ScriptRecord} | {kind: 'example'; example: BundledExample},
     session: AiSessionRecord
   ) => void;
+  onOpenCustomScript?: (record: ScriptRecord) => void;
   onSessionsChanged?: () => void;
   onToast?: (message: string) => void;
 }
@@ -67,6 +71,7 @@ export function AiSessionHistoryModal(props: AiSessionHistoryModalProps) {
 }
 
 function AiSessionHistoryModalContent({
+  initialTab = 'sessions',
   onClose,
   currentScriptSessionKey,
   currentScriptTitle,
@@ -75,12 +80,14 @@ function AiSessionHistoryModalContent({
   refreshNonce = 0,
   onLoadInSidebar,
   onSwitchScriptAndLoad,
+  onOpenCustomScript,
   onSessionsChanged,
   onToast,
 }: Omit<AiSessionHistoryModalProps, 'isOpen'>) {
   const labels = UI_LABELS.ai.history;
   const {settings} = useAiSettings();
 
+  const [activeModalTab, setActiveModalTab] = useState<'sessions' | 'usage'>(initialTab);
   const [sessions, setSessions] = useState<AiSessionRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -96,6 +103,10 @@ function AiSessionHistoryModalContent({
   const [lastBackupMeta, setLastBackupMeta] = useState<AiHistoryLastBackupMeta | null>(() =>
     readLastAiHistoryBackupMeta()
   );
+
+  useEffect(() => {
+    setActiveModalTab(initialTab);
+  }, [initialTab]);
 
   useEffect(() => {
     let cancelled = false;
@@ -327,7 +338,7 @@ function AiSessionHistoryModalContent({
         }}
         className={UI_TOKENS.modal.overlay}
       >
-        <div className="bg-surface w-full max-w-5xl h-[84dvh] rounded-2xl shadow-2xl overflow-hidden border border-border-main text-text-main flex flex-col">
+        <div className="bg-surface w-full max-w-[1120px] h-[86dvh] rounded-2xl shadow-2xl overflow-hidden border border-border-main text-text-main flex flex-col">
           {/* Header */}
           <div className={UI_TOKENS.modal.header}>
             <div className="flex items-center gap-2.5 min-w-0">
@@ -335,17 +346,59 @@ function AiSessionHistoryModalContent({
                 aria-hidden="true"
                 className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border-main bg-surface text-[var(--phase-continuity-text)]"
               >
-                <History className="h-3.5 w-3.5" />
+                {activeModalTab === 'usage' ? (
+                  <BarChart3 className="h-3.5 w-3.5" />
+                ) : (
+                  <History className="h-3.5 w-3.5" />
+                )}
               </span>
               <div className="min-w-0">
                 <h2 className="font-serif text-[15px] font-bold tracking-tight text-text-main">
-                  {labels.title}
+                  {activeModalTab === 'usage' ? labels.usageTitle : labels.title}
                 </h2>
-                <p className="text-[11px] text-text-muted truncate">{labels.subtitle}</p>
+                <p className="text-[11px] text-text-muted truncate">
+                  {activeModalTab === 'usage' ? labels.usageSubtitle : labels.subtitle}
+                </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
+              <div
+                role="tablist"
+                aria-label={labels.modeSwitcherAria}
+                className={UI_TOKENS.button.segmentedGroup}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeModalTab === 'sessions'}
+                  onClick={() => setActiveModalTab('sessions')}
+                  className={
+                    activeModalTab === 'sessions'
+                      ? UI_TOKENS.button.segmentedItemActive
+                      : UI_TOKENS.button.segmentedItem
+                  }
+                >
+                  <History className="h-3.5 w-3.5 text-[var(--phase-continuity-text)]" />
+                  <span>{labels.tabSessions}</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeModalTab === 'usage'}
+                  onClick={() => setActiveModalTab('usage')}
+                  className={
+                    activeModalTab === 'usage'
+                      ? UI_TOKENS.button.segmentedItemActive
+                      : UI_TOKENS.button.segmentedItem
+                  }
+                >
+                  <BarChart3 className="h-3.5 w-3.5 text-[var(--phase-logic-text)]" />
+                  <span>{labels.tabUsage}</span>
+                </button>
+              </div>
+
+              <span aria-hidden="true" className="hidden sm:inline-block h-4 w-px bg-border-main" />
               <button
                 type="button"
                 disabled={sessions.length === 0 || isLoading}
@@ -451,8 +504,35 @@ function AiSessionHistoryModalContent({
             </div>
           )}
 
-          {/* Two-Pane Body */}
-          <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
+          {activeModalTab === 'usage' ? (
+            <UsageDashboardView
+              sessions={sessions}
+              resolvedSessions={resolvedSessions}
+              customScripts={customScripts}
+              refreshNonce={refreshNonce}
+              onJumpToScriptSessions={(scriptSessionKey) => {
+                setActiveModalTab('sessions');
+                if (scriptSessionKey === currentScriptSessionKey) {
+                  setActiveFilter('current_script');
+                  setSearchQuery('');
+                } else {
+                  setActiveFilter('all');
+                  setSearchQuery('');
+                  const firstMatch = resolvedSessions.find(
+                    (item) => item.session.scriptSessionKey === scriptSessionKey
+                  );
+                  if (firstMatch) {
+                    setSelectedId(firstMatch.session.id);
+                  }
+                }
+              }}
+              onSwitchToSessions={() => setActiveModalTab('sessions')}
+              onOpenCustomScript={onOpenCustomScript}
+              onOpenCleanup={() => setIsCleanupOpen(true)}
+            />
+          ) : (
+            /* Two-Pane Body */
+            <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
             {/* Left Pane: Search, Filters, Session Rows */}
             <div className="w-full md:w-[340px] max-h-[42%] md:max-h-none border-b md:border-b-0 md:border-r border-border-subtle flex flex-col min-h-0 bg-surface-subtle/40 shrink-0">
               <div className="p-3 space-y-2.5 border-b border-border-subtle shrink-0">
@@ -603,7 +683,8 @@ function AiSessionHistoryModalContent({
               onRequestDeleteSession={handleRequestDelete}
               onInspectTrace={setInspectedTrace}
             />
-          </div>
+            </div>
+          )}
         </div>
       </div>
 

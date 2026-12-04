@@ -125,6 +125,7 @@ export interface AiAssistantSidebarProps {
   externalLoadRequest?: ExternalAiSessionLoadRequest | null;
   onConsumeExternalLoadRequest?: () => void;
   onOpenHistoryModal: () => void;
+  onOpenUsageDashboard?: () => void;
   onOpenAssetLibrary?: () => void;
   onSwitchToScript: (
     target: {kind: 'custom'; record: ScriptRecord} | {kind: 'example'; example: BundledExample},
@@ -158,6 +159,7 @@ export function AiAssistantSidebar({
   externalLoadRequest,
   onConsumeExternalLoadRequest,
   onOpenHistoryModal,
+  onOpenUsageDashboard,
   onOpenAssetLibrary,
   onSwitchToScript,
   onSessionsChanged,
@@ -925,6 +927,7 @@ export function AiAssistantSidebar({
             onQuickScan={chat.handleQuickScan}
             onQuickAudit={chat.handleQuickAudit}
             onOpenBrief={handleOpenBrief}
+            onOpenUsageDashboard={onOpenUsageDashboard}
             onSessionCostMouseEnter={handleSessionCostMouseEnter}
             onSessionCostMouseLeave={handleClearSessionCostTooltip}
             onOpenSettings={handleOpenSettings}
