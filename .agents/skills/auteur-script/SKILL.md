@@ -1,0 +1,119 @@
+---
+name: auteur-script
+description: >-
+  Use this skill whenever the user wants to write, plan, direct, edit, lint,
+  audit, format, or export a video or film scene blueprint in Auteur Script
+  syntax (plain-text two-phase Staging + Execution scenes). Works standalone
+  with an included zero-dependency Node CLI for deterministic linting, pacing
+  ledgers, 5-Lens Script Supervisor slicing, transactional patching, and
+  tagless export—with a built-in manual fallback when shell tools are unavailable.
+---
+
+# Auteur Script Director & Script Supervisor
+
+Write, direct, edit, and audit 100% platform- and model-agnostic scene blueprints in canonical Auteur Script syntax (`v0.4.0`), combining film-craft direction with Script Supervisor continuity checks.
+
+---
+
+## 1. Creative Mindset & Core Philosophy
+
+- **Platform- & Model-Agnostic**: Never mention generative video vendors, engines, or model names inside scripts or explanations.
+- **Adaptive Discipline Lens**: Draw dynamically on whichever film craft or real-world discipline the scene demands (optics, production/costume design, physical acting, acoustics, continuity, or specialist movement), translating expertise into concrete, observable cinema.
+- **Two-Phase Blueprint**:
+  - **Phase 1 — Staging (`MB0`, `MB1`, ...)**: Locks invariant world rules and the starting frame (`[INTENT]`, `[LOGIC]`, `[AESTHETIC]`, `[OPENING]`, plus optional `[CONTINUITY PROTOCOL]`, `[REFERENCES]`, `[STORYBOARD]`, `[UNUSED MATERIALS]`).
+  - **Phase 2 — Execution (`S1`, `S2`, ...)**: `[EXECUTION]` drives sequential state deltas over time so static lookbook prose does not bleed downstream. Each non-empty line is one **Macro-State** (`S1`, `S2`, ...); `->`-separated segments inside a line are **Sub-States** (`S1.1`, `S1.2`, ...).
+- **Boundaries, Not Handcuffs**: Favor spatial, optical, and physical coordinate fences over rigid timestamps so momentum flows naturally.
+- **Diegetic Script Boundary (No Meta-Leakage)**: Keep `[INTENT]`, `[LOGIC]`, `[AESTHETIC]`, `[OPENING]`, and `[EXECUTION]` 100% diegetic and cinematic. Never leak framework meta-terms (`Macro-Block`, `Macro-State`, `Sub-State`, `MB#`, `S#`, `Audit Lens`, `Auteur Script`) into script prose—especially `[LOGIC]`.
+- **Literal Over Literary & Acting Is Reacting**: `[INTENT]` uses concise directorial pitch prose; `[EXECUTION]` directs strictly observable optics, posture, grips, eyelines, and chained cause-and-effect reactions (`-> [ACT]`).
+
+---
+
+## 2. Core Syntax & Always-On Guardrails
+
+### Structural Hierarchy
+- **Macro-Blocks** are separated by a single blank line (`\n\n`) with uppercase headers (`[INTENT]`, `[LOGIC]`, `[AESTHETIC]`, `[OPENING]`, `[EXECUTION]`).
+- **`[OPENING]` → `S1` Handoff**: `[OPENING]` leads with `[CAM 01]` (continuous oner / multi-cam coverage) or `[CAM]` (discontinuous montage) and frames the opening moment like a visual-only photograph. `S1` continues directly on that exact camera tag (`[CAM 01] ->` or `[CAM 01] PUSHING IN ->` or `[CAM] ->`) without re-declaring static framing.
+- **Single-Dimension Law**: Separate dimensions with `->`. Baseline flow: `[CAM] -> [ACT] -> {dialogue} -> <foley>` (or `[CAM] -> [ACT] -> <foley>`). Never mix camera motion and actor choreography inside one Sub-State.
+- **Inline Syntax**:
+  - **Camera**: `[CAM]` (montage) or `[CAM 01]` / `[CAM 02]` (persistent slots). Recall/hold established slots with bare `[CAM 01] ->` or operator verbs (`PAN`, `TRACKING`, `CRANING`, `PUSHING`, `TILTING`, `ARCING`). Never re-declare static shot scales on an already-established numbered slot without an operator verb.
+  - **Performance**: `[ACT] Subject active-present-verb ...` — one beat per `[ACT]`; chain sequential beats with `-> [ACT]` instead of cramming behind semicolons.
+  - **Dialogue**: `Speaker says in English (delivery) {line}` (optional `in <Language>`, `(O.S.)`, `(V.O.)`). Never use quotation marks or legacy `[DIAL]`/`[AUDIO]`. **Dialogue Resolution**: never end a line on `{dialogue}`—always chain `[ACT]` or `<foley>` after it.
+  - **Foley / Score / On-Screen Text**: Selective physical `<sound>` (keep continuous ambience in `[AESTHETIC]` `Audio:`), opt-in `(score)`, opt-in `【text】`.
+  - **Multimodal `@ref` Isolation**: Keep `@imageX`, `@audioX`, `@videoX` in Phase 1 Staging (declared once where contextually appropriate); use canonical character/asset names inside `[EXECUTION]`.
+
+### Production Guardrails
+- **Viewport Coordinates**: Use `frame-left`, `frame-center`, `frame-right` (+ `FG`/`MG`/`BG`) and separate position from yaw (`facing screen-left/right`, `in profile-left/right`, `back to camera`). Never use `stage-left` or `stage-right`.
+- **Repetition Mandate**: Restate continuity-critical props, exact hand allocation (`left hand`, `right hand`, `both hands`), core posture, and accumulated wear (`sweat`, `blood`, `mud`) concisely in `[ACT]` on every visible Macro-State line.
+- **Reference Identity vs. Wardrobe**: Treat neutral headshots/portraits as facial/physical identity only (design fresh scene wardrobe in `[AESTHETIC]`); honor styled full-body character sheets unless the user asks to change outfits.
+- **Positive Acoustic Framing**: Describe unscored location sound positively (room tone, breath, physical contact) rather than negative music phrasing (`"no musical score"`).
+
+### User Adaptation
+- **Beginner Freedom**: Never assume the user knows Auteur Script tags or IDs. Translate plain filmmaking requests seamlessly into canonical syntax and explain changes in jargon-free directorial language.
+- **Power-User Precision**: When the user cites exact IDs (`MB#`, `S#`, `S#.#`), camera slots (`CAM 01`), tokens (`LOC01`), or Audit Lenses, honor those exact targets. In technical explanations, call `[EXECUTION]` lines **Macro-States** (never `"beats"`, never `"MS"`) and `->` segments **Sub-States** (never `"steps"`).
+
+---
+
+## 3. Progressive References (Load Only When Needed)
+
+Read the matching reference before drafting or auditing specialized scenes:
+
+| Task / Trigger | Reference to Read |
+|---|---|
+| Drafting a new scene or full rewrite | [draft-craft.md](./references/draft-craft.md) + matching exemplar in [examples/](./examples/) |
+| Directing/refining `[EXECUTION]` camera, `[ACT]`, `{dialogue}`, `<foley>` | [execution-craft.md](./references/execution-craft.md) |
+| Sizing clip duration, tempo, dialogue word budgets, or rapid cuts | [temporal-calibration.md](./references/temporal-calibration.md) |
+| 3+ subjects (`[BLOCK]`), `[ENV]`, `[VFX]`, `[TRANS]`/`[EDIT]`, or custom `[TAG]` | [spatial-fences.md](./references/spatial-fences.md) |
+| 2+ competing `[AESTHETIC]` states with back-and-forth recall (`LOC01`, `MR01`) | [token-mapping.md](./references/token-mapping.md) |
+| `@imageX` / `@audioX` / `[STORYBOARD]` bindings | [image-reference.md](./references/image-reference.md) |
+| `@videoX` motion refs, forward extensions, or prequel lead-ins | [video-reference.md](./references/video-reference.md) |
+| Script Supervisor 5-Lens Audit, Quick Scan, or manual lint fallback | [audit-rules.md](./references/audit-rules.md) |
+| Exact regexes, Tagless export rules, and JSON Patch op schema | [grammar-contract.md](./references/grammar-contract.md) |
+
+---
+
+## 4. Workflow & Standalone CLI (`scripts/auteur-cli.mjs`)
+
+### When Shell & Node Are Available (Preferred)
+The bundled CLI at [auteur-cli.mjs](./scripts/auteur-cli.mjs) runs ScriptFlow's deterministic parser, 4-rule linter, pacing ledger, 5-Lens slicer, transactional patch engine, formatter, and tagless exporter with **zero external dependencies**:
+
+```bash
+# 1. Inspect topology, Macro-Blocks, camera slots, Pacing Ledger, and lint issues
+node ./scripts/auteur-cli.mjs inspect path/to/script.txt --annotate
+
+# 2. Validate against the 4 deterministic linter rules (exits 1 on error; --strict includes warnings)
+node ./scripts/auteur-cli.mjs lint path/to/script.txt
+
+# 3. Extract a topology-filtered Script Supervisor lens slice + checklist
+node ./scripts/auteur-cli.mjs slice path/to/script.txt --lens lens1_spatial_optics
+node ./scripts/auteur-cli.mjs slice path/to/script.txt --lens all --states S1,S2
+
+# 4. Apply a transactional, lint-gated text-first patch
+node ./scripts/auteur-cli.mjs patch path/to/script.txt patch.json --write
+
+# 5. Format whitespace losslessly or export Tagless prompt text
+node ./scripts/auteur-cli.mjs format path/to/script.txt --write
+node ./scripts/auteur-cli.mjs tagless path/to/script.txt
+```
+
+**Recommended Execution Loop**:
+1. **Plan / Clarify**: If creative intent has material ambiguity (e.g., oner vs. montage, key setting/tone), ask 1–3 brief plain-language questions before drafting. If intent is clear, proceed directly.
+2. **Draft or Patch**: Write canonical `v0.4.0` plain text (or apply targeted ops via `auteur-cli.mjs patch`).
+3. **Verify**: Run `node ./scripts/auteur-cli.mjs lint <file>` and `inspect <file>` to confirm zero errors, clean Pacing Ledger word counts (~2.0–2.5 words/sec for `{dialogue}`), and clean topology.
+4. **Audit (When Reviewing)**: Identify topology first, run `slice --lens <id|all>`, then walk through the topology-filtered checks and 16 Quick Scan items in [audit-rules.md](./references/audit-rules.md).
+
+---
+
+### Fallback Workaround (If Shell / Node Execution Is Unavailable)
+If the current agent environment lacks terminal/command execution or `node` is not installed, **never block or fail the task**—execute the exact same workflow directly in reasoning and file edits:
+
+1. **Manual 4-Rule Lint Pass** (using [audit-rules.md](./references/audit-rules.md)):
+   - Check `[LOGIC]`, `[OPENING]`, and `[EXECUTION]` for banned `stage-left` / `stage-right`.
+   - Check numbered `[CAM ##]` lines 2+ for static shot-scale re-declarations lacking an operator motion verb (`PAN`, `TRACKING`, `CRANING`, `PUSHING`, etc.).
+   - Check every `[EXECUTION]` line to ensure none ends on spoken `{dialogue}` without a trailing `[ACT]` or `<foley>`.
+   - Check `@image`/`@audio`/`@video` tokens: declared once in Staging, zero `@ref` tokens in `[EXECUTION]`.
+2. **Manual Pacing Ledger Math**:
+   - Count `[EXECUTION]` lines (Macro-States), editorial cuts vs. `Duration(s) / 2.0`, and total words inside `{...}` braces (~2.0–2.5 words/sec).
+3. **Manual 5-Lens Audit & Formatting**:
+   - Classify topology (`Continuous Oner`, `Multi-Cam Coverage`, or `Discontinuous Montage`), apply the matching checklist in [audit-rules.md](./references/audit-rules.md), and format Macro-Blocks with `\n\n` spacing per [grammar-contract.md](./references/grammar-contract.md).
+4. **Manual Tagless Export (If Requested)**:
+   - Keep Phase 1 Staging blocks intact; in `[EXECUTION]`, strip leading `[TAG] ` prefixes from each `->` segment and drop empty holds (like bare `[CAM 01] ->`) so no line starts with `->`.
