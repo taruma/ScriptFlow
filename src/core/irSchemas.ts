@@ -3,6 +3,7 @@ import {AESTHETIC_TOKEN_NAME_REGEX} from './aesthetic.ts';
 import {
   CAMERA_IDENTIFIER_REGEX,
   MACRO_HEADER_NAME_REGEX,
+  TIMESTAMP_INNER_REGEX,
   isReservedExecutionHeader,
 } from './parser.ts';
 
@@ -71,8 +72,17 @@ export const SubStateDimensionSchema = z.enum([
   'foley',
   'score',
   'onscreen_text',
+  'timestamp',
   'plain',
 ]);
+
+export const TimestampValueSchema = z
+  .string()
+  .trim()
+  .regex(
+    TIMESTAMP_INNER_REGEX,
+    'Timestamp must match [00:00 - 00:04], [00:00.0 - 00:04.5], [0.0s:4.0s], [START AT 00:06], or [00:06]'
+  );
 
 export const StagingHeaderSchema = z
   .string()
@@ -144,6 +154,7 @@ export const StagingMacroBlockIRSchema = z.discriminatedUnion('format', [
 export const CameraSubStateDraftSchema = z.object({
   id: z.string().min(1).optional(),
   dimension: z.literal('camera'),
+  timestamp: TimestampValueSchema.optional(),
   subStateTag: z.literal('CAM'),
   identifier: z
     .string()
@@ -163,6 +174,7 @@ export const CameraSubStateIRSchema = CameraSubStateDraftSchema.extend({
 export const ActionSubStateDraftSchema = z.object({
   id: z.string().min(1).optional(),
   dimension: z.literal('action'),
+  timestamp: TimestampValueSchema.optional(),
   subStateTag: z.literal('ACT'),
   content: z.string().trim().min(1),
 });
@@ -170,6 +182,7 @@ export const ActionSubStateDraftSchema = z.object({
 export const ActionSubStateIRSchema = z.object({
   id: z.string().min(1),
   dimension: z.literal('action'),
+  timestamp: TimestampValueSchema.optional(),
   subStateTag: z.literal('ACT'),
   content: z.string(),
 });
@@ -177,6 +190,7 @@ export const ActionSubStateIRSchema = z.object({
 export const BlockSubStateDraftSchema = z.object({
   id: z.string().min(1).optional(),
   dimension: z.literal('block'),
+  timestamp: TimestampValueSchema.optional(),
   subStateTag: z.literal('BLOCK'),
   content: z.string().trim().min(1),
 });
@@ -184,6 +198,7 @@ export const BlockSubStateDraftSchema = z.object({
 export const BlockSubStateIRSchema = z.object({
   id: z.string().min(1),
   dimension: z.literal('block'),
+  timestamp: TimestampValueSchema.optional(),
   subStateTag: z.literal('BLOCK'),
   content: z.string(),
 });
@@ -191,6 +206,7 @@ export const BlockSubStateIRSchema = z.object({
 export const LightSubStateDraftSchema = z.object({
   id: z.string().min(1).optional(),
   dimension: z.literal('light'),
+  timestamp: TimestampValueSchema.optional(),
   subStateTag: z.literal('LIGHT'),
   content: z.string().trim().min(1),
 });
@@ -198,6 +214,7 @@ export const LightSubStateDraftSchema = z.object({
 export const LightSubStateIRSchema = z.object({
   id: z.string().min(1),
   dimension: z.literal('light'),
+  timestamp: TimestampValueSchema.optional(),
   subStateTag: z.literal('LIGHT'),
   content: z.string(),
 });
@@ -205,6 +222,7 @@ export const LightSubStateIRSchema = z.object({
 export const StateBoundarySubStateDraftSchema = z.object({
   id: z.string().min(1).optional(),
   dimension: z.literal('state_boundary'),
+  timestamp: TimestampValueSchema.optional(),
   subStateTag: z.enum(['STATE IN', 'STATE OUT']),
   content: z.string().trim().min(1),
 });
@@ -212,6 +230,7 @@ export const StateBoundarySubStateDraftSchema = z.object({
 export const StateBoundarySubStateIRSchema = z.object({
   id: z.string().min(1),
   dimension: z.literal('state_boundary'),
+  timestamp: TimestampValueSchema.optional(),
   subStateTag: z.enum(['STATE IN', 'STATE OUT']),
   content: z.string(),
 });
@@ -219,6 +238,7 @@ export const StateBoundarySubStateIRSchema = z.object({
 export const Tier2SubStateDraftSchema = z.object({
   id: z.string().min(1).optional(),
   dimension: z.literal('tier2'),
+  timestamp: TimestampValueSchema.optional(),
   subStateTag: z
     .string()
     .trim()
@@ -236,6 +256,7 @@ export const DialogueVerbSchema = z.enum(['says', 'sings', 'raps']);
 export const DialogueSubStateDraftSchema = z.object({
   id: z.string().min(1).optional(),
   dimension: z.literal('dialogue'),
+  timestamp: TimestampValueSchema.optional(),
   speaker: z.string().trim().min(1),
   verb: DialogueVerbSchema.optional(),
   language: z.string().trim().min(1).optional(),
@@ -250,6 +271,7 @@ export const DialogueSubStateIRSchema = DialogueSubStateDraftSchema.extend({
 export const FoleySubStateDraftSchema = z.object({
   id: z.string().min(1).optional(),
   dimension: z.literal('foley'),
+  timestamp: TimestampValueSchema.optional(),
   sound: z.string().trim().min(1),
 });
 
@@ -260,6 +282,7 @@ export const FoleySubStateIRSchema = FoleySubStateDraftSchema.extend({
 export const ScoreSubStateDraftSchema = z.object({
   id: z.string().min(1).optional(),
   dimension: z.literal('score'),
+  timestamp: TimestampValueSchema.optional(),
   cue: z.string().trim().min(1),
 });
 
@@ -270,6 +293,7 @@ export const ScoreSubStateIRSchema = ScoreSubStateDraftSchema.extend({
 export const OnScreenTextSubStateDraftSchema = z.object({
   id: z.string().min(1).optional(),
   dimension: z.literal('onscreen_text'),
+  timestamp: TimestampValueSchema.optional(),
   text: z.string().min(1),
 });
 
@@ -277,9 +301,20 @@ export const OnScreenTextSubStateIRSchema = OnScreenTextSubStateDraftSchema.exte
   id: z.string().min(1),
 });
 
+export const TimestampSubStateDraftSchema = z.object({
+  id: z.string().min(1).optional(),
+  dimension: z.literal('timestamp'),
+  timestamp: TimestampValueSchema,
+});
+
+export const TimestampSubStateIRSchema = TimestampSubStateDraftSchema.extend({
+  id: z.string().min(1),
+});
+
 export const PlainSubStateDraftSchema = z.object({
   id: z.string().min(1).optional(),
   dimension: z.literal('plain'),
+  timestamp: TimestampValueSchema.optional(),
   content: z.string().trim().min(1),
 });
 
@@ -298,6 +333,7 @@ export const SubStateDraftSchema = z.discriminatedUnion('dimension', [
   FoleySubStateDraftSchema,
   ScoreSubStateDraftSchema,
   OnScreenTextSubStateDraftSchema,
+  TimestampSubStateDraftSchema,
   PlainSubStateDraftSchema,
 ]);
 
@@ -312,6 +348,7 @@ export const SubStateIRSchema = z.discriminatedUnion('dimension', [
   FoleySubStateIRSchema,
   ScoreSubStateIRSchema,
   OnScreenTextSubStateIRSchema,
+  TimestampSubStateIRSchema,
   PlainSubStateIRSchema,
 ]);
 
@@ -321,11 +358,13 @@ export const SubStateIRSchema = z.discriminatedUnion('dimension', [
 
 export const MacroStateDraftSchema = z.object({
   id: z.string().min(1).optional(),
+  timestamp: TimestampValueSchema.optional(),
   subStates: z.array(SubStateDraftSchema).min(1),
 });
 
 export const MacroStateIRSchema = z.object({
   id: z.string().min(1),
+  timestamp: TimestampValueSchema.optional(),
   subStates: z.array(SubStateIRSchema).min(1),
 });
 
@@ -500,12 +539,14 @@ export const DeleteTokenMappingOpSchema = z.object({
 export const ReplaceMacroStateOpSchema = z.object({
   op: z.literal('replace_macro_state'),
   macroStateId: z.string().min(1),
+  timestamp: TimestampValueSchema.optional(),
   subStates: z.array(SubStateDraftSchema).min(1),
 });
 
 export const InsertMacroStateOpSchema = z.object({
   op: z.literal('insert_macro_state'),
   afterMacroStateId: z.string().min(1).nullable(),
+  timestamp: TimestampValueSchema.optional(),
   subStates: z.array(SubStateDraftSchema).min(1),
 });
 

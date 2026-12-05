@@ -40,6 +40,7 @@ export type SubStateKind =
   | 'foley'
   | 'score'
   | 'onscreen_text'
+  | 'timestamp'
   | 'plain';
 
 export interface CameraMeta {
@@ -72,6 +73,8 @@ export interface SubStateNode {
   kind: SubStateKind;
   tag?: string;
   body: string;
+  /** Optional inline timestamp prefix on a mid-line Sub-State (e.g. "AT 00:04") */
+  timestamp?: string;
   camera?: CameraMeta;
   dialogue?: DialogueParts;
 }
@@ -84,6 +87,8 @@ export interface ExecutionBeat {
   lineIndex: number;
   /** Trimmed raw line text */
   raw: string;
+  /** Optional Macro-State line-prefix timestamp (e.g. "00:00.0 - 00:02.0", "START AT 00:06") */
+  timestamp?: string;
   /** Parsed atomic Sub-States split by -> or → */
   subStates: SubStateNode[];
 }

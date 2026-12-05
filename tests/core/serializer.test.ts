@@ -354,4 +354,29 @@ describe('Auteur Script Serializer & Tagless Exporter', () => {
       );
     }
   });
+
+  it('preserves timestamps in exportTagless while stripping [TAG] tokens and honoring join style', () => {
+    const raw = `[INTENT]
+Timed scene.
+
+[EXECUTION]
+[00:00.0 - 00:02.0] [CAM 01] -> [ACT] Mark lunges
+[0.0s:4.0s] -> [CAM 01] -> [ACT] Robert ducks
+[CAM 01] -> [AT 00:04] [ACT] Mark turns
+[START AT 00:06] [CAM 02] CU -> [ACT] Both freeze`;
+
+    expect(exportTagless(raw)).toBe(`[INTENT]
+Timed scene.
+
+[EXECUTION]
+[00:00.0 - 00:02.0] Mark lunges
+[0.0s:4.0s] -> Robert ducks
+[AT 00:04] Mark turns
+[START AT 00:06] CU -> Both freeze`);
+
+    const updated = updateExecutionSubState(raw, 1, 0, '[00:00.0 - 00:02.5] [CAM 01] PUSHING IN');
+    const reparsed = parseAuteurScript(updated);
+    expect(reparsed.execution?.beats[0].timestamp).toBe('00:00.0 - 00:02.5');
+    expect(reparsed.execution?.beats[0].subStates[0].camera?.descriptor).toBe('PUSHING IN');
+  });
 });

@@ -49,6 +49,7 @@ Locked baseline specification for **Auteur Script `v0.4.0`** (`AUTEUR_IR_SCHEMA_
 ### Changed & Deprecated (vs. Pre-`0.4.0` Drafts)
 
 - **Generalized named camera slots & `[OPENING]` inline tag highlighting**: `parseCameraTag()` and `CAMERA_IDENTIFIER_REGEX` (`/^[A-Z0-9][A-Z0-9 _-]*$/i`) now support both numeric slots (`[CAM 01]`, `[CAM 02A]`) and named slots (`[CAM POV]`, `[CAM POV A]`, `[CAM HERO]`) across parsing, extraction/topology, Rule 4 linting, JSON IR round-trips, symbol rename, Graph View, and `auteur-cli.mjs`; `[OPENING]` inline `[TAG]` / `[CAM ...]` tokens highlight normally (`tag` / `cam`) rather than as errors.
+- **Opt-in Cinema & Audio Timestamp Cues (`src/core/parser.ts`, `highlighter.ts`, `serializer.ts`, `irSchemas.ts`, `ir.ts`, `timed_execution` skill)**: Added lossless support for clock ranges (`[00:00 - 00:04]`, `[00:00.0 - 00:04.5]`), seconds ranges (`[0.0s:4.0s]`, `[0s - 4s]`), and sparse natural anchors (`[START AT 00:06]`, `[AT 00:06]`, `[00:06]`) as Macro-State prefixes (without `->`), `->`-chained `timestamp` Sub-States, or mid-line Sub-State prefixes, preserving timestamps in `exportTagless()` while stripping `[CAM]`/`[ACT]` tags.
 
 - **Removed legacy `[AUDIO]` and `[DIAL]` blocks/tags**: Replaced by inline `Speaker says (delivery) {line}`, `<foley>`, opt-in `(score)`, and `[AESTHETIC]` `Audio:` room-tone isolation.
 - **Removed quotation-mark spoken dialogue**: Spoken lines now exclusively use curly braces (`{line}`), eliminating quote-escaping ambiguity with narrative prose.

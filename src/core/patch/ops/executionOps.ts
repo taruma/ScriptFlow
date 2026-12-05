@@ -42,6 +42,7 @@ export function applyExecutionOp(
           `Macro-State "${op.macroStateId}" not found.`
         );
       }
+      ms.timestamp = op.timestamp;
       ms.subStates = op.subStates.map((sub) => materializeSubState(sub, nextId()));
       return null;
     }
@@ -50,6 +51,7 @@ export function applyExecutionOp(
       const exec = ensureExecutionMacroBlock(working);
       const created: MacroStateIR = {
         id: nextId(),
+        ...(op.timestamp ? {timestamp: op.timestamp} : {}),
         subStates: op.subStates.map((sub) => materializeSubState(sub, nextId())),
       };
       if (op.afterMacroStateId === null) {

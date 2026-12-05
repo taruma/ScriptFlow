@@ -36,7 +36,8 @@ Inside `[EXECUTION]`, each `->`-separated Sub-State classifies in strict precede
    `Speaker says|sings|raps [in Language] [(modifiers)] {line}`
    Regex: `/^(?<speaker>[A-Za-z0-9 _-]+?)\s+(?<verb>says|sings|raps)(?:\s+in\s+(?<lang>[A-Za-z-]+))?(?:[\s,]+(?<mods>[^{]+?))?\s*\{(?<line>[^}]+)\}$/`
    - Never use quotation marks or legacy `[DIAL]`/`[AUDIO]` tags.
-6. **Plain Fallback**: Any unstructured segment (preserved losslessly).
+6. **Timestamp Cues (Opt-In)**: `[00:00 - 00:04]`, `[00:00.0 - 00:04.5]`, `[0.0s:4.0s]`, `[0s - 4s]`, `[START AT 00:06]`, `[AT 00:06]`, `[00:06]`. Accepted as a leading Macro-State prefix without `->` (`[00:00.0 - 00:02.0] [CAM 01] -> ...`), `->`-chained Sub-State, or mid-line Sub-State prefix.
+7. **Plain Fallback**: Any unstructured segment (preserved losslessly).
 
 ---
 
@@ -45,8 +46,7 @@ Inside `[EXECUTION]`, each `->`-separated Sub-State classifies in strict precede
 - **Canonical Formatting (`auteur-cli.mjs format`)**:
   - `\n` line endings, strip trailing spaces/tabs per line, remove empty lines inside blocks, separate every Macro-Block by `\n\n`, zero leading/trailing blank lines.
 - **Tagless Export (`auteur-cli.mjs tagless`)**:
-  - Keeps Phase 1 Staging blocks intact.
-  - Inside `[EXECUTION]`, strips leading `[TAG] ` prefixes from each `->` segment, drops empty segments (like bare `[CAM 01] ->` holds so lines don't start with a dangling `->`), and joins remaining segments with `' -> '`.
+  - Keeps Phase 1 Staging blocks and `[EXECUTION]` timestamps intact while stripping leading `[TAG] ` prefixes from each `->` segment, preserving prefix vs. `->`-chained timestamp spacing, and dropping empty segments (like bare `[CAM 01] ->` holds so lines don't start with a dangling `->`).
 
 ---
 

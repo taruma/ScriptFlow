@@ -1206,5 +1206,23 @@ Dual POV hallway beat.
       true
     );
   });
+
+  it('preserves camera continuity, Shot Chambers, and Macro-State timestamps in Graph View', () => {
+    const raw = `[INTENT]
+Timed coverage scene.
+
+[EXECUTION]
+[00:00.0 - 00:02.0] [CAM 01] MS -> [ACT] Mark leans in
+[00:02.0 - 00:04.0] [CAM 01] -> [ACT] Mark passes the key
+[START AT 00:06] [CAM 02] MCU -> [ACT] Robert catches the key`;
+
+    const model = buildModelFromRaw(raw);
+    expect(model.topology).toBe('multi_camera_coverage');
+    expect(model.macroStates[0].timestamp).toBe('00:00.0 - 00:02.0');
+    expect(model.macroStates[1].timestamp).toBe('00:02.0 - 00:04.0');
+    expect(model.macroStates[2].timestamp).toBe('START AT 00:06');
+    expect(model.shotChambers).toHaveLength(1);
+    expect(model.shotChambers[0]).toMatchObject({slot: 'CAM 01', macroStateIds: ['S1', 'S2']});
+  });
 });
 

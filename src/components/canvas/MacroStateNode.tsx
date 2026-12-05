@@ -158,6 +158,11 @@ export const MacroStateNode = memo(function MacroStateNode({data}: NodeProps) {
           <span className="font-mono text-xs font-bold tabular-nums text-text-main">
             {macroState.id}
           </span>
+          {macroState.timestamp && (
+            <span className="rounded border border-border-main bg-surface px-1.5 py-0.5 font-mono text-[9.5px] font-medium tabular-nums text-text-muted shrink-0">
+              {macroState.timestamp}
+            </span>
+          )}
           <span className="font-mono text-[10px] tabular-nums text-text-muted truncate">
             {UI_LABELS.graph.subStatesCount(macroState.subStates.length)}
           </span>

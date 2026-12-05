@@ -141,6 +141,7 @@ export interface GraphMacroStateItem {
   id: string;
   index: number;
   raw: string;
+  timestamp?: string;
   subStates: GraphSubStateItem[];
   matchedObjectIds: string[];
   cameraSlot: string | null;

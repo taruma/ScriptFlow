@@ -48,6 +48,7 @@ const ALL_DIMENSIONS: SubStateDimension[] = [
   'foley',
   'score',
   'onscreen_text',
+  'timestamp',
   'plain',
 ];
 

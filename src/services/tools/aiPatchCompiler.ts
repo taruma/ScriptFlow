@@ -73,10 +73,13 @@ function stripSubStateId(sub: SubStateIR): SubStateDraft {
 }
 
 function renderMacroStateLine(ms: MacroStateIR): string {
-  return ms.subStates
+  const lineBody = ms.subStates
     .map((sub) => renderSubState(sub))
     .filter((segment) => segment.length > 0)
     .join(' -> ');
+  const tsPrefix = ms.timestamp && ms.timestamp.trim().length > 0 ? `[${ms.timestamp.trim()}]` : '';
+  if (tsPrefix && lineBody) return `${tsPrefix} ${lineBody}`;
+  return tsPrefix || lineBody;
 }
 
 function cloneWorkingIR(ir: AuteurScriptIR): AuteurScriptIR {
@@ -93,6 +96,7 @@ function cloneWorkingIR(ir: AuteurScriptIR): AuteurScriptIR {
           header: ir.executionMacroBlock.header,
           macroStates: ir.executionMacroBlock.macroStates.map((ms) => ({
             id: ms.id,
+            ...(ms.timestamp ? {timestamp: ms.timestamp} : {}),
             subStates: ms.subStates.map((sub) => ({...sub})),
           })),
         }
@@ -150,7 +154,7 @@ function parseSingleExecutionLine(
   opIndex: number,
   opName: string,
   ruleOverrides?: LintRuleOverrides
-): {ok: true; subStates: SubStateDraft[]} | {ok: false; error: PatchError} {
+): {ok: true; timestamp?: string; subStates: SubStateDraft[]} | {ok: false; error: PatchError} {
   const stripped = stripOuterMarkdownFence(rawLine).trim();
   if (stripped.length === 0) {
     return {
@@ -212,7 +216,11 @@ function parseSingleExecutionLine(
     };
   }
 
-  return {ok: true, subStates: ms.subStates.map(stripSubStateId)};
+  return {
+    ok: true,
+    ...(ms.timestamp ? {timestamp: ms.timestamp} : {}),
+    subStates: ms.subStates.map(stripSubStateId),
+  };
 }
 
 function parseStagingBodyToEntries(body: string) {
@@ -818,17 +826,20 @@ export function compileAiPatchToAuteurPatch(
         }
 
         const targetState = exec.macroStates[stateIdx];
+        targetState.timestamp = parsedLine.timestamp;
         targetState.subStates = parsedLine.subStates.map(
           (sub) => ({...sub, id: nextTempId()}) as SubStateIR
         );
 
         const createdOp = createdStateOpByTempId.get(targetState.id);
         if (createdOp) {
+          createdOp.timestamp = parsedLine.timestamp;
           createdOp.subStates = parsedLine.subStates;
         } else {
           compiledOps.push({
             op: 'replace_macro_state',
             macroStateId: targetState.id,
+            ...(parsedLine.timestamp ? {timestamp: parsedLine.timestamp} : {}),
             subStates: parsedLine.subStates,
           });
         }
@@ -858,7 +869,7 @@ export function compileAiPatchToAuteurPatch(
           );
         }
 
-        const parsedLines: SubStateDraft[][] = [];
+        const parsedLines: Array<{timestamp?: string; subStates: SubStateDraft[]}> = [];
         for (let lineIdx = 0; lineIdx < rawLines.length; lineIdx++) {
           const item = rawLines[lineIdx];
           if (typeof item !== 'string') {
@@ -879,7 +890,10 @@ export function compileAiPatchToAuteurPatch(
               `Fix insert_states.lines[${lineIdx}] to be a single valid v0.4.0 line without "S#:" prefixes.`
             );
           }
-          parsedLines.push(parsedLine.subStates);
+          parsedLines.push({
+            ...(parsedLine.timestamp ? {timestamp: parsedLine.timestamp} : {}),
+            subStates: parsedLine.subStates,
+          });
         }
 
         if (!working.executionMacroBlock) {
@@ -911,16 +925,18 @@ export function compileAiPatchToAuteurPatch(
           state: MacroStateIR;
           op: Extract<AuteurPatchOp, {op: 'insert_macro_state'}>;
         }> = [];
-        for (const subStates of parsedLines) {
+        for (const lineItem of parsedLines) {
           const tempId = nextTempId();
           const state: MacroStateIR = {
             id: tempId,
-            subStates: subStates.map((sub) => ({...sub, id: nextTempId()}) as SubStateIR),
+            ...(lineItem.timestamp ? {timestamp: lineItem.timestamp} : {}),
+            subStates: lineItem.subStates.map((sub) => ({...sub, id: nextTempId()}) as SubStateIR),
           };
           const insertOp: Extract<AuteurPatchOp, {op: 'insert_macro_state'}> = {
             op: 'insert_macro_state',
             afterMacroStateId: resolvedAfterId,
-            subStates,
+            ...(lineItem.timestamp ? {timestamp: lineItem.timestamp} : {}),
+            subStates: lineItem.subStates,
           };
           createdStates.push({state, op: insertOp});
           createdStateOpByTempId.set(tempId, insertOp);

@@ -153,6 +153,16 @@ function renderBaseSpan(span: HighlightSpan, key: number, isProportional: boolea
         </span>
       );
 
+    case 'timestamp':
+      return (
+        <span
+          key={key}
+          className={`auteur-live-tok-time ${isProportional ? '' : 'font-medium'}`.trim()}
+        >
+          {span.text}
+        </span>
+      );
+
     case 'speaker':
       return (
         <span

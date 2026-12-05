@@ -135,9 +135,9 @@ Headers validate against `StagingHeaderSchema` (`MACRO_HEADER_NAME_REGEX`, expli
   - Lines without a `Key:` prefix are preserved losslessly with `key: null`.
   - Shorthand token mappings (`Description -> TOKEN`, including semicolon-delimited multi-token lines) live canonically inside `entry.value` so there is never a dual source of truth.
 
-### 3.2 Phase 2: Execution Sub-States (`SubStateIR` — 11 Dimensions)
+### 3.2 Phase 2: Execution Sub-States (`SubStateIR` — 12 Dimensions)
 
-`executionMacroBlock` validates `header` via `ExecutionHeaderSchema` (defaults to `"EXECUTION"` in `ExecutionMacroBlockDraftSchema`). Sub-States are discriminated on `dimension` and deterministically compiled via `renderSubState()`:
+`executionMacroBlock` validates `header` via `ExecutionHeaderSchema` (defaults to `"EXECUTION"` in `ExecutionMacroBlockDraftSchema`). Each `MacroStateIR` accepts an optional leading `timestamp` (`TimestampValueSchema`) for prefix timings (`[00:00.0 - 00:02.0] [CAM 01] -> ...`), and every non-timestamp `SubStateIR` accepts an optional `timestamp` for mid-line cues (`-> [AT 00:04] [ACT] ...`). Sub-States are discriminated on `dimension` and deterministically compiled via `renderSubState()`:
 
 | `dimension` | Schema Fields | Canonical `v0.4.0` Output |
 |---|---|---|
@@ -151,6 +151,7 @@ Headers validate against `StagingHeaderSchema` (`MACRO_HEADER_NAME_REGEX`, expli
 | `foley` | `sound: string` | `<sound>` |
 | `score` | `cue: string` | `(cue)` |
 | `onscreen_text` | `text: string` | `【text】` |
+| `timestamp` | `timestamp: string` (`TimestampValueSchema`) | `[00:00.0 - 00:02.0]`, `[0.0s:2.0s]`, `[START AT 00:06]` |
 | `plain` | `content: string` | `<content>` (lossless fallback) |
 
 > **Camera `identifier` Note**: Separating `subStateTag: "CAM"` from `identifier` (`"01"`, `"02"`, `"02A"`, `"POV"`, `"POV A"`, or `null`) lets programmatic consumers distinguish continuous multi-camera/POV coverage slots from discontinuous montage shots (`identifier: null`) and bare holds/recalls (`content: ""`) without regex parsing.

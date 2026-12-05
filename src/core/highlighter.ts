@@ -9,6 +9,7 @@ import {
   SCORE_REGEX,
   SUBSTATE_TAG_REGEX,
   classifyMacroBlock,
+  extractLeadingTimestamp,
   parseCameraTag,
 } from './parser.ts';
 import type {AestheticToken, MacroBlockKind} from './types.ts';
@@ -27,6 +28,7 @@ export type HighlightSpanKind =
   | 'foley'
   | 'onscreen_text'
   | 'score'
+  | 'timestamp'
   | 'speaker'
   | 'verb'
   | 'dialogue'
@@ -253,6 +255,17 @@ export function tokenizeSubStateSegment(
 
   const out: HighlightSpan[] = [];
   if (leadingWs) out.push({kind: 'plain', text: leadingWs});
+
+  const leadingTs = extractLeadingTimestamp(core);
+  if (leadingTs) {
+    out.push({kind: 'timestamp', text: leadingTs.rawBracket});
+    const afterBracket = core.slice(leadingTs.rawBracket.length);
+    if (afterBracket) {
+      out.push(...tokenizeSubStateSegment(afterBracket, aestheticTokens, isLead));
+    }
+    if (trailingWs) out.push({kind: 'plain', text: trailingWs});
+    return out;
+  }
 
   const tagMatch = SUBSTATE_TAG_REGEX.exec(core);
   if (tagMatch) {

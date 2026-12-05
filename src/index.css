@@ -505,6 +505,12 @@
   box-shadow: inset 0 0 0 1px var(--tok-text-border);
   border-radius: 3px;
 }
+.auteur-live-tok-time {
+  color: var(--text-muted);
+  background-color: color-mix(in srgb, var(--border-main) 45%, transparent);
+  box-shadow: inset 0 0 0 1px var(--border-main);
+  border-radius: 3px;
+}
 .auteur-live-tok-key {
   color: var(--text-main);
   box-shadow: inset 0 -1px 0 var(--border-main);

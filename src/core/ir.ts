@@ -93,6 +93,7 @@ function extractCameraIdentifier(slot: string | null): string | null {
 
 function subStateNodeToIR(node: SubStateNode, macroStateId: string): SubStateIR {
   const id = `${macroStateId}.${node.index + 1}`;
+  const tsPrefix = node.timestamp ? {timestamp: node.timestamp} : {};
 
   switch (node.kind) {
     case 'camera': {
@@ -100,6 +101,7 @@ function subStateNodeToIR(node: SubStateNode, macroStateId: string): SubStateIR 
       return {
         id,
         dimension: 'camera',
+        ...tsPrefix,
         subStateTag: 'CAM',
         identifier,
         content: node.camera?.descriptor ?? node.body,
@@ -109,6 +111,7 @@ function subStateNodeToIR(node: SubStateNode, macroStateId: string): SubStateIR 
       return {
         id,
         dimension: 'action',
+        ...tsPrefix,
         subStateTag: 'ACT',
         content: node.body,
       };
@@ -116,6 +119,7 @@ function subStateNodeToIR(node: SubStateNode, macroStateId: string): SubStateIR 
       return {
         id,
         dimension: 'block',
+        ...tsPrefix,
         subStateTag: 'BLOCK',
         content: node.body,
       };
@@ -123,6 +127,7 @@ function subStateNodeToIR(node: SubStateNode, macroStateId: string): SubStateIR 
       return {
         id,
         dimension: 'light',
+        ...tsPrefix,
         subStateTag: 'LIGHT',
         content: node.body,
       };
@@ -131,6 +136,7 @@ function subStateNodeToIR(node: SubStateNode, macroStateId: string): SubStateIR 
       return {
         id,
         dimension: 'state_boundary',
+        ...tsPrefix,
         subStateTag: upperTag === 'STATE OUT' ? 'STATE OUT' : 'STATE IN',
         content: node.body,
       };
@@ -139,6 +145,7 @@ function subStateNodeToIR(node: SubStateNode, macroStateId: string): SubStateIR 
       return {
         id,
         dimension: 'tier2',
+        ...tsPrefix,
         subStateTag: (node.tag ?? 'CUSTOM').trim().toUpperCase(),
         content: node.body,
       };
@@ -146,6 +153,7 @@ function subStateNodeToIR(node: SubStateNode, macroStateId: string): SubStateIR 
       return {
         id,
         dimension: 'dialogue',
+        ...tsPrefix,
         speaker: node.dialogue?.speaker ?? 'Speaker',
         ...(node.dialogue?.verb && node.dialogue.verb !== 'says' ? {verb: node.dialogue.verb} : {}),
         ...(node.dialogue?.language ? {language: node.dialogue.language} : {}),
@@ -156,25 +164,35 @@ function subStateNodeToIR(node: SubStateNode, macroStateId: string): SubStateIR 
       return {
         id,
         dimension: 'foley',
+        ...tsPrefix,
         sound: node.body,
       };
     case 'score':
       return {
         id,
         dimension: 'score',
+        ...tsPrefix,
         cue: node.body,
       };
     case 'onscreen_text':
       return {
         id,
         dimension: 'onscreen_text',
+        ...tsPrefix,
         text: node.body,
+      };
+    case 'timestamp':
+      return {
+        id,
+        dimension: 'timestamp',
+        timestamp: node.body,
       };
     case 'plain':
     default:
       return {
         id,
         dimension: 'plain',
+        ...tsPrefix,
         content: node.body,
       };
   }
@@ -184,6 +202,12 @@ function subStateNodeToIR(node: SubStateNode, macroStateId: string): SubStateIR 
  * Deterministically compiles a typed Sub-State into canonical v0.4.0 inline syntax.
  */
 export function renderSubState(subState: SubStateDraft | SubStateIR): string {
+  if (subState.dimension === 'timestamp') {
+    const ts = sanitizeSingleLine(subState.timestamp);
+    return ts.length > 0 ? `[${ts}]` : '';
+  }
+
+  let rendered = '';
   switch (subState.dimension) {
     case 'camera': {
       const normalizedId =
@@ -192,28 +216,35 @@ export function renderSubState(subState: SubStateDraft | SubStateIR): string {
           : '';
       const tag = normalizedId.length > 0 ? `[CAM ${normalizedId}]` : '[CAM]';
       const content = sanitizeSingleLine(subState.content);
-      return content.length > 0 ? `${tag} ${content}` : tag;
+      rendered = content.length > 0 ? `${tag} ${content}` : tag;
+      break;
     }
     case 'action': {
       const content = sanitizeSingleLine(subState.content);
-      return content.length > 0 ? `[ACT] ${content}` : '[ACT]';
+      rendered = content.length > 0 ? `[ACT] ${content}` : '[ACT]';
+      break;
     }
     case 'block': {
       const content = sanitizeSingleLine(subState.content);
-      return content.length > 0 ? `[BLOCK] ${content}` : '[BLOCK]';
+      rendered = content.length > 0 ? `[BLOCK] ${content}` : '[BLOCK]';
+      break;
     }
     case 'light': {
       const content = sanitizeSingleLine(subState.content);
-      return content.length > 0 ? `[LIGHT] ${content}` : '[LIGHT]';
+      rendered = content.length > 0 ? `[LIGHT] ${content}` : '[LIGHT]';
+      break;
     }
     case 'state_boundary': {
       const content = sanitizeSingleLine(subState.content);
-      return content.length > 0 ? `[${subState.subStateTag}] ${content}` : `[${subState.subStateTag}]`;
+      rendered =
+        content.length > 0 ? `[${subState.subStateTag}] ${content}` : `[${subState.subStateTag}]`;
+      break;
     }
     case 'tier2': {
       const tag = subState.subStateTag.trim().toUpperCase();
       const content = sanitizeSingleLine(subState.content);
-      return content.length > 0 ? `[${tag}] ${content}` : `[${tag}]`;
+      rendered = content.length > 0 ? `[${tag}] ${content}` : `[${tag}]`;
+      break;
     }
     case 'dialogue': {
       const verb = subState.verb ?? 'says';
@@ -225,17 +256,31 @@ export function renderSubState(subState: SubStateDraft | SubStateIR): string {
         parts.push(sanitizeSingleLine(subState.modifiers));
       }
       parts.push(`{${sanitizeSingleLine(subState.line)}}`);
-      return parts.join(' ');
+      rendered = parts.join(' ');
+      break;
     }
     case 'foley':
-      return `<${sanitizeSingleLine(subState.sound)}>`;
+      rendered = `<${sanitizeSingleLine(subState.sound)}>`;
+      break;
     case 'score':
-      return `(${sanitizeSingleLine(subState.cue)})`;
+      rendered = `(${sanitizeSingleLine(subState.cue)})`;
+      break;
     case 'onscreen_text':
-      return `【${sanitizeSingleLine(subState.text)}】`;
+      rendered = `【${sanitizeSingleLine(subState.text)}】`;
+      break;
     case 'plain':
-      return sanitizeSingleLine(subState.content);
+      rendered = sanitizeSingleLine(subState.content);
+      break;
   }
+
+  const tsPrefix =
+    subState.timestamp && subState.timestamp.trim().length > 0
+      ? `[${sanitizeSingleLine(subState.timestamp)}]`
+      : '';
+  if (tsPrefix && rendered) {
+    return `${tsPrefix} ${rendered}`;
+  }
+  return tsPrefix || rendered;
 }
 
 /**
@@ -282,6 +327,7 @@ export function documentToIR(doc: AuteurDocument): AuteurScriptIR {
           const macroStateId = `S${beat.index}`;
           return {
             id: macroStateId,
+            ...(beat.timestamp ? {timestamp: beat.timestamp} : {}),
             subStates: beat.subStates.map((sub) => subStateNodeToIR(sub, macroStateId)),
           };
         }),
@@ -340,12 +386,18 @@ export function fromAuteurIR(ir: AuteurScriptIR | AuteurScriptDraft): string {
   if (ir.executionMacroBlock) {
     const header = ir.executionMacroBlock.header.trim().toUpperCase();
     const lines = ir.executionMacroBlock.macroStates
-      .map((ms) =>
-        ms.subStates
+      .map((ms) => {
+        const lineBody = ms.subStates
           .map((sub) => renderSubState(sub))
           .filter((segment) => segment.length > 0)
-          .join(' -> ')
-      )
+          .join(' -> ');
+        const tsPrefix =
+          ms.timestamp && ms.timestamp.trim().length > 0
+            ? `[${sanitizeSingleLine(ms.timestamp)}]`
+            : '';
+        if (tsPrefix && lineBody) return `${tsPrefix} ${lineBody}`;
+        return tsPrefix || lineBody;
+      })
       .filter((line) => line.length > 0);
 
     if (lines.length > 0) {

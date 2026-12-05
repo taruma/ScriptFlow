@@ -57,6 +57,7 @@ Inside each `[EXECUTION]` Macro-State line, `parseSubState()` classifies each `-
 | **Diegetic Foley (`foley`)** | `<short physical sound description>` | `FOLEY_REGEX = /^<([^<>]+)>$/` *(requires non-whitespace inner text)* |
 | **On-Screen Text (`onscreen_text`)** | `【Exact text】` | `ONSCREEN_TEXT_REGEX = /^【([^】]+)】$/` |
 | **Opt-in Score (`score`)** | `(instrumental description)` | `SCORE_REGEX = /^\(([^()]+)\)$/` *(spanning the full Sub-State; requires non-whitespace inner text)* |
+| **Timestamp Cue (`timestamp`)** | `[00:00 - 00:04]`, `[00:00.0 - 00:04.5]`, `[0.0s:4.0s]`, `[START AT 00:06]`, `[AT 00:06]`, `[00:06]` | Leading bracket matching `TIMESTAMP_INNER_REGEX`. When placed as a Macro-State line prefix without `->` (`[00:00.0 - 00:02.0] [CAM 01] -> ...`), lifted onto `ExecutionBeat.timestamp` (`MacroStateIR.timestamp`) so `S1.1` remains `[CAM 01]`. Also valid `->`-chained (`kind: 'timestamp'`) or mid-line (`SubStateNode.timestamp`). |
 | **Vocal Dialogue (`dialogue`)** | `Speaker says\|sings\|raps (delivery) {line}` (with optional `in Language`, `(O.S.)`, `(V.O.)`, or `O.S. (delivery)`) | `DIALOGUE_REGEX = /^(?<speaker>[A-Za-z0-9 _-]+?)\s+(?<verb>says\|sings\|raps)(?:\s+in\s+(?<lang>[A-Za-z-]+))?(?:[\s,]+(?<mods>[^{]+?))?\s*\{(?<line>[^}]+)\}$/` (`verb` defaults to `'says'` when omitted in `DialogueParts`) |
 | **Plain Fallback (`plain`)** | Unstructured inline segment | Any trimmed segment matching none of the rules above; preserved losslessly as `kind: 'plain'` (`dimension: 'plain'`). |
 
@@ -85,7 +86,8 @@ Inside each `[EXECUTION]` Macro-State line, `parseSubState()` classifies each `-
 1. Preserves preamble lines and Phase 1 Staging Macro-Blocks intact (joined with single `\n\n` block spacing).
 2. For each `[EXECUTION]` Macro-State:
    - Splits on `/\s*(?:->|→)\s*/`.
-   - Strips leading bracketed Sub-State tags (`/^\[[A-Z0-9 _-]+\]\s*/`) and trims each segment.
+   - Preserves leading and inline timestamp cues (`[00:00.0 - 00:02.0]`, `[0.0s:4.0s]`, `[START AT 00:06]`, `[AT 00:04]`) intact while stripping leading bracketed Sub-State tags (`/^\[[A-Z0-9 _-]+\]\s*/`) and trimming each segment.
+   - Honors author join style: prefix timestamps join with a single space (`[00:00.0 - 00:02.0] Mark runs`), while `->`-chained timestamps keep `' -> '` (`[00:00.0 - 00:02.0] -> Mark runs`).
    - Drops empty segments (such as bare camera holds `[CAM 01] ->`) so no exported line begins with a dangling `->`.
    - Joins remaining segments with `' -> '` and drops any Macro-State line that becomes completely empty.
 
@@ -110,5 +112,5 @@ The pure core JSON engine (`src/core/irSchemas.ts`, `src/core/ir.ts`, `src/core/
 
 - **Lossless Round-Trip Lock**: `fromAuteurIR(toAuteurIR(raw))` equals `exportPlainText(raw)` across all canonical presets, custom Staging Macro-Blocks, unlabelled `[AESTHETIC]` fallback lines (`key: null`), and `plain` Sub-States.
 - **Staging Formats**: `INTENT`, `LOGIC`, `OPENING`, and custom Staging Macro-Blocks serialize as `format: "prose"`; `AESTHETIC` serializes as `format: "key_value"` (`entries[]`), preserving `Description -> TOKEN` token mappings canonically inside `entry.value`.
-- **Execution Dimensions**: All 11 `SubStateIR` dimensions (`camera`, `action`, `block`, `light`, `state_boundary`, `tier2`, `dialogue`, `foley`, `score`, `onscreen_text`, `plain`) compile deterministically via `renderSubState()`, making syntax drift (e.g., quoted dialogue or legacy `[DIAL]`/`[AUDIO]` tags) structurally impossible.
+- **Execution Dimensions**: All 12 `SubStateIR` dimensions (`camera`, `action`, `block`, `light`, `state_boundary`, `tier2`, `dialogue`, `foley`, `score`, `onscreen_text`, `timestamp`, `plain`) plus optional Macro-State/Sub-State `timestamp` prefixes compile deterministically via `renderSubState()` and `fromAuteurIR()`, making syntax drift (e.g., quoted dialogue or legacy `[DIAL]`/`[AUDIO]` tags) structurally impossible.
 - **Runtime Validation & JSON Schema Registry**: Every programmatic payload (`draft`, `ir`, `envelope`, `patch`, `review`) is validated at runtime via Zod and exported as standard JSON Schema objects via `getAuteurJsonSchemas()`.

@@ -82,6 +82,7 @@ function isExecutionBeatEqual(a: ExecutionBeat, b: ExecutionBeat): boolean {
     a.id === b.id &&
     a.index === b.index &&
     a.raw === b.raw &&
+    a.timestamp === b.timestamp &&
     a.subStates.length === b.subStates.length
   );
 }

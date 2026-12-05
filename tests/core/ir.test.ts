@@ -545,5 +545,58 @@ Create a first-person hallway exchange.
       expect(compiled.rawText).toContain('[CAM POV A] Eye-level 45mm -> [ACT] Hand lifts the lantern');
     }
   });
+
+  it('round-trips prefix, ->-chained, and mid-line timestamps losslessly through IR and compileAuteurDraft', () => {
+    const raw = `[INTENT]
+Create a timed heist beat.
+
+[EXECUTION]
+[00:00.0 - 00:02.0] [CAM 01] -> [ACT] Mark whispers
+[0.0s:4.0s] -> [CAM 01] PUSHING IN -> [AT 00:03] [ACT] Robert freezes
+[START AT 00:06] [CAM 01] -> [ACT] Both exhale`;
+
+    const env = toAuteurEnvelope(raw);
+    expect(env.derived.sceneTopology).toBe('continuous_oner');
+    expect(env.document.executionMacroBlock?.macroStates[0].timestamp).toBe('00:00.0 - 00:02.0');
+    expect(env.document.executionMacroBlock?.macroStates[1].timestamp).toBeUndefined();
+    expect(env.document.executionMacroBlock?.macroStates[1].subStates[0]).toMatchObject({
+      dimension: 'timestamp',
+      timestamp: '0.0s:4.0s',
+    });
+    expect(env.document.executionMacroBlock?.macroStates[1].subStates[2]).toMatchObject({
+      dimension: 'action',
+      timestamp: 'AT 00:03',
+      content: 'Robert freezes',
+    });
+    expect(env.document.executionMacroBlock?.macroStates[2].timestamp).toBe('START AT 00:06');
+    expect(fromAuteurIR(env.document)).toBe(raw);
+
+    const compiled = compileAuteurDraft({
+      stagingMacroBlocks: [{header: 'INTENT', format: 'prose', body: 'Timed draft.'}],
+      executionMacroBlock: {
+        header: 'EXECUTION',
+        macroStates: [
+          {
+            timestamp: '00:00.0 - 00:02.0',
+            subStates: [
+              {dimension: 'camera', subStateTag: 'CAM', identifier: '01', content: 'MS'},
+              {dimension: 'action', subStateTag: 'ACT', content: 'Mark steps forward'},
+            ],
+          },
+          {
+            subStates: [
+              {dimension: 'timestamp', timestamp: 'START AT 00:06'},
+              {dimension: 'action', subStateTag: 'ACT', content: 'Both pause'},
+            ],
+          },
+        ],
+      },
+    });
+    expect(compiled.ok).toBe(true);
+    if (compiled.ok) {
+      expect(compiled.rawText).toContain('[00:00.0 - 00:02.0] [CAM 01] MS -> [ACT] Mark steps forward');
+      expect(compiled.rawText).toContain('[START AT 00:06] -> [ACT] Both pause');
+    }
+  });
 });
 

@@ -288,5 +288,55 @@ Wardrobe Mapping: Evan in mustard track jacket -> EV01
     expect(parseSubState('[CAM_01] Wide', 5).kind).toBe('tier2');
     expect(parseSubState('[CAM -] Wide', 6).kind).toBe('tier2');
   });
+
+  it('parses Cinema and Audio timestamps as Macro-State prefixes, ->-chained Sub-States, and mid-line prefixes without breaking [CAM]/[ACT]', () => {
+    const prefixClock = parseExecutionLine(
+      '[00:00.0 - 00:02.0] [CAM 01] MS -> [ACT] Mark runs',
+      1,
+      5
+    );
+    expect(prefixClock.timestamp).toBe('00:00.0 - 00:02.0');
+    expect(prefixClock.subStates[0]).toMatchObject({
+      kind: 'camera',
+      raw: '[00:00.0 - 00:02.0] [CAM 01] MS',
+      camera: {slot: 'CAM 01', isNumbered: true, descriptor: 'MS'},
+    });
+    expect(prefixClock.subStates[0].timestamp).toBeUndefined();
+
+    const prefixAudio = parseExecutionLine('[0.0s:7.0s] [SPACE] Rosa center -> <breath>', 2, 6);
+    expect(prefixAudio.timestamp).toBe('0.0s:7.0s');
+    expect(prefixAudio.subStates[0]).toMatchObject({
+      kind: 'tier2',
+      tag: 'SPACE',
+      body: 'Rosa center',
+      raw: '[0.0s:7.0s] [SPACE] Rosa center',
+    });
+
+    const prefixNatural = parseExecutionLine(
+      '[START AT 00:06] [CAM 01] PULLING BACK -> [ACT] Mark hauls Robert',
+      3,
+      7
+    );
+    expect(prefixNatural.timestamp).toBe('START AT 00:06');
+    expect(prefixNatural.subStates[0]).toMatchObject({
+      kind: 'camera',
+      camera: {slot: 'CAM 01', isNumbered: true, descriptor: 'PULLING BACK'},
+    });
+
+    const chained = parseExecutionLine('[00:00 - 00:04] -> [CAM 01] -> [AT 00:02] [ACT] Turn', 4, 8);
+    expect(chained.timestamp).toBeUndefined();
+    expect(chained.subStates[0]).toMatchObject({kind: 'timestamp', body: '00:00 - 00:04'});
+    expect(chained.subStates[1]).toMatchObject({kind: 'camera', camera: {slot: 'CAM 01'}});
+    expect(chained.subStates[2]).toMatchObject({
+      kind: 'action',
+      tag: 'ACT',
+      timestamp: 'AT 00:02',
+      body: 'Turn',
+    });
+
+    // Negative non-timestamp brackets stay tier2 or plain
+    expect(parseSubState('[START AT HOME] Sit down', 0).kind).toBe('tier2');
+    expect(parseSubState('[10] Count', 0).kind).toBe('tier2');
+  });
 });
 

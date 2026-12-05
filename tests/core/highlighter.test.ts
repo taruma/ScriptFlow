@@ -151,4 +151,33 @@ describe('Pure Live Syntax & Clause-Underline Tokenizer', () => {
     expect(rapSpans.find((s) => s.kind === 'verb')?.text).toBe(' raps in Korean (syncopated flow) ');
     expect(rapSpans.some((s) => s.tone === 'dialogue' && s.text.includes('시간은 가는데!'))).toBe(true);
   });
+
+  it('highlights Cinema, Audio, and natural timestamps cleanly and losslessly in Execution and Source Mode', () => {
+    const line =
+      '[00:00.0 - 00:02.0] [CAM 01] -> [AT 00:01] [ACT] Mark lunges -> [0.0s:2.0s] -> [START AT 00:06] [CAM 02] CU';
+    const spans = tokenizeExecutionLine(line, [], true);
+    expect(flattenSpans(spans)).toBe(line);
+    expect(spans.some((s) => s.kind === 'error')).toBe(false);
+    expect(spans.filter((s) => s.kind === 'timestamp').map((s) => s.text)).toEqual([
+      '[00:00.0 - 00:02.0]',
+      '[AT 00:01]',
+      '[0.0s:2.0s]',
+      '[START AT 00:06]',
+    ]);
+    expect(spans.filter((s) => s.kind === 'cam').map((s) => s.text)).toEqual([
+      '[CAM 01]',
+      '[CAM 02]',
+    ]);
+    expect(spans.filter((s) => s.kind === 'tag').map((s) => s.text)).toEqual(['[ACT]']);
+
+    const doc = `[EXECUTION]\n${line}`;
+    const docSpans = tokenizeSourceDocument(doc, []);
+    expect(flattenSpans(docSpans)).toBe(doc);
+    expect(docSpans.filter((s) => s.kind === 'timestamp').map((s) => s.text)).toEqual([
+      '[00:00.0 - 00:02.0]',
+      '[AT 00:01]',
+      '[0.0s:2.0s]',
+      '[START AT 00:06]',
+    ]);
+  });
 });

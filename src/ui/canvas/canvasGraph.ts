@@ -54,6 +54,7 @@ export function mapSubStateKindToGraphDimension(
     case 'action':
     case 'state_boundary':
       return 'action';
+    case 'timestamp':
     case 'plain':
     default:
       return 'other';
@@ -166,6 +167,7 @@ function resolveSubStateTag(sub: SubStateNode): string {
   if (sub.kind === 'foley') return 'FOLEY';
   if (sub.kind === 'score') return 'SCORE';
   if (sub.kind === 'onscreen_text') return 'TITLE';
+  if (sub.kind === 'timestamp') return 'TIME';
   if (sub.tag) return sub.tag.toUpperCase();
   return sub.kind === 'plain' ? 'OTHER' : 'ACT';
 }
@@ -574,6 +576,7 @@ export function buildGraphSceneModel(
       id: msId,
       index: beat.index,
       raw: beat.raw,
+      ...(beat.timestamp ? {timestamp: beat.timestamp} : {}),
       subStates,
       matchedObjectIds: [...msHits],
       cameraSlot: activeSlot,

@@ -1,4 +1,5 @@
 import {
+  extractLeadingTimestamp,
   isReservedExecutionHeader,
   normalizeLineEndings,
   parseAuteurScript,
@@ -465,7 +466,7 @@ export function exportPlainText(raw: string): string {
 
 /**
  * Strips bracketed Sub-State tags ([CAM 01], [CAM], [ACT], [BLOCK], etc.) inside
- * [EXECUTION] lines while preserving the -> flow intact.
+ * [EXECUTION] lines while preserving the -> flow and any timestamp cues intact.
  *
  * Cleans up bare camera holds/recalls (e.g. "[CAM 01] -> [ACT] Miller leans forward")
  * so empty leading segments are dropped and never leave a dangling "-> " prefix.
@@ -485,10 +486,34 @@ export function exportTagless(raw: string): string {
   const taglessBeats = doc.execution.beats
     .map((beat) => {
       const segments = splitExecutionSubStates(beat.raw);
+      if (segments.length === 0) return '';
+
+      let prefixBracket = '';
+      const firstTs = extractLeadingTimestamp(segments[0]);
+      if (firstTs && firstTs.rest.length > 0) {
+        prefixBracket = firstTs.rawBracket;
+        segments[0] = firstTs.rest;
+      }
+
       const cleaned = segments
-        .map((seg) => seg.replace(LEADING_TAG_STRIP_REGEX, '').trim())
+        .map((seg) => {
+          const ts = extractLeadingTimestamp(seg);
+          if (ts) {
+            if (ts.rest.length === 0) {
+              return ts.rawBracket;
+            }
+            const strippedRest = ts.rest.replace(LEADING_TAG_STRIP_REGEX, '').trim();
+            return strippedRest.length > 0 ? `${ts.rawBracket} ${strippedRest}` : ts.rawBracket;
+          }
+          return seg.replace(LEADING_TAG_STRIP_REGEX, '').trim();
+        })
         .filter((seg) => seg.length > 0);
-      return cleaned.join(' -> ');
+
+      const joined = cleaned.join(' -> ');
+      if (prefixBracket) {
+        return joined.length > 0 ? `${prefixBracket} ${joined}` : prefixBracket;
+      }
+      return joined;
     })
     .filter((line) => line.length > 0);
 

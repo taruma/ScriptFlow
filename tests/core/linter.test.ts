@@ -317,5 +317,15 @@ Inherit lighting and established camera setups from @video1.
       expect(diags[0].target).toMatchObject({phase: 'execution', beatIndex: 2});
       expect(diags[0].message).toContain('[CAM POV]');
     });
+
+    it('still enforces Rule 4 on camera slots prefixed by leading timestamps', () => {
+      const timedConflict = `[EXECUTION]
+[00:00.0 - 00:02.0] [CAM 01] MS on Mark -> [ACT] Mark lifts the cup
+[00:02.0 - 00:04.0] [CAM 01] Low-angle FS on Mark -> [ACT] Mark sets it down`;
+      const diags = lintCameraRedefinition(parseAuteurScript(timedConflict));
+      expect(diags).toHaveLength(1);
+      expect(diags[0].target).toMatchObject({phase: 'execution', beatIndex: 2});
+      expect(diags[0].message).toContain('[CAM 01]');
+    });
   });
 });

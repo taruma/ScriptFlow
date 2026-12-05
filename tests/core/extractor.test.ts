@@ -222,5 +222,27 @@ MS at eye level across the kitchen table. Frame-left, Mark sits facing screen-ri
       'HOLD',
     ]);
   });
+
+  it('preserves camera slots, HOLD/CUT/RECALL links, and Scene Topology when lines carry leading timestamps', () => {
+    const timedOner = parseAuteurScript(`[OPENING]
+[CAM 01] MS on Mark and Robert.
+
+[EXECUTION]
+[00:00.0 - 00:02.0] [CAM 01] -> [ACT] Mark steps forward
+[00:02.0 - 00:05.0] [CAM 01] PUSHING IN -> [ACT] Robert holds steady
+[START AT 00:06] [CAM 01] -> [ACT] Both freeze`);
+    const onerMeta = extractMetadata(timedOner);
+    expect(inferSceneTopologyFromDocument(timedOner, onerMeta)).toBe('continuous_oner');
+    expect(Object.keys(onerMeta.cameraSlots)).toEqual(['CAM 01']);
+    expect(onerMeta.beatLinks.map((b) => b.transition)).toEqual(['ESTABLISH', 'HOLD', 'HOLD']);
+
+    const timedCoverage = parseAuteurScript(`[EXECUTION]
+[00:00 - 00:03] [CAM 01] MS -> [ACT] Mark leans in
+[00:03 - 00:07] [CAM 02] MCU -> [ACT] Robert grins
+[00:07 - 00:10] [CAM 01] -> [ACT] Mark shrugs`);
+    const covMeta = extractMetadata(timedCoverage);
+    expect(inferSceneTopologyFromDocument(timedCoverage, covMeta)).toBe('multi_camera_coverage');
+    expect(covMeta.beatLinks.map((b) => b.transition)).toEqual(['ESTABLISH', 'CUT', 'RECALL']);
+  });
 });
 

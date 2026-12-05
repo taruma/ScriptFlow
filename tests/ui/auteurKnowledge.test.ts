@@ -1012,7 +1012,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
     expect(pureChatCtx.allowedToolNames).toEqual([]);
     expect(buildToolDeclarationsForContext(pureChatCtx)).toEqual([]);
     expect(pureChatCtx.sections.toolProtocol.text).toContain('pure conversation mode');
-    expect(BUILTIN_AUTEUR_SKILLS).toHaveLength(9);
+    expect(BUILTIN_AUTEUR_SKILLS).toHaveLength(10);
     expect(BUILTIN_AUTEUR_SKILLS.find((skill) => skill.id === 'clarifying_interview')).toBeUndefined();
     expect(customCtx.sections.toolProtocol.text).toContain('recommended choice first');
     expect(customCtx.sections.toolProtocol.text).toContain('never include an "Other" option');

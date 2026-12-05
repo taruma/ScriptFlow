@@ -62,6 +62,7 @@ Read the matching reference before drafting or auditing specialized scenes:
 | Drafting a new scene or full rewrite | [draft-craft.md](./references/draft-craft.md) + matching exemplar in [examples/](./examples/) |
 | Directing/refining `[EXECUTION]` camera, `[ACT]`, `{dialogue}`, `<foley>` | [execution-craft.md](./references/execution-craft.md) |
 | Sizing clip duration, tempo, dialogue word budgets, or rapid cuts | [temporal-calibration.md](./references/temporal-calibration.md) |
+| Explicit timestamps (`[00:00.0 - 00:00.0]`, `[0.0s:0.0s]`) or sparse `[START AT 00:06]` anchors when requested | [timed-execution.md](./references/timed-execution.md) |
 | 3+ subjects (`[BLOCK]`), `[ENV]`, `[VFX]`, `[TRANS]`/`[EDIT]`, or custom `[TAG]` | [spatial-fences.md](./references/spatial-fences.md) |
 | Directing or auditing embodied first-person POV scenes (mirrors, multi-cut reverse, fast turns, proximity) | [first-person-pov.md](./references/first-person-pov.md) |
 | 2+ competing `[AESTHETIC]` states with back-and-forth recall (`LOC01`, `MR01`) | [token-mapping.md](./references/token-mapping.md) |

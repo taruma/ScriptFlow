@@ -89,6 +89,29 @@ export const CHAIN_SPLIT_REGEX = /\s*(?:->|→)\s*/;
 /** Leading bracketed Sub-State tag, e.g. [CAM 01], [ACT], [STATE IN] */
 export const SUBSTATE_TAG_REGEX = /^\[([A-Z0-9 _-]+)\](?:\s+(.*))?$/;
 
+/** Inner text of recognized Cinema & Audio timestamp cues: [00:00 - 00:04], [00:00.0 - 00:04.5], [0.0s:4.0s], [0s - 4s], [START AT 00:06], [AT 00:06], [00:06] */
+export const TIMESTAMP_INNER_REGEX =
+  /^(?:(?:\d{1,2}:\d{2}(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?[sS])(?:\s*(?:-|–|—|:)\s*(?:\d{1,2}:\d{2}(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?[sS]))?|(?:START\s+AT|AT)\s+(?:\d{1,2}:\d{2}(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?[sS]))$/i;
+
+const LEADING_BRACKET_EXTRACT_REGEX = /^\[([^\[\]]+)\](?:\s+(.*))?$/;
+
+export function extractLeadingTimestamp(
+  segment: string
+): {rawBracket: string; timestamp: string; rest: string} | null {
+  const trimmed = segment.trim();
+  const match = LEADING_BRACKET_EXTRACT_REGEX.exec(trimmed);
+  if (!match) return null;
+
+  const innerTrimmed = match[1].trim();
+  if (!TIMESTAMP_INNER_REGEX.test(innerTrimmed)) return null;
+
+  return {
+    rawBracket: `[${match[1]}]`,
+    timestamp: innerTrimmed,
+    rest: (match[2] ?? '').trim(),
+  };
+}
+
 /** Locked v0.4.0 vocal dialogue regex supporting multi-word speakers, says/sings/raps, language, and varied modifiers */
 export const DIALOGUE_REGEX =
   /^(?<speaker>[A-Za-z0-9 _-]+?)\s+(?<verb>says|sings|raps)(?:\s+in\s+(?<lang>[A-Za-z-]+))?(?:[\s,]+(?<mods>[^{]+?))?\s*\{(?<line>[^}]+)\}$/;
@@ -238,8 +261,32 @@ export function parseDialogueSubState(segment: string): DialogueParts | null {
   };
 }
 
-export function parseSubState(segment: string, index: number): SubStateNode {
+export function parseSubState(
+  segment: string,
+  index: number,
+  allowTimestampPrefix = true
+): SubStateNode {
   const trimmed = segment.trim();
+
+  if (allowTimestampPrefix) {
+    const leadingTs = extractLeadingTimestamp(trimmed);
+    if (leadingTs) {
+      if (leadingTs.rest.length === 0) {
+        return {
+          index,
+          raw: trimmed,
+          kind: 'timestamp',
+          body: leadingTs.timestamp,
+        };
+      }
+      const inner = parseSubState(leadingTs.rest, index, false);
+      return {
+        ...inner,
+        raw: trimmed,
+        timestamp: leadingTs.timestamp,
+      };
+    }
+  }
 
   const tagMatch = SUBSTATE_TAG_REGEX.exec(trimmed);
   const matchedTag = tagMatch ? tagMatch[1].trim() : '';
@@ -334,11 +381,19 @@ export function parseExecutionLine(line: string, beatIndex: number, lineIndex: n
         ? [parseSubState(trimmed, 0)]
         : [];
 
+  let timestamp: string | undefined;
+  if (subStates.length > 0 && subStates[0].timestamp) {
+    timestamp = subStates[0].timestamp;
+    const {timestamp: _lifted, ...restNode} = subStates[0];
+    subStates[0] = restNode;
+  }
+
   return {
     id: `beat-${beatIndex}`,
     index: beatIndex,
     lineIndex,
     raw: trimmed,
+    ...(timestamp ? {timestamp} : {}),
     subStates,
   };
 }

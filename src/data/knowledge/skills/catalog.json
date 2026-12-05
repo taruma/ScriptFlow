@@ -76,9 +76,22 @@
       "cut_latency_floor",
       "anti_float_pacing"
     ],
-    "relatedSkills": ["draft_craft", "execution_craft"],
-    "triggerHint": "Load when sizing or adjusting scene pacing and clip duration: even-distribution tempo dial, multi-[CAM] rapid-cut density contrast, spoken dialogue word budget (~2-2.5 words/sec), and anti-float kinetic pacing.",
+    "relatedSkills": ["draft_craft", "execution_craft", "timed_execution"],
+    "triggerHint": "Load when sizing or adjusting untimestamped scene pacing and clip duration: even-distribution tempo dial, multi-[CAM] rapid-cut density contrast, spoken dialogue word budget (~2-2.5 words/sec), and anti-float kinetic pacing.",
     "file": "temporal_calibration.md"
+  },
+  {
+    "id": "timed_execution",
+    "name": "Timed Execution & Timestamp Pacing",
+    "category": "module",
+    "owns": [
+      "timed_execution",
+      "timestamp_prefix",
+      "start_at_anchor"
+    ],
+    "relatedSkills": ["temporal_calibration", "execution_craft", "draft_craft"],
+    "triggerHint": "Load ONLY when the user explicitly requests timestamps, exact second windows ([00:00.0 - 00:00.0], [0.0s:0.0s]), or pinning specific second marks ([START AT 00:06]): prefix placement before [CAM], sparse landmark discipline, <=2s anti-slip dialogue ordering, and quiet <stillness> anchors.",
+    "file": "timed_execution.md"
   },
   {
     "id": "spatial_fences",

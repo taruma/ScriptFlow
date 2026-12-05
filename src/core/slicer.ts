@@ -24,6 +24,7 @@ export interface ResolvedCameraContext {
 
 export interface SlicedMacroState {
   id: string;
+  timestamp?: string;
   resolvedCamera?: ResolvedCameraContext;
   subStates: SubStateIR[];
   endsOnDialogue?: boolean;
@@ -195,6 +196,7 @@ export function sliceAuteurEnvelope(
 
     const sliced: SlicedMacroState = {
       id: ms.id,
+      ...(ms.timestamp ? {timestamp: ms.timestamp} : {}),
       subStates: filteredSubStates,
     };
 
