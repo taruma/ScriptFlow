@@ -1018,7 +1018,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
     expect(customCtx.sections.toolProtocol.text).toContain('never include an "Other" option');
     expect(customCtx.sections.toolProtocol.text).toContain('plain-language options');
     expect(customCtx.sections.toolProtocol.text).not.toContain('clarifying_interview');
-    expect(AUTEUR_KNOWLEDGE_VERSION).toBe('0.4.0-k7');
+    expect(AUTEUR_KNOWLEDGE_VERSION).toBe('0.4.0-k8');
     expect(customCtx.systemInstruction).not.toContain('get_script_overview');
     expect(customCtx.systemInstruction).not.toContain('propose_text_replace');
     expect(customCtx.systemInstruction).not.toContain('propose_script_title');

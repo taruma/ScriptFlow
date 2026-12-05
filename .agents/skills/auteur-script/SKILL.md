@@ -1,5 +1,6 @@
 ---
 name: auteur-script
+version: "0.4.0-k8"
 description: >-
   Use this skill whenever the user wants to write, plan, direct, edit, lint,
   audit, format, or export a video or film scene blueprint in Auteur Script
