@@ -1,6 +1,10 @@
 import {z} from 'zod';
 import {AESTHETIC_TOKEN_NAME_REGEX} from './aesthetic.ts';
-import {MACRO_HEADER_NAME_REGEX, isReservedExecutionHeader} from './parser.ts';
+import {
+  CAMERA_IDENTIFIER_REGEX,
+  MACRO_HEADER_NAME_REGEX,
+  isReservedExecutionHeader,
+} from './parser.ts';
 
 export const AUTEUR_IR_SCHEMA_VERSION = '0.4.0' as const;
 
@@ -69,8 +73,6 @@ export const SubStateDimensionSchema = z.enum([
   'onscreen_text',
   'plain',
 ]);
-
-const CAMERA_IDENTIFIER_REGEX = /^\d+[A-Z]?$/i;
 
 export const StagingHeaderSchema = z
   .string()
@@ -146,7 +148,10 @@ export const CameraSubStateDraftSchema = z.object({
   identifier: z
     .string()
     .trim()
-    .regex(CAMERA_IDENTIFIER_REGEX, 'Camera identifier must be numeric with optional letter suffix (e.g. "01", "02A")')
+    .regex(
+      CAMERA_IDENTIFIER_REGEX,
+      'Camera identifier must start with a letter or digit and use letters, digits, spaces, hyphens, or underscores (e.g. "01", "02A", "POV", "POV A")'
+    )
     .nullable(),
   content: z.string(),
 });

@@ -496,5 +496,54 @@ Music Palette: Dusty Rhodes
       expect(compiled.rawText).toContain('Maya sings in English {Go~} -> Jae raps in Korean {가자!} -> <snare hit>');
     }
   });
+
+  it('round-trips generalized named camera slots ([CAM POV], [CAM POV A]) through IR and compileAuteurDraft', () => {
+    const raw = `[INTENT]
+Create a first-person hallway exchange.
+
+[OPENING]
+[CAM POV] Eye-level 45mm facing the frosted doorway.
+
+[EXECUTION]
+[CAM POV] -> [ACT] Right hand turns the brass knob -> <latch click>
+[CAM POV A] PAN RIGHT toward Elena -> [ACT] Elena meets the lens -> <boot step>`;
+
+    const env = toAuteurEnvelope(raw);
+    expect(env.derived.sceneTopology).toBe('multi_camera_coverage');
+    expect(env.derived.cameraSlots['POV']).toEqual({
+      subStateTag: 'CAM',
+      identifier: 'POV',
+      establishedAt: 'S1',
+      initialFraming: 'Eye-level 45mm facing the frosted doorway',
+    });
+    expect(env.derived.cameraSlots['POV A']).toEqual({
+      subStateTag: 'CAM',
+      identifier: 'POV A',
+      establishedAt: 'S2',
+      initialFraming: 'PAN RIGHT toward Elena',
+    });
+    expect(fromAuteurIR(env.document)).toBe(raw);
+
+    const compiled = compileAuteurDraft({
+      stagingMacroBlocks: [
+        {header: 'INTENT', format: 'prose', body: 'First-person corridor beat.'},
+      ],
+      executionMacroBlock: {
+        header: 'EXECUTION',
+        macroStates: [
+          {
+            subStates: [
+              {dimension: 'camera', subStateTag: 'CAM', identifier: '  pov  a ', content: 'Eye-level 45mm'},
+              {dimension: 'action', subStateTag: 'ACT', content: 'Hand lifts the lantern'},
+            ],
+          },
+        ],
+      },
+    });
+    expect(compiled.ok).toBe(true);
+    if (compiled.ok) {
+      expect(compiled.rawText).toContain('[CAM POV A] Eye-level 45mm -> [ACT] Hand lifts the lantern');
+    }
+  });
 });
 

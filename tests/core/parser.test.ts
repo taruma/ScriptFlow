@@ -240,5 +240,53 @@ Wardrobe Mapping: Evan in mustard track jacket -> EV01
     expect(isMultiBlockAuteurScript('[INTENT]\nSingle header only')).toBe(false);
     expect(isMultiBlockAuteurScript('[CAM 01] MS -> [ACT] Ray walks in')).toBe(false);
   });
+
+  it('parses generalized named camera slots while leaving non-slot CAM tags as tier2', () => {
+    expect(parseSubState('[CAM POV] Eye-level 45mm looking down at the desk', 0)).toMatchObject({
+      kind: 'camera',
+      tag: 'CAM POV',
+      body: 'Eye-level 45mm looking down at the desk',
+      camera: {
+        slot: 'CAM POV',
+        isNumbered: true,
+        descriptor: 'Eye-level 45mm looking down at the desk',
+      },
+    });
+
+    expect(parseSubState('[CAM POV A]', 1)).toMatchObject({
+      kind: 'camera',
+      tag: 'CAM POV A',
+      body: '',
+      camera: {
+        slot: 'CAM POV A',
+        isNumbered: true,
+        descriptor: '',
+      },
+    });
+
+    expect(parseSubState('[CAM HERO-1] Tracking low', 2)).toMatchObject({
+      kind: 'camera',
+      tag: 'CAM HERO-1',
+      camera: {
+        slot: 'CAM HERO-1',
+        isNumbered: true,
+        descriptor: 'Tracking low',
+      },
+    });
+
+    expect(parseSubState('[CAM  POV  A] PAN LEFT', 3)).toMatchObject({
+      kind: 'camera',
+      tag: 'CAM  POV  A',
+      camera: {
+        slot: 'CAM POV A',
+        isNumbered: true,
+        descriptor: 'PAN LEFT',
+      },
+    });
+
+    expect(parseSubState('[CAMERA] Reset lens', 4).kind).toBe('tier2');
+    expect(parseSubState('[CAM_01] Wide', 5).kind).toBe('tier2');
+    expect(parseSubState('[CAM -] Wide', 6).kind).toBe('tier2');
+  });
 });
 

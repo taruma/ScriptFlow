@@ -1181,5 +1181,30 @@ Featuring @image1 as Maya and @image2 as Jae.
     expect(maya.callSites.some((cs) => cs.display === 'S1.2')).toBe(true);
     expect(jae.callSites.some((cs) => cs.display === 'S1.3')).toBe(true);
   });
+
+  it('builds camera objects, Shot Chambers, and RECALL edges for [CAM POV] and [CAM POV A]', () => {
+    const raw = `[INTENT]
+Dual POV hallway beat.
+
+[EXECUTION]
+[CAM POV] Eye-level facing Elena -> [ACT] Nod once
+[CAM POV] -> [ACT] Extend key
+[CAM POV A] Eye-level facing Marcus -> [ACT] Take key
+[CAM POV] -> [ACT] Step aside`;
+
+    const model = buildModelFromRaw(raw);
+    expect(model.topology).toBe('multi_camera_coverage');
+    expect(model.cameraSlotObjects.map((o) => o.matchToken)).toEqual(['CAM POV', 'CAM POV A']);
+    expect(model.macroStates[0].subStates[0].cameraSlot).toBe('CAM POV');
+    expect(model.macroStates[2].subStates[0].cameraSlot).toBe('CAM POV A');
+    expect(model.macroStates[3].cameraTransition).toBe('RECALL');
+    expect(model.macroStates[3].recallSourceMacroStateId).toBe('S1');
+
+    const layout = buildCanvasLayout(model, makeLayoutOptions({direction: 'LR', showAllLinks: true}));
+    expect(layout.nodes.some((n) => n.type === 'shotChamber')).toBe(true);
+    expect(layout.edges.some((e) => e.kind === 'recall' && e.label === 'RECALL CAM POV')).toBe(
+      true
+    );
+  });
 });
 

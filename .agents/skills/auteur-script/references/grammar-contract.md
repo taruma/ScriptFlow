@@ -23,7 +23,7 @@ An Auteur Script is plain text partitioned into **Macro-Blocks** separated by a 
 Inside `[EXECUTION]`, each `->`-separated Sub-State classifies in strict precedence order:
 
 1. **Bracketed `[TAG]`** (`/^\[([A-Z0-9 _-]+)\](?:\s+(.*))?$/`):
-   - **Camera**: `[CAM]` (unnumbered montage) or `[CAM 01]` / `[CAM 02A]` (numbered slot: `/^CAM\s+(\d+[A-Z]?)$/`). Bare `[CAM 01]` holds/recalls without re-declaring scale.
+   - **Camera**: `[CAM]` (unnumbered montage) or slotted `[CAM 01]` / `[CAM 02A]` / `[CAM POV]` / `[CAM POV A]` (`/^CAM\s+([A-Z0-9][A-Z0-9 _-]*)$/`). Bare `[CAM 01]` / `[CAM POV]` holds/recalls without re-declaring scale.
    - **Performance**: `[ACT] ...`
    - **Spatial Fence**: `[BLOCK] ...`
    - **Dynamic Light**: `[LIGHT] ...`

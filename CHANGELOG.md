@@ -23,6 +23,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Stripping heavy raw API traces (`stripTracesFromSession`) now preserves a compact per-turn `usageSnapshot` (model, timestamp, duration, focus, and numeric token counts) so token, cache, and model analytics remain intact after storage cleanup.
 
 ### Changed
+- **Generalized Named Camera Slots & `[OPENING]` Inline `[TAG]` Highlighting (`src/core/parser.ts`, `highlighter.ts`, `irSchemas.ts`, `ir.ts`, `sourceTools.ts`, `src/ui/labels/editor.ts`, `.agents/skills/auteur-script/scripts/auteur-cli.mjs`)**:
+  - Generalized `parseCameraTag()` and `CAMERA_IDENTIFIER_REGEX` (`^[A-Z0-9][A-Z0-9 _-]*$/i`) so named camera slots like `[CAM POV]`, `[CAM POV A]`, and `[CAM HERO-1]` work identically to `[CAM 01]` across continuity extraction, topology detection, Rule 4 linting, JSON IR validation/round-tripping, Safe Symbol Rename, Graph View Shot Chambers/`RECALL` arcs, and the standalone `auteur-cli.mjs` tool.
+  - Replaced bracket-error flagging inside `[OPENING]` with normal inline `cam` / `tag` syntax highlighting (`tokenizeStagingBody` and `tokenizeSourceDocument`) while preserving lowercase prose brackets (`[note]`) as plain/clause text.
 - **Retained AI Session History Without Silent Auto-Pruning (`src/ui/scriptLibraryDb.ts`)**:
   - Removed the silent `MAX_AUTO_AI_SESSIONS = 100` auto-prune on `saveAiSession` so saved AI sessions and usage history remain intact until explicitly cleaned up via **`Clean up`** or deleted.
 

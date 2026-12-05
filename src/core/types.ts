@@ -43,9 +43,9 @@ export type SubStateKind =
   | 'plain';
 
 export interface CameraMeta {
-  /** Numbered camera slot (e.g. "CAM 01"), or null for unnumbered montage [CAM] */
+  /** Slotted camera identifier (e.g. "CAM 01", "CAM 02A", "CAM POV", "CAM POV A"), or null for unnumbered montage [CAM] */
   slot: string | null;
-  /** True when numbered ([CAM 01]), false for plain [CAM] */
+  /** True when slotted ([CAM 01], [CAM POV], etc.), false for unnumbered [CAM] */
   isNumbered: boolean;
   /** Text following the camera tag; empty string denotes bare hold/recall */
   descriptor: string;

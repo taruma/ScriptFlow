@@ -141,7 +141,7 @@ Headers validate against `StagingHeaderSchema` (`MACRO_HEADER_NAME_REGEX`, expli
 
 | `dimension` | Schema Fields | Canonical `v0.4.0` Output |
 |---|---|---|
-| `camera` | `subStateTag: "CAM"`, `identifier: string \| null` (`/^\d+[A-Z]?$/i`, normalized uppercase on compile), `content: string` | `[CAM 01] MS, OTS Miller` · `[CAM 01]` (bare hold/recall) · `[CAM] WS` (montage when `identifier: null`) |
+| `camera` | `subStateTag: "CAM"`, `identifier: string \| null` (`CAMERA_IDENTIFIER_REGEX = /^[A-Z0-9][A-Z0-9 _-]*$/i`, normalized uppercase with collapsed spaces on compile), `content: string` | `[CAM 01] MS, OTS Miller` · `[CAM POV] Eye-level 45mm` · `[CAM 01]` (bare hold/recall) · `[CAM] WS` (montage when `identifier: null`) |
 | `action` | `subStateTag: "ACT"`, `content: string` *(non-empty in Draft)* | `[ACT] <content>` |
 | `block` | `subStateTag: "BLOCK"`, `content: string` *(non-empty in Draft)* | `[BLOCK] <content>` |
 | `light` | `subStateTag: "LIGHT"`, `content: string` *(non-empty in Draft)* | `[LIGHT] <content>` |
@@ -153,7 +153,7 @@ Headers validate against `StagingHeaderSchema` (`MACRO_HEADER_NAME_REGEX`, expli
 | `onscreen_text` | `text: string` | `【text】` |
 | `plain` | `content: string` | `<content>` (lossless fallback) |
 
-> **Camera `identifier` Note**: Separating `subStateTag: "CAM"` from `identifier` (`"01"`, `"02"`, `"02A"`, or `null`) lets programmatic consumers distinguish continuous multi-camera coverage slots from discontinuous montage shots (`identifier: null`) and bare holds/recalls (`content: ""`) without regex parsing.
+> **Camera `identifier` Note**: Separating `subStateTag: "CAM"` from `identifier` (`"01"`, `"02"`, `"02A"`, `"POV"`, `"POV A"`, or `null`) lets programmatic consumers distinguish continuous multi-camera/POV coverage slots from discontinuous montage shots (`identifier: null`) and bare holds/recalls (`content: ""`) without regex parsing.
 
 ---
 

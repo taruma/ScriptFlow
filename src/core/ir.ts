@@ -87,8 +87,8 @@ export function parseAestheticEntries(lines: string[], macroBlockId: string): Ae
 
 function extractCameraIdentifier(slot: string | null): string | null {
   if (!slot) return null;
-  const match = /^CAM\s+([A-Za-z0-9]+)$/i.exec(slot.trim());
-  return match ? match[1].toUpperCase() : null;
+  const match = /^CAM\s+([A-Z0-9][A-Z0-9 _-]*)$/i.exec(slot.trim());
+  return match ? match[1].trim().replace(/\s+/g, ' ').toUpperCase() : null;
 }
 
 function subStateNodeToIR(node: SubStateNode, macroStateId: string): SubStateIR {
@@ -186,10 +186,11 @@ function subStateNodeToIR(node: SubStateNode, macroStateId: string): SubStateIR 
 export function renderSubState(subState: SubStateDraft | SubStateIR): string {
   switch (subState.dimension) {
     case 'camera': {
-      const tag =
-        subState.identifier !== null && subState.identifier.trim().length > 0
-          ? `[CAM ${subState.identifier.trim().toUpperCase()}]`
-          : '[CAM]';
+      const normalizedId =
+        subState.identifier !== null
+          ? subState.identifier.trim().replace(/\s+/g, ' ').toUpperCase()
+          : '';
+      const tag = normalizedId.length > 0 ? `[CAM ${normalizedId}]` : '[CAM]';
       const content = sanitizeSingleLine(subState.content);
       return content.length > 0 ? `${tag} ${content}` : tag;
     }

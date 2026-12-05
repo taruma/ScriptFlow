@@ -301,5 +301,21 @@ Inherit lighting and established camera setups from @video1.
       expect(diags).toHaveLength(1);
       expect(diags[0].target).toMatchObject({phase: 'execution', beatIndex: 4});
     });
+
+    it('enforces Rule 4 on generalized named camera slots like [CAM POV]', () => {
+      const validPov = `[EXECUTION]
+[CAM POV] Eye-level MS looking down at the bench -> [ACT] Right hand sets down the mug -> <ceramic clink>
+[CAM POV] -> [ACT] Left hand opens the envelope -> <paper tear>
+[CAM POV] PAN RIGHT toward the window -> [ACT] Rain streaks the glass -> <rain patter>`;
+      expect(lintCameraRedefinition(parseAuteurScript(validPov))).toEqual([]);
+
+      const redeclaredPov = `[EXECUTION]
+[CAM POV] Eye-level MS on the bench -> [ACT] Right hand reaches out
+[CAM POV] Low-angle CU on the lock -> [ACT] Key turns`;
+      const diags = lintCameraRedefinition(parseAuteurScript(redeclaredPov));
+      expect(diags).toHaveLength(1);
+      expect(diags[0].target).toMatchObject({phase: 'execution', beatIndex: 2});
+      expect(diags[0].message).toContain('[CAM POV]');
+    });
   });
 });

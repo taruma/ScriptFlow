@@ -3,11 +3,13 @@ import {
   DIALOGUE_REGEX,
   EXECUTION_HEADERS,
   FOLEY_REGEX,
+  MACRO_HEADER_NAME_REGEX,
   MACRO_HEADER_REGEX,
   ONSCREEN_TEXT_REGEX,
   SCORE_REGEX,
   SUBSTATE_TAG_REGEX,
   classifyMacroBlock,
+  parseCameraTag,
 } from './parser.ts';
 import type {AestheticToken, MacroBlockKind} from './types.ts';
 
@@ -43,6 +45,7 @@ export interface HighlightSpan {
 export interface InlineTokenizeOptions {
   flagBannedViewport: boolean;
   flagBracketsAsError?: boolean;
+  highlightInlineTags?: boolean;
   highlightClauses?: boolean;
   tone?: 'lead' | 'body' | 'dialogue';
 }
@@ -156,6 +159,7 @@ export function tokenizeInlineFragments(
   const {
     flagBannedViewport,
     flagBracketsAsError = false,
+    highlightInlineTags = false,
     highlightClauses = true,
     tone,
   } = options;
@@ -169,7 +173,7 @@ export function tokenizeInlineFragments(
   if (flagBannedViewport) {
     partsPattern.push('\\bstage-(?:left|right)\\b');
   }
-  if (flagBracketsAsError) {
+  if (highlightInlineTags || flagBracketsAsError) {
     partsPattern.push('\\[[A-Za-z0-9 _-]+\\]');
   }
   if (tokenList.length > 0) {
@@ -202,6 +206,13 @@ export function tokenizeInlineFragments(
       out.push({kind: 'ref', text: matched});
     } else if (/^stage-(?:left|right)$/i.test(matched)) {
       out.push({kind: 'error', text: matched});
+    } else if (highlightInlineTags && matched.startsWith('[')) {
+      const inner = matched.slice(1, -1).trim();
+      if (inner.length > 0 && MACRO_HEADER_NAME_REGEX.test(inner)) {
+        out.push({kind: parseCameraTag(inner, '') !== null ? 'cam' : 'tag', text: matched});
+      } else {
+        pushPlain(matched);
+      }
     } else if (flagBracketsAsError && matched.startsWith('[')) {
       out.push({kind: 'error', text: matched});
     } else if (tokenSet.has(matched)) {
@@ -247,8 +258,7 @@ export function tokenizeSubStateSegment(
   if (tagMatch) {
     const tagRaw = `[${tagMatch[1]}]`;
     const rest = core.slice(tagRaw.length);
-    const upper = tagMatch[1].trim().toUpperCase();
-    const isCamera = upper === 'CAM' || /^CAM\s+\d+[A-Z]?$/.test(upper);
+    const isCamera = parseCameraTag(tagMatch[1], '') !== null;
 
     out.push({kind: isCamera ? 'cam' : 'tag', text: tagRaw});
     if (rest) {
@@ -385,7 +395,7 @@ export function tokenizeStagingBody(
 ): HighlightSpan[] {
   const lines = text.split('\n');
   const flagViewport = kind === 'LOGIC' || kind === 'OPENING';
-  const flagBrackets = kind === 'OPENING';
+  const highlightInlineTags = kind === 'OPENING';
   const out: HighlightSpan[] = [];
 
   lines.forEach((line, idx) => {
@@ -396,7 +406,7 @@ export function tokenizeStagingBody(
       out.push(
         ...tokenizeInlineFragments(line, aestheticTokens, {
           flagBannedViewport: flagViewport,
-          flagBracketsAsError: flagBrackets,
+          highlightInlineTags,
           tone: 'body',
         })
       );
@@ -444,7 +454,7 @@ export function tokenizeSourceDocument(
       out.push(
         ...tokenizeInlineFragments(line, aestheticTokens, {
           flagBannedViewport: activeStagingKind === 'LOGIC' || activeStagingKind === 'OPENING',
-          flagBracketsAsError: activeStagingKind === 'OPENING',
+          highlightInlineTags: activeStagingKind === 'OPENING',
           tone: 'body',
         })
       );

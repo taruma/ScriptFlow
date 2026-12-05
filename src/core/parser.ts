@@ -127,6 +127,9 @@ export function splitExecutionSubStates(line: string): string[] {
     .filter((segment) => segment.length > 0);
 }
 
+/** Valid camera slot identifier following `[CAM ...]` (numbered or named, e.g. `01`, `02A`, `POV`, `POV A`) */
+export const CAMERA_IDENTIFIER_REGEX = /^[A-Z0-9][A-Z0-9 _-]*$/i;
+
 export function parseCameraTag(tag: string, body: string): CameraMeta | null {
   const upper = tag.trim().toUpperCase();
   if (upper === 'CAM') {
@@ -136,10 +139,11 @@ export function parseCameraTag(tag: string, body: string): CameraMeta | null {
       descriptor: body.trim(),
     };
   }
-  const numbered = /^CAM\s+(\d+[A-Z]?)$/.exec(upper);
-  if (numbered) {
+  const slotted = /^CAM\s+([A-Z0-9][A-Z0-9 _-]*)$/.exec(upper);
+  if (slotted) {
+    const normalizedId = slotted[1].trim().replace(/\s+/g, ' ');
     return {
-      slot: `CAM ${numbered[1]}`,
+      slot: `CAM ${normalizedId}`,
       isNumbered: true,
       descriptor: body.trim(),
     };

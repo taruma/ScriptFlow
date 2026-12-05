@@ -77,7 +77,7 @@ const MAX_SOURCE_MATCHES = 5000;
 const WORD_CHAR_REGEX = /[A-Za-z0-9_]/;
 const REFERENCE_SCAN_REGEX = /(?<![A-Za-z0-9_.-])(@[A-Za-z0-9_-]+)(?![A-Za-z0-9_-])/g;
 const REFERENCE_TARGET_REGEX = /^@[A-Za-z0-9_-]+$/;
-const CAMERA_TARGET_REGEX = /^CAM\s+(\d+[A-Z]?)$/i;
+const CAMERA_TARGET_REGEX = /^CAM\s+([A-Z0-9][A-Z0-9 _-]*)$/i;
 const CHARACTER_TARGET_REGEX = /^[A-Za-z0-9_-]+(?:\s+[A-Za-z0-9_-]+)*$/;
 
 function escapeRegExp(value: string): string {
@@ -516,12 +516,10 @@ function findSymbolOccurrences(
       return findRegexOccurrences(rawText, re, lineSpans, 1);
     }
     case 'camera': {
-      // Match strictly inside bracketed camera tags (e.g. `[CAM 01]`) while normalizing flexible whitespace
-      const slotParts = value.trim().split(/\s+/);
+      // Match strictly inside bracketed camera tags (e.g. `[CAM 01]`, `[CAM POV A]`) while normalizing flexible whitespace
+      const slotParts = value.trim().split(/\s+/).filter(Boolean);
       const camPattern =
-        slotParts.length === 2
-          ? `${escapeRegExp(slotParts[0])}\\s+${escapeRegExp(slotParts[1])}`
-          : escaped;
+        slotParts.length >= 2 ? slotParts.map(escapeRegExp).join('\\s+') : escaped;
       const re = new RegExp(`\\[\\s*(${camPattern})\\s*\\]`, 'gi');
       return findRegexOccurrences(rawText, re, lineSpans, 1);
     }
@@ -541,7 +539,7 @@ function findSymbolOccurrences(
  * - `character`: cast names bound via `@ref as Name` plus unique dialogue speakers in `[EXECUTION]`
  * - `reference`: `@handle` visual/audio/character references across Staging and Execution
  * - `token`: `[AESTHETIC]` shorthand lookbook `TOKEN` identifiers
- * - `camera`: numbered `[CAM ##]` optical camera slots
+ * - `camera`: slotted `[CAM ...]` optical camera slots (e.g. `[CAM 01]`, `[CAM POV]`)
  */
 export function collectScriptSymbols(
   rawText: string,
@@ -655,7 +653,7 @@ export function collectScriptSymbols(
     }
   }
 
-  // 4. Numbered Camera Slots ([CAM ##])
+  // 4. Slotted Camera Slots ([CAM 01], [CAM POV], ...)
   for (const slotDef of Object.values(resolvedMeta.cameraSlots)) {
     const occurrences = findSymbolOccurrences(rawText, 'camera', slotDef.slot, lineSpans);
     if (occurrences.length > 0) {
@@ -674,7 +672,7 @@ export function collectScriptSymbols(
 
 /**
  * Normalizes a user-entered rename target for a symbol kind (e.g. trims whitespace,
- * canonicalizes `cam  3` -> `CAM 3`, preserves exact casing for characters/tokens/refs).
+ * canonicalizes `cam  3` -> `CAM 3` / `cam  pov  a` -> `CAM POV A`, preserves exact casing for characters/tokens/refs).
  */
 export function normalizeSymbolTarget(kind: ScriptSymbolKind, rawInput: string): string {
   const trimmed = rawInput.trim();
@@ -683,7 +681,7 @@ export function normalizeSymbolTarget(kind: ScriptSymbolKind, rawInput: string):
   if (kind === 'camera') {
     const match = CAMERA_TARGET_REGEX.exec(trimmed);
     if (match) {
-      return `CAM ${match[1].toUpperCase()}`;
+      return `CAM ${match[1].trim().replace(/\s+/g, ' ').toUpperCase()}`;
     }
     return trimmed.replace(/\s+/g, ' ').toUpperCase();
   }

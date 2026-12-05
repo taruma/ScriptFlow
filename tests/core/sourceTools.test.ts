@@ -266,4 +266,28 @@ describe('Safe Symbol Rename', () => {
     expect(charRenamed.nextRawText).toContain('@image1 as Nadia');
     expect(charRenamed.nextRawText).toContain('Nadia says {Wait here, Marcus.}');
   });
+
+  it('collects and renames generalized named camera slots like [CAM POV] and [CAM POV A]', () => {
+    const povScript = `[OPENING]
+[CAM POV] Eye-level 45mm facing the closed door.
+
+[EXECUTION]
+[CAM POV] -> [ACT] Hand turns the handle -> <latch click>
+[CAM POV] PAN LEFT toward the window -> <rain tap>`;
+
+    const symbols = collectScriptSymbols(povScript);
+    const camPov = symbols.find((s) => s.id === 'camera:CAM POV')!;
+    expect(camPov).toBeDefined();
+    expect(camPov.occurrences).toHaveLength(3);
+
+    const renamed = renameScriptSymbol(povScript, camPov, 'cam  pov  a', symbols);
+    expect(renamed.ok).toBe(true);
+    expect(renamed.replacedCount).toBe(3);
+    expect(renamed.nextRawText).toContain('[CAM POV A] Eye-level 45mm facing the closed door.');
+    expect(renamed.nextRawText).toContain('[CAM POV A] -> [ACT] Hand turns the handle');
+    expect(renamed.nextRawText).toContain('[CAM POV A] PAN LEFT toward the window');
+    expect(parseAuteurScript(renamed.nextRawText).execution?.beats[0].subStates[0].camera?.slot).toBe(
+      'CAM POV A'
+    );
+  });
 });

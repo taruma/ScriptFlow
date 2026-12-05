@@ -317,7 +317,7 @@ export const EDITOR_LABELS = {
           character: 'Use letters, numbers, spaces, hyphens, or underscores (no brackets/braces).',
           reference: 'References must start with @ and use letters, numbers, _ or - (e.g. @image2).',
           token: 'Lookbook tokens must use letters, numbers, _ or - with no spaces (e.g. LOC02).',
-          camera: 'Camera slots must follow CAM ## format (e.g. CAM 03 or CAM 02A).',
+          camera: 'Camera slots must follow CAM <ID> format (e.g. CAM 03, CAM 02A, or CAM POV).',
         } as const,
         collision: (existing: string) =>
           `"${existing}" already exists in this script — choose an unused name to avoid merging symbols.`,

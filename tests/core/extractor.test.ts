@@ -192,5 +192,35 @@ MS at eye level across the kitchen table. Frame-left, Mark sits facing screen-ri
 [CAM 01] -> [ACT] Mark glances up toward Robert`);
     expect(extractMetadata(withoutOpeningCam).cameraSlots['CAM 01']?.firstDescriptor).toBe('');
   });
+
+  it('tracks [CAM POV] opening anchor, continuous_oner topology, and Dual-POV coverage transitions', () => {
+    const povOner = parseAuteurScript(`[OPENING]
+[CAM POV] Eye-level 45mm looking down at the notebook on the desk.
+
+[EXECUTION]
+[CAM POV] -> [ACT] Right hand reaches from lower frame to turn the page -> <paper rustle>
+[CAM POV] PAN RIGHT toward the doorway -> [ACT] Door swings open -> <latch click>`);
+    const povMeta = extractMetadata(povOner);
+    expect(inferSceneTopologyFromDocument(povOner, povMeta)).toBe('continuous_oner');
+    expect(povMeta.cameraSlots['CAM POV']?.firstDescriptor).toBe(
+      'Eye-level 45mm looking down at the notebook on the desk'
+    );
+    expect(povMeta.beatLinks.map((b) => b.transition)).toEqual(['ESTABLISH', 'HOLD']);
+
+    const dualPov = parseAuteurScript(`[EXECUTION]
+[CAM POV A] Eye-level facing Elena -> [ACT] Nod once
+[CAM POV B] Eye-level facing Marcus -> [ACT] Step back
+[CAM POV A] -> [ACT] Raise lantern
+[CAM POV A] -> [ACT] Lower lantern`);
+    const dualMeta = extractMetadata(dualPov);
+    expect(inferSceneTopologyFromDocument(dualPov, dualMeta)).toBe('multi_camera_coverage');
+    expect(Object.keys(dualMeta.cameraSlots)).toEqual(['CAM POV A', 'CAM POV B']);
+    expect(dualMeta.beatLinks.map((b) => b.transition)).toEqual([
+      'ESTABLISH',
+      'CUT',
+      'RECALL',
+      'HOLD',
+    ]);
+  });
 });
 

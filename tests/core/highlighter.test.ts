@@ -89,11 +89,30 @@ describe('Pure Live Syntax & Clause-Underline Tokenizer', () => {
     );
   });
 
-  it('flags bracket tags inside [OPENING] and highlights [AESTHETIC] keys and -> TOKEN arrows', () => {
-    const opening = 'Quiet room [CAM 01] with rain outside.';
+  it('highlights inline [TAG] and [CAM ...] tokens inside [OPENING] while preserving lowercase prose brackets', () => {
+    const opening =
+      'Quiet room [CAM 01] and [CAM POV] with [ACT] rain outside, [LIGHT] amber glow, plus [note].';
     const openingSpans = tokenizeStagingBody(opening, 'OPENING', []);
     expect(flattenSpans(openingSpans)).toBe(opening);
-    expect(openingSpans.find((s) => s.kind === 'error')?.text).toBe('[CAM 01]');
+    expect(openingSpans.some((s) => s.kind === 'error')).toBe(false);
+    expect(openingSpans.filter((s) => s.kind === 'cam').map((s) => s.text)).toEqual([
+      '[CAM 01]',
+      '[CAM POV]',
+    ]);
+    expect(openingSpans.filter((s) => s.kind === 'tag').map((s) => s.text)).toEqual([
+      '[ACT]',
+      '[LIGHT]',
+    ]);
+
+    const sourceOpening = `[OPENING]\n${opening}\n\n[EXECUTION]\n[CAM POV] -> [ACT] Hold`;
+    const sourceSpans = tokenizeSourceDocument(sourceOpening, []);
+    expect(flattenSpans(sourceSpans)).toBe(sourceOpening);
+    expect(sourceSpans.some((s) => s.kind === 'error')).toBe(false);
+    expect(sourceSpans.filter((s) => s.kind === 'cam').map((s) => s.text)).toEqual([
+      '[CAM 01]',
+      '[CAM POV]',
+      '[CAM POV]',
+    ]);
 
     const aestheticLine = 'Location: Rain-slicked alley -> LOC01, @hero silhouette';
     const aestheticSpans = tokenizeAestheticLine(aestheticLine);
@@ -105,6 +124,16 @@ describe('Pure Live Syntax & Clause-Underline Tokenizer', () => {
 
     const valueOnly = 'Warm tungsten -> LIT02';
     expect(flattenSpans(tokenizeAestheticValue(valueOnly))).toBe(valueOnly);
+  });
+
+  it('highlights generalized named camera slots like [CAM POV] and [CAM POV A] as cam in Execution', () => {
+    const line = '[CAM POV] -> [ACT] Hand enters lower frame -> [CAM POV A] PAN RIGHT';
+    const spans = tokenizeExecutionLine(line, [], true);
+    expect(flattenSpans(spans)).toBe(line);
+    expect(spans.filter((s) => s.kind === 'cam').map((s) => s.text)).toEqual([
+      '[CAM POV]',
+      '[CAM POV A]',
+    ]);
   });
 
   it('tokenizes sings and raps dialogue verbs losslessly with speaker, verb, and dialogue spans', () => {

@@ -48,6 +48,8 @@ Locked baseline specification for **Auteur Script `v0.4.0`** (`AUTEUR_IR_SCHEMA_
 
 ### Changed & Deprecated (vs. Pre-`0.4.0` Drafts)
 
+- **Generalized named camera slots & `[OPENING]` inline tag highlighting**: `parseCameraTag()` and `CAMERA_IDENTIFIER_REGEX` (`/^[A-Z0-9][A-Z0-9 _-]*$/i`) now support both numeric slots (`[CAM 01]`, `[CAM 02A]`) and named slots (`[CAM POV]`, `[CAM POV A]`, `[CAM HERO]`) across parsing, extraction/topology, Rule 4 linting, JSON IR round-trips, symbol rename, Graph View, and `auteur-cli.mjs`; `[OPENING]` inline `[TAG]` / `[CAM ...]` tokens highlight normally (`tag` / `cam`) rather than as errors.
+
 - **Removed legacy `[AUDIO]` and `[DIAL]` blocks/tags**: Replaced by inline `Speaker says (delivery) {line}`, `<foley>`, opt-in `(score)`, and `[AESTHETIC]` `Audio:` room-tone isolation.
 - **Removed quotation-mark spoken dialogue**: Spoken lines now exclusively use curly braces (`{line}`), eliminating quote-escaping ambiguity with narrative prose.
 - **Standardized pure hierarchy terminology**: Replaced informal `"beats"` and `"steps"` with **Macro-State** and **Sub-State** across grammar, diagnostics, JSON IR, and craft documentation; banned `"MS"` as shorthand for Macro-State because it collides with cinematography **Medium Shot**.
