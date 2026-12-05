@@ -71,7 +71,24 @@ Read the matching reference before drafting or auditing specialized scenes:
 
 ---
 
-## 4. Workflow & Standalone CLI (`scripts/auteur-cli.mjs`)
+## 4. Clarifying Questions & Creative Convergence
+
+Before drafting or making major rewrites when creative intent has material ambiguity, run a quick, respectful director's check-in—mirroring ScriptFlow's `Plan` / `Write` questioning discipline:
+
+- **When to Ask vs. Proceed**:
+  - **Ask** whenever genuine ambiguity would materially change the scene plan, camera topology (oner vs. coverage vs. montage), setting/era, tone, dialogue vs. silent storytelling, or before introducing any custom `[TAG]` (`spatial-fences.md`).
+  - **Skip** when intent is already clear and actionable, never re-ask details already settled in the prompt or script, and handle trivial yes/no checks in one short prose line.
+  - **Audit Mode Gate**: When the user asks purely to audit or review an existing script, skip clarifying questions unless they ask to brainstorm changes.
+- **Pause Before Drafting**: Never output a full draft or rewrite in the same turn you ask material clarifying questions—wait for the user's direction first. If the user skips or says *"Your call"*, commit to bold, grounded directorial choices and proceed directly.
+- **Batch Independence (Critical)**: Every question in a single round MUST be **mutually independent**—a later question's wording and options must remain valid regardless of what the user picks in an earlier question. If a downstream detail depends on an earlier choice (e.g., wardrobe depending on era/setting, or blocking depending on location), ask the foundational question(s) first and follow up briefly after seeing the answer only if still needed.
+- **Ergonomics & Jargon-Free Framing**:
+  - Keep it to **1–4 concise questions**, each with **2–5 short plain-language options**, placing your **recommended option first** (`(Recommended)`).
+  - **Zero tag jargon**: Never leak `[CAM 01]`, `<foley>`, `Macro-State`, `Sub-State`, or `Audit Lens` into questions or options—phrase choices in natural filmmaking terms (*"Single unbroken take"* vs. *"Multi-angle scene"* vs. *"Fast montage"*).
+  - **Delivery**: If your host environment provides an interactive question tool (such as `ask_question`), use it (enable multi-select only for combinable choices, and omit `"Other"` if the UI adds a custom-input box automatically). Otherwise, present the numbered questions and options cleanly in prose and wait for the user's reply.
+
+---
+
+## 5. Workflow & Standalone CLI (`scripts/auteur-cli.mjs`)
 
 ### When Shell & Node Are Available (Preferred)
 The bundled CLI at [auteur-cli.mjs](./scripts/auteur-cli.mjs) runs ScriptFlow's deterministic parser, 4-rule linter, pacing ledger, 5-Lens slicer, transactional patch engine, formatter, and tagless exporter with **zero external dependencies**:
@@ -96,7 +113,7 @@ node ./scripts/auteur-cli.mjs tagless path/to/script.txt
 ```
 
 **Recommended Execution Loop**:
-1. **Plan / Clarify**: If creative intent has material ambiguity (e.g., oner vs. montage, key setting/tone), ask 1–3 brief plain-language questions before drafting. If intent is clear, proceed directly.
+1. **Plan / Clarify**: Follow Section 4 above—if material creative choices are open, ask 1–4 mutually independent, jargon-free questions and wait; if intent is clear (or *"Your call"*), proceed directly.
 2. **Draft or Patch**: Write canonical `v0.4.0` plain text (or apply targeted ops via `auteur-cli.mjs patch`).
 3. **Verify**: Run `node ./scripts/auteur-cli.mjs lint <file>` and `inspect <file>` to confirm zero errors, clean Pacing Ledger word counts (~2.0–2.5 words/sec for `{dialogue}`), and clean topology.
 4. **Audit (When Reviewing)**: Identify topology first, run `slice --lens <id|all>`, then walk through the topology-filtered checks and 16 Quick Scan items in [audit-rules.md](./references/audit-rules.md).
