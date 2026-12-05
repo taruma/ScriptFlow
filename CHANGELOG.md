@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **On-Demand Embodied First-Person POV Skill (`src/data/knowledge/skills/first_person_pov.md`, `catalog.json`, `.agents/skills/auteur-script/references/first-person-pov.md`)**: Added an additive On-Demand `first_person_pov` craft module separating First-Person Film Craft, Auteur Script Direction (including active voice/audio `@ref` retention and multi-cut POV/reverse light inversion), and Observed Failure Modes, synced across ScriptFlow's built-in AI skills and the standalone `auteur-script` workspace skill.
 - **Interactive AI & Studio Usage Dashboard (`src/ui/ai/usageAnalytics.ts`, `src/components/ai/usage/*`, `AiSessionHistoryModal.tsx`, `FileMenuDropdown.tsx`, `AiComposerDock.tsx`)**:
   - Added a **`[ Sessions | Usage ]`** mode switcher inside **`AiSessionHistoryModal`**, wired **`File ▾ → Usage Dashboard...`**, and made the AI sidebar's **Session Cost** pill (`~$...`) clickable to open straight to **`Usage`**.
   - Built two interactive sub-views styled in ScriptFlow's 4-theme editorial aesthetic with zero external charting dependencies:

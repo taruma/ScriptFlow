@@ -139,7 +139,7 @@ Use this structure when authoring or upgrading any module or workflow skill:
 
 ## 4. Built-In Skill Catalog (Index)
 
-All 8 built-in skills registered in [`src/data/knowledge/skills/catalog.json`](../src/data/knowledge/skills/catalog.json). Click any link to read or edit its authoritative Markdown file:
+All 9 built-in skills registered in [`src/data/knowledge/skills/catalog.json`](../src/data/knowledge/skills/catalog.json). Click any link to read or edit its authoritative Markdown file:
 
 | Skill ID | Category | Default Pin | Purpose | Source File |
 |---|---|---|---|---|
@@ -150,6 +150,7 @@ All 8 built-in skills registered in [`src/data/knowledge/skills/catalog.json`](.
 | `image_reference` | `module` | `On-Demand` | Open-ended `@image`/`@audio` roles (cast, locations, lighting, props, floor plans, `[STORYBOARD]` camera-slot maps) with bare `@imageX as Name` defaults and Declare-Once Staging isolation. | [`image_reference.md`](../src/data/knowledge/skills/image_reference.md) |
 | `temporal_calibration` | `module` | `On-Demand` | Intuition-first pacing: even-distribution tempo dial, multi-`[CAM]` rapid-cut density contrast, spoken dialogue word reality check (~2–2.5 words/sec), anti-float guidance, and live Pacing ledger. | [`temporal_calibration.md`](../src/data/knowledge/skills/temporal_calibration.md) |
 | `spatial_fences` | `module` | `On-Demand` | Single-tag scoped opt-in Sub-State extensions: primary tags (`[BLOCK]`, `[ENV]`, `[VFX]`, `[TRANS]`/`[EDIT]`) plus a user-confirmed Custom Sub-State Tag Framework inheriting `execution_craft`. | [`spatial_fences.md`](../src/data/knowledge/skills/spatial_fences.md) |
+| `first_person_pov` | `module` | `On-Demand` | Additive embodied first-person POV craft: optical cone & single-focal-zone openings, asymmetric side-light orientation, passed-landmark turns, lens-first lower-edge limbs, active voice `@ref` retention, mirror eye-lock & clearance, multi-cut POV/reverse light inversion, and zero-distance occlusion pivots. | [`first_person_pov.md`](../src/data/knowledge/skills/first_person_pov.md) |
 | `production_guardrails` | `module` | **`Pinned`** | Always-on empirical habits: viewport coordinates, repetition mandate, headshot wardrobe default, one-beat `[ACT]` chaining, explicit-English `{dialogue}`, dialogue resolution, and positive diegetic acoustic framing & room-tone anchoring. | [`production_guardrails.md`](../src/data/knowledge/skills/production_guardrails.md) |
 
 ---

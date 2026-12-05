@@ -63,6 +63,7 @@ Read the matching reference before drafting or auditing specialized scenes:
 | Directing/refining `[EXECUTION]` camera, `[ACT]`, `{dialogue}`, `<foley>` | [execution-craft.md](./references/execution-craft.md) |
 | Sizing clip duration, tempo, dialogue word budgets, or rapid cuts | [temporal-calibration.md](./references/temporal-calibration.md) |
 | 3+ subjects (`[BLOCK]`), `[ENV]`, `[VFX]`, `[TRANS]`/`[EDIT]`, or custom `[TAG]` | [spatial-fences.md](./references/spatial-fences.md) |
+| Directing or auditing embodied first-person POV scenes (mirrors, multi-cut reverse, fast turns, proximity) | [first-person-pov.md](./references/first-person-pov.md) |
 | 2+ competing `[AESTHETIC]` states with back-and-forth recall (`LOC01`, `MR01`) | [token-mapping.md](./references/token-mapping.md) |
 | `@imageX` / `@audioX` / `[STORYBOARD]` bindings | [image-reference.md](./references/image-reference.md) |
 | `@videoX` motion refs, forward extensions, or prequel lead-ins | [video-reference.md](./references/video-reference.md) |

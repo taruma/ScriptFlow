@@ -97,6 +97,25 @@
     "file": "spatial_fences.md"
   },
   {
+    "id": "first_person_pov",
+    "name": "Embodied First-Person POV",
+    "category": "module",
+    "owns": [
+      "first_person_pov",
+      "mirror_pov",
+      "pov_reverse_coverage",
+      "pov_occlusion_pivot"
+    ],
+    "relatedSkills": [
+      "execution_craft",
+      "draft_craft",
+      "image_reference",
+      "temporal_calibration"
+    ],
+    "triggerHint": "Load when directing or auditing embodied first-person POV scenes: eye-level single-focal-plane openings, passed-landmark turns, asymmetric side-light anchors, lens-first lower-edge limbs, active voice @ref retention, mirror eye-lock & clearance, multi-cut POV/reverse light inversion, and zero-distance occlusion pivots.",
+    "file": "first_person_pov.md"
+  },
+  {
     "id": "production_guardrails",
     "name": "Empirical Production Guardrails",
     "category": "module",
