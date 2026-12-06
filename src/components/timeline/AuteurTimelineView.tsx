@@ -12,6 +12,7 @@ import {
   type TimelinePrefs,
   type TimelineSpacingMode,
   type TimelineSubStateItem,
+  type TimelineTrackFilter,
   type TimelineZoomMode,
 } from '../../ui/timeline/index.ts';
 import {isEditableElement} from '../../ui/useGlobalEditorShortcuts.ts';
@@ -47,6 +48,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
   const [isCarouselOpen, setIsCarouselOpen] = useState(true);
   const [soloTrack, setSoloTrack] = useState<GraphDimension | null>(null);
   const [mutedTracks, setMutedTracks] = useState<Set<GraphDimension>>(() => new Set());
+  const [trackFilter, setTrackFilter] = useState<TimelineTrackFilter>('all');
   const [isResizingSplit, setIsResizingSplit] = useState(false);
   const [canvasFocusTarget, setCanvasFocusTarget] = useState<{
     seq: number;
@@ -68,6 +70,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
     setSelectedSubStateId(null);
     setSoloTrack(null);
     setMutedTracks(new Set());
+    setTrackFilter('all');
     setCanvasFocusTarget(null);
   }, [scriptSessionKey]);
 
@@ -288,6 +291,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
   const handleShowAllTracks = useCallback(() => {
     setSoloTrack(null);
     setMutedTracks(new Set());
+    setTrackFilter('all');
   }, []);
 
   const carouselHeightPx = prefs.carouselHeightPx ?? DEFAULT_CAROUSEL_HEIGHT_PX;
@@ -369,11 +373,13 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
             focusedBeatIndex={focusedBeatIndex}
             activeSubStateIds={effectiveActiveIds}
             focusTarget={canvasFocusTarget}
+            trackFilter={trackFilter}
             soloTrack={soloTrack}
             mutedTracks={mutedTracks}
             onSeek={handleSeek}
             onSelectBeat={handleSelectBeat}
             onSelectSubState={handleSelectSubState}
+            onChangeTrackFilter={setTrackFilter}
             onToggleTrackSolo={handleToggleTrackSolo}
             onToggleTrackMute={handleToggleTrackMute}
             onShowAllTracks={handleShowAllTracks}

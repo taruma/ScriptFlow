@@ -673,6 +673,8 @@ export function buildTimelineModel(
     clockMode: resolved.clockMode,
     spacingMode,
     scriptedDurationSec: resolved.scriptedDurationSec,
+    autoDurationSec: resolved.autoDurationSec,
+    isAutoDuration: resolved.isAutoDuration,
     totalDurationSec: resolved.totalDurationSec,
     isScaledFromScript: resolved.isScaledFromScript,
     wpmBaseline: safeWpm,

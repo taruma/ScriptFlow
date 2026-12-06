@@ -3,7 +3,9 @@ import type {GraphDimension} from '../canvas/index.ts';
 
 export type TimelineClockMode = 'unscripted' | 'anchored' | 'timecoded';
 
-export type TimelineSpacingMode = 'natural' | 'even';
+export type TimelineSpacingMode = 'natural' | 'audio' | 'even';
+
+export type TimelineTrackFilter = 'all' | 'audio' | 'dialogue';
 
 export type TimelineTrackGroup = 'visual' | 'audio';
 
@@ -146,6 +148,8 @@ export interface TimelineModel {
   clockMode: TimelineClockMode;
   spacingMode: TimelineSpacingMode;
   scriptedDurationSec: number | null;
+  autoDurationSec: number;
+  isAutoDuration: boolean;
   totalDurationSec: number;
   isScaledFromScript: boolean;
   wpmBaseline: number;

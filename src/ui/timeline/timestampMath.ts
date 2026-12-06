@@ -21,6 +21,8 @@ export interface ResolvedMacroStateInterval {
 export interface ResolvedTimelineIntervals {
   clockMode: TimelineClockMode;
   scriptedDurationSec: number | null;
+  autoDurationSec: number;
+  isAutoDuration: boolean;
   totalDurationSec: number;
   isScaledFromScript: boolean;
   intervals: ResolvedMacroStateInterval[];
@@ -111,6 +113,43 @@ export function computeNaturalBeatWeights(
 }
 
 /**
+ * Computes audio-only duration weights for untimed Macro-States strictly from
+ * spoken dialogue, foley, and score cues, ignoring visual action density.
+ */
+export function computeAudioOnlyBeatWeights(
+  beats: readonly ExecutionBeat[],
+  wpmBaseline = 150
+): number[] {
+  const safeWpm = Math.max(60, Math.min(320, wpmBaseline || 150));
+  const wordsPerSec = safeWpm / 60;
+
+  return beats.map((beat) => {
+    let words = 0;
+    let dialogueTurns = 0;
+    let foleyCount = 0;
+    let scoreCount = 0;
+
+    for (const sub of beat.subStates) {
+      if (sub.kind === 'dialogue' && sub.dialogue) {
+        words += countBeatDialogueWords(sub.dialogue.line);
+        dialogueTurns += 1;
+      } else if (sub.kind === 'foley') {
+        foleyCount += 1;
+      } else if (sub.kind === 'score') {
+        scoreCount += 1;
+      }
+    }
+
+    const audioTotal =
+      words / wordsPerSec +
+      dialogueTurns * 0.25 +
+      foleyCount * 0.6 +
+      scoreCount * 0.8;
+    return Math.max(0.8, audioTotal);
+  });
+}
+
+/**
  * Parses any recognized Auteur Script timestamp cue (`00:00.0 - 00:02.0`,
  * `0.0s:4.0s`, `START AT 00:06`, `AT 00:04`, `00:06`) into seconds.
  */
@@ -182,6 +221,8 @@ export function resolveMacroStateIntervals(
     return {
       clockMode: 'unscripted',
       scriptedDurationSec: null,
+      autoDurationSec: DEFAULT_UNTIMED_DURATION_SEC,
+      isAutoDuration: overrideSec === null,
       totalDurationSec: overrideSec ?? DEFAULT_UNTIMED_DURATION_SEC,
       isScaledFromScript: false,
       intervals: [],
@@ -195,14 +236,20 @@ export function resolveMacroStateIntervals(
   const hasAnyTimestamp = parsed.some((entry) => entry !== null);
 
   if (!hasAnyTimestamp) {
-    const totalDurationSec = overrideSec ?? DEFAULT_UNTIMED_DURATION_SEC;
+    const naturalWeights = computeNaturalBeatWeights(beats, options.wpmBaseline);
+    const audioWeights = computeAudioOnlyBeatWeights(beats, options.wpmBaseline);
+    const activeWeights = spacingMode === 'audio' ? audioWeights : naturalWeights;
+    const autoDurationSec = clampTimelineDuration(
+      Math.round(activeWeights.reduce((acc, w) => acc + w, 0) * 10) / 10
+    );
+    const totalDurationSec = overrideSec ?? autoDurationSec;
+    const isAutoDuration = overrideSec === null;
 
-    if (spacingMode === 'natural') {
-      const weights = computeNaturalBeatWeights(beats, options.wpmBaseline);
-      const totalWeight = weights.reduce((acc, w) => acc + w, 0) || 1;
+    if (spacingMode === 'natural' || spacingMode === 'audio') {
+      const totalWeight = activeWeights.reduce((acc, w) => acc + w, 0) || 1;
       let cursor = 0;
       const intervals: ResolvedMacroStateInterval[] = beats.map((beat, idx) => {
-        const durationSec = (weights[idx] / totalWeight) * totalDurationSec;
+        const durationSec = (activeWeights[idx] / totalWeight) * totalDurationSec;
         const startSec = cursor;
         const endSec = idx === beats.length - 1 ? totalDurationSec : cursor + durationSec;
         cursor = endSec;
@@ -218,6 +265,8 @@ export function resolveMacroStateIntervals(
       return {
         clockMode: 'unscripted',
         scriptedDurationSec: null,
+        autoDurationSec,
+        isAutoDuration,
         totalDurationSec,
         isScaledFromScript: false,
         intervals,
@@ -237,6 +286,8 @@ export function resolveMacroStateIntervals(
     return {
       clockMode: 'unscripted',
       scriptedDurationSec: null,
+      autoDurationSec,
+      isAutoDuration,
       totalDurationSec,
       isScaledFromScript: false,
       intervals,
@@ -396,6 +447,8 @@ export function resolveMacroStateIntervals(
     return {
       clockMode,
       scriptedDurationSec,
+      autoDurationSec: scriptedDurationSec,
+      isAutoDuration: false,
       totalDurationSec: overrideSec,
       isScaledFromScript: isDifferent,
       intervals: adjusted,
@@ -416,6 +469,8 @@ export function resolveMacroStateIntervals(
     return {
       clockMode,
       scriptedDurationSec,
+      autoDurationSec: scriptedDurationSec,
+      isAutoDuration: false,
       totalDurationSec: overrideSec,
       isScaledFromScript: true,
       intervals: scaled,
@@ -426,6 +481,8 @@ export function resolveMacroStateIntervals(
   return {
     clockMode,
     scriptedDurationSec,
+    autoDurationSec: scriptedDurationSec,
+    isAutoDuration: false,
     totalDurationSec: scriptedDurationSec,
     isScaledFromScript: false,
     intervals: resolved,

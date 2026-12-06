@@ -90,9 +90,45 @@ describe('resolveMacroStateIntervals', () => {
       wpmBaseline: 150,
     });
     expect(naturalResolved.clockMode).toBe('unscripted');
+    expect(naturalResolved.isAutoDuration).toBe(false);
     // Speech-heavy S1 gets noticeably more time than silent physical S2
     expect(naturalResolved.intervals[0].durationSec).toBeGreaterThan(
       naturalResolved.intervals[1].durationSec * 2
+    );
+
+    const autoResolved = resolveMacroStateIntervals(doc.execution!.beats, null, {
+      spacingMode: 'natural',
+      wpmBaseline: 150,
+    });
+    expect(autoResolved.isAutoDuration).toBe(true);
+    expect(autoResolved.totalDurationSec).toBe(autoResolved.autoDurationSec);
+    expect(autoResolved.autoDurationSec).toBeGreaterThan(5);
+  });
+
+  it('supports audio-only spacing strictly from dialogue, foley, and score cues', () => {
+    const raw = [
+      '[EXECUTION]',
+      '[CAM 01] MS -> [ACT] Step 1 -> [ACT] Step 2 -> [ACT] Step 3 -> [ACT] Step 4 -> [ACT] Step 5 -> [BLOCK] Cross -> [LIGHT] Flash',
+      '[CAM 02] CU -> Robert says {Short line here.} -> <door slam>',
+    ].join('\n');
+
+    const doc = parseAuteurScript(raw);
+    const naturalResolved = resolveMacroStateIntervals(doc.execution!.beats, 10, {
+      spacingMode: 'natural',
+      wpmBaseline: 150,
+    });
+    const audioResolved = resolveMacroStateIntervals(doc.execution!.beats, 10, {
+      spacingMode: 'audio',
+      wpmBaseline: 150,
+    });
+
+    // Natural gives the visual-heavy silent S1 noticeably more weight than Audio-only does
+    expect(naturalResolved.intervals[0].durationSec).toBeGreaterThan(
+      audioResolved.intervals[0].durationSec
+    );
+    // Audio-only gives the dialogue+foley S2 more time than the silent visual-heavy S1
+    expect(audioResolved.intervals[1].durationSec).toBeGreaterThan(
+      audioResolved.intervals[0].durationSec
     );
   });
 

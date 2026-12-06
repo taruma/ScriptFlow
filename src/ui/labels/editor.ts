@@ -642,7 +642,8 @@ export const EDITOR_LABELS = {
     emptyBody:
       'Add Macro-State lines inside [EXECUTION] in Live or Source mode to simulate pacing, camera holds, and spoken dialogue across a time ruler.',
     clockModes: {
-      unscriptedNatural: 'Audio-Led (Est.)',
+      unscriptedNatural: 'Natural (Est.)',
+      unscriptedAudio: 'Audio-Only (Est.)',
       unscriptedEven: 'Evenly Spaced (Est.)',
       anchored: 'Anchored + Est.',
       timecoded: 'Script Timecode',
@@ -651,19 +652,27 @@ export const EDITOR_LABELS = {
     spacingGroupAria: 'Untimed Macro-State distribution mode',
     spacingLabels: {
       natural: 'Natural',
+      audio: 'Audio',
       even: 'Even',
     } as const,
     spacingTitles: {
       natural: 'Weight untimed Macro-States by spoken dialogue & action density',
+      audio: 'Weight untimed Macro-States strictly by dialogue, foley, and score cues',
       even: 'Divide duration equally across all Macro-States',
     } as const,
-    spacingHelpAria: 'Explain Natural vs. Even spacing',
-    spacingHelpTitle: 'How Natural vs. Even spacing works',
+    spacingHelpAria: 'Explain Natural, Audio, and Even spacing',
+    spacingHelpTitle: 'How Natural, Audio & Even spacing work',
     spacingHelpHeading: 'Untimed Spacing Modes',
     spacingHelpNaturalDesc:
-      'Weights each Macro-State by spoken word count, dialogue turns, and action density so dialogue-heavy beats breathe naturally.',
+      'Weights each Macro-State by spoken dialogue and visual action density running in parallel.',
+    spacingHelpNaturalFormula: 'max(1.8s, words ÷ (WPM/60) + 0.25s/turn, 1.5s + 0.35s/visual)',
+    spacingHelpAudioDesc:
+      'Ignores [ACT]/[BLOCK]/[LIGHT] density and spaces strictly by spoken dialogue, <foley>, and (score) cues.',
+    spacingHelpAudioFormula: 'max(0.8s, words ÷ (WPM/60) + 0.25s/turn + 0.6s/foley + 0.8s/score)',
     spacingHelpEvenDesc:
       'Divides Target Duration equally across every Macro-State (Duration ÷ N) as a uniform rhythm check.',
+    spacingHelpAutoNote: (wpm: number, autoSec: number) =>
+      `Auto runtime @ ${wpm} WPM: ~${autoSec.toFixed(1)}s`,
     paceLabels: {
       comfortable: 'Comfortable',
       brisk: 'Brisk',
@@ -701,6 +710,8 @@ export const EDITOR_LABELS = {
     durationAria: 'Target scene duration in seconds',
     durationTitle: 'Simulate total scene duration (non-destructive)',
     durationPopoverHeading: 'Target Duration',
+    durationAutoLabel: (sec: number) => `Auto (~${sec.toFixed(1)}s)`,
+    durationAutoBadge: 'Auto',
     durationPresetLabel: (sec: number) => `${sec}s`,
     durationCustomLabel: 'Custom',
     durationApplyLabel: 'Set',
@@ -746,6 +757,18 @@ export const EDITOR_LABELS = {
     trackMuteAria: (label: string, isMuted: boolean) =>
       isMuted ? `Unmute ${label} track` : `Mute ${label} track`,
     trackShowAll: 'Show all tracks',
+    trackFilterGroupAria: 'Filter visible timeline tracks',
+    trackFilterLabels: {
+      all: 'All',
+      audio: 'Audio',
+      dialogue: 'Dial',
+    } as const,
+    trackFilterTitles: {
+      all: 'Show all Visual and Audio tracks',
+      audio: 'Focus on Audio tracks only (Dialogue, Foley, Score)',
+      dialogue: 'Focus on spoken Dialogue track only',
+    } as const,
+    trackFilterEmptyDialogue: 'No spoken {dialogue} lines in this scene',
     cutDividerLabel: 'CUT',
     recallDividerLabel: 'RECALL',
     gapLabel: (sec: number) => `Gap ${sec.toFixed(1)}s`,
@@ -777,20 +800,24 @@ export const EDITOR_LABELS = {
       }`,
     carouselTimeWindow: (start: string, end: string, durationSec: number, isEstimated: boolean) =>
       `${start} – ${end} · ${isEstimated ? '~' : ''}${durationSec.toFixed(1)}s`,
-    stats: {
-      heading: 'Scene Stats',
-      rhythmLabel: 'Rhythm',
-      dialogueLabel: 'Dialogue',
-      tracksLabel: 'Sub-States',
-      durationValue: (sec: number) => `${sec.toFixed(1)}s total`,
-      avgStateValue: (sec: number) => `~${sec.toFixed(1)}s / state`,
-      shotsValue: (shots: number, cuts: number, avgShotSec: number) =>
-        `${shots} ${shots === 1 ? 'shot' : 'shots'} · ${cuts} ${cuts === 1 ? 'cut' : 'cuts'} (${avgShotSec.toFixed(1)}s avg)`,
-      wordsValue: (words: number, wpm: number) =>
-        words > 0 ? `${words} words · ${wpm} WPM avg` : 'No spoken dialogue',
-      paceCountsValue: (comfortable: number, brisk: number, tight: number) =>
-        `${comfortable} ok · ${brisk} brisk · ${tight} tight`,
-      tracksValue: (visual: number, audio: number) => `${visual} visual · ${audio} audio`,
+    dialoguePanel: {
+      heading: 'Dialogue',
+      allSpeakers: 'All',
+      summaryMeta: (words: number, wpm: number) => `${words}w · ${wpm} WPM`,
+      speakerWordCount: (words: number) => `${words}w`,
+      jumpToLineTitle: (beatIndex: number, subIndex: number) =>
+        `Jump to S${beatIndex}.${subIndex} on timeline`,
+      emptyTitle: 'No spoken dialogue',
+      emptyMeta: (
+        sec: number,
+        shots: number,
+        cuts: number,
+        visual: number,
+        audio: number
+      ) =>
+        `${sec.toFixed(1)}s · ${shots} ${shots === 1 ? 'shot' : 'shots'} · ${cuts} ${
+          cuts === 1 ? 'cut' : 'cuts'
+        } · ${visual} visual · ${audio} audio`,
     } as const,
   },
 

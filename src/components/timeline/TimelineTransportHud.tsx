@@ -152,7 +152,9 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
     model.clockMode === 'unscripted'
       ? model.spacingMode === 'natural'
         ? labels.clockModes.unscriptedNatural
-        : labels.clockModes.unscriptedEven
+        : model.spacingMode === 'audio'
+          ? labels.clockModes.unscriptedAudio
+          : labels.clockModes.unscriptedEven
       : labels.clockModes[model.clockMode];
   const clockModeText = `${baseClockLabel}${
     model.isScaledFromScript ? ` ${labels.clockModeScaledSuffix}` : ''
@@ -168,7 +170,7 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
   );
 
   return (
-    <div className="relative z-30 shrink-0 border-b border-border-main bg-surface/95 backdrop-blur px-3 py-1.5">
+    <div className="relative z-40 shrink-0 border-b border-border-main bg-surface/95 backdrop-blur px-3 py-1.5">
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 min-h-[32px]">
         {/* Left Zone: Spacing Mode + Help + Quiet Mode Metadata */}
         <div className="flex items-center gap-2 min-w-0">
@@ -180,7 +182,7 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
                   aria-label={labels.spacingGroupAria}
                   className="inline-flex h-7 items-center rounded-lg border border-border-main bg-surface-subtle/70 p-0.5"
                 >
-                  {(['natural', 'even'] as const).map((mode) => {
+                  {(['natural', 'audio', 'even'] as const).map((mode) => {
                     const active = model.spacingMode === mode;
                     return (
                       <button
@@ -219,17 +221,33 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
                 </button>
 
                 {openPopover === 'spacingHelp' && (
-                  <div className="absolute top-full left-0 mt-1.5 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-border-main bg-surface p-3 shadow-xl z-50 text-left space-y-2">
+                  <div className="absolute top-full left-0 mt-1.5 w-96 max-w-[calc(100vw-2rem)] rounded-xl border border-border-main bg-surface p-3 shadow-xl z-50 text-left space-y-2.5">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-text-faint">
                       {labels.spacingHelpHeading}
                     </p>
-                    <div className="space-y-1.5 text-[11.5px] leading-snug text-text-body">
-                      <p>
-                        <span className="font-semibold text-text-main">
-                          {labels.spacingLabels.natural}:
-                        </span>{' '}
-                        {labels.spacingHelpNaturalDesc}
-                      </p>
+                    <div className="space-y-2 text-[11.5px] leading-snug text-text-body">
+                      <div className="space-y-1">
+                        <p>
+                          <span className="font-semibold text-text-main">
+                            {labels.spacingLabels.natural}:
+                          </span>{' '}
+                          {labels.spacingHelpNaturalDesc}
+                        </p>
+                        <code className="block rounded bg-surface-subtle px-2 py-1 font-mono text-[10px] text-text-muted break-words">
+                          {labels.spacingHelpNaturalFormula}
+                        </code>
+                      </div>
+                      <div className="space-y-1">
+                        <p>
+                          <span className="font-semibold text-text-main">
+                            {labels.spacingLabels.audio}:
+                          </span>{' '}
+                          {labels.spacingHelpAudioDesc}
+                        </p>
+                        <code className="block rounded bg-surface-subtle px-2 py-1 font-mono text-[10px] text-text-muted break-words">
+                          {labels.spacingHelpAudioFormula}
+                        </code>
+                      </div>
                       <p>
                         <span className="font-semibold text-text-main">
                           {labels.spacingLabels.even}:
@@ -237,6 +255,9 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
                         {labels.spacingHelpEvenDesc}
                       </p>
                     </div>
+                    <p className="border-t border-border-subtle pt-2 font-mono text-[10.5px] text-text-muted">
+                      {labels.spacingHelpAutoNote(model.wpmBaseline, model.autoDurationSec)}
+                    </p>
                   </div>
                 )}
               </div>
@@ -379,6 +400,7 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
                 }`}
               >
                 <span>
+                  {model.isAutoDuration ? '~' : ''}
                   {Math.round(model.totalDurationSec * 10) / 10}
                   {labels.durationUnit}
                 </span>
@@ -404,9 +426,28 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
                     )}
                   </div>
 
+                  {model.clockMode === 'unscripted' && (
+                    <button
+                      type="button"
+                      aria-pressed={model.isAutoDuration}
+                      onClick={() => onChangeDuration(null)}
+                      className={`w-full h-7 rounded-lg border px-2 font-mono text-[11px] tabular-nums flex items-center justify-between transition-colors cursor-pointer ${
+                        model.isAutoDuration
+                          ? 'border-border-main bg-surface-muted font-semibold text-text-main ring-1 ring-border-main'
+                          : 'border-border-subtle bg-surface-subtle/60 text-text-body hover:border-border-main hover:text-text-main'
+                      }`}
+                    >
+                      <span>{labels.durationAutoLabel(model.autoDurationSec)}</span>
+                      <span className="text-[9.5px] uppercase tracking-wider text-text-faint">
+                        {labels.durationAutoBadge}
+                      </span>
+                    </button>
+                  )}
+
                   <div className="grid grid-cols-3 gap-1.5">
                     {TIMELINE_DURATION_PRESETS.map((sec) => {
-                      const active = Math.abs(model.totalDurationSec - sec) < 0.05;
+                      const active =
+                        !model.isAutoDuration && Math.abs(model.totalDurationSec - sec) < 0.05;
                       return (
                         <button
                           key={sec}

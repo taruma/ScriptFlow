@@ -74,12 +74,55 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
   const activeItemRef = useRef<HTMLDivElement | null>(null);
   const [containerWidth, setContainerWidth] = useState<number>(820);
   const [showRawSource, setShowRawSource] = useState(false);
+  const [selectedSpeaker, setSelectedSpeaker] = useState<string | null>(null);
 
   const activeSet = useMemo(() => {
     const set = new Set(activeSubStateIds);
     if (selectedSubStateId) set.add(selectedSubStateId);
     return set;
   }, [activeSubStateIds, selectedSubStateId]);
+
+  const allDialogueItems = useMemo(
+    () =>
+      macroStates.flatMap((col) =>
+        col.audioSubStates.filter((item) => Boolean(item.dialogueDisplay))
+      ),
+    [macroStates]
+  );
+
+  const speakerSummaries = useMemo(() => {
+    const byName = new Map<string, {speaker: string; words: number}>();
+    for (const item of allDialogueItems) {
+      const speaker = item.dialogueDisplay!.speaker;
+      const words = item.dialogueMetrics?.wordCount ?? 0;
+      const existing = byName.get(speaker);
+      if (existing) {
+        existing.words += words;
+      } else {
+        byName.set(speaker, {speaker, words});
+      }
+    }
+    return Array.from(byName.values());
+  }, [allDialogueItems]);
+
+  useEffect(() => {
+    if (
+      selectedSpeaker !== null &&
+      !speakerSummaries.some((entry) => entry.speaker === selectedSpeaker)
+    ) {
+      setSelectedSpeaker(null);
+    }
+  }, [selectedSpeaker, speakerSummaries]);
+
+  const filteredDialogueItems = useMemo(
+    () =>
+      selectedSpeaker === null
+        ? allDialogueItems
+        : allDialogueItems.filter(
+            (item) => item.dialogueDisplay?.speaker === selectedSpeaker
+          ),
+    [allDialogueItems, selectedSpeaker]
+  );
 
   useEffect(() => {
     const el = containerRef.current;
@@ -123,8 +166,6 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
 
   if (!current) return null;
 
-  const avgStateSec =
-    macroStates.length > 0 ? model.totalDurationSec / macroStates.length : 0;
   const {globalPace} = model;
 
   return (
@@ -133,71 +174,131 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
       style={{height: heightPx}}
       className="flex w-full shrink-0 border-t border-border-main bg-surface-subtle/55 overflow-hidden select-none"
     >
-      {/* Left Docked Scene Stats Panel (collapses & resizes with Cue Cards) */}
-      <aside className="hidden sm:flex w-52 lg:w-56 shrink-0 border-r border-border-main bg-surface/90 px-3 py-2.5 flex-col justify-between overflow-y-auto select-text cursor-text">
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between gap-2 border-b border-border-subtle pb-1.5">
+      {/* Left Docked Interactive Dialogue / Speaker Breakdown Panel */}
+      <aside className="hidden sm:flex w-56 lg:w-64 shrink-0 border-r border-border-main bg-surface/90 flex-col overflow-hidden select-text">
+        <div className="shrink-0 border-b border-border-subtle px-3 py-2 space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
             <span className="font-mono text-[10px] font-black uppercase tracking-[0.14em] text-text-faint">
-              {labels.stats.heading}
+              {labels.dialoguePanel.heading}
             </span>
-            <span
-              className={`rounded-full border px-1.5 py-0.2 font-mono text-[9.5px] font-semibold ${getPaceToneClass(
-                globalPace.level
-              )}`}
-            >
-              {labels.paceLabels[globalPace.level]}
+            <span className="font-mono text-[10px] tabular-nums text-text-muted">
+              {labels.dialoguePanel.summaryMeta(globalPace.totalWords, globalPace.overallWpm)}
             </span>
           </div>
 
-          <div className="space-y-1">
-            <p className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-text-faint">
-              {labels.stats.rhythmLabel}
+          {speakerSummaries.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1">
+              <button
+                type="button"
+                aria-pressed={selectedSpeaker === null}
+                onClick={() => setSelectedSpeaker(null)}
+                className={`rounded-md border px-1.5 py-0.5 font-mono text-[9.5px] transition-colors cursor-pointer ${
+                  selectedSpeaker === null
+                    ? 'border-border-main bg-surface-muted font-semibold text-text-main'
+                    : 'border-border-subtle bg-surface-subtle/60 text-text-muted hover:text-text-main'
+                }`}
+              >
+                {labels.dialoguePanel.allSpeakers}
+              </button>
+              {speakerSummaries.map((entry) => {
+                const active = selectedSpeaker === entry.speaker;
+                return (
+                  <button
+                    key={entry.speaker}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() =>
+                      setSelectedSpeaker((prevSpeaker) =>
+                        prevSpeaker === entry.speaker ? null : entry.speaker
+                      )
+                    }
+                    className={`rounded-md border px-1.5 py-0.5 font-mono text-[9.5px] transition-colors cursor-pointer ${
+                      active
+                        ? 'border-border-main bg-surface-muted font-semibold text-text-main'
+                        : 'border-border-subtle bg-surface-subtle/60 text-text-muted hover:text-text-main'
+                    }`}
+                  >
+                    {entry.speaker} · {labels.dialoguePanel.speakerWordCount(entry.words)}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {allDialogueItems.length === 0 ? (
+          <div className="flex-1 flex flex-col justify-center px-3 py-2 space-y-1 text-left">
+            <p className="font-mono text-[11px] font-semibold text-text-muted">
+              {labels.dialoguePanel.emptyTitle}
             </p>
-            <p className="font-mono text-[11px] font-semibold tabular-nums text-text-main">
-              {labels.stats.durationValue(model.totalDurationSec)} ·{' '}
-              <span className="font-normal text-text-muted">
-                {labels.stats.avgStateValue(avgStateSec)}
-              </span>
-            </p>
-            <p className="font-mono text-[10.5px] tabular-nums text-text-muted">
-              {labels.stats.shotsValue(
+            <p className="font-mono text-[10px] leading-snug text-text-faint tabular-nums">
+              {labels.dialoguePanel.emptyMeta(
+                model.totalDurationSec,
                 globalPace.shotCount,
                 globalPace.cutCount,
-                globalPace.avgSecondsPerShot
-              )}
-            </p>
-          </div>
-
-          <div className="space-y-1">
-            <p className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-text-faint">
-              {labels.stats.dialogueLabel}
-            </p>
-            <p className="font-mono text-[11px] font-semibold tabular-nums text-text-main">
-              {labels.stats.wordsValue(globalPace.totalWords, globalPace.overallWpm)}
-            </p>
-            {globalPace.totalWords > 0 && (
-              <p className="font-mono text-[10.5px] tabular-nums text-text-muted">
-                {labels.stats.paceCountsValue(
-                  globalPace.comfortableDialogueCount,
-                  globalPace.briskDialogueCount,
-                  globalPace.tightDialogueCount
-                )}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-1">
-            <p className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-text-faint">
-              {labels.stats.tracksLabel}
-            </p>
-            <p className="font-mono text-[10.5px] tabular-nums text-text-muted">
-              {labels.stats.tracksValue(
                 globalPace.visualSubStateCount,
                 globalPace.audioSubStateCount
               )}
             </p>
           </div>
-        </div>
+        ) : (
+          <div className="flex-1 min-h-0 overflow-y-auto px-2 py-1.5 space-y-1">
+            {filteredDialogueItems.map((item) => {
+              const dial = item.dialogueDisplay!;
+              const metrics = item.dialogueMetrics;
+              const paceInline = metrics ? getPaceInlineClasses(metrics.paceLevel) : null;
+              const isSelected =
+                item.id === selectedSubStateId || activeSet.has(item.id);
+
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectSubState?.(item.macroStateIndex, item)}
+                  title={labels.dialoguePanel.jumpToLineTitle(
+                    item.macroStateIndex,
+                    item.subStateIndex + 1
+                  )}
+                  className={`w-full rounded-lg border px-2 py-1.5 text-left transition-colors cursor-pointer space-y-0.5 ${
+                    isSelected
+                      ? 'border-[var(--tok-continuity)]/60 bg-surface-subtle'
+                      : 'border-border-subtle/60 bg-transparent hover:border-border-main hover:bg-surface-subtle/60'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1.5 min-w-0">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="shrink-0 font-mono text-[9.5px] font-semibold tabular-nums text-text-faint">
+                        S{item.macroStateIndex}.{item.subStateIndex + 1}
+                      </span>
+                      <span
+                        className="truncate font-mono text-[9.5px] font-bold uppercase tracking-wide"
+                        style={{color: 'var(--graph-dim-dialogue)'}}
+                      >
+                        {dial.speaker}
+                      </span>
+                    </div>
+
+                    {metrics && paceInline && (
+                      <span
+                        className={`shrink-0 inline-flex items-center gap-1 font-mono text-[9.5px] font-semibold tabular-nums ${paceInline.text}`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`h-1.5 w-1.5 rounded-full ${paceInline.dot}`}
+                        />
+                        <span>{metrics.impliedWpm} WPM</span>
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="truncate font-script text-[11.5px] leading-snug text-text-main">
+                    “{dial.line}”
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </aside>
 
       {/* Right Centered Cue Card Filmstrip */}

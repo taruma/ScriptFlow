@@ -41,7 +41,7 @@ function normalizeZoomMode(value: unknown): TimelineZoomMode {
 }
 
 function isValidSpacingMode(value: unknown): value is TimelineSpacingMode {
-  return value === 'natural' || value === 'even';
+  return value === 'natural' || value === 'audio' || value === 'even';
 }
 
 export function clampCarouselHeight(px: number): number {

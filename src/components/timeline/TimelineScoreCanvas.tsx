@@ -7,6 +7,7 @@ import {
   type TimelineModel,
   type TimelinePaceLevel,
   type TimelineSubStateItem,
+  type TimelineTrackFilter,
   type TimelineZoomMode,
 } from '../../ui/timeline/index.ts';
 
@@ -22,17 +23,19 @@ export interface TimelineScoreCanvasProps {
     beatIndex: number;
     subStateId: string | null;
   } | null;
+  trackFilter: TimelineTrackFilter;
   soloTrack: GraphDimension | null;
   mutedTracks: ReadonlySet<GraphDimension>;
   onSeek: (timeSec: number) => void;
   onSelectBeat: (beatIndex: number) => void;
   onSelectSubState: (beatIndex: number, subState: TimelineSubStateItem) => void;
+  onChangeTrackFilter: (next: TimelineTrackFilter) => void;
   onToggleTrackSolo: (dimension: GraphDimension) => void;
   onToggleTrackMute: (dimension: GraphDimension) => void;
   onShowAllTracks: () => void;
 }
 
-const TRACK_LABEL_WIDTH_PX = 128;
+const TRACK_LABEL_WIDTH_PX = 148;
 const CAMERA_ROW_HEIGHT_PX = 58;
 const TRACK_ROW_HEIGHT_PX = 76;
 const DIALOGUE_ROW_HEIGHT_PX = 88;
@@ -234,11 +237,13 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
   focusedBeatIndex,
   activeSubStateIds,
   focusTarget = null,
+  trackFilter,
   soloTrack,
   mutedTracks,
   onSeek,
   onSelectBeat,
   onSelectSubState,
+  onChangeTrackFilter,
   onToggleTrackSolo,
   onToggleTrackMute,
   onShowAllTracks,
@@ -471,7 +476,23 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
     [mutedTracks, soloTrack]
   );
 
-  const hasAnyTrackFiltered = soloTrack !== null || mutedTracks.size > 0;
+  const hasAnyTrackFiltered =
+    trackFilter !== 'all' || soloTrack !== null || mutedTracks.size > 0;
+
+  const showVisualSection = trackFilter === 'all' && model.visualTracks.length > 0;
+  const visibleAudioTracks = useMemo(
+    () =>
+      trackFilter === 'dialogue'
+        ? model.audioTracks.filter((dim) => dim === 'dialogue')
+        : model.audioTracks,
+    [model.audioTracks, trackFilter]
+  );
+
+  const isAudioTrackVisible = useCallback(
+    (dim: GraphDimension) =>
+      isTrackVisible(dim) && (trackFilter !== 'dialogue' || dim === 'dialogue'),
+    [isTrackVisible, trackFilter]
+  );
 
   const tickStep = useMemo(() => getTickStepSeconds(pxPerSecond), [pxPerSecond]);
   const ticks = useMemo(() => {
@@ -538,7 +559,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
   const audioLayout = useMemo(() => {
     const rowTopYByDim = new Map<GraphDimension, number>();
     let yCursor = 0;
-    for (const dim of model.audioTracks) {
+    for (const dim of visibleAudioTracks) {
       const visible = isTrackVisible(dim);
       const laneCount = packedByDimension.map.get(dim)?.laneCount ?? 1;
       const height = visible ? laneCount * getTrackRowHeight(dim) : MUTED_ROW_HEIGHT_PX;
@@ -546,7 +567,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
       yCursor += height;
     }
     return {rowTopYByDim, totalHeight: Math.max(0, yCursor)};
-  }, [isTrackVisible, model.audioTracks, packedByDimension.map]);
+  }, [isTrackVisible, packedByDimension.map, visibleAudioTracks]);
 
   const beatIndices = useMemo(
     () => model.macroStates.map((c) => c.beatIndex),
@@ -583,14 +604,14 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
         packedByDimension.laneBySubStateId,
         pxPerSecond,
         focusedBeatIndex,
-        isTrackVisible,
+        isAudioTrackVisible,
         beatIndices
       ),
     [
       audioLayout.rowTopYByDim,
       beatIndices,
       focusedBeatIndex,
-      isTrackVisible,
+      isAudioTrackVisible,
       model.macroStates,
       packedByDimension.laneBySubStateId,
       pxPerSecond,
@@ -599,10 +620,6 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
 
   const playheadXPx = Math.min(
     Math.max(0, totalWidthPx - 2),
-    Math.max(0, currentTimeSec * pxPerSecond)
-  );
-  const rulerCapXPx = Math.min(
-    Math.max(0, totalWidthPx - 6),
     Math.max(0, currentTimeSec * pxPerSecond)
   );
 
@@ -625,21 +642,48 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
         <div className="sticky top-0 z-20 flex border-b border-border-main bg-surface/95 backdrop-blur">
           <div
             data-track-rail="true"
-            className="sticky left-0 z-30 shrink-0 border-r border-border-main bg-surface px-2.5 py-1.5 flex flex-col justify-between cursor-default"
+            className="sticky left-0 z-30 shrink-0 border-r border-border-main bg-surface px-2 py-1.5 flex flex-col justify-between gap-1 cursor-default"
             style={{width: TRACK_LABEL_WIDTH_PX}}
           >
-            <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-text-faint">
-              {labels.wpmLabel} · {model.wpmBaseline}
-            </span>
-            {hasAnyTrackFiltered && (
-              <button
-                type="button"
-                onClick={onShowAllTracks}
-                className="text-left text-[10.5px] font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
-              >
-                {labels.trackShowAll}
-              </button>
-            )}
+            <div className="flex items-center justify-between gap-1">
+              <span className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-text-faint truncate">
+                {labels.wpmLabel} · {model.wpmBaseline}
+              </span>
+              {hasAnyTrackFiltered && (
+                <button
+                  type="button"
+                  onClick={onShowAllTracks}
+                  className="text-[9.5px] font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer shrink-0"
+                >
+                  {labels.trackShowAll}
+                </button>
+              )}
+            </div>
+            <div
+              role="group"
+              aria-label={labels.trackFilterGroupAria}
+              className="grid grid-cols-3 rounded-md border border-border-main bg-surface-subtle/70 p-0.5 gap-0.5"
+            >
+              {(['all', 'audio', 'dialogue'] as const).map((filterKey) => {
+                const active = trackFilter === filterKey;
+                return (
+                  <button
+                    key={filterKey}
+                    type="button"
+                    aria-pressed={active}
+                    title={labels.trackFilterTitles[filterKey]}
+                    onClick={() => onChangeTrackFilter(filterKey)}
+                    className={`rounded px-1 py-0.5 font-mono text-[9.5px] transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-surface font-semibold text-text-main shadow-2xs ring-1 ring-border-main'
+                        : 'font-medium text-text-muted hover:text-text-main'
+                    }`}
+                  >
+                    {labels.trackFilterLabels[filterKey]}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="relative flex-1 overflow-hidden" style={{width: totalWidthPx}}>
@@ -676,14 +720,6 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
                   </div>
                 );
               })}
-
-              <div
-                aria-hidden="true"
-                className="auteur-timeline-playhead pointer-events-none absolute top-0 bottom-0 z-30 -ml-[5px] flex flex-col items-center"
-                style={{transform: `translate3d(${rulerCapXPx}px, 0, 0)`}}
-              >
-                <div className="h-2.5 w-2.5 rotate-45 bg-rose-500 shadow-xs mt-0.5 rounded-[1px]" />
-              </div>
             </div>
 
             {/* 2. Shot Chambers + S1..SN Column Headers */}
@@ -740,6 +776,16 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
                   </button>
                 );
               })}
+            </div>
+
+            {/* Continuous Header Playhead across Ruler + S1..SN Column Row */}
+            <div
+              aria-hidden="true"
+              className="auteur-timeline-playhead pointer-events-none absolute top-0 bottom-0 left-0 z-30 w-0.5 flex flex-col items-center"
+              style={{transform: `translate3d(${playheadXPx}px, 0, 0)`}}
+            >
+              <div className="mt-0.5 h-2.5 w-2.5 shrink-0 rotate-45 rounded-[1px] bg-rose-500 shadow-xs" />
+              <div className="w-0.5 flex-1 bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.45)]" />
             </div>
           </div>
         </div>
@@ -803,7 +849,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
           </div>
 
           {/* SECTION 1: VISUAL TRACKS */}
-          {model.visualTracks.length > 0 && (
+          {showVisualSection && (
             <div>
               <TrackGroupDivider label={labels.trackGroupVisual} totalWidthPx={totalWidthPx} />
 
@@ -897,7 +943,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
           )}
 
           {/* SECTION 2: AUDIO TRACKS */}
-          {model.audioTracks.length > 0 && (
+          {visibleAudioTracks.length > 0 ? (
             <div>
               <TrackGroupDivider label={labels.trackGroupAudio} totalWidthPx={totalWidthPx} />
 
@@ -910,7 +956,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
                     markerId="timeline-arrow-audio"
                   />
                 )}
-                {model.audioTracks.map((dim) => {
+                {visibleAudioTracks.map((dim) => {
                   const visible = isTrackVisible(dim);
                   const packed = packedByDimension.map.get(dim);
                   const rowHeight = getTrackRowHeight(dim);
@@ -950,6 +996,12 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
                 })}
               </div>
             </div>
+          ) : (
+            trackFilter === 'dialogue' && (
+              <div className="flex items-center justify-center py-10 px-4 text-xs font-mono text-text-faint">
+                {labels.trackFilterEmptyDialogue}
+              </div>
+            )
           )}
 
           {/* Vertical 60fps Playhead Hairline */}
