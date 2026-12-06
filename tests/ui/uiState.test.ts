@@ -573,6 +573,10 @@ describe('narrow-viewport (< 640px) read-only mode helpers', () => {
       effectiveReadOnly: true,
       effectiveViewMode: 'live',
     });
+    expect(resolveNarrowWorkspaceState(true, false, 'timeline')).toEqual({
+      effectiveReadOnly: true,
+      effectiveViewMode: 'live',
+    });
     expect(resolveNarrowWorkspaceState(true, true, 'live')).toEqual({
       effectiveReadOnly: true,
       effectiveViewMode: 'live',

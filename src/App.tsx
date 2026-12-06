@@ -86,6 +86,11 @@ const AuteurGraphView = lazy(() =>
     default: mod.AuteurGraphView,
   }))
 );
+const AuteurTimelineView = lazy(() =>
+  import('./components/timeline/AuteurTimelineView.tsx').then((mod) => ({
+    default: mod.AuteurTimelineView,
+  }))
+);
 
 const AppInfoModal = lazy(() =>
   import('./components/AppInfoModal.tsx').then((mod) => ({
@@ -821,6 +826,20 @@ export default function App() {
               onFormatScript={mutations.handleFormatScript}
               onToast={setToastMessage}
             />
+          ) : effectiveViewMode === 'timeline' ? (
+            <Suspense
+              fallback={
+                <div className="flex h-full w-full items-center justify-center bg-app text-xs font-medium text-text-muted">
+                  {UI_LABELS.timeline.loading}
+                </div>
+              }
+            >
+              <AuteurTimelineView
+                doc={doc}
+                metadata={metadata}
+                scriptSessionKey={aiScriptSessionKey}
+              />
+            </Suspense>
           ) : (
             <Suspense
               fallback={

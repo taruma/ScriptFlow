@@ -870,6 +870,10 @@
   .auteur-graph-pulse-dot {
     display: none;
   }
+  .auteur-timeline-playhead {
+    transition: none !important;
+  }
 }
+
 
 
