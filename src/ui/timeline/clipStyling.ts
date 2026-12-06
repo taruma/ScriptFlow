@@ -225,13 +225,14 @@ export interface MergedCameraClip {
   endSec: number;
   startBeatIndex: number;
   endBeatIndex: number;
+  isMovementChange: boolean;
   memberBeats: MergedCameraMemberBeat[];
   activeIds: string[];
 }
 
 /**
- * Merges consecutive HOLD Macro-States that share the same persistent Camera setup
- * into a single continuous NLE Camera clip, splitting cleanly on CUT and RECALL boundaries.
+ * Merges consecutive HOLD Macro-States that share both the same Camera setup and the same
+ * framing/movement (or bare HOLD), splitting on CUT, RECALL, or explicit camera movement changes.
  */
 export function buildMergedCameraClips(
   macroStates: readonly TimelineMacroStateColumn[]
@@ -244,13 +245,20 @@ export function buildMergedCameraClips(
     const colIds = col.cameraSubStates.map((s) => s.id);
     const prev = clips[clips.length - 1];
 
-    const canMergeWithPrev =
+    const rawDesc = col.cameraDescriptor.trim();
+    const isHold = rawDesc.length === 0 || rawDesc.toUpperCase() === 'HOLD';
+    const isSameSlotContinuous =
       prev !== undefined &&
       !col.isCutFromPrevious &&
       col.cameraSlot !== null &&
       prev.slot === col.cameraSlot;
 
-    if (canMergeWithPrev) {
+    const isSameMovement =
+      isHold ||
+      (prev !== undefined &&
+        rawDesc.toUpperCase() === prev.descriptor.trim().toUpperCase());
+
+    if (isSameSlotContinuous && isSameMovement) {
       prev.endSec = col.endSec;
       prev.endBeatIndex = col.beatIndex;
       prev.memberBeats.push({
@@ -279,6 +287,7 @@ export function buildMergedCameraClips(
       endSec: col.endSec,
       startBeatIndex: col.beatIndex,
       endBeatIndex: col.beatIndex,
+      isMovementChange: isSameSlotContinuous && !isSameMovement,
       memberBeats: [
         {
           beatIndex: col.beatIndex,
@@ -292,4 +301,31 @@ export function buildMergedCameraClips(
   }
 
   return clips;
+}
+
+/**
+ * Resolves the human-readable track rail label from actual Sub-State tags in the script so a
+ * combined dimension like `light_vfx` renders as `VFX` when only `[VFX]` is present.
+ */
+export function resolveTrackDisplayLabel(
+  dimension: GraphDimension,
+  macroStates: readonly TimelineMacroStateColumn[],
+  defaultLabel: string
+): string {
+  if (dimension !== 'light_vfx') return defaultLabel;
+
+  const tags = new Set<string>();
+  for (const col of macroStates) {
+    for (const ss of col.visualSubStates) {
+      if (ss.dimension !== 'light_vfx') continue;
+      const tag = (ss.tag || ss.displayLabel || '').trim().toUpperCase();
+      if (tag) tags.add(tag);
+    }
+  }
+
+  const hasVfx = tags.has('VFX');
+  const hasLight = tags.has('LIGHT');
+  if (hasVfx && !hasLight) return 'VFX';
+  if (hasLight && !hasVfx) return 'Light';
+  return defaultLabel;
 }

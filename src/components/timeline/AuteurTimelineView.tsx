@@ -517,7 +517,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
   const isBottomPaneOpen = isCarouselOpen || isVideoOpen;
 
   return (
-    <div className="flex h-full w-full flex-col bg-app text-text-main overflow-hidden">
+    <div className="relative z-0 flex h-full w-full flex-col bg-app text-text-main overflow-hidden">
       <TimelineTransportHud
         model={model}
         currentTimeSec={currentTimeSec}

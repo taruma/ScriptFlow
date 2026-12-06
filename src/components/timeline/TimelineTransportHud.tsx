@@ -214,7 +214,7 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
   );
 
   return (
-    <div className="relative z-40 shrink-0 border-b border-border-main bg-surface/95 backdrop-blur px-3 py-1.5">
+    <div className="relative z-30 shrink-0 border-b border-border-main bg-surface/95 backdrop-blur px-3 py-1.5">
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 min-h-[32px]">
         {/* Left Zone: Outline Toggle + Spacing Mode + Help + Quiet Mode Metadata */}
         <div className="flex items-center gap-2 min-w-0">

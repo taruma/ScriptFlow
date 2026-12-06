@@ -808,6 +808,7 @@ export const EDITOR_LABELS = {
     tracksRailHeading: 'Tracks',
     cutDividerLabel: 'CUT',
     recallDividerLabel: 'RECALL',
+    moveDividerLabel: 'MOVE',
     gapLabel: (sec: number) => `Gap ${sec.toFixed(1)}s`,
     overlapLabel: (sec: number) => `Overlap ${sec.toFixed(1)}s`,
     wordCountBadge: (words: number) => `${words}w`,

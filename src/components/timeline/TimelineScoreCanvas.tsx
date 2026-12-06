@@ -10,6 +10,7 @@ import {
   getSpeakerPalette,
   getTrackClipStyle,
   packTrackLanes,
+  resolveTrackDisplayLabel,
   type MergedCameraClip,
   type PackedTrackPlacement,
   type PackedTrackResult,
@@ -499,6 +500,16 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
     [model.macroStates]
   );
 
+  const movementChangeBeatSet = useMemo(
+    () =>
+      new Set(
+        mergedCameraClips
+          .filter((clip) => clip.isMovementChange)
+          .map((clip) => clip.startBeatIndex)
+      ),
+    [mergedCameraClips]
+  );
+
   const macroBoundsByBeat = useMemo(() => {
     const bounds = new Map<number, {startSec: number; endSec: number}>();
     for (const col of model.macroStates) {
@@ -800,7 +811,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
                 const visible = isTrackVisible('camera');
                 const rowHeight = getTrackRowHeight('camera', cardDensity);
                 const heightPx = visible
-                  ? (packedCam?.laneCount ?? 1) * rowHeight
+                  ? (cardDensity === 'pills' ? 1 : (packedCam?.laneCount ?? 1)) * rowHeight
                   : MUTED_ROW_HEIGHT_PX;
                 return (
                   <TrackRailRow
@@ -825,7 +836,11 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
                   <TrackRailRow
                     key={dim}
                     dimension={dim}
-                    label={labels.trackLabels[dim]}
+                    label={resolveTrackDisplayLabel(
+                      dim,
+                      model.macroStates,
+                      labels.trackLabels[dim]
+                    )}
                     heightPx={heightPx}
                     isVisible={visible}
                     isSolo={soloTrack === dim}
@@ -851,7 +866,11 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
                   <TrackRailRow
                     key={dim}
                     dimension={dim}
-                    label={labels.trackLabels[dim]}
+                    label={resolveTrackDisplayLabel(
+                      dim,
+                      model.macroStates,
+                      labels.trackLabels[dim]
+                    )}
                     heightPx={heightPx}
                     isVisible={visible}
                     isSolo={soloTrack === dim}
@@ -914,6 +933,16 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
                           {col.cameraTransition === 'RECALL'
                             ? labels.recallDividerLabel
                             : labels.cutDividerLabel}
+                        </span>
+                      </div>
+                    )}
+                    {idx > 0 && !col.isCutFromPrevious && movementChangeBeatSet.has(col.beatIndex) && (
+                      <div
+                        className="absolute top-0 bottom-0 border-l border-dashed border-sky-500/45"
+                        style={{left}}
+                      >
+                        <span className="sticky top-2 ml-1 inline-block rounded bg-surface/90 px-1 font-mono text-[9px] font-bold tracking-wider text-sky-600 dark:text-sky-400">
+                          {labels.moveDividerLabel}
                         </span>
                       </div>
                     )}

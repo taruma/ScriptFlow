@@ -16,6 +16,7 @@ import {
   packTrackLanes,
   parseTimestampToSeconds,
   resolveMacroStateIntervals,
+  resolveTrackDisplayLabel,
   saveTimelinePrefs,
 } from '../../src/ui/timeline/index.ts';
 
@@ -504,36 +505,74 @@ describe('timeline clip styling helpers', () => {
     expect(new Set([c1.dot, c2.dot, c3.dot]).size).toBe(3);
   });
 
-  it('merges persistent HOLD camera shots into a single bar and splits on CUT and RECALL', () => {
+  it('merges persistent HOLD camera shots, breaks on movement changes, and splits on CUT and RECALL', () => {
     const doc = parseAuteurScript(`[EXECUTION]
 [CAM 01] Wide two-shot -> [ACT] Beat one
-[CAM 01] -> [ACT] Beat two held on same setup
+[CAM 01] -> [ACT] Beat two held without new movement
+[CAM 01] PUSH IN on Mark -> [ACT] Camera reframes continuously
 [CAM 02] MCU Robert -> [ACT] Cut to Robert
 [CAM 01] -> [ACT] Recall back to wide`);
     const model = buildTimelineModel(doc, extractMetadata(doc), {
-      targetDurationSec: 12,
+      targetDurationSec: 15,
       wpmBaseline: 175,
       spacingMode: 'even',
     });
 
     const merged = buildMergedCameraClips(model.macroStates);
-    expect(merged).toHaveLength(3);
+    expect(merged).toHaveLength(4);
     expect(merged[0]).toMatchObject({
       slot: 'CAM 01',
       startBeatIndex: 1,
       endBeatIndex: 2,
+      isMovementChange: false,
     });
     expect(merged[0].memberBeats).toHaveLength(2);
     expect(merged[1]).toMatchObject({
-      slot: 'CAM 02',
+      slot: 'CAM 01',
       startBeatIndex: 3,
       endBeatIndex: 3,
+      isMovementChange: true,
     });
     expect(merged[2]).toMatchObject({
-      slot: 'CAM 01',
+      slot: 'CAM 02',
       startBeatIndex: 4,
       endBeatIndex: 4,
+      isMovementChange: false,
     });
+    expect(merged[3]).toMatchObject({
+      slot: 'CAM 01',
+      startBeatIndex: 5,
+      endBeatIndex: 5,
+      isMovementChange: false,
+    });
+  });
+
+  it('adapts light_vfx track label to VFX, Light, or Light / VFX based on actual script tags', () => {
+    const vfxOnlyDoc = parseAuteurScript(`[EXECUTION]
+[CAM 01] -> [VFX] Ocean wave foam bursts`);
+    const vfxOnlyModel = buildTimelineModel(vfxOnlyDoc, extractMetadata(vfxOnlyDoc), {
+      targetDurationSec: 4,
+      wpmBaseline: 175,
+    });
+    expect(resolveTrackDisplayLabel('light_vfx', vfxOnlyModel.macroStates, 'Light / VFX')).toBe('VFX');
+
+    const lightOnlyDoc = parseAuteurScript(`[EXECUTION]
+[CAM 01] -> [LIGHT] Amber sunset backlight`);
+    const lightOnlyModel = buildTimelineModel(lightOnlyDoc, extractMetadata(lightOnlyDoc), {
+      targetDurationSec: 4,
+      wpmBaseline: 175,
+    });
+    expect(resolveTrackDisplayLabel('light_vfx', lightOnlyModel.macroStates, 'Light / VFX')).toBe('Light');
+
+    const bothDoc = parseAuteurScript(`[EXECUTION]
+[CAM 01] -> [VFX] Spray -> [LIGHT] Flash`);
+    const bothModel = buildTimelineModel(bothDoc, extractMetadata(bothDoc), {
+      targetDurationSec: 4,
+      wpmBaseline: 175,
+    });
+    expect(resolveTrackDisplayLabel('light_vfx', bothModel.macroStates, 'Light / VFX')).toBe(
+      'Light / VFX'
+    );
   });
 
   it('drops redundant prefixes on Triad tracks, keeps Tier-2 tags, and switches to micro below width threshold', () => {
