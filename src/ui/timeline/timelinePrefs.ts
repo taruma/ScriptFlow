@@ -8,6 +8,7 @@ export const DEFAULT_TIMELINE_SPACING_MODE: TimelineSpacingMode = 'natural';
 export const DEFAULT_CAROUSEL_HEIGHT_PX = 216;
 export const MIN_CAROUSEL_HEIGHT_PX = 150;
 export const MAX_CAROUSEL_HEIGHT_PX = 420;
+export const TIMELINE_DURATION_PRESETS = [8, 10, 15, 20, 25, 30] as const;
 export const TIMELINE_WPM_PRESETS = [120, 150, 180] as const;
 export const TIMELINE_ZOOM_MODES: readonly TimelineZoomMode[] = ['fit', 'normal', 'detail'];
 

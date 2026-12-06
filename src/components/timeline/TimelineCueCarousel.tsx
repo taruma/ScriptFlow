@@ -356,17 +356,24 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-1.5 shrink-0">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="inline-flex items-center rounded-md bg-surface-muted px-2 py-0.5 font-mono text-xs font-bold text-text-main">
-                      S{col.beatIndex}
-                    </span>
-                    <span className="font-mono text-[11px] tabular-nums text-text-muted">
-                      {labels.carouselTimeWindow(
-                        formatTimelineClock(col.startSec),
-                        formatTimelineClock(col.endSec),
-                        col.durationSec,
-                        isEstimated
-                      )}
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onSelectBeat(col.beatIndex)}
+                      title={labels.carouselFocusInTimelineTitle(col.beatIndex)}
+                      className="inline-flex items-center gap-2 rounded-md px-1 py-0.5 -ml-1 hover:bg-surface-subtle transition-colors cursor-pointer"
+                    >
+                      <span className="inline-flex items-center rounded-md bg-surface-muted px-2 py-0.5 font-mono text-xs font-bold text-text-main">
+                        S{col.beatIndex}
+                      </span>
+                      <span className="font-mono text-[11px] tabular-nums text-text-muted">
+                        {labels.carouselTimeWindow(
+                          formatTimelineClock(col.startSec),
+                          formatTimelineClock(col.endSec),
+                          col.durationSec,
+                          isEstimated
+                        )}
+                      </span>
+                    </button>
                     {col.cameraSlot && (
                       <span
                         className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface-subtle px-1.5 py-0.5 font-mono text-[10.5px] font-semibold"

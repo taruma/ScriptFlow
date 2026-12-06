@@ -3,7 +3,6 @@ import {
   Check,
   ChevronDown,
   Columns2,
-  Gauge,
   HelpCircle,
   PanelBottomClose,
   PanelBottomOpen,
@@ -18,6 +17,7 @@ import {UI_LABELS} from '../../ui/labels.ts';
 import {attachCaptureOutsideDismiss} from '../../ui/outsideDismiss.ts';
 import {
   formatTimelineClock,
+  TIMELINE_DURATION_PRESETS,
   TIMELINE_WPM_PRESETS,
   TIMELINE_ZOOM_MODES,
   type TimelineModel,
@@ -25,7 +25,6 @@ import {
   type TimelineSpacingMode,
   type TimelineZoomMode,
 } from '../../ui/timeline/index.ts';
-import {UI_TOKENS} from '../../ui/tokens/ui.ts';
 
 export type TimelinePlaybackRate = 0.5 | 1 | 1.5;
 
@@ -50,16 +49,28 @@ export interface TimelineTransportHudProps {
   onToggleCarousel: () => void;
 }
 
-type OpenHudPopover = 'spacingHelp' | 'paceHelp' | 'speedMenu' | null;
+type OpenHudPopover = 'spacingHelp' | 'paceHelp' | 'speedMenu' | 'durationMenu' | null;
 
-function getPaceBadgeClass(level: TimelinePaceLevel): string {
+function getPaceIndicatorStyle(level: TimelinePaceLevel): {
+  dot: string;
+  text: string;
+} {
   switch (level) {
     case 'comfortable':
-      return 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+      return {
+        dot: 'bg-emerald-500',
+        text: 'text-emerald-700 dark:text-emerald-300',
+      };
     case 'brisk':
-      return 'border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+      return {
+        dot: 'bg-amber-500',
+        text: 'text-amber-700 dark:text-amber-300',
+      };
     case 'tight':
-      return 'border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300';
+      return {
+        dot: 'bg-red-500',
+        text: 'text-red-700 dark:text-red-300',
+      };
   }
 }
 
@@ -101,6 +112,7 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
   const spacingHelpRef = useRef<HTMLDivElement | null>(null);
   const paceHelpRef = useRef<HTMLDivElement | null>(null);
   const speedMenuRef = useRef<HTMLDivElement | null>(null);
+  const durationMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setDurationDraft(String(Math.round(model.totalDurationSec * 10) / 10));
@@ -116,6 +128,8 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
           return paceHelpRef.current;
         case 'speedMenu':
           return speedMenuRef.current;
+        case 'durationMenu':
+          return durationMenuRef.current;
       }
     };
     return attachCaptureOutsideDismiss(document, getActiveRef, () =>
@@ -145,6 +159,7 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
   }`;
 
   const paceText = labels.paceLabels[model.globalPace.level];
+  const paceIndicator = getPaceIndicatorStyle(model.globalPace.level);
   const paceSummary = labels.globalPaceTooltip(
     model.globalPace.totalWords,
     model.globalPace.avgSecondsPerShot,
@@ -154,16 +169,16 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
 
   return (
     <div className="relative z-30 shrink-0 border-b border-border-main bg-surface/95 backdrop-blur px-3 py-1.5">
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5">
-        {/* Left Column: Row 1 (Spacing + State Count + Global Pace) / Row 2 (Timing Mode Badge) */}
-        <div className="flex flex-col items-start gap-1 min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-            {model.clockMode === 'unscripted' && (
-              <div ref={spacingHelpRef} className="relative flex items-center gap-1">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 min-h-[32px]">
+        {/* Left Zone: Spacing Mode + Help + Quiet Mode Metadata */}
+        <div className="flex items-center gap-2 min-w-0">
+          {model.clockMode === 'unscripted' ? (
+            <>
+              <div ref={spacingHelpRef} className="relative flex items-center gap-1.5 shrink-0">
                 <div
                   role="group"
                   aria-label={labels.spacingGroupAria}
-                  className="inline-flex items-center rounded-lg border border-border-main bg-surface-subtle/70 p-0.5"
+                  className="inline-flex h-7 items-center rounded-lg border border-border-main bg-surface-subtle/70 p-0.5"
                 >
                   {(['natural', 'even'] as const).map((mode) => {
                     const active = model.spacingMode === mode;
@@ -176,8 +191,8 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
                         onClick={() => onChangeSpacingMode(mode)}
                         className={
                           active
-                            ? 'rounded-md bg-surface px-2 py-0.5 text-[11px] font-semibold text-text-main shadow-2xs ring-1 ring-border-main cursor-pointer'
-                            : 'rounded-md px-2 py-0.5 text-[11px] font-medium text-text-muted hover:text-text-main cursor-pointer'
+                            ? 'h-6 rounded-md bg-surface px-2 text-[11px] font-semibold text-text-main shadow-2xs ring-1 ring-border-main cursor-pointer'
+                            : 'h-6 rounded-md px-2 text-[11px] font-medium text-text-muted hover:text-text-main cursor-pointer'
                         }
                       >
                         {labels.spacingLabels[mode]}
@@ -194,7 +209,7 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
                   onClick={() =>
                     setOpenPopover((p) => (p === 'spacingHelp' ? null : 'spacingHelp'))
                   }
-                  className={`inline-flex h-5 w-5 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                  className={`inline-flex h-6 w-6 items-center justify-center rounded-md transition-colors cursor-pointer ${
                     openPopover === 'spacingHelp'
                       ? 'bg-surface-muted text-text-main'
                       : 'text-text-faint hover:text-text-main hover:bg-surface-subtle'
@@ -225,42 +240,320 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
                   </div>
                 )}
               </div>
-            )}
 
-            {model.macroStates.length > 0 && (
-              <span className="font-mono text-[11px] tabular-nums text-text-muted whitespace-nowrap px-1">
-                {labels.stateCount(model.macroStates.length)}
+              <span className="hidden xl:inline font-mono text-[10.5px] text-text-faint whitespace-nowrap truncate">
+                {clockModeText}
               </span>
-            )}
+            </>
+          ) : (
+            <span className="font-mono text-[10.5px] font-medium text-text-muted whitespace-nowrap truncate">
+              {clockModeText}
+            </span>
+          )}
 
-            <div ref={paceHelpRef} className="relative">
+          {model.macroStates.length > 0 && (
+            <span className="hidden 2xl:inline font-mono text-[10.5px] tabular-nums text-text-faint whitespace-nowrap">
+              · {labels.stateCount(model.macroStates.length)}
+            </span>
+          )}
+        </div>
+
+        {/* Center Zone: Transport + Clock / Inline Duration + Unified Pace & WPM Popover */}
+        <div className="flex flex-wrap items-center justify-center gap-2 lg:justify-self-center">
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={onTogglePlay}
+              disabled={model.macroStates.length === 0}
+              aria-label={isPlaying ? labels.pauseAria : labels.playAria}
+              title={isPlaying ? labels.pauseTitle : labels.playTitle}
+              className={`inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${
+                model.macroStates.length === 0
+                  ? 'opacity-40 cursor-not-allowed bg-surface-muted text-text-muted'
+                  : isPlaying
+                    ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-slate-950 shadow-2xs cursor-pointer'
+                    : 'bg-text-main text-surface hover:opacity-90 shadow-2xs cursor-pointer'
+              }`}
+            >
+              {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={onResetPlayhead}
+              disabled={model.macroStates.length === 0}
+              aria-label={labels.resetPlayheadAria}
+              title={labels.resetPlayheadTitle}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-text-muted hover:text-text-main hover:bg-surface-subtle transition-colors disabled:opacity-40 cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={onToggleLoop}
+              aria-pressed={isLooping}
+              aria-label={labels.loopAria}
+              title={labels.loopTitle}
+              className={`inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors cursor-pointer ${
+                isLooping
+                  ? 'bg-surface-muted text-text-main'
+                  : 'text-text-muted hover:text-text-main hover:bg-surface-subtle'
+              }`}
+            >
+              <Repeat className="h-3.5 w-3.5" />
+            </button>
+
+            <div ref={speedMenuRef} className="relative">
               <button
                 type="button"
-                title={paceSummary}
-                aria-expanded={openPopover === 'paceHelp'}
-                aria-label={labels.paceHelpAria}
+                aria-haspopup="menu"
+                aria-expanded={openPopover === 'speedMenu'}
+                aria-label={labels.speedAria}
+                title={labels.speedTitle(playbackRate)}
                 onClick={() =>
-                  setOpenPopover((p) => (p === 'paceHelp' ? null : 'paceHelp'))
+                  setOpenPopover((p) => (p === 'speedMenu' ? null : 'speedMenu'))
                 }
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold whitespace-nowrap cursor-pointer transition-opacity hover:opacity-90 ${getPaceBadgeClass(
-                  model.globalPace.level
-                )}`}
+                className="inline-flex h-7 items-center justify-center gap-0.5 rounded-lg px-1.5 font-mono text-[11px] font-semibold tabular-nums text-text-body hover:text-text-main hover:bg-surface-subtle transition-colors cursor-pointer"
               >
-                <Gauge className="h-3 w-3 shrink-0" />
-                <span>{paceText}</span>
+                <span>{labels.speedOptionLabel(playbackRate)}</span>
+                <ChevronDown className="h-2.5 w-2.5 text-text-faint shrink-0" />
               </button>
 
-              {openPopover === 'paceHelp' && (
-                <div className="absolute top-full left-0 mt-1.5 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-border-main bg-surface p-3 shadow-xl z-50 text-left space-y-2">
+              {openPopover === 'speedMenu' && (
+                <div
+                  role="menu"
+                  aria-label={labels.speedMenuAria}
+                  className="absolute top-full left-0 mt-1.5 w-24 rounded-xl border border-border-main bg-surface py-1 shadow-xl z-50"
+                >
+                  {SPEED_OPTIONS.map((rate) => {
+                    const selected = playbackRate === rate;
+                    return (
+                      <button
+                        key={rate}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={selected}
+                        onClick={() => {
+                          onChangePlaybackRate(rate);
+                          setOpenPopover(null);
+                        }}
+                        className={`w-full flex items-center justify-between px-2.5 py-1.5 font-mono text-[11px] tabular-nums transition-colors cursor-pointer ${
+                          selected
+                            ? 'bg-surface-muted font-semibold text-text-main'
+                            : 'text-text-body hover:bg-surface-subtle hover:text-text-main'
+                        }`}
+                      >
+                        <span>{labels.speedOptionLabel(rate)}</span>
+                        {selected && <Check className="h-3 w-3 text-emerald-500" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <span aria-hidden="true" className="h-4 w-px bg-border-main/80 shrink-0" />
+
+          {/* Clock + Duration Preset Popover */}
+          <div className="flex items-center gap-1">
+            <span className="font-mono text-[12px] font-semibold tabular-nums text-text-main whitespace-nowrap">
+              {formatTimelineClock(currentTimeSec)}
+            </span>
+            <span aria-hidden="true" className="font-mono text-[11px] text-text-faint">
+              /
+            </span>
+            <div ref={durationMenuRef} className="relative">
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded={openPopover === 'durationMenu'}
+                aria-label={labels.durationAria}
+                title={labels.durationTitle}
+                onClick={() =>
+                  setOpenPopover((p) => (p === 'durationMenu' ? null : 'durationMenu'))
+                }
+                className={`h-7 inline-flex items-center gap-0.5 rounded-lg border px-2 font-mono text-[12px] font-semibold tabular-nums transition-colors cursor-pointer ${
+                  openPopover === 'durationMenu'
+                    ? 'border-border-main bg-surface text-text-main'
+                    : 'border-border-subtle bg-surface-subtle/60 text-text-main hover:border-border-main hover:bg-surface'
+                }`}
+              >
+                <span>
+                  {Math.round(model.totalDurationSec * 10) / 10}
+                  {labels.durationUnit}
+                </span>
+                <ChevronDown className="h-3 w-3 text-text-faint shrink-0" />
+              </button>
+
+              {openPopover === 'durationMenu' && (
+                <div className="absolute top-full left-1/2 -translate-x-1/2 mt-1.5 w-60 max-w-[calc(100vw-2rem)] rounded-xl border border-border-main bg-surface p-3 shadow-xl z-50 text-left space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-text-faint">
+                      {labels.durationPopoverHeading}
+                    </p>
+                    {model.isScaledFromScript && model.scriptedDurationSec !== null && (
+                      <button
+                        type="button"
+                        onClick={() => onChangeDuration(null)}
+                        aria-label={labels.resetDurationAria}
+                        title={labels.resetDurationTitle(model.scriptedDurationSec)}
+                        className="font-mono text-[10px] font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
+                      >
+                        {labels.durationResetShort(model.scriptedDurationSec)}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {TIMELINE_DURATION_PRESETS.map((sec) => {
+                      const active = Math.abs(model.totalDurationSec - sec) < 0.05;
+                      return (
+                        <button
+                          key={sec}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => onChangeDuration(sec)}
+                          className={`h-7 rounded-lg border font-mono text-[11px] tabular-nums transition-colors cursor-pointer ${
+                            active
+                              ? 'border-border-main bg-surface-muted font-semibold text-text-main ring-1 ring-border-main'
+                              : 'border-border-subtle bg-surface-subtle/60 text-text-body hover:border-border-main hover:text-text-main'
+                          }`}
+                        >
+                          {labels.durationPresetLabel(sec)}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="border-t border-border-subtle pt-2 flex items-center gap-1.5">
+                    <span className="text-[11px] font-medium text-text-muted shrink-0">
+                      {labels.durationCustomLabel}
+                    </span>
+                    <label className="flex-1 inline-flex h-7 items-center rounded-lg border border-border-main bg-surface-subtle/50 px-2 focus-within:bg-surface">
+                      <input
+                        type="number"
+                        min={0.5}
+                        max={3600}
+                        step={0.5}
+                        value={durationDraft}
+                        data-native-undo="true"
+                        aria-label={labels.durationAria}
+                        onChange={(e) => setDurationDraft(e.target.value)}
+                        onBlur={commitDurationDraft}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            commitDurationDraft();
+                            e.currentTarget.blur();
+                          } else if (e.key === 'Escape') {
+                            setDurationDraft(String(Math.round(model.totalDurationSec * 10) / 10));
+                            setOpenPopover(null);
+                          }
+                        }}
+                        className="w-full min-w-0 bg-transparent text-right font-mono text-[11.5px] font-semibold tabular-nums text-text-main focus:outline-none"
+                      />
+                      <span className="ml-0.5 font-mono text-[10.5px] text-text-faint">
+                        {labels.durationUnit}
+                      </span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={commitDurationDraft}
+                      className="h-7 rounded-lg border border-border-main bg-surface px-2 text-[11px] font-semibold text-text-main hover:bg-surface-subtle cursor-pointer"
+                    >
+                      {labels.durationApplyLabel}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {model.isScaledFromScript && model.scriptedDurationSec !== null && (
+              <button
+                type="button"
+                onClick={() => onChangeDuration(null)}
+                aria-label={labels.resetDurationAria}
+                title={labels.resetDurationTitle(model.scriptedDurationSec)}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border-subtle bg-surface-subtle/60 hover:border-border-main text-text-muted hover:text-text-main transition-colors cursor-pointer"
+              >
+                <RotateCcw className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+
+          <span aria-hidden="true" className="h-4 w-px bg-border-main/80 shrink-0" />
+
+          {/* Unified Pace Status + WPM Baseline Popover */}
+          <div ref={paceHelpRef} className="relative">
+            <button
+              type="button"
+              title={paceSummary}
+              aria-expanded={openPopover === 'paceHelp'}
+              aria-label={labels.paceHelpAria}
+              onClick={() =>
+                setOpenPopover((p) => (p === 'paceHelp' ? null : 'paceHelp'))
+              }
+              className={`h-7 inline-flex items-center gap-1.5 rounded-lg border px-2 transition-colors cursor-pointer ${
+                openPopover === 'paceHelp'
+                  ? 'border-border-main bg-surface-subtle text-text-main'
+                  : 'border-transparent hover:border-border-main hover:bg-surface-subtle/80'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`h-1.5 w-1.5 rounded-full shrink-0 ${paceIndicator.dot}`}
+              />
+              <span className={`text-[11px] font-semibold whitespace-nowrap ${paceIndicator.text}`}>
+                {paceText}
+              </span>
+              <span className="font-mono text-[11px] tabular-nums text-text-muted whitespace-nowrap">
+                · {labels.wpmCompactValue(model.wpmBaseline)}
+              </span>
+              <ChevronDown className="h-3 w-3 text-text-faint shrink-0" />
+            </button>
+
+            {openPopover === 'paceHelp' && (
+              <div className="absolute top-full right-0 lg:left-1/2 lg:-translate-x-1/2 mt-1.5 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-border-main bg-surface p-3 shadow-xl z-50 text-left space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-text-faint">
+                    {labels.wpmBaselineHeading}
+                  </p>
+                  <div
+                    role="group"
+                    aria-label={labels.wpmGroupAria}
+                    className="inline-flex items-center gap-0.5 rounded-lg border border-border-main bg-surface-subtle/70 p-0.5"
+                  >
+                    {TIMELINE_WPM_PRESETS.map((wpm) => {
+                      const active = model.wpmBaseline === wpm;
+                      return (
+                        <button
+                          key={wpm}
+                          type="button"
+                          aria-pressed={active}
+                          title={labels.wpmOptionTitle(wpm)}
+                          onClick={() => onChangeWpm(wpm)}
+                          className={
+                            active
+                              ? 'rounded-md bg-surface px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-text-main shadow-2xs ring-1 ring-border-main cursor-pointer'
+                              : 'rounded-md px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-text-muted hover:text-text-main cursor-pointer'
+                          }
+                        >
+                          {labels.wpmOptionLabel(wpm)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="border-t border-border-subtle pt-2 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-text-faint">
                       {labels.paceHelpHeading}
                     </p>
-                    <span className="font-mono text-[10px] text-text-muted">
-                      {model.wpmBaseline} WPM base
+                    <span className={`text-[10.5px] font-semibold ${paceIndicator.text}`}>
+                      {paceText}
                     </span>
                   </div>
-                  <p className="text-[11px] text-text-muted border-b border-border-subtle pb-1.5">
+                  <p className="text-[11px] text-text-muted">
                     {paceSummary}
                   </p>
                   <div className="space-y-1.5 text-[11px] leading-snug text-text-body">
@@ -284,198 +577,17 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
                     </p>
                   </div>
                 </div>
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="inline-flex items-center rounded-md border border-border-subtle bg-surface-subtle/80 px-2 py-0.5 font-mono text-[10px] font-semibold text-text-muted whitespace-nowrap">
-              {clockModeText}
-            </span>
-          </div>
-        </div>
-
-        {/* Center Column: Row 1 (Play/Reset/Loop/Speed + Clock) / Row 2 (Duration + WPM Pace) */}
-        <div className="flex flex-col items-center gap-1 lg:justify-self-center">
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1 rounded-lg border border-border-main bg-surface p-0.5">
-              <button
-                type="button"
-                onClick={onTogglePlay}
-                disabled={model.macroStates.length === 0}
-                aria-label={isPlaying ? labels.pauseAria : labels.playAria}
-                title={isPlaying ? labels.pauseTitle : labels.playTitle}
-                className={`inline-flex h-6 w-6 items-center justify-center rounded-md transition-colors ${
-                  model.macroStates.length === 0
-                    ? 'opacity-40 cursor-not-allowed text-text-muted'
-                    : isPlaying
-                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 cursor-pointer'
-                      : 'text-text-main hover:bg-surface-subtle cursor-pointer'
-                }`}
-              >
-                {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-              </button>
-              <button
-                type="button"
-                onClick={onResetPlayhead}
-                disabled={model.macroStates.length === 0}
-                aria-label={labels.resetPlayheadAria}
-                title={labels.resetPlayheadTitle}
-                className="inline-flex h-6 w-6 items-center justify-center rounded-md text-text-muted hover:text-text-main hover:bg-surface-subtle transition-colors disabled:opacity-40 cursor-pointer"
-              >
-                <RotateCcw className="h-3 w-3" />
-              </button>
-              <button
-                type="button"
-                onClick={onToggleLoop}
-                aria-pressed={isLooping}
-                aria-label={labels.loopAria}
-                title={labels.loopTitle}
-                className={`inline-flex h-6 w-6 items-center justify-center rounded-md transition-colors cursor-pointer ${
-                  isLooping
-                    ? 'bg-surface-muted text-text-main ring-1 ring-border-main'
-                    : 'text-text-muted hover:text-text-main hover:bg-surface-subtle'
-                }`}
-              >
-                <Repeat className="h-3 w-3" />
-              </button>
-
-              {/* Fixed-width 3-option Speed Dropdown (0.5x | 1.0x | 1.5x) */}
-              <div ref={speedMenuRef} className="relative">
-                <button
-                  type="button"
-                  aria-haspopup="menu"
-                  aria-expanded={openPopover === 'speedMenu'}
-                  aria-label={labels.speedAria}
-                  title={labels.speedTitle(playbackRate)}
-                  onClick={() =>
-                    setOpenPopover((p) => (p === 'speedMenu' ? null : 'speedMenu'))
-                  }
-                  className="inline-flex h-6 w-[54px] items-center justify-center gap-0.5 rounded-md font-mono text-[10.5px] font-semibold tabular-nums text-text-body hover:text-text-main hover:bg-surface-subtle transition-colors cursor-pointer"
-                >
-                  <span>{labels.speedOptionLabel(playbackRate)}</span>
-                  <ChevronDown className="h-2.5 w-2.5 text-text-faint shrink-0" />
-                </button>
-
-                {openPopover === 'speedMenu' && (
-                  <div
-                    role="menu"
-                    aria-label={labels.speedMenuAria}
-                    className="absolute top-full left-0 mt-1.5 w-24 rounded-xl border border-border-main bg-surface py-1 shadow-xl z-50"
-                  >
-                    {SPEED_OPTIONS.map((rate) => {
-                      const selected = playbackRate === rate;
-                      return (
-                        <button
-                          key={rate}
-                          type="button"
-                          role="menuitemradio"
-                          aria-checked={selected}
-                          onClick={() => {
-                            onChangePlaybackRate(rate);
-                            setOpenPopover(null);
-                          }}
-                          className={`w-full flex items-center justify-between px-2.5 py-1.5 font-mono text-[11px] tabular-nums transition-colors cursor-pointer ${
-                            selected
-                              ? 'bg-surface-muted font-semibold text-text-main'
-                              : 'text-text-body hover:bg-surface-subtle hover:text-text-main'
-                          }`}
-                        >
-                          <span>{labels.speedOptionLabel(rate)}</span>
-                          {selected && <Check className="h-3 w-3 text-emerald-500" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
               </div>
-            </div>
-
-            <span className="font-mono text-[11.5px] font-medium tabular-nums text-text-main whitespace-nowrap">
-              {formatTimelineClock(currentTimeSec)} / {formatTimelineClock(model.totalDurationSec)}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <div className="flex items-center gap-1">
-              <label
-                title={labels.durationTitle}
-                className="inline-flex items-center gap-1 rounded-lg border border-border-main bg-surface px-2 py-0.5 text-[11px] text-text-muted"
-              >
-                <span className="font-medium">{labels.durationLabel}</span>
-                <input
-                  type="number"
-                  min={0.5}
-                  max={3600}
-                  step={0.5}
-                  value={durationDraft}
-                  data-native-undo="true"
-                  aria-label={labels.durationAria}
-                  onChange={(e) => setDurationDraft(e.target.value)}
-                  onBlur={commitDurationDraft}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.currentTarget.blur();
-                    } else if (e.key === 'Escape') {
-                      setDurationDraft(String(Math.round(model.totalDurationSec * 10) / 10));
-                      e.currentTarget.blur();
-                    }
-                  }}
-                  className="w-12 bg-transparent text-right font-mono text-[11px] font-semibold tabular-nums text-text-main focus:outline-none"
-                />
-                <span className="font-mono text-[10.5px] text-text-faint">{labels.durationUnit}</span>
-              </label>
-
-              {model.isScaledFromScript && model.scriptedDurationSec !== null && (
-                <button
-                  type="button"
-                  onClick={() => onChangeDuration(null)}
-                  aria-label={labels.resetDurationAria}
-                  title={labels.resetDurationTitle(model.scriptedDurationSec)}
-                  className="inline-flex h-6 items-center gap-1 rounded-md border border-border-main bg-surface px-1.5 text-[10.5px] font-medium text-text-muted hover:text-text-main transition-colors cursor-pointer"
-                >
-                  <RotateCcw className="h-2.5 w-2.5" />
-                </button>
-              )}
-            </div>
-
-            <div
-              role="group"
-              aria-label={labels.wpmGroupAria}
-              className="inline-flex items-center gap-0.5 rounded-lg border border-border-main bg-surface p-0.5"
-            >
-              <span className="px-1.5 text-[10px] font-semibold uppercase tracking-wider text-text-faint">
-                {labels.wpmLabel}
-              </span>
-              {TIMELINE_WPM_PRESETS.map((wpm) => {
-                const active = model.wpmBaseline === wpm;
-                return (
-                  <button
-                    key={wpm}
-                    type="button"
-                    aria-pressed={active}
-                    title={labels.wpmOptionTitle(wpm)}
-                    onClick={() => onChangeWpm(wpm)}
-                    className={
-                      active
-                        ? 'rounded-md bg-surface-muted px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-text-main shadow-2xs ring-1 ring-border-main cursor-pointer'
-                        : 'rounded-md px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-text-muted hover:text-text-main cursor-pointer'
-                    }
-                  >
-                    {labels.wpmOptionLabel(wpm)}
-                  </button>
-                );
-              })}
-            </div>
+            )}
           </div>
         </div>
 
-        {/* Right Column: 3-Mode Zoom (Words + Icons) & Cue Cards Toggle */}
-        <div className="flex flex-wrap items-center justify-end gap-1.5 lg:justify-self-end">
+        {/* Right Zone: 3-Mode Zoom & Cue Cards Toggle */}
+        <div className="flex items-center justify-end gap-1.5 lg:justify-self-end">
           <div
             role="group"
             aria-label={labels.zoomGroupAria}
-            className={UI_TOKENS.button.segmentedGroup}
+            className="inline-flex h-7 items-center rounded-lg border border-border-main bg-surface-subtle/70 p-0.5"
           >
             {TIMELINE_ZOOM_MODES.map((mode) => {
               const active = zoomMode === mode;
@@ -488,8 +600,8 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
                   onClick={() => onChangeZoomMode(mode)}
                   className={
                     active
-                      ? 'inline-flex items-center gap-1 rounded-md bg-surface px-2 py-0.5 text-[11px] font-semibold text-text-main shadow-2xs ring-1 ring-border-main cursor-pointer'
-                      : 'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-text-muted hover:text-text-main cursor-pointer'
+                      ? 'inline-flex h-6 items-center gap-1 rounded-md bg-surface px-2 text-[11px] font-semibold text-text-main shadow-2xs ring-1 ring-border-main cursor-pointer'
+                      : 'inline-flex h-6 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-text-muted hover:text-text-main cursor-pointer'
                   }
                 >
                   <ZoomIcon mode={mode} />
@@ -505,9 +617,11 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
             aria-pressed={isCarouselOpen}
             aria-label={labels.cueCardsToggleAria}
             title={labels.cueCardsToggleTitle}
-            className={
-              isCarouselOpen ? UI_TOKENS.button.filePillActive : UI_TOKENS.button.filePill
-            }
+            className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition-colors cursor-pointer ${
+              isCarouselOpen
+                ? 'border-border-main bg-surface-muted text-text-main shadow-2xs'
+                : 'border-border-main bg-surface text-text-muted hover:text-text-main hover:bg-surface-subtle'
+            }`}
           >
             {isCarouselOpen ? (
               <PanelBottomClose className="h-3.5 w-3.5 text-text-muted" />

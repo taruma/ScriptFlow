@@ -48,6 +48,11 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
   const [soloTrack, setSoloTrack] = useState<GraphDimension | null>(null);
   const [mutedTracks, setMutedTracks] = useState<Set<GraphDimension>>(() => new Set());
   const [isResizingSplit, setIsResizingSplit] = useState(false);
+  const [canvasFocusTarget, setCanvasFocusTarget] = useState<{
+    seq: number;
+    beatIndex: number;
+    subStateId: string | null;
+  } | null>(null);
 
   const resizeStartRef = useRef<{
     pointerId: number;
@@ -63,6 +68,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
     setSelectedSubStateId(null);
     setSoloTrack(null);
     setMutedTracks(new Set());
+    setCanvasFocusTarget(null);
   }, [scriptSessionKey]);
 
   const updatePrefs = useCallback(
@@ -201,6 +207,30 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
     []
   );
 
+  const handleFocusBeatFromCarousel = useCallback(
+    (beatIndex: number) => {
+      handleSelectBeat(beatIndex);
+      setCanvasFocusTarget((prev) => ({
+        seq: (prev?.seq ?? 0) + 1,
+        beatIndex,
+        subStateId: null,
+      }));
+    },
+    [handleSelectBeat]
+  );
+
+  const handleFocusSubStateFromCarousel = useCallback(
+    (beatIndex: number, subState: TimelineSubStateItem) => {
+      handleSelectSubState(beatIndex, subState);
+      setCanvasFocusTarget((prev) => ({
+        seq: (prev?.seq ?? 0) + 1,
+        beatIndex,
+        subStateId: subState.id,
+      }));
+    },
+    [handleSelectSubState]
+  );
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
@@ -224,19 +254,19 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
         event.preventDefault();
         const idx = model.macroStates.findIndex((c) => c.beatIndex === focusedBeatIndex);
         const prevCol = model.macroStates[Math.max(0, idx - 1)];
-        if (prevCol) handleSelectBeat(prevCol.beatIndex);
+        if (prevCol) handleFocusBeatFromCarousel(prevCol.beatIndex);
       } else if (event.key === 'ArrowRight' && model.macroStates.length > 0) {
         event.preventDefault();
         const idx = model.macroStates.findIndex((c) => c.beatIndex === focusedBeatIndex);
         const nextCol =
           model.macroStates[Math.min(model.macroStates.length - 1, idx + 1)];
-        if (nextCol) handleSelectBeat(nextCol.beatIndex);
+        if (nextCol) handleFocusBeatFromCarousel(nextCol.beatIndex);
       }
     };
 
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [focusedBeatIndex, handleSelectBeat, handleTogglePlay, model.macroStates]);
+  }, [focusedBeatIndex, handleFocusBeatFromCarousel, handleTogglePlay, model.macroStates]);
 
   const handleToggleTrackSolo = useCallback((dim: GraphDimension) => {
     setSoloTrack((prev) => (prev === dim ? null : dim));
@@ -338,6 +368,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
             isPlaying={isPlaying}
             focusedBeatIndex={focusedBeatIndex}
             activeSubStateIds={effectiveActiveIds}
+            focusTarget={canvasFocusTarget}
             soloTrack={soloTrack}
             mutedTracks={mutedTracks}
             onSeek={handleSeek}
@@ -375,8 +406,8 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
                 activeSubStateIds={cursor.activeSubStateIds}
                 selectedSubStateId={selectedSubStateId}
                 heightPx={carouselHeightPx}
-                onSelectBeat={handleSelectBeat}
-                onSelectSubState={handleSelectSubState}
+                onSelectBeat={handleFocusBeatFromCarousel}
+                onSelectSubState={handleFocusSubStateFromCarousel}
               />
             </>
           )}

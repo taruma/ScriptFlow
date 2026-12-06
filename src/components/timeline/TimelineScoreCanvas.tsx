@@ -17,6 +17,11 @@ export interface TimelineScoreCanvasProps {
   isPlaying: boolean;
   focusedBeatIndex: number;
   activeSubStateIds: readonly string[];
+  focusTarget?: {
+    seq: number;
+    beatIndex: number;
+    subStateId: string | null;
+  } | null;
   soloTrack: GraphDimension | null;
   mutedTracks: ReadonlySet<GraphDimension>;
   onSeek: (timeSec: number) => void;
@@ -228,6 +233,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
   isPlaying,
   focusedBeatIndex,
   activeSubStateIds,
+  focusTarget = null,
   soloTrack,
   mutedTracks,
   onSeek,
@@ -300,6 +306,56 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
       el.scrollLeft = Math.max(0, playheadX - 80);
     }
   }, [currentTimeSec, isPlaying, pxPerSecond, zoomMode]);
+
+  // Center the targeted Macro-State or Sub-State card when clicked from Cue Cards or stepped with Arrow keys
+  useEffect(() => {
+    if (!focusTarget) return;
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const col = model.macroStates.find((c) => c.beatIndex === focusTarget.beatIndex);
+    if (!col) return;
+
+    const targetItem = focusTarget.subStateId
+      ? [...col.cameraSubStates, ...col.cascadeSubStates].find(
+          (item) => item.id === focusTarget.subStateId
+        )
+      : undefined;
+
+    const startSec = targetItem?.startSec ?? col.startSec;
+    const endSec = targetItem?.endSec ?? col.endSec;
+    const centerX = ((startSec + endSec) / 2) * pxPerSecond;
+    const visibleWidth = Math.max(120, el.clientWidth - TRACK_LABEL_WIDTH_PX);
+    const nextLeft =
+      zoomMode === 'fit' ? el.scrollLeft : Math.max(0, centerX - visibleWidth / 2);
+
+    let nextTop = el.scrollTop;
+    if (focusTarget.subStateId) {
+      const escapedId = focusTarget.subStateId.replace(/"/g, '\\"');
+      const cardEl = el.querySelector<HTMLElement>(`[data-substate-id="${escapedId}"]`);
+      if (cardEl) {
+        const containerRect = el.getBoundingClientRect();
+        const cardRect = cardEl.getBoundingClientRect();
+        if (
+          cardRect.top < containerRect.top + 80 ||
+          cardRect.bottom > containerRect.bottom - 12
+        ) {
+          nextTop = Math.max(
+            0,
+            el.scrollTop +
+              (cardRect.top - containerRect.top) -
+              (containerRect.height / 2 - cardRect.height / 2)
+          );
+        }
+      }
+    }
+
+    if (typeof el.scrollTo === 'function') {
+      el.scrollTo({left: nextLeft, top: nextTop, behavior: 'smooth'});
+    } else {
+      el.scrollLeft = nextLeft;
+      el.scrollTop = nextTop;
+    }
+  }, [focusTarget, model.macroStates, pxPerSecond, zoomMode]);
 
   const seekFromClientX = useCallback(
     (clientX: number) => {
@@ -1098,6 +1154,7 @@ const SubStateScoreCard = memo(function SubStateScoreCard({
   if (dial) {
     return (
       <div
+        data-substate-id={item.id}
         className="absolute z-10"
         style={{
           left,
@@ -1168,6 +1225,7 @@ const SubStateScoreCard = memo(function SubStateScoreCard({
 
   return (
     <div
+      data-substate-id={item.id}
       className="absolute z-10"
       style={{
         left,
