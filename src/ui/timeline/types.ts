@@ -22,7 +22,7 @@ export type TimelineTimeSource = 'explicit' | 'interpolated' | 'assumed' | 'scal
 
 export type TimelinePaceLevel = 'comfortable' | 'brisk' | 'tight';
 
-export type TimelineZoomMode = 'fit' | 'normal' | 'detail';
+export type TimelineZoomMode = 'fit' | 'normal';
 
 export interface TimelinePrefs {
   /** User-adjusted target duration in seconds (`null` uses scripted or default 10s) */

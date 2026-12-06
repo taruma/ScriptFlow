@@ -50,15 +50,7 @@ const MAX_CANVAS_WIDTH_PX = 14000;
 const PAN_DRAG_THRESHOLD_PX = 4;
 
 function getZoomBasePxPerSec(zoomMode: TimelineZoomMode): number {
-  switch (zoomMode) {
-    case 'normal':
-      return 140;
-    case 'detail':
-      return 240;
-    case 'fit':
-    default:
-      return 120;
-  }
+  return zoomMode === 'normal' ? 140 : 120;
 }
 
 function getTickStepSeconds(pxPerSecond: number): number {

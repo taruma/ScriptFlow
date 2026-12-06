@@ -16,7 +16,7 @@ export const MAX_CAROUSEL_HEIGHT_RATIO = 0.75;
 export const MIN_SCORE_CANVAS_HEIGHT_PX = 140;
 export const TIMELINE_DURATION_PRESETS = [8, 10, 15, 20, 25, 30] as const;
 export const TIMELINE_WPM_PRESETS = [120, 150, 180] as const;
-export const TIMELINE_ZOOM_MODES: readonly TimelineZoomMode[] = ['fit', 'normal', 'detail'];
+export const TIMELINE_ZOOM_MODES: readonly TimelineZoomMode[] = ['fit', 'normal'];
 
 export const DEFAULT_TIMELINE_PREFS: TimelinePrefs = {
   targetDurationSec: null,
@@ -40,9 +40,10 @@ function resolveStorage(storage?: KeyValueStorageLike | null): KeyValueStorageLi
 }
 
 function normalizeZoomMode(value: unknown): TimelineZoomMode {
-  if (value === 'fit' || value === 'normal' || value === 'detail') return value;
-  if (value === '1x') return 'normal';
-  if (value === '1.5x' || value === '2x') return 'detail';
+  if (value === 'fit' || value === 'normal') return value;
+  if (value === 'detail' || value === '1x' || value === '1.5x' || value === '2x') {
+    return 'normal';
+  }
   return 'fit';
 }
 

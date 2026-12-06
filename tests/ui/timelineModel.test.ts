@@ -361,7 +361,7 @@ describe('timelinePrefs localStorage persistence', () => {
       {
         targetDurationSec: 18.5,
         wpmBaseline: 180,
-        zoomMode: 'detail',
+        zoomMode: 'normal',
         spacingMode: 'even',
         carouselHeightPx: 280,
       },
@@ -370,12 +370,18 @@ describe('timelinePrefs localStorage persistence', () => {
     expect(loadTimelinePrefs('script-a', storage)).toEqual({
       targetDurationSec: 18.5,
       wpmBaseline: 180,
-      zoomMode: 'detail',
+      zoomMode: 'normal',
       spacingMode: 'even',
       carouselHeightPx: 280,
     });
 
-    // Legacy zoomMode values ('1x', '1.5x', '2x') migrate cleanly to 'normal' / 'detail'
+    // Legacy zoomMode values ('detail', '1x', '1.5x', '2x') migrate cleanly to 'normal'
+    storage.setItem(
+      'auteur-timeline-prefs-v1:script-legacy-detail',
+      JSON.stringify({zoomMode: 'detail'})
+    );
+    expect(loadTimelinePrefs('script-legacy-detail', storage).zoomMode).toBe('normal');
+
     storage.setItem(
       'auteur-timeline-prefs-v1:script-legacy-1x',
       JSON.stringify({zoomMode: '1x'})
@@ -386,7 +392,7 @@ describe('timelinePrefs localStorage persistence', () => {
       'auteur-timeline-prefs-v1:script-legacy-2x',
       JSON.stringify({zoomMode: '2x'})
     );
-    expect(loadTimelinePrefs('script-legacy-2x', storage).zoomMode).toBe('detail');
+    expect(loadTimelinePrefs('script-legacy-2x', storage).zoomMode).toBe('normal');
 
     storage.setItem(
       'auteur-timeline-prefs-v1:script-clamp',
