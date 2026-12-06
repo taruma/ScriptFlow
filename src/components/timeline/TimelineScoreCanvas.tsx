@@ -660,7 +660,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
   );
 
   return (
-    <div className="flex flex-1 min-h-0 flex-col bg-app select-none overflow-hidden">
+    <div className="relative z-0 flex flex-1 min-h-0 flex-col bg-app select-none overflow-hidden">
       {/* 1. Fixed Top Header Row: Left Track Rail Header + Right Horizontal-Synced Ruler & S1..SN */}
       <div className="shrink-0 flex border-b border-border-main bg-surface/95 backdrop-blur z-20">
         <div
