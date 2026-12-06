@@ -3,6 +3,7 @@ import {extractMetadata, parseAuteurScript} from '../../src/core/index.ts';
 import {
   buildTimelineModel,
   countSpokenWords,
+  DEFAULT_CAROUSEL_HEIGHT_PX,
   DEFAULT_TIMELINE_PREFS,
   findActiveTimelineCursor,
   formatTimelineClock,
@@ -65,37 +66,34 @@ describe('parseTimestampToSeconds', () => {
 });
 
 describe('resolveMacroStateIntervals', () => {
-  it('defaults untimed scripts to 10s evenly spaced across Macro-States', () => {
+  it('supports both even and natural speech-weighted spacing on untimed scripts', () => {
     const raw = [
       '[INTENT]',
-      'Create a tense hallway scene.',
+      'Create a walk-and-talk scene.',
       '',
       '[EXECUTION]',
-      '[CAM 01] MS -> [ACT] Miller enters',
-      '[CAM 01] -> [ACT] Miller stops',
-      '[CAM 02] CU -> Miller says {Wait.} -> [ACT] Miller turns',
-      '[CAM 02] -> <door clicks>',
+      '[CAM 01] MS -> [ACT] Robert looks down -> Robert says {What model takes this?} -> [ACT] Mark shrugs -> Mark says {None. It is for me.} -> Robert says {You invented a whole notation just to talk to yourself.}',
+      '[CAM 01] -> [ACT] Mark stops bike -> <brake click>',
     ].join('\n');
 
     const doc = parseAuteurScript(raw);
-    const resolved = resolveMacroStateIntervals(doc.execution!.beats, null);
 
-    expect(resolved.clockMode).toBe('unscripted');
-    expect(resolved.totalDurationSec).toBe(10);
-    expect(resolved.intervals).toHaveLength(4);
-    expect(resolved.intervals[0]).toMatchObject({
-      beatIndex: 1,
-      startSec: 0,
-      endSec: 2.5,
-      durationSec: 2.5,
-      timeSource: 'assumed',
+    const evenResolved = resolveMacroStateIntervals(doc.execution!.beats, 10, {
+      spacingMode: 'even',
     });
-    expect(resolved.intervals[3]).toMatchObject({
-      beatIndex: 4,
-      startSec: 7.5,
-      endSec: 10,
-      durationSec: 2.5,
+    expect(evenResolved.clockMode).toBe('unscripted');
+    expect(evenResolved.intervals[0].durationSec).toBe(5);
+    expect(evenResolved.intervals[1].durationSec).toBe(5);
+
+    const naturalResolved = resolveMacroStateIntervals(doc.execution!.beats, 10, {
+      spacingMode: 'natural',
+      wpmBaseline: 150,
     });
+    expect(naturalResolved.clockMode).toBe('unscripted');
+    // Speech-heavy S1 gets noticeably more time than silent physical S2
+    expect(naturalResolved.intervals[0].durationSec).toBeGreaterThan(
+      naturalResolved.intervals[1].durationSec * 2
+    );
   });
 
   it('interpolates leading states before [START AT 00:06] and extends trailing states cleanly', () => {
@@ -112,7 +110,6 @@ describe('resolveMacroStateIntervals', () => {
     const resolved = resolveMacroStateIntervals(doc.execution!.beats, null);
 
     expect(resolved.clockMode).toBe('anchored');
-    // S1..S3 span 0..6s => 2s each; S4..S5 inherit 2s upstream avg => 6..8s, 8..10s
     expect(resolved.intervals.map((i) => [i.startSec, i.endSec])).toEqual([
       [0, 2],
       [2, 4],
@@ -122,7 +119,6 @@ describe('resolveMacroStateIntervals', () => {
     ]);
     expect(resolved.scriptedDurationSec).toBe(10);
 
-    // Increasing duration to 12s on anchored script keeps [START AT 00:06] pinned and expands tail
     const extended = resolveMacroStateIntervals(doc.execution!.beats, 12);
     expect(extended.isScaledFromScript).toBe(true);
     expect(extended.intervals[2].endSec).toBe(6);
@@ -161,15 +157,14 @@ describe('resolveMacroStateIntervals', () => {
 });
 
 describe('buildTimelineModel', () => {
-  it('separates full-width camera holds & Shot Chambers from -> cascade and computes Dialogue WPM + Anti-Slip overhang', () => {
+  it('decouples Visual and Audio tracks so [ACT] does not steal speaking time from {Dialogue}', () => {
     const raw = [
       '[INTENT]',
-      'Create a tight interrogation.',
+      'Create a walk-and-talk conversation.',
       '',
       '[EXECUTION]',
-      '[00:00.0 - 00:02.0] [CAM 01] MS, OTS Miller -> [ACT] Miller slides the heavy folder slowly across the desk -> Miller says {Look closely at the dates stamped on every single page before you lie again.} -> <paper scrape>',
-      '[00:02.0 - 00:05.0] [CAM 01] -> [ACT] Ray leans forward -> Ray says {Fine.} -> <chair creak>',
-      '[00:05.0 - 00:08.0] [CAM 02] CU -> [AT 00:06.5] [ACT] Clock ticks -> (low cello pulse)',
+      '[00:00.0 - 00:06.0] [CAM 01] MS -> [ACT] Mark looks down with a sheepish grin -> Mark says in English {Look, anyone who actually makes films...} -> [ACT] Mark shrugs -> Mark says in English {...would tell me I am doing it wrong.} -> [ACT] Robert nods -> Robert says in English {Almost certainly.} -> [ACT] Mark laughs',
+      '[00:06.0 - 00:08.5] [CAM 01] -> [ACT] Robert stops -> <soft brake click>',
     ].join('\n');
 
     const doc = parseAuteurScript(raw);
@@ -179,7 +174,8 @@ describe('buildTimelineModel', () => {
       wpmBaseline: 150,
     });
 
-    expect(model.totalDurationSec).toBe(8);
+    expect(model.visualTracks).toEqual(['camera', 'action']);
+    expect(model.audioTracks).toEqual(['dialogue', 'foley']);
     expect(model.shotChambers).toEqual([
       {
         id: 'chamber-1-2',
@@ -187,44 +183,49 @@ describe('buildTimelineModel', () => {
         startBeatIndex: 1,
         endBeatIndex: 2,
         startSec: 0,
-        endSec: 5,
+        endSec: 8.5,
       },
     ]);
 
-    // Camera stays separate from cascadeSubStates
+    // S1 has 16 spoken words across 6.0s -> ~160 WPM overall, NOT starved by the 4 [ACT] blocks!
     const s1 = model.macroStates[0];
-    expect(s1.cameraSubStates).toHaveLength(1);
-    expect(s1.cameraSubStates[0].startSec).toBe(0);
-    expect(s1.cameraSubStates[0].endSec).toBe(2);
+    expect(s1.audioSubStates).toHaveLength(3);
+    expect(s1.visualSubStates).toHaveLength(4);
+    expect(s1.audioSubStates[0].startSec).toBe(0);
+    expect(s1.audioSubStates[2].endSec).toBe(6);
 
-    // S1 cascade: [ACT] -> {dialogue (14 words)} -> <foley>; dialogue squeezed into 2s total with ACT before it => tight + overhang!
-    const s1Dialogue = s1.cascadeSubStates.find((s) => s.dimension === 'dialogue');
-    expect(s1Dialogue?.dialogueMetrics).toBeDefined();
-    expect(s1Dialogue!.dialogueMetrics!.wordCount).toBe(14);
-    expect(s1Dialogue!.dialogueMetrics!.paceLevel).toBe('tight');
-    expect(s1Dialogue!.dialogueMetrics!.overhangSec).toBeGreaterThan(3);
+    const firstDialogue = s1.audioSubStates[0];
+    expect(firstDialogue.dialogueMetrics?.paceLevel).toBe('brisk');
+    expect(firstDialogue.dialogueMetrics?.impliedWpm).toBeLessThan(180);
 
-    // S2 dialogue: 1 word ("Fine.") in 3s window => comfortable
-    const s2Dialogue = model.macroStates[1].cascadeSubStates.find(
-      (s) => s.dimension === 'dialogue'
-    );
-    expect(s2Dialogue?.dialogueMetrics?.paceLevel).toBe('comfortable');
-    expect(s2Dialogue?.dialogueMetrics?.overhangSec).toBe(0);
+    // Parallel Visual [ACT] and Audio {Dialogue} both light up simultaneously under playhead
+    const cursor = findActiveTimelineCursor(model, 0.25);
+    expect(cursor.beatIndex).toBe(1);
+    expect(cursor.activeSubStateIds).toContain(firstDialogue.id);
+    expect(cursor.activeSubStateIds).toContain(s1.visualSubStates[0].id);
+  });
 
-    // S3 mid-line [AT 00:06.5] snaps [ACT] startSec to 6.5s (frac = 0.5 inside 5..8s)
-    const s3Act = model.macroStates[2].cascadeSubStates.find((s) => s.dimension === 'action');
-    expect(s3Act?.anchoredSec).toBe(6.5);
-    expect(s3Act?.startSec).toBeCloseTo(6.5, 2);
+  it('flags genuinely tight explicit dialogue windows and snaps mid-line [AT] anchors', () => {
+    const raw = [
+      '[EXECUTION]',
+      '[00:00.0 - 00:02.0] [CAM 01] MS -> [ACT] Miller slides folder -> Miller says {Look closely at the dates stamped on every single page before you lie again.}',
+      '[00:02.0 - 00:05.0] [CAM 02] CU -> [AT 00:03.5] [ACT] Clock ticks -> (low cello pulse)',
+    ].join('\n');
 
-    // Playhead cursor tracking
-    expect(findActiveTimelineCursor(model, 0.1)).toEqual({
-      beatIndex: 1,
-      activeSubStateId: s1.cascadeSubStates[0].id,
+    const doc = parseAuteurScript(raw);
+    const model = buildTimelineModel(doc, extractMetadata(doc), {
+      targetDurationSec: null,
+      wpmBaseline: 150,
     });
-    expect(findActiveTimelineCursor(model, s1Dialogue!.startSec + 0.05)).toEqual({
-      beatIndex: 1,
-      activeSubStateId: s1Dialogue!.id,
-    });
+
+    const s1Dial = model.macroStates[0].audioSubStates[0];
+    expect(s1Dial.dialogueMetrics?.wordCount).toBe(14);
+    expect(s1Dial.dialogueMetrics?.paceLevel).toBe('tight');
+    expect(s1Dial.dialogueMetrics?.overhangSec).toBeGreaterThan(3);
+
+    const s2Act = model.macroStates[1].visualSubStates[0];
+    expect(s2Act.anchoredSec).toBe(3.5);
+    expect(s2Act.startSec).toBeCloseTo(3.5, 2);
   });
 
   it('handles spoken word counts, clock formatting, and empty execution gracefully', () => {
@@ -240,28 +241,49 @@ describe('buildTimelineModel', () => {
     expect(model.totalDurationSec).toBe(15);
     expect(findActiveTimelineCursor(model, 2)).toEqual({
       beatIndex: null,
+      activeSubStateIds: [],
       activeSubStateId: null,
     });
   });
 });
 
 describe('timelinePrefs localStorage persistence', () => {
-  it('saves, loads, and sanitizes per-script timeline prefs', () => {
+  it('saves, loads, and sanitizes per-script timeline prefs including spacingMode and carouselHeightPx', () => {
     const storage = createMemoryStorage();
     expect(loadTimelinePrefs('script-a', storage)).toEqual(DEFAULT_TIMELINE_PREFS);
 
     saveTimelinePrefs(
       'script-a',
-      {targetDurationSec: 18.5, wpmBaseline: 180, zoomMode: '1.5x'},
+      {
+        targetDurationSec: 18.5,
+        wpmBaseline: 180,
+        zoomMode: '1.5x',
+        spacingMode: 'even',
+        carouselHeightPx: 280,
+      },
       storage
     );
     expect(loadTimelinePrefs('script-a', storage)).toEqual({
       targetDurationSec: 18.5,
       wpmBaseline: 180,
       zoomMode: '1.5x',
+      spacingMode: 'even',
+      carouselHeightPx: 280,
+    });
+
+    storage.setItem(
+      'auteur-timeline-prefs-v1:script-clamp',
+      JSON.stringify({carouselHeightPx: 9999, spacingMode: 'bad'})
+    );
+    expect(loadTimelinePrefs('script-clamp', storage)).toMatchObject({
+      spacingMode: 'natural',
+      carouselHeightPx: 420,
     });
 
     storage.setItem('auteur-timeline-prefs-v1:script-bad', '{bad-json');
-    expect(loadTimelinePrefs('script-bad', storage)).toEqual(DEFAULT_TIMELINE_PREFS);
+    expect(loadTimelinePrefs('script-bad', storage)).toEqual({
+      ...DEFAULT_TIMELINE_PREFS,
+      carouselHeightPx: DEFAULT_CAROUSEL_HEIGHT_PX,
+    });
   });
 });

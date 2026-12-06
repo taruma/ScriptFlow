@@ -1,9 +1,13 @@
 import type {KeyValueStorageLike} from '../aiSettings.ts';
-import type {TimelinePrefs, TimelineZoomMode} from './types.ts';
+import type {TimelinePrefs, TimelineSpacingMode, TimelineZoomMode} from './types.ts';
 
 export const TIMELINE_PREFS_STORAGE_PREFIX = 'auteur-timeline-prefs-v1:';
 export const DEFAULT_TIMELINE_DURATION_SEC = 10;
 export const DEFAULT_TIMELINE_WPM = 150;
+export const DEFAULT_TIMELINE_SPACING_MODE: TimelineSpacingMode = 'natural';
+export const DEFAULT_CAROUSEL_HEIGHT_PX = 216;
+export const MIN_CAROUSEL_HEIGHT_PX = 150;
+export const MAX_CAROUSEL_HEIGHT_PX = 420;
 export const TIMELINE_WPM_PRESETS = [120, 150, 180] as const;
 export const TIMELINE_ZOOM_MODES: readonly TimelineZoomMode[] = ['fit', '1x', '1.5x', '2x'];
 
@@ -11,6 +15,8 @@ export const DEFAULT_TIMELINE_PREFS: TimelinePrefs = {
   targetDurationSec: null,
   wpmBaseline: DEFAULT_TIMELINE_WPM,
   zoomMode: 'fit',
+  spacingMode: DEFAULT_TIMELINE_SPACING_MODE,
+  carouselHeightPx: DEFAULT_CAROUSEL_HEIGHT_PX,
 };
 
 function getDefaultStorage(): KeyValueStorageLike | null {
@@ -28,6 +34,15 @@ function resolveStorage(storage?: KeyValueStorageLike | null): KeyValueStorageLi
 
 function isValidZoomMode(value: unknown): value is TimelineZoomMode {
   return value === 'fit' || value === '1x' || value === '1.5x' || value === '2x';
+}
+
+function isValidSpacingMode(value: unknown): value is TimelineSpacingMode {
+  return value === 'natural' || value === 'even';
+}
+
+export function clampCarouselHeight(px: number): number {
+  if (!Number.isFinite(px)) return DEFAULT_CAROUSEL_HEIGHT_PX;
+  return Math.min(MAX_CAROUSEL_HEIGHT_PX, Math.max(MIN_CAROUSEL_HEIGHT_PX, Math.round(px)));
 }
 
 export function loadTimelinePrefs(
@@ -60,8 +75,15 @@ export function loadTimelinePrefs(
         : DEFAULT_TIMELINE_WPM;
 
     const zoomMode = isValidZoomMode(parsed.zoomMode) ? parsed.zoomMode : 'fit';
+    const spacingMode = isValidSpacingMode(parsed.spacingMode)
+      ? parsed.spacingMode
+      : DEFAULT_TIMELINE_SPACING_MODE;
+    const carouselHeightPx =
+      typeof parsed.carouselHeightPx === 'number'
+        ? clampCarouselHeight(parsed.carouselHeightPx)
+        : DEFAULT_CAROUSEL_HEIGHT_PX;
 
-    return {targetDurationSec, wpmBaseline, zoomMode};
+    return {targetDurationSec, wpmBaseline, zoomMode, spacingMode, carouselHeightPx};
   } catch {
     return {...DEFAULT_TIMELINE_PREFS};
   }

@@ -642,11 +642,21 @@ export const EDITOR_LABELS = {
     emptyBody:
       'Add Macro-State lines inside [EXECUTION] in Live or Source mode to simulate pacing, camera holds, and spoken dialogue across a time ruler.',
     clockModes: {
-      unscripted: 'Evenly Spaced (Est.)',
+      unscriptedNatural: 'Audio-Led (Est.)',
+      unscriptedEven: 'Evenly Spaced (Est.)',
       anchored: 'Anchored + Est.',
       timecoded: 'Script Timecode',
     } as const,
     clockModeScaledSuffix: '· Scaled',
+    spacingGroupAria: 'Untimed Macro-State distribution mode',
+    spacingLabels: {
+      natural: 'Natural',
+      even: 'Even',
+    } as const,
+    spacingTitles: {
+      natural: 'Weight untimed Macro-States by spoken dialogue & action density',
+      even: 'Divide duration equally across all Macro-States',
+    } as const,
     paceLabels: {
       comfortable: 'Comfortable',
       brisk: 'Brisk',
@@ -693,6 +703,8 @@ export const EDITOR_LABELS = {
     cueCardsToggleAria: 'Toggle bottom Macro-State Cue Card Carousel',
     cueCardsToggleTitle: 'Show or hide bottom Cue Card Carousel',
     rulerAria: 'Timeline scrub ruler',
+    trackGroupVisual: 'Visual Tracks',
+    trackGroupAudio: 'Audio Tracks',
     trackLabels: {
       camera: 'Camera',
       block: 'Blocking',
@@ -716,6 +728,8 @@ export const EDITOR_LABELS = {
     wordCountBadge: (words: number) => `${words}w`,
     impliedWpmBadge: (words: number, impliedWpm: number) => `${words}w · ${impliedWpm} WPM`,
     overhangBadge: (overhangSec: number) => `+${overhangSec.toFixed(1)}s over`,
+    resizeSplitAria: 'Resize score and cue card carousel',
+    resizeSplitTitle: 'Drag to resize · Double-click to reset',
     carouselAria: 'Macro-State Cue Card Carousel',
     carouselPrevAria: 'Previous Macro-State (Left Arrow)',
     carouselNextAria: 'Next Macro-State (Right Arrow)',

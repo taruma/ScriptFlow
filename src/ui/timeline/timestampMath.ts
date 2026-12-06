@@ -2,6 +2,7 @@ import type {ExecutionBeat} from '../../core/index.ts';
 import type {
   TimelineClockMode,
   TimelineGap,
+  TimelineSpacingMode,
   TimelineTimeSource,
 } from './types.ts';
 
@@ -24,6 +25,11 @@ export interface ResolvedTimelineIntervals {
   isScaledFromScript: boolean;
   intervals: ResolvedMacroStateInterval[];
   gaps: TimelineGap[];
+}
+
+export interface ResolveIntervalsOptions {
+  spacingMode?: TimelineSpacingMode;
+  wpmBaseline?: number;
 }
 
 const SCALAR_SOURCE = String.raw`(?:\d{1,2}:\d{2}(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?[sS])`;
@@ -62,6 +68,46 @@ function parseClockScalar(token: string): number | null {
     return null;
   }
   return mins * 60 + secs;
+}
+
+function countBeatDialogueWords(line: string): number {
+  const tokens = line
+    .trim()
+    .split(/\s+/)
+    .map((t) => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
+    .filter((t) => t.length > 0);
+  return tokens.length;
+}
+
+/**
+ * Computes natural duration weights for untimed Macro-States based on spoken
+ * dialogue density (word count + turn pauses) and physical action density.
+ */
+export function computeNaturalBeatWeights(
+  beats: readonly ExecutionBeat[],
+  wpmBaseline = 150
+): number[] {
+  const safeWpm = Math.max(60, Math.min(320, wpmBaseline || 150));
+  const wordsPerSec = safeWpm / 60;
+
+  return beats.map((beat) => {
+    let words = 0;
+    let dialogueTurns = 0;
+    let visualCount = 0;
+
+    for (const sub of beat.subStates) {
+      if (sub.kind === 'dialogue' && sub.dialogue) {
+        words += countBeatDialogueWords(sub.dialogue.line);
+        dialogueTurns += 1;
+      } else if (sub.kind !== 'camera') {
+        visualCount += 1;
+      }
+    }
+
+    const speechWeight = words / wordsPerSec + dialogueTurns * 0.25;
+    const actionFloor = 1.5 + visualCount * 0.35;
+    return Math.max(1.8, speechWeight, actionFloor);
+  });
 }
 
 /**
@@ -125,10 +171,12 @@ function computeGaps(intervals: readonly ResolvedMacroStateInterval[]): Timeline
  */
 export function resolveMacroStateIntervals(
   beats: readonly ExecutionBeat[],
-  targetDurationOverrideSec: number | null
+  targetDurationOverrideSec: number | null,
+  options: ResolveIntervalsOptions = {}
 ): ResolvedTimelineIntervals {
   const overrideSec =
     targetDurationOverrideSec !== null ? clampTimelineDuration(targetDurationOverrideSec) : null;
+  const spacingMode: TimelineSpacingMode = options.spacingMode ?? 'natural';
 
   if (beats.length === 0) {
     return {
@@ -148,6 +196,35 @@ export function resolveMacroStateIntervals(
 
   if (!hasAnyTimestamp) {
     const totalDurationSec = overrideSec ?? DEFAULT_UNTIMED_DURATION_SEC;
+
+    if (spacingMode === 'natural') {
+      const weights = computeNaturalBeatWeights(beats, options.wpmBaseline);
+      const totalWeight = weights.reduce((acc, w) => acc + w, 0) || 1;
+      let cursor = 0;
+      const intervals: ResolvedMacroStateInterval[] = beats.map((beat, idx) => {
+        const durationSec = (weights[idx] / totalWeight) * totalDurationSec;
+        const startSec = cursor;
+        const endSec = idx === beats.length - 1 ? totalDurationSec : cursor + durationSec;
+        cursor = endSec;
+        return {
+          beatIndex: beat.index,
+          startSec,
+          endSec,
+          durationSec: endSec - startSec,
+          timeSource: 'assumed',
+        };
+      });
+
+      return {
+        clockMode: 'unscripted',
+        scriptedDurationSec: null,
+        totalDurationSec,
+        isScaledFromScript: false,
+        intervals,
+        gaps: [],
+      };
+    }
+
     const step = totalDurationSec / beats.length;
     const intervals: ResolvedMacroStateInterval[] = beats.map((beat, idx) => ({
       beatIndex: beat.index,

@@ -4,10 +4,13 @@ import type {GraphDimension} from '../../ui/canvas/index.ts';
 import {UI_LABELS} from '../../ui/labels.ts';
 import {
   buildTimelineModel,
+  clampCarouselHeight,
+  DEFAULT_CAROUSEL_HEIGHT_PX,
   findActiveTimelineCursor,
   loadTimelinePrefs,
   saveTimelinePrefs,
   type TimelinePrefs,
+  type TimelineSpacingMode,
   type TimelineZoomMode,
 } from '../../ui/timeline/index.ts';
 import {isEditableElement} from '../../ui/useGlobalEditorShortcuts.ts';
@@ -39,8 +42,14 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
   const [isCarouselOpen, setIsCarouselOpen] = useState(true);
   const [soloTrack, setSoloTrack] = useState<GraphDimension | null>(null);
   const [mutedTracks, setMutedTracks] = useState<Set<GraphDimension>>(() => new Set());
+  const [isResizingSplit, setIsResizingSplit] = useState(false);
 
-  // Reload per-script prefs and reset transport when switching scripts
+  const resizeStartRef = useRef<{
+    pointerId: number;
+    startY: number;
+    startHeight: number;
+  } | null>(null);
+
   useEffect(() => {
     setPrefs(loadTimelinePrefs(scriptSessionKey));
     setIsPlaying(false);
@@ -66,11 +75,11 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
       buildTimelineModel(doc, metadata, {
         targetDurationSec: prefs.targetDurationSec,
         wpmBaseline: prefs.wpmBaseline,
+        spacingMode: prefs.spacingMode,
       }),
-    [doc, metadata, prefs.targetDurationSec, prefs.wpmBaseline]
+    [doc, metadata, prefs.spacingMode, prefs.targetDurationSec, prefs.wpmBaseline]
   );
 
-  // Clamp playhead and focused Beat if script shrinks
   useEffect(() => {
     setCurrentTimeSec((prev) => Math.min(prev, model.totalDurationSec));
     if (
@@ -81,7 +90,6 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
     }
   }, [focusedBeatIndex, model.macroStates, model.totalDurationSec]);
 
-  // 60fps requestAnimationFrame playback loop
   const timeRef = useRef(currentTimeSec);
   timeRef.current = currentTimeSec;
 
@@ -121,7 +129,6 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
     [currentTimeSec, model]
   );
 
-  // Sync Carousel focus with playhead during active playback
   useEffect(() => {
     if (isPlaying && cursor.beatIndex !== null) {
       setFocusedBeatIndex(cursor.beatIndex);
@@ -168,7 +175,6 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
     [model.macroStates]
   );
 
-  // Guarded Space / ArrowLeft / ArrowRight playback & stepping shortcuts
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
@@ -228,6 +234,35 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
     setMutedTracks(new Set());
   }, []);
 
+  const carouselHeightPx = prefs.carouselHeightPx ?? DEFAULT_CAROUSEL_HEIGHT_PX;
+
+  const handleSplitPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setIsResizingSplit(true);
+    resizeStartRef.current = {
+      pointerId: e.pointerId,
+      startY: e.clientY,
+      startHeight: carouselHeightPx,
+    };
+  };
+
+  const handleSplitPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const start = resizeStartRef.current;
+    if (!start || start.pointerId !== e.pointerId) return;
+    const deltaY = start.startY - e.clientY;
+    updatePrefs({carouselHeightPx: clampCarouselHeight(start.startHeight + deltaY)});
+  };
+
+  const handleSplitPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!resizeStartRef.current) return;
+    resizeStartRef.current = null;
+    setIsResizingSplit(false);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+  };
+
   return (
     <div className="flex h-full w-full flex-col bg-app text-text-main overflow-hidden">
       <TimelineTransportHud
@@ -244,6 +279,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
         onToggleSpeed={() => setPlaybackRate((r) => (r === 1 ? 0.5 : 1))}
         onChangeDuration={(targetDurationSec) => updatePrefs({targetDurationSec})}
         onChangeWpm={(wpmBaseline) => updatePrefs({wpmBaseline})}
+        onChangeSpacingMode={(spacingMode: TimelineSpacingMode) => updatePrefs({spacingMode})}
         onChangeZoomMode={(zoomMode: TimelineZoomMode) => updatePrefs({zoomMode})}
         onToggleCarousel={() => setIsCarouselOpen((v) => !v)}
       />
@@ -267,7 +303,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
             currentTimeSec={currentTimeSec}
             isPlaying={isPlaying}
             focusedBeatIndex={focusedBeatIndex}
-            activeSubStateId={cursor.activeSubStateId}
+            activeSubStateIds={cursor.activeSubStateIds}
             soloTrack={soloTrack}
             mutedTracks={mutedTracks}
             onSeek={handleSeek}
@@ -278,12 +314,34 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
           />
 
           {isCarouselOpen && (
-            <TimelineCueCarousel
-              macroStates={model.macroStates}
-              focusedBeatIndex={focusedBeatIndex}
-              activeSubStateId={cursor.activeSubStateId}
-              onSelectBeat={handleSelectBeat}
-            />
+            <>
+              <div
+                role="separator"
+                aria-orientation="horizontal"
+                aria-label={labels.resizeSplitAria}
+                title={labels.resizeSplitTitle}
+                onPointerDown={handleSplitPointerDown}
+                onPointerMove={handleSplitPointerMove}
+                onPointerUp={handleSplitPointerUp}
+                onPointerCancel={handleSplitPointerUp}
+                onDoubleClick={() =>
+                  updatePrefs({carouselHeightPx: DEFAULT_CAROUSEL_HEIGHT_PX})
+                }
+                className={`group relative h-2 shrink-0 cursor-row-resize touch-none flex items-center justify-center bg-surface-subtle/60 hover:bg-surface-muted transition-colors ${
+                  isResizingSplit ? 'bg-surface-muted' : ''
+                }`}
+              >
+                <span className="h-0.5 w-10 rounded-full bg-border-main group-hover:bg-text-muted transition-colors" />
+              </div>
+
+              <TimelineCueCarousel
+                macroStates={model.macroStates}
+                focusedBeatIndex={focusedBeatIndex}
+                activeSubStateIds={cursor.activeSubStateIds}
+                heightPx={carouselHeightPx}
+                onSelectBeat={handleSelectBeat}
+              />
+            </>
           )}
         </>
       )}

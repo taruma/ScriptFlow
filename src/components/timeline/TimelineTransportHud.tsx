@@ -15,6 +15,7 @@ import {
   TIMELINE_ZOOM_MODES,
   type TimelineModel,
   type TimelinePaceLevel,
+  type TimelineSpacingMode,
   type TimelineZoomMode,
 } from '../../ui/timeline/index.ts';
 import {UI_TOKENS} from '../../ui/tokens/ui.ts';
@@ -33,6 +34,7 @@ export interface TimelineTransportHudProps {
   onToggleSpeed: () => void;
   onChangeDuration: (nextDurationSec: number | null) => void;
   onChangeWpm: (nextWpm: number) => void;
+  onChangeSpacingMode: (nextMode: TimelineSpacingMode) => void;
   onChangeZoomMode: (nextZoom: TimelineZoomMode) => void;
   onToggleCarousel: () => void;
 }
@@ -62,6 +64,7 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
   onToggleSpeed,
   onChangeDuration,
   onChangeWpm,
+  onChangeSpacingMode,
   onChangeZoomMode,
   onToggleCarousel,
 }: TimelineTransportHudProps) {
@@ -85,9 +88,16 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
     onChangeDuration(clamped);
   };
 
-  const clockModeText = `${labels.clockModes[model.clockMode]}${
+  const baseClockLabel =
+    model.clockMode === 'unscripted'
+      ? model.spacingMode === 'natural'
+        ? labels.clockModes.unscriptedNatural
+        : labels.clockModes.unscriptedEven
+      : labels.clockModes[model.clockMode];
+  const clockModeText = `${baseClockLabel}${
     model.isScaledFromScript ? ` ${labels.clockModeScaledSuffix}` : ''
   }`;
+
   const paceText = labels.paceLabels[model.globalPace.level];
   const paceTitle = labels.globalPaceTooltip(
     model.globalPace.totalWords,
@@ -98,13 +108,42 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
 
   return (
     <div className="shrink-0 border-b border-border-main bg-surface/95 px-3 py-1.5 backdrop-blur flex flex-wrap items-center justify-between gap-2">
-      {/* Left: Clock Mode, State Count & Global Pace Pill */}
-      <div className="flex items-center gap-2 min-w-0">
+      {/* Left: Clock Mode, Natural/Even Toggle, State Count & Global Pace Pill */}
+      <div className="flex items-center gap-1.5 min-w-0">
         <span className="inline-flex items-center rounded-md border border-border-main bg-surface-subtle px-2 py-0.5 font-mono text-[10.5px] font-semibold text-text-body whitespace-nowrap">
           {clockModeText}
         </span>
+
+        {model.clockMode === 'unscripted' && (
+          <div
+            role="group"
+            aria-label={labels.spacingGroupAria}
+            className="inline-flex items-center rounded-lg border border-border-main bg-surface-subtle/70 p-0.5"
+          >
+            {(['natural', 'even'] as const).map((mode) => {
+              const active = model.spacingMode === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={active}
+                  title={labels.spacingTitles[mode]}
+                  onClick={() => onChangeSpacingMode(mode)}
+                  className={
+                    active
+                      ? 'rounded-md bg-surface px-1.5 py-0.5 text-[10.5px] font-semibold text-text-main shadow-2xs ring-1 ring-border-main cursor-pointer'
+                      : 'rounded-md px-1.5 py-0.5 text-[10.5px] font-medium text-text-muted hover:text-text-main cursor-pointer'
+                  }
+                >
+                  {labels.spacingLabels[mode]}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {model.macroStates.length > 0 && (
-          <span className="hidden md:inline font-mono text-[11px] tabular-nums text-text-muted whitespace-nowrap">
+          <span className="hidden xl:inline font-mono text-[11px] tabular-nums text-text-muted whitespace-nowrap">
             {labels.stateCount(model.macroStates.length)}
           </span>
         )}

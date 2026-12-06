@@ -4,7 +4,6 @@ import type {GraphDimension} from '../../ui/canvas/index.ts';
 import {UI_LABELS} from '../../ui/labels.ts';
 import {
   formatTimelineClock,
-  type TimelineMacroStateColumn,
   type TimelineModel,
   type TimelinePaceLevel,
   type TimelineSubStateItem,
@@ -17,7 +16,7 @@ export interface TimelineScoreCanvasProps {
   currentTimeSec: number;
   isPlaying: boolean;
   focusedBeatIndex: number;
-  activeSubStateId: string | null;
+  activeSubStateIds: readonly string[];
   soloTrack: GraphDimension | null;
   mutedTracks: ReadonlySet<GraphDimension>;
   onSeek: (timeSec: number) => void;
@@ -27,11 +26,13 @@ export interface TimelineScoreCanvasProps {
   onShowAllTracks: () => void;
 }
 
-const TRACK_LABEL_WIDTH_PX = 124;
+const TRACK_LABEL_WIDTH_PX = 128;
 const CAMERA_ROW_HEIGHT_PX = 58;
-const CASCADE_ROW_HEIGHT_PX = 76;
+const TRACK_ROW_HEIGHT_PX = 76;
 const MUTED_ROW_HEIGHT_PX = 34;
+const GROUP_BAND_HEIGHT_PX = 22;
 const MAX_CANVAS_WIDTH_PX = 14000;
+const PAN_DRAG_THRESHOLD_PX = 4;
 
 function getZoomBasePxPerSec(zoomMode: TimelineZoomMode): number {
   switch (zoomMode) {
@@ -59,24 +60,97 @@ function getTickStepSeconds(pxPerSecond: number): number {
 function getDialoguePaceColors(level: TimelinePaceLevel): {
   card: string;
   badge: string;
+  meter: string;
 } {
   switch (level) {
     case 'comfortable':
       return {
-        card: 'border-emerald-500/45 bg-emerald-500/8',
+        card: 'border-emerald-500/40 bg-emerald-500/7',
         badge: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+        meter: 'bg-emerald-500',
       };
     case 'brisk':
       return {
-        card: 'border-amber-500/55 bg-amber-500/10',
+        card: 'border-amber-500/50 bg-amber-500/9',
         badge: 'bg-amber-500/18 text-amber-700 dark:text-amber-300',
+        meter: 'bg-amber-500',
       };
     case 'tight':
       return {
-        card: 'border-red-500/60 bg-red-500/10',
+        card: 'border-red-500/55 bg-red-500/9',
         badge: 'bg-red-500/18 text-red-700 dark:text-red-300',
+        meter: 'bg-red-500',
       };
   }
+}
+
+function buildTrackSvgPaths(
+  itemsList: readonly TimelineSubStateItem[][],
+  centerYByDim: ReadonlyMap<GraphDimension, number>,
+  pxPerSecond: number,
+  focusedBeatIndex: number,
+  isTrackVisible: (dim: GraphDimension) => boolean,
+  beatIndices: readonly number[]
+): Array<{id: string; d: string; isFocused: boolean}> {
+  const paths: Array<{id: string; d: string; isFocused: boolean}> = [];
+
+  itemsList.forEach((items, colIdx) => {
+    const visibleItems = items.filter((ss) => isTrackVisible(ss.dimension));
+    if (visibleItems.length < 2) return;
+
+    const isFocused = beatIndices[colIdx] === focusedBeatIndex;
+
+    for (let i = 1; i < visibleItems.length; i++) {
+      const prev = visibleItems[i - 1];
+      const curr = visibleItems[i];
+      const y1 = centerYByDim.get(prev.dimension);
+      const y2 = centerYByDim.get(curr.dimension);
+      if (y1 === undefined || y2 === undefined) continue;
+
+      const prevLeft = prev.startSec * pxPerSecond + 4;
+      const prevWidth = Math.max(44, (prev.endSec - prev.startSec) * pxPerSecond - 8);
+      const currLeft = curr.startSec * pxPerSecond + 4;
+
+      const x1 = prevLeft + prevWidth;
+      const x2 = currLeft;
+
+      let d: string;
+      if (Math.abs(y1 - y2) < 1) {
+        if (x2 >= x1 + 4) {
+          d = `M ${x1} ${y1} L ${x2} ${y2}`;
+        } else {
+          continue;
+        }
+      } else if (x2 >= x1 + 4) {
+        const midX = (x1 + x2) / 2;
+        const dirY = y2 > y1 ? 1 : -1;
+        const r = Math.min(6, Math.abs(y2 - y1) / 2, (x2 - x1) / 2);
+        d = [
+          `M ${x1} ${y1}`,
+          `L ${midX - r} ${y1}`,
+          `Q ${midX} ${y1} ${midX} ${y1 + dirY * r}`,
+          `L ${midX} ${y2 - dirY * r}`,
+          `Q ${midX} ${y2} ${midX + r} ${y2}`,
+          `L ${x2} ${y2}`,
+        ].join(' ');
+      } else {
+        const startX = prevLeft + Math.min(prevWidth * 0.65, prevWidth - 6);
+        const midY = (y1 + y2) / 2;
+        d = `M ${startX} ${y1 + (y2 > y1 ? 18 : -18)} L ${startX} ${midY} L ${Math.max(
+          4,
+          x2 - 4
+        )} ${midY} L ${x2} ${y2}`;
+      }
+
+      paths.push({
+        id: `${prev.id}-to-${curr.id}`,
+        d,
+        isFocused,
+      });
+    }
+  });
+
+  return paths;
 }
 
 export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
@@ -85,7 +159,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
   currentTimeSec,
   isPlaying,
   focusedBeatIndex,
-  activeSubStateId,
+  activeSubStateIds,
   soloTrack,
   mutedTracks,
   onSeek,
@@ -99,6 +173,20 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
   const rulerRef = useRef<HTMLDivElement | null>(null);
   const [viewportWidth, setViewportWidth] = useState<number>(800);
   const [isScrubbing, setIsScrubbing] = useState(false);
+
+  // Drag-to-pan state on the scrollable score canvas
+  const [isPanning, setIsPanning] = useState(false);
+  const panStateRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    startScrollLeft: number;
+    startScrollTop: number;
+    didDrag: boolean;
+  } | null>(null);
+  const suppressNextClickRef = useRef(false);
+
+  const activeSet = useMemo(() => new Set(activeSubStateIds), [activeSubStateIds]);
 
   useEffect(() => {
     const el = scrollContainerRef.current;
@@ -156,6 +244,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
   );
 
   const handleRulerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     setIsScrubbing(true);
@@ -174,6 +263,72 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
   };
+
+  // Drag-to-pan handlers for the main canvas container
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const target = e.target as HTMLElement | null;
+    if (
+      target?.closest('[data-timeline-ruler="true"]') ||
+      target?.closest('[data-track-rail="true"]')
+    ) {
+      return;
+    }
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    panStateRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      startScrollLeft: el.scrollLeft,
+      startScrollTop: el.scrollTop,
+      didDrag: false,
+    };
+  };
+
+  const handleCanvasPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const pan = panStateRef.current;
+    const el = scrollContainerRef.current;
+    if (!pan || !el || pan.pointerId !== e.pointerId) return;
+
+    const dx = e.clientX - pan.startX;
+    const dy = e.clientY - pan.startY;
+    if (!pan.didDrag && Math.hypot(dx, dy) >= PAN_DRAG_THRESHOLD_PX) {
+      pan.didDrag = true;
+      setIsPanning(true);
+      el.setPointerCapture(e.pointerId);
+    }
+    if (pan.didDrag) {
+      el.scrollLeft = pan.startScrollLeft - dx;
+      el.scrollTop = pan.startScrollTop - dy;
+    }
+  };
+
+  const handleCanvasPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    const pan = panStateRef.current;
+    const el = scrollContainerRef.current;
+    if (!pan || pan.pointerId !== e.pointerId) return;
+
+    if (pan.didDrag) {
+      suppressNextClickRef.current = true;
+      window.setTimeout(() => {
+        suppressNextClickRef.current = false;
+      }, 60);
+    }
+    panStateRef.current = null;
+    setIsPanning(false);
+    if (el && el.hasPointerCapture(e.pointerId)) {
+      el.releasePointerCapture(e.pointerId);
+    }
+  };
+
+  const handleSafeSelectBeat = useCallback(
+    (beatIndex: number) => {
+      if (suppressNextClickRef.current) return;
+      onSelectBeat(beatIndex);
+    },
+    [onSelectBeat]
+  );
 
   const isTrackVisible = useCallback(
     (dim: GraphDimension) => {
@@ -195,101 +350,91 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
     return list;
   }, [model.totalDurationSec, tickStep]);
 
-  const hasCameraTrack = model.activeTracks[0] === 'camera';
-  const cascadeTracks = useMemo(
-    () => model.activeTracks.filter((dim) => dim !== 'camera'),
-    [model.activeTracks]
+  const hasCameraTrack = model.visualTracks[0] === 'camera';
+  const nonCameraVisualTracks = useMemo(
+    () => model.visualTracks.filter((dim) => dim !== 'camera'),
+    [model.visualTracks]
   );
 
-  // Compute Y centers for each cascade track row so SVG `->` wires align even if rows collapse
-  const cascadeLayout = useMemo(() => {
+  const visualLayout = useMemo(() => {
     const centerYByDim = new Map<GraphDimension, number>();
     let yCursor = 0;
-    for (const dim of cascadeTracks) {
+    for (const dim of nonCameraVisualTracks) {
       const visible = isTrackVisible(dim);
-      const height = visible ? CASCADE_ROW_HEIGHT_PX : MUTED_ROW_HEIGHT_PX;
+      const height = visible ? TRACK_ROW_HEIGHT_PX : MUTED_ROW_HEIGHT_PX;
       centerYByDim.set(dim, yCursor + height / 2);
       yCursor += height;
     }
     return {centerYByDim, totalHeight: Math.max(0, yCursor)};
-  }, [cascadeTracks, isTrackVisible]);
+  }, [isTrackVisible, nonCameraVisualTracks]);
 
-  // Build inline SVG `->` staircase elbow paths inside each Macro-State
-  const cascadeArrowPaths = useMemo(() => {
-    const paths: Array<{
-      id: string;
-      d: string;
-      isFocused: boolean;
-    }> = [];
-
-    for (const col of model.macroStates) {
-      const visibleItems = col.cascadeSubStates.filter((ss) =>
-        isTrackVisible(ss.dimension)
-      );
-      if (visibleItems.length < 2) continue;
-
-      const isFocused = col.beatIndex === focusedBeatIndex;
-
-      for (let i = 1; i < visibleItems.length; i++) {
-        const prev = visibleItems[i - 1];
-        const curr = visibleItems[i];
-        const y1 = cascadeLayout.centerYByDim.get(prev.dimension);
-        const y2 = cascadeLayout.centerYByDim.get(curr.dimension);
-        if (y1 === undefined || y2 === undefined) continue;
-
-        const prevLeft = prev.startSec * pxPerSecond + 4;
-        const prevWidth = Math.max(44, (prev.endSec - prev.startSec) * pxPerSecond - 8);
-        const currLeft = curr.startSec * pxPerSecond + 4;
-
-        const x1 = prevLeft + prevWidth;
-        const x2 = currLeft;
-
-        let d: string;
-        if (Math.abs(y1 - y2) < 1) {
-          d = `M ${x1} ${y1} L ${Math.max(x1 + 4, x2)} ${y2}`;
-        } else if (x2 >= x1 + 4) {
-          const midX = (x1 + x2) / 2;
-          const dirY = y2 > y1 ? 1 : -1;
-          const r = Math.min(6, Math.abs(y2 - y1) / 2, (x2 - x1) / 2);
-          d = [
-            `M ${x1} ${y1}`,
-            `L ${midX - r} ${y1}`,
-            `Q ${midX} ${y1} ${midX} ${y1 + dirY * r}`,
-            `L ${midX} ${y2 - dirY * r}`,
-            `Q ${midX} ${y2} ${midX + r} ${y2}`,
-            `L ${x2} ${y2}`,
-          ].join(' ');
-        } else {
-          // Compressed columns: drop vertically from prev center toward curr left edge
-          const startX = prevLeft + Math.min(prevWidth * 0.65, prevWidth - 6);
-          const midY = (y1 + y2) / 2;
-          d = `M ${startX} ${y1 + (y2 > y1 ? 18 : -18)} L ${startX} ${midY} L ${Math.max(
-            4,
-            x2 - 4
-          )} ${midY} L ${x2} ${y2}`;
-        }
-
-        paths.push({
-          id: `${prev.id}-to-${curr.id}`,
-          d,
-          isFocused,
-        });
-      }
+  const audioLayout = useMemo(() => {
+    const centerYByDim = new Map<GraphDimension, number>();
+    let yCursor = 0;
+    for (const dim of model.audioTracks) {
+      const visible = isTrackVisible(dim);
+      const height = visible ? TRACK_ROW_HEIGHT_PX : MUTED_ROW_HEIGHT_PX;
+      centerYByDim.set(dim, yCursor + height / 2);
+      yCursor += height;
     }
+    return {centerYByDim, totalHeight: Math.max(0, yCursor)};
+  }, [isTrackVisible, model.audioTracks]);
 
-    return paths;
-  }, [
-    cascadeLayout.centerYByDim,
-    focusedBeatIndex,
-    isTrackVisible,
-    model.macroStates,
-    pxPerSecond,
-  ]);
+  const beatIndices = useMemo(
+    () => model.macroStates.map((c) => c.beatIndex),
+    [model.macroStates]
+  );
+
+  const visualArrowPaths = useMemo(
+    () =>
+      buildTrackSvgPaths(
+        model.macroStates.map((c) => c.visualSubStates),
+        visualLayout.centerYByDim,
+        pxPerSecond,
+        focusedBeatIndex,
+        isTrackVisible,
+        beatIndices
+      ),
+    [
+      beatIndices,
+      focusedBeatIndex,
+      isTrackVisible,
+      model.macroStates,
+      pxPerSecond,
+      visualLayout.centerYByDim,
+    ]
+  );
+
+  const audioArrowPaths = useMemo(
+    () =>
+      buildTrackSvgPaths(
+        model.macroStates.map((c) => c.audioSubStates),
+        audioLayout.centerYByDim,
+        pxPerSecond,
+        focusedBeatIndex,
+        isTrackVisible,
+        beatIndices
+      ),
+    [
+      audioLayout.centerYByDim,
+      beatIndices,
+      focusedBeatIndex,
+      isTrackVisible,
+      model.macroStates,
+      pxPerSecond,
+    ]
+  );
 
   return (
     <div
       ref={scrollContainerRef}
-      className="relative flex-1 min-h-0 overflow-auto bg-app select-none"
+      onPointerDown={handleCanvasPointerDown}
+      onPointerMove={handleCanvasPointerMove}
+      onPointerUp={handleCanvasPointerEnd}
+      onPointerCancel={handleCanvasPointerEnd}
+      className={`relative flex-1 min-h-0 overflow-auto bg-app select-none ${
+        isPanning ? 'cursor-grabbing' : 'cursor-grab'
+      }`}
     >
       <div
         className="relative min-w-full flex flex-col"
@@ -299,7 +444,8 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
         <div className="sticky top-0 z-20 flex border-b border-border-main bg-surface/95 backdrop-blur">
           {/* Top-Left Corner Cell */}
           <div
-            className="sticky left-0 z-30 shrink-0 border-r border-border-main bg-surface px-2.5 py-1.5 flex flex-col justify-between"
+            data-track-rail="true"
+            className="sticky left-0 z-30 shrink-0 border-r border-border-main bg-surface px-2.5 py-1.5 flex flex-col justify-between cursor-default"
             style={{width: TRACK_LABEL_WIDTH_PX}}
           >
             <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-text-faint">
@@ -321,6 +467,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
             {/* 1. Time Ruler (Click/Drag to Scrub) */}
             <div
               ref={rulerRef}
+              data-timeline-ruler="true"
               role="slider"
               aria-label={labels.rulerAria}
               aria-valuemin={0}
@@ -333,20 +480,17 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
               onPointerCancel={handleRulerPointerUp}
               className="relative h-7 border-b border-border-subtle bg-surface-subtle/50 cursor-ew-resize touch-none"
             >
-              {ticks.map((sec) => {
-                const leftPx = sec * pxPerSecond;
-                return (
-                  <div
-                    key={sec}
-                    className="pointer-events-none absolute top-0 bottom-0 border-l border-border-main/70 pl-1 flex items-center"
-                    style={{left: leftPx}}
-                  >
-                    <span className="font-mono text-[10px] tabular-nums text-text-faint">
-                      {formatTimelineClock(sec)}
-                    </span>
-                  </div>
-                );
-              })}
+              {ticks.map((sec) => (
+                <div
+                  key={sec}
+                  className="pointer-events-none absolute top-0 bottom-0 border-l border-border-main/70 pl-1 flex items-center"
+                  style={{left: sec * pxPerSecond}}
+                >
+                  <span className="font-mono text-[10px] tabular-nums text-text-faint">
+                    {formatTimelineClock(sec)}
+                  </span>
+                </div>
+              ))}
 
               {/* Playhead Cap on Ruler */}
               <div
@@ -360,7 +504,6 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
 
             {/* 2. Shot Chambers + S1..SN Column Headers */}
             <div className="relative h-11 bg-surface">
-              {/* Shot Chamber HOLD Bridges */}
               {model.shotChambers.map((chamber) => {
                 const left = chamber.startSec * pxPerSecond + 2;
                 const width = Math.max(
@@ -382,7 +525,6 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
                 );
               })}
 
-              {/* Macro-State Column Headers */}
               {model.macroStates.map((col) => {
                 const left = col.startSec * pxPerSecond;
                 const width = Math.max(24, col.durationSec * pxPerSecond);
@@ -394,7 +536,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
                   <button
                     key={col.id}
                     type="button"
-                    onClick={() => onSelectBeat(col.beatIndex)}
+                    onClick={() => handleSafeSelectBeat(col.beatIndex)}
                     className={`absolute top-1.5 bottom-1 rounded-md border px-1.5 text-left transition-colors cursor-pointer overflow-hidden flex items-center justify-between gap-1 ${
                       isFocused
                         ? 'border-[var(--tok-continuity)] bg-surface-muted shadow-2xs'
@@ -418,7 +560,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
           </div>
         </div>
 
-        {/* Body: Track Rows + Column Hairlines + SVG `->` Cascade + Playhead */}
+        {/* Body: Decoupled Visual & Audio Track Groups + Playhead */}
         <div className="relative flex-1">
           {/* Background Column Highlights, Gaps & Cut Dividers */}
           <div
@@ -444,7 +586,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
                       className="absolute top-0 bottom-0 border-l-2 border-dashed border-rose-500/45"
                       style={{left}}
                     >
-                      <span className="sticky top-18 ml-1 inline-block rounded bg-surface/90 px-1 py-0.2 font-mono text-[9px] font-bold tracking-wider text-rose-500">
+                      <span className="sticky top-18 ml-1 inline-block rounded bg-surface/90 px-1 font-mono text-[9px] font-bold tracking-wider text-rose-500">
                         {col.cameraTransition === 'RECALL'
                           ? labels.recallDividerLabel
                           : labels.cutDividerLabel}
@@ -477,112 +619,132 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
             ))}
           </div>
 
-          {/* Camera Row (Full Macro-State Optical Track) */}
-          {hasCameraTrack && (
-            <TimelineTrackRow
-              dimension="camera"
-              label={labels.trackLabels.camera}
-              heightPx={isTrackVisible('camera') ? CAMERA_ROW_HEIGHT_PX : MUTED_ROW_HEIGHT_PX}
-              isVisible={isTrackVisible('camera')}
-              isSolo={soloTrack === 'camera'}
-              totalWidthPx={totalWidthPx}
-              onToggleSolo={() => onToggleTrackSolo('camera')}
-              onToggleMute={() => onToggleTrackMute('camera')}
-            >
-              {isTrackVisible('camera') &&
-                model.macroStates.map((col) =>
-                  col.cameraSubStates.map((ss) => (
-                    <SubStateScoreCard
-                      key={ss.id}
-                      item={ss}
-                      col={col}
-                      pxPerSecond={pxPerSecond}
-                      isActive={ss.id === activeSubStateId}
-                      isCamera
-                      onSelect={() => onSelectBeat(col.beatIndex)}
-                    />
-                  ))
-                )}
-            </TimelineTrackRow>
-          )}
+          {/* SECTION 1: VISUAL TRACKS */}
+          {model.visualTracks.length > 0 && (
+            <div>
+              <TrackGroupDivider label={labels.trackGroupVisual} totalWidthPx={totalWidthPx} />
 
-          {/* Cascade Rows + Inline SVG `->` Elbow Connectors */}
-          <div className="relative">
-            {cascadeTracks.length > 0 && cascadeArrowPaths.length > 0 && (
-              <svg
-                aria-hidden="true"
-                className="pointer-events-none absolute top-0 z-10 overflow-visible"
-                style={{
-                  left: TRACK_LABEL_WIDTH_PX,
-                  width: totalWidthPx,
-                  height: cascadeLayout.totalHeight,
-                }}
-              >
-                <defs>
-                  <marker
-                    id="timeline-arrow-head"
-                    viewBox="0 0 8 8"
-                    refX="6.5"
-                    refY="4"
-                    markerWidth="5.5"
-                    markerHeight="5.5"
-                    orient="auto-start-reverse"
-                  >
-                    <path d="M 1 1.5 L 7 4 L 1 6.5 z" fill="currentColor" />
-                  </marker>
-                </defs>
-                {cascadeArrowPaths.map((edge) => (
-                  <path
-                    key={edge.id}
-                    d={edge.d}
-                    fill="none"
-                    strokeWidth={edge.isFocused ? 1.6 : 1.2}
-                    markerEnd="url(#timeline-arrow-head)"
-                    className={
-                      edge.isFocused
-                        ? 'text-[var(--tok-continuity)] opacity-85'
-                        : 'text-text-faint opacity-55'
-                    }
-                    stroke="currentColor"
-                  />
-                ))}
-              </svg>
-            )}
-
-            {cascadeTracks.map((dim) => {
-              const visible = isTrackVisible(dim);
-              const heightPx = visible ? CASCADE_ROW_HEIGHT_PX : MUTED_ROW_HEIGHT_PX;
-              return (
+              {hasCameraTrack && (
                 <TimelineTrackRow
-                  key={dim}
-                  dimension={dim}
-                  label={labels.trackLabels[dim]}
-                  heightPx={heightPx}
-                  isVisible={visible}
-                  isSolo={soloTrack === dim}
+                  dimension="camera"
+                  label={labels.trackLabels.camera}
+                  heightPx={isTrackVisible('camera') ? CAMERA_ROW_HEIGHT_PX : MUTED_ROW_HEIGHT_PX}
+                  isVisible={isTrackVisible('camera')}
+                  isSolo={soloTrack === 'camera'}
                   totalWidthPx={totalWidthPx}
-                  onToggleSolo={() => onToggleTrackSolo(dim)}
-                  onToggleMute={() => onToggleTrackMute(dim)}
+                  onToggleSolo={() => onToggleTrackSolo('camera')}
+                  onToggleMute={() => onToggleTrackMute('camera')}
                 >
-                  {visible &&
+                  {isTrackVisible('camera') &&
                     model.macroStates.map((col) =>
-                      col.cascadeSubStates
-                        .filter((ss) => ss.dimension === dim)
-                        .map((ss) => (
-                          <SubStateScoreCard
-                            key={ss.id}
-                            item={ss}
-                            col={col}
-                            pxPerSecond={pxPerSecond}
-                            isActive={ss.id === activeSubStateId}
-                            onSelect={() => onSelectBeat(col.beatIndex)}
-                          />
-                        ))
+                      col.cameraSubStates.map((ss) => (
+                        <SubStateScoreCard
+                          key={ss.id}
+                          item={ss}
+                          pxPerSecond={pxPerSecond}
+                          isActive={activeSet.has(ss.id)}
+                          isCamera
+                          onSelect={() => handleSafeSelectBeat(col.beatIndex)}
+                        />
+                      ))
                     )}
                 </TimelineTrackRow>
-              );
-            })}
-          </div>
+              )}
+
+              {nonCameraVisualTracks.length > 0 && (
+                <div className="relative">
+                  {visualArrowPaths.length > 0 && (
+                    <TrackGroupSvgOverlay
+                      paths={visualArrowPaths}
+                      totalWidthPx={totalWidthPx}
+                      totalHeight={visualLayout.totalHeight}
+                      markerId="timeline-arrow-visual"
+                    />
+                  )}
+                  {nonCameraVisualTracks.map((dim) => {
+                    const visible = isTrackVisible(dim);
+                    return (
+                      <TimelineTrackRow
+                        key={dim}
+                        dimension={dim}
+                        label={labels.trackLabels[dim]}
+                        heightPx={visible ? TRACK_ROW_HEIGHT_PX : MUTED_ROW_HEIGHT_PX}
+                        isVisible={visible}
+                        isSolo={soloTrack === dim}
+                        totalWidthPx={totalWidthPx}
+                        onToggleSolo={() => onToggleTrackSolo(dim)}
+                        onToggleMute={() => onToggleTrackMute(dim)}
+                      >
+                        {visible &&
+                          model.macroStates.map((col) =>
+                            col.visualSubStates
+                              .filter((ss) => ss.dimension === dim)
+                              .map((ss) => (
+                                <SubStateScoreCard
+                                  key={ss.id}
+                                  item={ss}
+                                  pxPerSecond={pxPerSecond}
+                                  isActive={activeSet.has(ss.id)}
+                                  onSelect={() => handleSafeSelectBeat(col.beatIndex)}
+                                />
+                              ))
+                          )}
+                      </TimelineTrackRow>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* SECTION 2: AUDIO TRACKS */}
+          {model.audioTracks.length > 0 && (
+            <div>
+              <TrackGroupDivider label={labels.trackGroupAudio} totalWidthPx={totalWidthPx} />
+
+              <div className="relative">
+                {audioArrowPaths.length > 0 && (
+                  <TrackGroupSvgOverlay
+                    paths={audioArrowPaths}
+                    totalWidthPx={totalWidthPx}
+                    totalHeight={audioLayout.totalHeight}
+                    markerId="timeline-arrow-audio"
+                  />
+                )}
+                {model.audioTracks.map((dim) => {
+                  const visible = isTrackVisible(dim);
+                  return (
+                    <TimelineTrackRow
+                      key={dim}
+                      dimension={dim}
+                      label={labels.trackLabels[dim]}
+                      heightPx={visible ? TRACK_ROW_HEIGHT_PX : MUTED_ROW_HEIGHT_PX}
+                      isVisible={visible}
+                      isSolo={soloTrack === dim}
+                      totalWidthPx={totalWidthPx}
+                      onToggleSolo={() => onToggleTrackSolo(dim)}
+                      onToggleMute={() => onToggleTrackMute(dim)}
+                    >
+                      {visible &&
+                        model.macroStates.map((col) =>
+                          col.audioSubStates
+                            .filter((ss) => ss.dimension === dim)
+                            .map((ss) => (
+                              <SubStateScoreCard
+                                key={ss.id}
+                                item={ss}
+                                pxPerSecond={pxPerSecond}
+                                isActive={activeSet.has(ss.id)}
+                                onSelect={() => handleSafeSelectBeat(col.beatIndex)}
+                              />
+                            ))
+                        )}
+                    </TimelineTrackRow>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Vertical 60fps Playhead Hairline */}
           <div
@@ -596,6 +758,85 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
         </div>
       </div>
     </div>
+  );
+});
+
+const TrackGroupDivider = memo(function TrackGroupDivider({
+  label,
+  totalWidthPx,
+}: {
+  label: string;
+  totalWidthPx: number;
+}) {
+  return (
+    <div
+      className="flex border-b border-border-main/80 bg-surface-subtle/75"
+      style={{height: GROUP_BAND_HEIGHT_PX}}
+    >
+      <div
+        data-track-rail="true"
+        className="sticky left-0 z-20 shrink-0 border-r border-border-main bg-surface-subtle px-2.5 flex items-center cursor-default"
+        style={{width: TRACK_LABEL_WIDTH_PX}}
+      >
+        <span className="font-mono text-[9px] font-black uppercase tracking-[0.14em] text-text-faint">
+          {label}
+        </span>
+      </div>
+      <div className="flex-1" style={{width: totalWidthPx}} />
+    </div>
+  );
+});
+
+const TrackGroupSvgOverlay = memo(function TrackGroupSvgOverlay({
+  paths,
+  totalWidthPx,
+  totalHeight,
+  markerId,
+}: {
+  paths: ReadonlyArray<{id: string; d: string; isFocused: boolean}>;
+  totalWidthPx: number;
+  totalHeight: number;
+  markerId: string;
+}) {
+  return (
+    <svg
+      aria-hidden="true"
+      className="pointer-events-none absolute top-0 z-10 overflow-visible"
+      style={{
+        left: TRACK_LABEL_WIDTH_PX,
+        width: totalWidthPx,
+        height: totalHeight,
+      }}
+    >
+      <defs>
+        <marker
+          id={markerId}
+          viewBox="0 0 8 8"
+          refX="6.5"
+          refY="4"
+          markerWidth="5.5"
+          markerHeight="5.5"
+          orient="auto-start-reverse"
+        >
+          <path d="M 1 1.5 L 7 4 L 1 6.5 z" fill="currentColor" />
+        </marker>
+      </defs>
+      {paths.map((edge) => (
+        <path
+          key={edge.id}
+          d={edge.d}
+          fill="none"
+          strokeWidth={edge.isFocused ? 1.5 : 1.15}
+          markerEnd={`url(#${markerId})`}
+          className={
+            edge.isFocused
+              ? 'text-[var(--tok-continuity)] opacity-80'
+              : 'text-text-faint opacity-45'
+          }
+          stroke="currentColor"
+        />
+      ))}
+    </svg>
   );
 });
 
@@ -629,9 +870,9 @@ const TimelineTrackRow = memo(function TimelineTrackRow({
       className="relative flex border-b border-border-subtle/80 transition-[height] duration-150"
       style={{height: heightPx}}
     >
-      {/* Sticky Left Track Header */}
       <div
-        className={`group sticky left-0 z-20 shrink-0 border-r border-border-main bg-surface px-2.5 flex items-center justify-between gap-1.5 ${
+        data-track-rail="true"
+        className={`group sticky left-0 z-20 shrink-0 border-r border-border-main bg-surface px-2.5 flex items-center justify-between gap-1.5 cursor-default ${
           isVisible ? '' : 'opacity-45'
         }`}
         style={{width: TRACK_LABEL_WIDTH_PX}}
@@ -666,7 +907,6 @@ const TimelineTrackRow = memo(function TimelineTrackRow({
         </button>
       </div>
 
-      {/* Horizontal Track Lane */}
       <div className="relative z-10 flex-1" style={{width: totalWidthPx}}>
         {children}
       </div>
@@ -676,7 +916,6 @@ const TimelineTrackRow = memo(function TimelineTrackRow({
 
 interface SubStateScoreCardProps {
   item: TimelineSubStateItem;
-  col: TimelineMacroStateColumn;
   pxPerSecond: number;
   isActive: boolean;
   isCamera?: boolean;
@@ -685,7 +924,6 @@ interface SubStateScoreCardProps {
 
 const SubStateScoreCard = memo(function SubStateScoreCard({
   item,
-  col,
   pxPerSecond,
   isActive,
   isCamera = false,
@@ -698,14 +936,12 @@ const SubStateScoreCard = memo(function SubStateScoreCard({
 
   const metrics = item.dialogueMetrics;
   const paceStyle = metrics ? getDialoguePaceColors(metrics.paceLevel) : null;
-  const overhangPx =
-    metrics && metrics.overhangSec > 0 ? metrics.overhangSec * pxPerSecond : 0;
+  const utilizationPct = metrics
+    ? Math.min(100, Math.max(10, Math.round(metrics.utilization * 100)))
+    : 0;
 
   return (
-    <div
-      className="absolute top-1.5 bottom-1.5 z-10"
-      style={{left, width}}
-    >
+    <div className="absolute top-1.5 bottom-1.5 z-10" style={{left, width}}>
       <button
         type="button"
         onClick={onSelect}
@@ -729,7 +965,7 @@ const SubStateScoreCard = memo(function SubStateScoreCard({
           </span>
           {metrics && paceStyle && width >= 88 && (
             <span
-              className={`shrink-0 rounded px-1 py-0.2 font-mono text-[9.5px] font-semibold tabular-nums ${paceStyle.badge}`}
+              className={`shrink-0 rounded px-1 font-mono text-[9.5px] font-semibold tabular-nums ${paceStyle.badge}`}
             >
               {width >= 132
                 ? labels.impliedWpmBadge(metrics.wordCount, metrics.impliedWpm)
@@ -745,26 +981,17 @@ const SubStateScoreCard = memo(function SubStateScoreCard({
         >
           {item.previewText}
         </p>
-      </button>
 
-      {/* Ghost Overhang Bar extending past Macro-State right boundary */}
-      {overhangPx > 4 && (
-        <div
-          aria-hidden="true"
-          title={labels.overhangBadge(metrics!.overhangSec)}
-          className="auteur-timeline-overhang pointer-events-none absolute top-2 bottom-2 rounded-r-md flex items-center justify-end pr-1"
-          style={{
-            left: Math.max(width, col.endSec * pxPerSecond - left),
-            width: overhangPx,
-          }}
-        >
-          {overhangPx >= 46 && (
-            <span className="font-mono text-[9px] font-bold text-red-600 dark:text-red-300 whitespace-nowrap">
-              {labels.overhangBadge(metrics!.overhangSec)}
-            </span>
-          )}
-        </div>
-      )}
+        {/* Clean in-card pace meter bar (never collides across adjacent columns) */}
+        {metrics && paceStyle && (
+          <div className="mt-0.5 h-1 w-full rounded-full bg-border-subtle/80 overflow-hidden shrink-0">
+            <div
+              className={`h-full rounded-full transition-all ${paceStyle.meter}`}
+              style={{width: `${utilizationPct}%`}}
+            />
+          </div>
+        )}
+      </button>
     </div>
   );
 });

@@ -3,6 +3,10 @@ import type {GraphDimension} from '../canvas/index.ts';
 
 export type TimelineClockMode = 'unscripted' | 'anchored' | 'timecoded';
 
+export type TimelineSpacingMode = 'natural' | 'even';
+
+export type TimelineTrackGroup = 'visual' | 'audio';
+
 export type TimelineTimeSource = 'explicit' | 'interpolated' | 'assumed' | 'scaled';
 
 export type TimelinePaceLevel = 'comfortable' | 'brisk' | 'tight';
@@ -16,6 +20,10 @@ export interface TimelinePrefs {
   wpmBaseline: number;
   /** Horizontal timeline zoom posture */
   zoomMode: TimelineZoomMode;
+  /** Untimed Macro-State distribution (`natural` speech-weighted vs `even`) */
+  spacingMode: TimelineSpacingMode;
+  /** Height of the bottom Cue Card Carousel pane in pixels */
+  carouselHeightPx?: number;
 }
 
 export interface TimelineDialogueMetrics {
@@ -28,7 +36,7 @@ export interface TimelineDialogueMetrics {
   impliedWpm: number;
   /** `estimatedSec / allocatedSec` ratio */
   utilization: number;
-  /** Seconds spilling past the parent Macro-State's right boundary */
+  /** Seconds exceeding `allocatedSec` (`max(0, estimatedSec - allocatedSec)`) */
   overhangSec: number;
   paceLevel: TimelinePaceLevel;
 }
@@ -38,6 +46,7 @@ export interface TimelineSubStateItem {
   macroStateIndex: number;
   subStateIndex: number;
   dimension: GraphDimension;
+  trackGroup: TimelineTrackGroup;
   kind: SubStateKind;
   tag?: string;
   /** Short badge label (e.g. `CAM 01`, `ACT`, `Miller`) */
@@ -74,6 +83,9 @@ export interface TimelineMacroStateColumn {
   isCutFromPrevious: boolean;
   connectsFromPrevious: boolean;
   cameraSubStates: TimelineSubStateItem[];
+  visualSubStates: TimelineSubStateItem[];
+  audioSubStates: TimelineSubStateItem[];
+  /** Combined non-camera Sub-States ordered by `subStateIndex` */
   cascadeSubStates: TimelineSubStateItem[];
   worstDialoguePace: TimelinePaceLevel | null;
 }
@@ -97,6 +109,9 @@ export interface TimelineGap {
 
 export interface TimelineCursor {
   beatIndex: number | null;
+  /** All simultaneously active Sub-State IDs across Visual and Audio tracks */
+  activeSubStateIds: string[];
+  /** Primary active Sub-State ID (first Audio or Visual match) */
   activeSubStateId: string | null;
 }
 
@@ -111,10 +126,13 @@ export interface TimelineGlobalPace {
 
 export interface TimelineModel {
   clockMode: TimelineClockMode;
+  spacingMode: TimelineSpacingMode;
   scriptedDurationSec: number | null;
   totalDurationSec: number;
   isScaledFromScript: boolean;
   wpmBaseline: number;
+  visualTracks: GraphDimension[];
+  audioTracks: GraphDimension[];
   activeTracks: GraphDimension[];
   macroStates: TimelineMacroStateColumn[];
   shotChambers: TimelineShotChamber[];
