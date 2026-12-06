@@ -136,6 +136,8 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
 
   const timeRef = useRef(currentTimeSec);
   timeRef.current = currentTimeSec;
+  const isPlayingRef = useRef(isPlaying);
+  isPlayingRef.current = isPlaying;
 
   useEffect(() => {
     if (!isPlaying || model.macroStates.length === 0) return;
@@ -237,6 +239,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
   const handleResetPlayhead = useCallback(() => {
     setIsPlaying(false);
     setSelectedSubStateId(null);
+    timeRef.current = 0;
     setCurrentTimeSec(0);
     if (model.macroStates.length > 0) {
       setFocusedBeatIndex(model.macroStates[0].beatIndex);
@@ -247,6 +250,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
     (sec: number) => {
       const clamped = Math.max(0, Math.min(model.totalDurationSec, sec));
       setSelectedSubStateId(null);
+      timeRef.current = clamped;
       setCurrentTimeSec(clamped);
       const targetCursor = findActiveTimelineCursor(model, clamped);
       if (targetCursor.beatIndex !== null) {
@@ -262,6 +266,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
       if (!col) return;
       setSelectedSubStateId(null);
       setFocusedBeatIndex(col.beatIndex);
+      timeRef.current = col.startSec;
       setCurrentTimeSec(col.startSec);
     },
     [model.macroStates]
@@ -269,15 +274,14 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
 
   const handleSelectSubState = useCallback(
     (beatIndex: number, subState: TimelineSubStateItem) => {
-      setIsPlaying(false);
-      setFocusedBeatIndex(beatIndex);
-      setSelectedSubStateId(subState.id);
-      setCurrentTimeSec(
-        Math.min(
-          subState.endSec,
-          subState.startSec + Math.min(0.01, (subState.endSec - subState.startSec) * 0.25)
-        )
+      const nextTime = Math.min(
+        subState.endSec,
+        subState.startSec + Math.min(0.01, (subState.endSec - subState.startSec) * 0.25)
       );
+      setFocusedBeatIndex(beatIndex);
+      setSelectedSubStateId(isPlayingRef.current ? null : subState.id);
+      timeRef.current = nextTime;
+      setCurrentTimeSec(nextTime);
     },
     []
   );
@@ -563,6 +567,8 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
               model={model}
               activeSubStateIds={cursor.activeSubStateIds}
               selectedSubStateId={selectedSubStateId}
+              focusedBeatIndex={focusedBeatIndex}
+              isPlaying={isPlaying}
               onSelectSubState={handleFocusSubStateFromCarousel}
               onClose={() => setIsOutlineOpen(false)}
             />

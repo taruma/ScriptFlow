@@ -234,6 +234,8 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
     didDrag: boolean;
   } | null>(null);
   const suppressNextClickRef = useRef(false);
+  const isPlayingRef = useRef(isPlaying);
+  isPlayingRef.current = isPlaying;
 
   const activeSet = useMemo(() => new Set(activeSubStateIds), [activeSubStateIds]);
 
@@ -317,7 +319,10 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
       zoomMode === 'fit' ? horizEl.scrollLeft : Math.max(0, centerX - visibleWidth / 2);
 
     if (zoomMode !== 'fit') {
-      if (typeof horizEl.scrollTo === 'function') {
+      if (isPlayingRef.current) {
+        horizEl.scrollLeft = nextLeft;
+        if (headerScrollRef.current) headerScrollRef.current.scrollLeft = nextLeft;
+      } else if (typeof horizEl.scrollTo === 'function') {
         horizEl.scrollTo({left: nextLeft, behavior: 'smooth'});
       } else {
         horizEl.scrollLeft = nextLeft;

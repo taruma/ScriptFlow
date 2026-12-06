@@ -16,6 +16,7 @@ import {
   packTrackLanes,
   parseTimestampToSeconds,
   resolveMacroStateIntervals,
+  resolveOutlineScrollTargetId,
   resolveTrackDisplayLabel,
   saveTimelinePrefs,
 } from '../../src/ui/timeline/index.ts';
@@ -614,5 +615,50 @@ describe('timeline clip styling helpers', () => {
       speaker: 'Mark',
       primary: 'Wait here.',
     });
+  });
+
+  it('resolves outline auto-scroll targets in priority order (selected -> active -> focused beat -> null)', () => {
+    const doc = parseAuteurScript(`[EXECUTION]
+[CAM 01] -> [ACT] Opens door -> Mark says {First.}
+[CAM 02] -> [ACT] Steps inside -> Robert says {Second.}`);
+    const model = buildTimelineModel(doc, extractMetadata(doc), {
+      targetDurationSec: 8,
+      wpmBaseline: 175,
+      spacingMode: 'even',
+    });
+
+    const allDialogue = model.macroStates.flatMap((col) =>
+      col.audioSubStates.filter((item) => Boolean(item.dialogueDisplay))
+    );
+    const robertOnly = allDialogue.filter((item) => item.dialogueDisplay?.speaker === 'Robert');
+    const markDial = allDialogue[0];
+    const robertDial = allDialogue[1];
+    const camBeat1 = model.macroStates[0].cameraSubStates[0];
+
+    // 1. Prefers selectedSubStateId when visible
+    expect(
+      resolveOutlineScrollTargetId(allDialogue, [robertDial.id], markDial.id, 2)
+    ).toBe(markDial.id);
+
+    // 2. Falls back to activeSubStateIds when selectedSubStateId is filtered out or null
+    expect(
+      resolveOutlineScrollTargetId(robertOnly, [robertDial.id], markDial.id, 1)
+    ).toBe(robertDial.id);
+    expect(
+      resolveOutlineScrollTargetId(allDialogue, [camBeat1.id, robertDial.id], null, 1)
+    ).toBe(robertDial.id);
+
+    // 3. Falls back to focusedBeatIndex when activeSubStateIds only holds non-visible dimensions
+    expect(
+      resolveOutlineScrollTargetId(allDialogue, [camBeat1.id], null, 1)
+    ).toBe(markDial.id);
+
+    // 4. Returns null when no visible items match
+    expect(
+      resolveOutlineScrollTargetId(robertOnly, [camBeat1.id], markDial.id, 1)
+    ).toBeNull();
+    expect(
+      resolveOutlineScrollTargetId([], [markDial.id], markDial.id, 1)
+    ).toBeNull();
   });
 });

@@ -329,3 +329,32 @@ export function resolveTrackDisplayLabel(
   if (hasLight && !hasVfx) return 'Light';
   return defaultLabel;
 }
+
+/**
+ * Resolves the highest-priority visible row ID in the Timeline Outline sidebar that should
+ * be scrolled into view: explicit selection -> active playhead Sub-State -> focused Macro-State.
+ */
+export function resolveOutlineScrollTargetId(
+  visibleItems: readonly TimelineSubStateItem[],
+  activeSubStateIds: readonly string[],
+  selectedSubStateId: string | null,
+  focusedBeatIndex: number
+): string | null {
+  if (visibleItems.length === 0) return null;
+
+  const visibleIdSet = new Set(visibleItems.map((item) => item.id));
+  if (selectedSubStateId && visibleIdSet.has(selectedSubStateId)) {
+    return selectedSubStateId;
+  }
+
+  for (const id of activeSubStateIds) {
+    if (visibleIdSet.has(id)) {
+      return id;
+    }
+  }
+
+  const beatFallback = visibleItems.find(
+    (item) => item.macroStateIndex === focusedBeatIndex
+  );
+  return beatFallback?.id ?? null;
+}

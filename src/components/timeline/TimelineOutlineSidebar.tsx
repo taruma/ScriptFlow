@@ -1,10 +1,11 @@
-import {memo, useEffect, useMemo, useState} from 'react';
+import {memo, useEffect, useMemo, useRef, useState} from 'react';
 import {PanelLeftClose} from 'lucide-react';
 import {UI_LABELS} from '../../ui/labels.ts';
 import {
   buildSpeakerColorMap,
   formatTimelineClock,
   getSpeakerPalette,
+  resolveOutlineScrollTargetId,
   type TimelineModel,
   type TimelinePaceLevel,
   type TimelineSubStateItem,
@@ -14,6 +15,8 @@ export interface TimelineOutlineSidebarProps {
   model: TimelineModel;
   activeSubStateIds: readonly string[];
   selectedSubStateId: string | null;
+  focusedBeatIndex: number;
+  isPlaying: boolean;
   onSelectSubState: (beatIndex: number, subState: TimelineSubStateItem) => void;
   onClose: () => void;
 }
@@ -48,6 +51,8 @@ export const TimelineOutlineSidebar = memo(function TimelineOutlineSidebar({
   model,
   activeSubStateIds,
   selectedSubStateId,
+  focusedBeatIndex,
+  isPlaying,
   onSelectSubState,
   onClose,
 }: TimelineOutlineSidebarProps) {
@@ -127,6 +132,69 @@ export const TimelineOutlineSidebar = memo(function TimelineOutlineSidebar({
       (item) => item.dialogueDisplay?.speaker === dialogueFilter.speaker
     );
   }, [allDialogueItems, dialogueFilter]);
+
+  const listScrollRef = useRef<HTMLDivElement | null>(null);
+  const itemRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const isHoveredRef = useRef(false);
+  const lastScrolledKeyRef = useRef<string | null>(null);
+
+  const visibleItems =
+    activeTab === 'dialogue' ? filteredDialogueItems : allActionItems;
+
+  const scrollTargetId = useMemo(
+    () =>
+      resolveOutlineScrollTargetId(
+        visibleItems,
+        activeSubStateIds,
+        selectedSubStateId,
+        focusedBeatIndex
+      ),
+    [activeSubStateIds, focusedBeatIndex, selectedSubStateId, visibleItems]
+  );
+
+  const filterKey =
+    typeof dialogueFilter === 'object'
+      ? `speaker:${dialogueFilter.speaker}`
+      : dialogueFilter;
+  const scrollKey = scrollTargetId
+    ? `${activeTab}:${filterKey}:${scrollTargetId}`
+    : null;
+
+  useEffect(() => {
+    if (!scrollKey || !scrollTargetId || scrollKey === lastScrolledKeyRef.current) {
+      return;
+    }
+    if (isPlaying && isHoveredRef.current) {
+      return;
+    }
+
+    const container = listScrollRef.current;
+    const itemEl = itemRefs.current.get(scrollTargetId);
+    if (!container || !itemEl) return;
+
+    lastScrolledKeyRef.current = scrollKey;
+
+    const containerRect = container.getBoundingClientRect();
+    const itemRect = itemEl.getBoundingClientRect();
+    if (
+      itemRect.top >= containerRect.top + 8 &&
+      itemRect.bottom <= containerRect.bottom - 8
+    ) {
+      return;
+    }
+
+    const nextTop = Math.max(
+      0,
+      container.scrollTop +
+        (itemRect.top - containerRect.top) -
+        (containerRect.height / 2 - itemRect.height / 2)
+    );
+    if (typeof container.scrollTo === 'function') {
+      container.scrollTo({top: nextTop, behavior: 'smooth'});
+    } else {
+      container.scrollTop = nextTop;
+    }
+  }, [isPlaying, scrollKey, scrollTargetId]);
 
   return (
     <aside
@@ -270,7 +338,16 @@ export const TimelineOutlineSidebar = memo(function TimelineOutlineSidebar({
             </p>
           </div>
         ) : (
-          <div className="auteur-pane-scroll flex-1 min-h-0 overflow-y-auto px-2 py-1.5 space-y-1">
+          <div
+            ref={listScrollRef}
+            onPointerEnter={() => {
+              isHoveredRef.current = true;
+            }}
+            onPointerLeave={() => {
+              isHoveredRef.current = false;
+            }}
+            className="auteur-pane-scroll flex-1 min-h-0 overflow-y-auto px-2 py-1.5 space-y-1"
+          >
             {filteredDialogueItems.map((item) => {
               const dial = item.dialogueDisplay!;
               const metrics = item.dialogueMetrics;
@@ -282,6 +359,13 @@ export const TimelineOutlineSidebar = memo(function TimelineOutlineSidebar({
               return (
                 <button
                   key={item.id}
+                  ref={(el) => {
+                    if (el) {
+                      itemRefs.current.set(item.id, el);
+                    } else {
+                      itemRefs.current.delete(item.id);
+                    }
+                  }}
                   type="button"
                   onClick={() => onSelectSubState(item.macroStateIndex, item)}
                   title={labels.dialoguePanel.jumpToLineTitle(
@@ -348,7 +432,16 @@ export const TimelineOutlineSidebar = memo(function TimelineOutlineSidebar({
           </p>
         </div>
       ) : (
-        <div className="auteur-pane-scroll flex-1 min-h-0 overflow-y-auto px-2 py-1.5 space-y-1">
+        <div
+          ref={listScrollRef}
+          onPointerEnter={() => {
+            isHoveredRef.current = true;
+          }}
+          onPointerLeave={() => {
+            isHoveredRef.current = false;
+          }}
+          className="auteur-pane-scroll flex-1 min-h-0 overflow-y-auto px-2 py-1.5 space-y-1"
+        >
           {allActionItems.map((item) => {
             const isSelected =
               item.id === selectedSubStateId || activeSet.has(item.id);
@@ -357,6 +450,13 @@ export const TimelineOutlineSidebar = memo(function TimelineOutlineSidebar({
             return (
               <button
                 key={item.id}
+                ref={(el) => {
+                  if (el) {
+                    itemRefs.current.set(item.id, el);
+                  } else {
+                    itemRefs.current.delete(item.id);
+                  }
+                }}
                 type="button"
                 onClick={() => onSelectSubState(item.macroStateIndex, item)}
                 title={labels.dialoguePanel.jumpToLineTitle(
