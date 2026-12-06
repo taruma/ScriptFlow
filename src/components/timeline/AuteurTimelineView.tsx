@@ -72,6 +72,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
     subStateId: string | null;
   } | null>(null);
 
+  const splitContainerRef = useRef<HTMLDivElement | null>(null);
   const carouselHostRef = useRef<HTMLDivElement | null>(null);
   const resizeStartRef = useRef<{
     pointerId: number;
@@ -447,7 +448,10 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
     const start = resizeStartRef.current;
     if (!start || start.pointerId !== e.pointerId) return;
     const deltaY = start.startY - e.clientY;
-    updatePrefs({carouselHeightPx: clampCarouselHeight(start.startHeight + deltaY)});
+    const containerHeight = splitContainerRef.current?.getBoundingClientRect().height;
+    updatePrefs({
+      carouselHeightPx: clampCarouselHeight(start.startHeight + deltaY, containerHeight),
+    });
   };
 
   const handleSplitPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -524,7 +528,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
             />
           )}
 
-          <div className="flex flex-1 min-w-0 flex-col overflow-hidden">
+          <div ref={splitContainerRef} className="flex flex-1 min-w-0 flex-col overflow-hidden">
             <TimelineScoreCanvas
               model={model}
               zoomMode={prefs.zoomMode}
@@ -565,7 +569,11 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
 
                 <div
                   ref={carouselHostRef}
-                  style={carouselHeightPx !== null ? {height: carouselHeightPx} : undefined}
+                  style={
+                    carouselHeightPx !== null
+                      ? {height: carouselHeightPx, maxHeight: '75%'}
+                      : undefined
+                  }
                   className={
                     carouselHeightPx !== null
                       ? 'shrink-0 flex min-h-0 overflow-hidden'

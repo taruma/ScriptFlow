@@ -2,6 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {extractMetadata, parseAuteurScript} from '../../src/core/index.ts';
 import {
   buildTimelineModel,
+  clampCarouselHeight,
   countSpokenWords,
   DEFAULT_TIMELINE_PREFS,
   findActiveTimelineCursor,
@@ -390,8 +391,11 @@ describe('timelinePrefs localStorage persistence', () => {
     expect(loadTimelinePrefs('script-clamp', storage)).toMatchObject({
       spacingMode: 'audio',
       cardDensity: 'pills',
-      carouselHeightPx: 420,
+      carouselHeightPx: 900,
     });
+
+    expect(clampCarouselHeight(700, 800)).toBe(600);
+    expect(clampCarouselHeight(100, 800)).toBe(150);
 
     storage.setItem('auteur-timeline-prefs-v1:script-bad', '{bad-json');
     expect(loadTimelinePrefs('script-bad', storage)).toEqual(DEFAULT_TIMELINE_PREFS);

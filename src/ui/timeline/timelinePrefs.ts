@@ -13,7 +13,9 @@ export const DEFAULT_TIMELINE_SPACING_MODE: TimelineSpacingMode = 'audio';
 export const DEFAULT_TIMELINE_CARD_DENSITY: TimelineCardDensity = 'pills';
 export const DEFAULT_CAROUSEL_HEIGHT_PX = 216;
 export const MIN_CAROUSEL_HEIGHT_PX = 150;
-export const MAX_CAROUSEL_HEIGHT_PX = 420;
+export const MAX_CAROUSEL_HEIGHT_PX = 900;
+export const MAX_CAROUSEL_HEIGHT_RATIO = 0.75;
+export const MIN_SCORE_CANVAS_HEIGHT_PX = 140;
 export const TIMELINE_DURATION_PRESETS = [8, 10, 15, 20, 25, 30] as const;
 export const TIMELINE_WPM_PRESETS = [120, 150, 180] as const;
 export const TIMELINE_ZOOM_MODES: readonly TimelineZoomMode[] = ['fit', 'normal', 'detail'];
@@ -55,9 +57,22 @@ function isValidCardDensity(value: unknown): value is TimelineCardDensity {
   return value === 'pills' || value === 'cards';
 }
 
-export function clampCarouselHeight(px: number): number {
+export function clampCarouselHeight(px: number, containerHeightPx?: number): number {
   if (!Number.isFinite(px)) return DEFAULT_CAROUSEL_HEIGHT_PX;
-  return Math.min(MAX_CAROUSEL_HEIGHT_PX, Math.max(MIN_CAROUSEL_HEIGHT_PX, Math.round(px)));
+  const effectiveMax =
+    typeof containerHeightPx === 'number' &&
+    Number.isFinite(containerHeightPx) &&
+    containerHeightPx > 0
+      ? Math.max(
+          MIN_CAROUSEL_HEIGHT_PX,
+          Math.min(
+            MAX_CAROUSEL_HEIGHT_PX,
+            Math.floor(containerHeightPx * MAX_CAROUSEL_HEIGHT_RATIO),
+            Math.floor(containerHeightPx - MIN_SCORE_CANVAS_HEIGHT_PX)
+          )
+        )
+      : MAX_CAROUSEL_HEIGHT_PX;
+  return Math.min(effectiveMax, Math.max(MIN_CAROUSEL_HEIGHT_PX, Math.round(px)));
 }
 
 export function loadTimelinePrefs(
