@@ -5,6 +5,7 @@ import {
   Columns2,
   Film,
   HelpCircle,
+  Lock,
   PanelBottomClose,
   PanelBottomOpen,
   PanelLeftClose,
@@ -56,6 +57,7 @@ export interface TimelineTransportHudProps {
   isCarouselOpen: boolean;
   isVideoOpen: boolean;
   hasReferenceVideo: boolean;
+  isDurationLockedByVideo?: boolean;
   onTogglePlay: () => void;
   onResetPlayhead: () => void;
   onToggleLoop: () => void;
@@ -127,6 +129,7 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
   isCarouselOpen,
   isVideoOpen,
   hasReferenceVideo,
+  isDurationLockedByVideo = false,
   onTogglePlay,
   onResetPlayhead,
   onToggleLoop,
@@ -157,6 +160,12 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
   useEffect(() => {
     setDurationDraft(String(Math.round(model.totalDurationSec * 10) / 10));
   }, [model.totalDurationSec]);
+
+  useEffect(() => {
+    if (isDurationLockedByVideo && openPopover === 'durationMenu') {
+      setOpenPopover(null);
+    }
+  }, [isDurationLockedByVideo, openPopover]);
 
   useEffect(() => {
     if (!openPopover || typeof document === 'undefined') return;
@@ -641,34 +650,48 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
             <div ref={durationMenuRef} className="relative">
               <button
                 type="button"
+                disabled={isDurationLockedByVideo}
                 aria-haspopup="dialog"
-                aria-expanded={openPopover === 'durationMenu'}
+                aria-expanded={!isDurationLockedByVideo && openPopover === 'durationMenu'}
                 aria-label={labels.durationAria}
-                title={labels.durationTitle}
-                onClick={() =>
-                  setOpenPopover((p) => (p === 'durationMenu' ? null : 'durationMenu'))
+                title={
+                  isDurationLockedByVideo
+                    ? labels.durationLockedByVideoTitle(model.totalDurationSec)
+                    : labels.durationTitle
                 }
-                className={`h-7 inline-flex items-center gap-0.5 rounded-lg border px-2 font-mono text-[12px] font-semibold tabular-nums transition-colors cursor-pointer ${
-                  openPopover === 'durationMenu'
-                    ? 'border-border-main bg-surface text-text-main'
-                    : 'border-border-subtle bg-surface-subtle/60 text-text-main hover:border-border-main hover:bg-surface'
+                onClick={() => {
+                  if (isDurationLockedByVideo) return;
+                  setOpenPopover((p) => (p === 'durationMenu' ? null : 'durationMenu'));
+                }}
+                className={`h-7 inline-flex items-center gap-1 rounded-lg border px-2 font-mono text-[12px] font-semibold tabular-nums transition-colors ${
+                  isDurationLockedByVideo
+                    ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 cursor-not-allowed'
+                    : openPopover === 'durationMenu'
+                      ? 'border-border-main bg-surface text-text-main cursor-pointer'
+                      : 'border-border-subtle bg-surface-subtle/60 text-text-main hover:border-border-main hover:bg-surface cursor-pointer'
                 }`}
               >
                 <span>
-                  {model.isAutoDuration ? '~' : ''}
+                  {!isDurationLockedByVideo && model.isAutoDuration ? '~' : ''}
                   {Math.round(model.totalDurationSec * 10) / 10}
                   {labels.durationUnit}
                 </span>
-                <ChevronDown className="h-3 w-3 text-text-faint shrink-0" />
+                {isDurationLockedByVideo ? (
+                  <Lock className="h-3 w-3 shrink-0" />
+                ) : (
+                  <ChevronDown className="h-3 w-3 text-text-faint shrink-0" />
+                )}
               </button>
 
-              {openPopover === 'durationMenu' && (
+              {!isDurationLockedByVideo && openPopover === 'durationMenu' && (
                 <div className="absolute top-full left-1/2 -translate-x-1/2 mt-1.5 w-60 max-w-[calc(100vw-2rem)] rounded-xl border border-border-main bg-surface p-3 shadow-xl z-50 text-left space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-text-faint">
                       {labels.durationPopoverHeading}
                     </p>
-                    {model.isScaledFromScript && model.scriptedDurationSec !== null && (
+                    {!isDurationLockedByVideo &&
+              model.isScaledFromScript &&
+              model.scriptedDurationSec !== null && (
                       <button
                         type="button"
                         onClick={() => onChangeDuration(null)}
@@ -763,7 +786,9 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
               )}
             </div>
 
-            {model.isScaledFromScript && model.scriptedDurationSec !== null && (
+            {!isDurationLockedByVideo &&
+              model.isScaledFromScript &&
+              model.scriptedDurationSec !== null && (
               <button
                 type="button"
                 onClick={() => onChangeDuration(null)}

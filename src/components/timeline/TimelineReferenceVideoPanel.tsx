@@ -1,7 +1,7 @@
 import {memo, useCallback, useEffect, useRef, useState} from 'react';
 import {
-  Check,
   Film,
+  Lock,
   Replace,
   SlidersHorizontal,
   Trash2,
@@ -21,13 +21,11 @@ export interface TimelineReferenceVideoPanelProps {
   currentTimeSec: number;
   isPlaying: boolean;
   playbackRate: number;
-  timelineDurationSec: number;
   isStandalone?: boolean;
   widthPx?: number | null;
   onLoadLocalFile: (file: File) => void;
   onDurationDetected: (durationSec: number) => void;
   onRemoveMedia: () => void;
-  onMatchDuration: (durationSec: number) => void;
   onTogglePlay: () => void;
   onClose: () => void;
 }
@@ -44,13 +42,11 @@ export const TimelineReferenceVideoPanel = memo(function TimelineReferenceVideoP
   currentTimeSec,
   isPlaying,
   playbackRate,
-  timelineDurationSec,
   isStandalone = false,
   widthPx = null,
   onLoadLocalFile,
   onDurationDetected,
   onRemoveMedia,
-  onMatchDuration,
   onTogglePlay,
   onClose,
 }: TimelineReferenceVideoPanelProps) {
@@ -150,10 +146,6 @@ export const TimelineReferenceVideoPanel = memo(function TimelineReferenceVideoP
   }, [currentTimeSec, isPlaying, media, playbackRate]);
 
   const detectedDuration = media?.durationSec ?? null;
-  const isDurationMatched =
-    detectedDuration !== null &&
-    detectedDuration > 0 &&
-    Math.abs(timelineDurationSec - detectedDuration) < 0.15;
 
   return (
     <aside
@@ -345,24 +337,13 @@ export const TimelineReferenceVideoPanel = memo(function TimelineReferenceVideoP
                 />
               </div>
 
-              {/* Match Duration + Replace + Remove */}
+              {/* Locked Duration Status + Replace + Remove */}
               <div className="flex items-center justify-between gap-1.5 border-t border-border-subtle pt-2">
                 {detectedDuration !== null && detectedDuration > 0 ? (
-                  isDurationMatched ? (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/12 px-2 py-1 text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-300">
-                      <Check className="h-3 w-3 shrink-0" />
-                      <span>{labels.videoMatchedBadge}</span>
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => onMatchDuration(detectedDuration)}
-                      title={labels.videoMatchDurationTitle(detectedDuration)}
-                      className="inline-flex h-6 items-center gap-1 rounded-md border border-border-main bg-surface px-2 text-[10.5px] font-semibold text-text-main hover:bg-surface-muted transition-colors cursor-pointer"
-                    >
-                      <span>{labels.videoMatchDuration(detectedDuration)}</span>
-                    </button>
-                  )
+                  <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/12 px-2 py-1 text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                    <Lock className="h-3 w-3 shrink-0" />
+                    <span>{labels.videoDurationLockedBadge(detectedDuration)}</span>
+                  </span>
                 ) : (
                   <span />
                 )}

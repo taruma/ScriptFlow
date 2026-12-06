@@ -743,6 +743,8 @@ export const EDITOR_LABELS = {
     durationCustomLabel: 'Custom',
     durationApplyLabel: 'Set',
     durationResetShort: (sec: number) => `Reset (${sec.toFixed(1)}s)`,
+    durationLockedByVideoTitle: (sec: number) =>
+      `Duration locked to reference video (${sec.toFixed(1)}s) — remove video to edit`,
     resetDurationAria: 'Reset duration to scripted timecode',
     resetDurationTitle: (sec: number) => `Reset to scripted duration (${sec.toFixed(1)}s)`,
     wpmLabel: 'Pace',
@@ -890,6 +892,7 @@ export const EDITOR_LABELS = {
     videoMatchDurationTitle: (sec: number) =>
       `Set timeline duration to match video (${sec.toFixed(1)}s)`,
     videoMatchedBadge: 'Duration matched',
+    videoDurationLockedBadge: (sec: number) => `Timeline locked · ${sec.toFixed(1)}s`,
     videoErrorUnsupported: 'Please select a video file (MP4, WebM, or MOV).',
     videoSyncHint: 'Synced to timeline playhead, speed, and loop.',
     videoResizeAria: 'Resize reference video panel width',

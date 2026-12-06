@@ -109,14 +109,19 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
     [scriptSessionKey]
   );
 
+  const videoLockedDurationSec =
+    referenceMedia?.durationSec && referenceMedia.durationSec > 0
+      ? Math.min(3600, Math.max(0.5, Math.round(referenceMedia.durationSec * 10) / 10))
+      : null;
+
   const model = useMemo(
     () =>
       buildTimelineModel(doc, metadata, {
-        targetDurationSec: prefs.targetDurationSec,
+        targetDurationSec: videoLockedDurationSec ?? prefs.targetDurationSec,
         wpmBaseline: DEFAULT_TIMELINE_WPM,
         spacingMode: prefs.spacingMode,
       }),
-    [doc, metadata, prefs.spacingMode, prefs.targetDurationSec]
+    [doc, metadata, prefs.spacingMode, prefs.targetDurationSec, videoLockedDurationSec]
   );
 
   useEffect(() => {
@@ -422,15 +427,6 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
     setReferenceMedia(null);
   }, []);
 
-  const handleMatchVideoDuration = useCallback(
-    (durationSec: number) => {
-      if (!Number.isFinite(durationSec) || durationSec <= 0) return;
-      const clamped = Math.min(3600, Math.max(0.5, Math.round(durationSec * 10) / 10));
-      updatePrefs({targetDurationSec: clamped});
-    },
-    [updatePrefs]
-  );
-
   const cardDensity: TimelineCardDensity =
     prefs.cardDensity ?? DEFAULT_TIMELINE_CARD_DENSITY;
 
@@ -531,6 +527,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
         isCarouselOpen={isCarouselOpen}
         isVideoOpen={isVideoOpen}
         hasReferenceVideo={referenceMedia !== null}
+        isDurationLockedByVideo={videoLockedDurationSec !== null}
         onTogglePlay={handleTogglePlay}
         onResetPlayhead={handleResetPlayhead}
         onToggleLoop={() => setIsLooping((v) => !v)}
@@ -662,13 +659,11 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
                       currentTimeSec={currentTimeSec}
                       isPlaying={isPlaying}
                       playbackRate={playbackRate}
-                      timelineDurationSec={model.totalDurationSec}
                       isStandalone={!isCarouselOpen}
                       widthPx={videoWidthPx}
                       onLoadLocalFile={handleLoadLocalVideo}
                       onDurationDetected={handleVideoDurationDetected}
                       onRemoveMedia={handleRemoveVideo}
-                      onMatchDuration={handleMatchVideoDuration}
                       onTogglePlay={handleTogglePlay}
                       onClose={() => setIsVideoOpen(false)}
                     />
