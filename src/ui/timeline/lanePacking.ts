@@ -43,10 +43,10 @@ export function packTrackLanes(
   const placements: PackedTrackPlacement[] = [];
   const minW = isCamera
     ? cardDensity === 'pills'
-      ? 24
+      ? 20
       : 32
     : cardDensity === 'pills'
-      ? 28
+      ? 14
       : 44;
 
   for (const item of sorted) {

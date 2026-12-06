@@ -2,7 +2,9 @@ import {memo, useEffect, useMemo, useState} from 'react';
 import {PanelLeftClose} from 'lucide-react';
 import {UI_LABELS} from '../../ui/labels.ts';
 import {
+  buildSpeakerColorMap,
   formatTimelineClock,
+  getSpeakerPalette,
   type TimelineModel,
   type TimelinePaceLevel,
   type TimelineSubStateItem,
@@ -78,6 +80,11 @@ export const TimelineOutlineSidebar = memo(function TimelineOutlineSidebar({
     if (selectedSubStateId) set.add(selectedSubStateId);
     return set;
   }, [activeSubStateIds, selectedSubStateId]);
+
+  const speakerColorMap = useMemo(
+    () => buildSpeakerColorMap(macroStates),
+    [macroStates]
+  );
 
   const speakerSummaries = useMemo(() => {
     const byName = new Map<string, {speaker: string; words: number}>();
@@ -211,6 +218,7 @@ export const TimelineOutlineSidebar = memo(function TimelineOutlineSidebar({
                   const active =
                     typeof dialogueFilter === 'object' &&
                     dialogueFilter.speaker === entry.speaker;
+                  const palette = getSpeakerPalette(speakerColorMap, entry.speaker);
                   return (
                     <button
                       key={entry.speaker}
@@ -224,13 +232,19 @@ export const TimelineOutlineSidebar = memo(function TimelineOutlineSidebar({
                             : {speaker: entry.speaker}
                         )
                       }
-                      className={`rounded-md border px-1.5 py-0.5 font-mono text-[9.5px] transition-colors cursor-pointer ${
+                      className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[9.5px] transition-colors cursor-pointer ${
                         active
                           ? 'border-border-main bg-surface-muted font-semibold text-text-main'
                           : 'border-border-subtle bg-surface-subtle/60 text-text-muted hover:text-text-main'
                       }`}
                     >
-                      {entry.speaker} · {labels.dialoguePanel.speakerWordCount(entry.words)}
+                      <span
+                        aria-hidden="true"
+                        className={`h-1.5 w-1.5 rounded-full shrink-0 ${palette.dot}`}
+                      />
+                      <span>
+                        {entry.speaker} · {labels.dialoguePanel.speakerWordCount(entry.words)}
+                      </span>
                     </button>
                   );
                 })}
@@ -261,6 +275,7 @@ export const TimelineOutlineSidebar = memo(function TimelineOutlineSidebar({
               const dial = item.dialogueDisplay!;
               const metrics = item.dialogueMetrics;
               const paceInline = metrics ? getPaceInlineClasses(metrics.paceLevel) : null;
+              const speakerPalette = getSpeakerPalette(speakerColorMap, dial.speaker);
               const isSelected =
                 item.id === selectedSubStateId || activeSet.has(item.id);
 
@@ -285,8 +300,11 @@ export const TimelineOutlineSidebar = memo(function TimelineOutlineSidebar({
                         S{item.macroStateIndex}.{item.subStateIndex + 1}
                       </span>
                       <span
-                        className="truncate font-mono text-[9.5px] font-bold uppercase tracking-wide"
-                        style={{color: 'var(--graph-dim-dialogue)'}}
+                        aria-hidden="true"
+                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${speakerPalette.dot}`}
+                      />
+                      <span
+                        className={`truncate font-mono text-[9.5px] font-bold uppercase tracking-wide ${speakerPalette.text}`}
                       >
                         {dial.speaker}
                       </span>

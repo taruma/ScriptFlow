@@ -1,13 +1,17 @@
 import {describe, expect, it} from 'vitest';
 import {extractMetadata, parseAuteurScript} from '../../src/core/index.ts';
 import {
+  buildMergedCameraClips,
+  buildSpeakerColorMap,
   buildTimelineModel,
   clampCarouselHeight,
   countSpokenWords,
   DEFAULT_TIMELINE_PREFS,
   findActiveTimelineCursor,
+  formatCompactClipLabel,
   formatTimelineClock,
   getMetronomeStepIndex,
+  getSpeakerPalette,
   loadTimelinePrefs,
   packTrackLanes,
   parseTimestampToSeconds,
@@ -477,5 +481,99 @@ describe('packTrackLanes', () => {
 
     expect(packed.laneCount).toBe(2);
     expect(packed.placements.map((p) => p.laneIndex)).toEqual([0, 1]);
+  });
+});
+
+describe('timeline clip styling helpers', () => {
+  it('assigns deterministic distinct colors across 3+ speakers case-insensitively', () => {
+    const doc = parseAuteurScript(`[EXECUTION]
+[CAM 01] -> Mark says {First line.} -> Robert says {Second line.}
+[CAM 02] -> Priya says {Third line.} -> mark says {Reply.}`);
+    const model = buildTimelineModel(doc, extractMetadata(doc), {
+      targetDurationSec: 10,
+      wpmBaseline: 175,
+      spacingMode: 'audio',
+    });
+
+    const map = buildSpeakerColorMap(model.macroStates);
+    expect(map.size).toBe(3);
+    const c1 = getSpeakerPalette(map, 'MARK');
+    const c2 = getSpeakerPalette(map, 'Robert');
+    const c3 = getSpeakerPalette(map, 'PRIYA');
+    expect(c1).toEqual(getSpeakerPalette(map, 'mark'));
+    expect(new Set([c1.dot, c2.dot, c3.dot]).size).toBe(3);
+  });
+
+  it('merges persistent HOLD camera shots into a single bar and splits on CUT and RECALL', () => {
+    const doc = parseAuteurScript(`[EXECUTION]
+[CAM 01] Wide two-shot -> [ACT] Beat one
+[CAM 01] -> [ACT] Beat two held on same setup
+[CAM 02] MCU Robert -> [ACT] Cut to Robert
+[CAM 01] -> [ACT] Recall back to wide`);
+    const model = buildTimelineModel(doc, extractMetadata(doc), {
+      targetDurationSec: 12,
+      wpmBaseline: 175,
+      spacingMode: 'even',
+    });
+
+    const merged = buildMergedCameraClips(model.macroStates);
+    expect(merged).toHaveLength(3);
+    expect(merged[0]).toMatchObject({
+      slot: 'CAM 01',
+      startBeatIndex: 1,
+      endBeatIndex: 2,
+    });
+    expect(merged[0].memberBeats).toHaveLength(2);
+    expect(merged[1]).toMatchObject({
+      slot: 'CAM 02',
+      startBeatIndex: 3,
+      endBeatIndex: 3,
+    });
+    expect(merged[2]).toMatchObject({
+      slot: 'CAM 01',
+      startBeatIndex: 4,
+      endBeatIndex: 4,
+    });
+  });
+
+  it('drops redundant prefixes on Triad tracks, keeps Tier-2 tags, and switches to micro below width threshold', () => {
+    const doc = parseAuteurScript(`[EXECUTION]
+[CAM 01] -> [ACT] Opens the heavy oak door -> [LIGHT] Amber rim flicker -> Mark says {Wait here.}`);
+    const model = buildTimelineModel(doc, extractMetadata(doc), {
+      targetDurationSec: 6,
+      wpmBaseline: 175,
+      spacingMode: 'even',
+    });
+
+    const actItem = model.macroStates[0].visualSubStates.find((s) => s.dimension === 'action')!;
+    const lightItem = model.macroStates[0].visualSubStates.find((s) => s.dimension === 'light_vfx')!;
+    const dialItem = model.macroStates[0].audioSubStates.find((s) => s.dimension === 'dialogue')!;
+
+    expect(formatCompactClipLabel(actItem, 20)).toEqual({kind: 'micro'});
+    expect(formatCompactClipLabel(actItem, 120)).toEqual({
+      kind: 'text',
+      primary: 'Opens the heavy oak door',
+    });
+
+    expect(formatCompactClipLabel(lightItem, 50)).toEqual({
+      kind: 'tag',
+      tag: 'LIGHT',
+    });
+    expect(formatCompactClipLabel(lightItem, 120)).toEqual({
+      kind: 'tag_text',
+      tag: 'LIGHT',
+      primary: 'Amber rim flicker',
+    });
+
+    expect(formatCompactClipLabel(dialItem, 24)).toEqual({kind: 'micro'});
+    expect(formatCompactClipLabel(dialItem, 60)).toEqual({
+      kind: 'speaker',
+      speaker: 'Mark',
+    });
+    expect(formatCompactClipLabel(dialItem, 140)).toEqual({
+      kind: 'speaker_line',
+      speaker: 'Mark',
+      primary: 'Wait here.',
+    });
   });
 });

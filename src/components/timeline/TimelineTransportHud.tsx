@@ -14,6 +14,7 @@ import {
   Repeat,
   RotateCcw,
   Scan,
+  SlidersHorizontal,
   StretchHorizontal,
   Volume2,
   VolumeX,
@@ -76,6 +77,7 @@ type OpenHudPopover =
   | 'speedMenu'
   | 'durationMenu'
   | 'metronomeMenu'
+  | 'viewMenu'
   | null;
 
 function getPaceIndicatorStyle(level: TimelinePaceLevel): {
@@ -150,6 +152,7 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
   const speedMenuRef = useRef<HTMLDivElement | null>(null);
   const durationMenuRef = useRef<HTMLDivElement | null>(null);
   const metronomeMenuRef = useRef<HTMLDivElement | null>(null);
+  const viewMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setDurationDraft(String(Math.round(model.totalDurationSec * 10) / 10));
@@ -169,6 +172,8 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
           return durationMenuRef.current;
         case 'metronomeMenu':
           return metronomeMenuRef.current;
+        case 'viewMenu':
+          return viewMenuRef.current;
       }
     };
     return attachCaptureOutsideDismiss(document, getActiveRef, () =>
@@ -837,59 +842,116 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
           </div>
         </div>
 
-        {/* Right Zone: Pills/Cards Density, 3-Mode Zoom & Cue Cards Toggle */}
+        {/* Right Zone: Simplified Option A — View Popover + Video + Cue Cards */}
         <div className="flex items-center justify-end gap-1.5 lg:justify-self-end">
-          <div
-            role="group"
-            aria-label={labels.densityGroupAria}
-            className="inline-flex h-7 items-center rounded-lg border border-border-main bg-surface-subtle/70 p-0.5"
-          >
-            {(['pills', 'cards'] as const).map((density) => {
-              const active = cardDensity === density;
-              return (
-                <button
-                  key={density}
-                  type="button"
-                  aria-pressed={active}
-                  title={labels.densityTitles[density]}
-                  onClick={() => onChangeCardDensity(density)}
-                  className={
-                    active
-                      ? 'inline-flex h-6 items-center rounded-md bg-surface px-2 text-[11px] font-semibold text-text-main shadow-2xs ring-1 ring-border-main cursor-pointer'
-                      : 'inline-flex h-6 items-center rounded-md px-2 text-[11px] font-medium text-text-muted hover:text-text-main cursor-pointer'
-                  }
-                >
-                  {labels.densityLabels[density]}
-                </button>
-              );
-            })}
-          </div>
+          <div ref={viewMenuRef} className="relative">
+            <button
+              type="button"
+              aria-expanded={openPopover === 'viewMenu'}
+              aria-label={labels.viewMenuAria}
+              onClick={() =>
+                setOpenPopover((p) => (p === 'viewMenu' ? null : 'viewMenu'))
+              }
+              className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2 text-[11px] font-medium transition-colors cursor-pointer ${
+                openPopover === 'viewMenu'
+                  ? 'border-border-main bg-surface-muted text-text-main shadow-2xs'
+                  : 'border-border-main bg-surface text-text-muted hover:text-text-main hover:bg-surface-subtle'
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-text-muted shrink-0" />
+              <span>{labels.viewMenuLabel}</span>
+              <ChevronDown className="h-3 w-3 text-text-faint shrink-0" />
+            </button>
 
-          <div
-            role="group"
-            aria-label={labels.zoomGroupAria}
-            className="inline-flex h-7 items-center rounded-lg border border-border-main bg-surface-subtle/70 p-0.5"
-          >
-            {TIMELINE_ZOOM_MODES.map((mode) => {
-              const active = zoomMode === mode;
-              return (
-                <button
-                  key={mode}
-                  type="button"
-                  aria-pressed={active}
-                  title={labels.zoomTitles[mode]}
-                  onClick={() => onChangeZoomMode(mode)}
-                  className={
-                    active
-                      ? 'inline-flex h-6 items-center gap-1 rounded-md bg-surface px-2 text-[11px] font-semibold text-text-main shadow-2xs ring-1 ring-border-main cursor-pointer'
-                      : 'inline-flex h-6 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-text-muted hover:text-text-main cursor-pointer'
-                  }
-                >
-                  <ZoomIcon mode={mode} />
-                  <span>{labels.zoomLabels[mode]}</span>
-                </button>
-              );
-            })}
+            {openPopover === 'viewMenu' && (
+              <div className="absolute top-full right-0 mt-1.5 w-64 rounded-xl border border-border-main bg-surface p-3 shadow-xl z-50 text-left space-y-2.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-text-faint">
+                  {labels.viewMenuHeading}
+                </p>
+
+                {/* Clip Style: Compact | Cards */}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-text-muted">
+                    {labels.viewDensityLabel}
+                  </span>
+                  <div
+                    role="group"
+                    aria-label={labels.densityGroupAria}
+                    className="inline-flex h-7 items-center rounded-lg border border-border-main bg-surface-subtle/70 p-0.5"
+                  >
+                    {(['pills', 'cards'] as const).map((density) => {
+                      const active = cardDensity === density;
+                      return (
+                        <button
+                          key={density}
+                          type="button"
+                          aria-pressed={active}
+                          title={labels.densityTitles[density]}
+                          onClick={() => onChangeCardDensity(density)}
+                          className={
+                            active
+                              ? 'inline-flex h-6 items-center rounded-md bg-surface px-2 text-[11px] font-semibold text-text-main shadow-2xs ring-1 ring-border-main cursor-pointer'
+                              : 'inline-flex h-6 items-center rounded-md px-2 text-[11px] font-medium text-text-muted hover:text-text-main cursor-pointer'
+                          }
+                        >
+                          {labels.densityLabels[density]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Zoom: Fit | Normal | Detail */}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-text-muted">
+                    {labels.viewZoomLabel}
+                  </span>
+                  <div
+                    role="group"
+                    aria-label={labels.zoomGroupAria}
+                    className="inline-flex h-7 items-center rounded-lg border border-border-main bg-surface-subtle/70 p-0.5"
+                  >
+                    {TIMELINE_ZOOM_MODES.map((mode) => {
+                      const active = zoomMode === mode;
+                      return (
+                        <button
+                          key={mode}
+                          type="button"
+                          aria-pressed={active}
+                          title={labels.zoomTitles[mode]}
+                          onClick={() => onChangeZoomMode(mode)}
+                          className={
+                            active
+                              ? 'inline-flex h-6 items-center gap-1 rounded-md bg-surface px-1.5 text-[10.5px] font-semibold text-text-main shadow-2xs ring-1 ring-border-main cursor-pointer'
+                              : 'inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[10.5px] font-medium text-text-muted hover:text-text-main cursor-pointer'
+                          }
+                        >
+                          <ZoomIcon mode={mode} />
+                          <span>{labels.zoomLabels[mode]}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Reset View Action */}
+                <div className="border-t border-border-subtle pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onResetView();
+                      setOpenPopover(null);
+                    }}
+                    title={labels.resetViewTitle}
+                    aria-label={labels.resetViewAria}
+                    className="w-full inline-flex h-7 items-center justify-center gap-1.5 rounded-lg border border-border-main bg-surface-subtle/60 px-2.5 text-[11px] font-medium text-text-muted hover:text-text-main hover:bg-surface-subtle transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="h-3 w-3 shrink-0" />
+                    <span>{labels.resetViewAction}</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           <button
@@ -898,14 +960,14 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
             aria-pressed={isVideoOpen}
             aria-label={labels.videoToggleAria}
             title={labels.videoToggleTitle}
-            className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2 text-[11px] font-medium transition-colors cursor-pointer ${
+            className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition-colors cursor-pointer ${
               isVideoOpen
                 ? 'border-border-main bg-surface-muted text-text-main shadow-2xs'
                 : 'border-border-main bg-surface text-text-muted hover:text-text-main hover:bg-surface-subtle'
             }`}
           >
             <Film className="h-3.5 w-3.5 text-text-muted shrink-0" />
-            <span className="hidden xl:inline">{labels.videoToggle}</span>
+            <span>{labels.videoToggle}</span>
             {hasReferenceVideo && (
               <span
                 aria-hidden="true"
@@ -932,17 +994,6 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
               <PanelBottomOpen className="h-3.5 w-3.5 text-text-muted" />
             )}
             <span>{labels.cueCardsToggle}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onResetView}
-            aria-label={labels.resetViewAria}
-            title={labels.resetViewTitle}
-            className="inline-flex h-7 items-center gap-1 rounded-lg border border-border-main bg-surface px-2 text-[11px] font-medium text-text-muted hover:text-text-main hover:bg-surface-subtle transition-colors cursor-pointer"
-          >
-            <RotateCcw className="h-3 w-3 shrink-0" />
-            <span className="hidden xl:inline">{labels.resetViewLabel}</span>
           </button>
         </div>
       </div>

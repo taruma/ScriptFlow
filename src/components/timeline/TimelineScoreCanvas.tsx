@@ -3,10 +3,17 @@ import {Eye, EyeOff} from 'lucide-react';
 import type {GraphDimension} from '../../ui/canvas/index.ts';
 import {UI_LABELS} from '../../ui/labels.ts';
 import {
+  buildMergedCameraClips,
+  buildSpeakerColorMap,
+  formatCompactClipLabel,
   formatTimelineClock,
+  getSpeakerPalette,
+  getTrackClipStyle,
   packTrackLanes,
+  type MergedCameraClip,
   type PackedTrackPlacement,
   type PackedTrackResult,
+  type SpeakerColorPalette,
   type TimelineCardDensity,
   type TimelineModel,
   type TimelinePaceLevel,
@@ -319,7 +326,9 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
 
     if (focusTarget.subStateId) {
       const escapedId = focusTarget.subStateId.replace(/"/g, '\\"');
-      const cardEl = vertEl.querySelector<HTMLElement>(`[data-substate-id="${escapedId}"]`);
+      const cardEl = vertEl.querySelector<HTMLElement>(
+        `[data-substate-id="${escapedId}"], [data-substate-ids~="${escapedId}"]`
+      );
       if (cardEl) {
         const containerRect = vertEl.getBoundingClientRect();
         const cardRect = cardEl.getBoundingClientRect();
@@ -478,6 +487,16 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
   const nonCameraVisualTracks = useMemo(
     () => model.visualTracks.filter((dim) => dim !== 'camera'),
     [model.visualTracks]
+  );
+
+  const speakerColorMap = useMemo(
+    () => buildSpeakerColorMap(model.macroStates),
+    [model.macroStates]
+  );
+
+  const mergedCameraClips = useMemo(
+    () => buildMergedCameraClips(model.macroStates),
+    [model.macroStates]
   );
 
   const macroBoundsByBeat = useMemo(() => {
@@ -934,27 +953,40 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
                   const visible = isTrackVisible('camera');
                   const rowHeight = getTrackRowHeight('camera', cardDensity);
                   const heightPx = visible
-                    ? (packedCam?.laneCount ?? 1) * rowHeight
+                    ? (cardDensity === 'pills' ? 1 : (packedCam?.laneCount ?? 1)) * rowHeight
                     : MUTED_ROW_HEIGHT_PX;
                   return (
                     <TrackCanvasRow heightPx={heightPx} totalWidthPx={totalWidthPx}>
-                      {visible &&
-                        packedCam?.placements.map((p) => (
-                          <SubStateScoreCard
-                            key={p.item.id}
-                            item={p.item}
-                            left={p.left}
-                            width={p.width}
-                            laneIndex={p.laneIndex}
-                            rowHeight={rowHeight}
-                            cardDensity={cardDensity}
-                            isActive={activeSet.has(p.item.id)}
-                            isCamera
-                            onSelect={() =>
-                              handleSafeSelectSubState(p.item.macroStateIndex, p.item)
-                            }
-                          />
-                        ))}
+                      {visible && cardDensity === 'pills'
+                        ? mergedCameraClips.map((clip) => (
+                            <MergedCameraClipBar
+                              key={clip.id}
+                              clip={clip}
+                              pxPerSecond={pxPerSecond}
+                              rowHeight={rowHeight}
+                              isActive={clip.activeIds.some((id) => activeSet.has(id))}
+                              onSelectBeatAndCamera={(beatIdx, camItem) =>
+                                handleSafeSelectSubState(beatIdx, camItem)
+                              }
+                            />
+                          ))
+                        : visible &&
+                          packedCam?.placements.map((p) => (
+                            <SubStateScoreCard
+                              key={p.item.id}
+                              item={p.item}
+                              left={p.left}
+                              width={p.width}
+                              laneIndex={p.laneIndex}
+                              rowHeight={rowHeight}
+                              cardDensity={cardDensity}
+                              isActive={activeSet.has(p.item.id)}
+                              isCamera
+                              onSelect={() =>
+                                handleSafeSelectSubState(p.item.macroStateIndex, p.item)
+                              }
+                            />
+                          ))}
                     </TrackCanvasRow>
                   );
                 })()}
@@ -1044,6 +1076,14 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
                               rowHeight={rowHeight}
                               cardDensity={cardDensity}
                               isActive={activeSet.has(p.item.id)}
+                              speakerPalette={
+                                p.item.dialogueDisplay
+                                  ? getSpeakerPalette(
+                                      speakerColorMap,
+                                      p.item.dialogueDisplay.speaker
+                                    )
+                                  : undefined
+                              }
                               showAudioTimestamp
                               onSelect={() =>
                                 handleSafeSelectSubState(p.item.macroStateIndex, p.item)
@@ -1246,8 +1286,98 @@ interface SubStateScoreCardProps {
   isActive: boolean;
   isCamera?: boolean;
   showAudioTimestamp?: boolean;
+  speakerPalette?: SpeakerColorPalette;
   onSelect: () => void;
 }
+
+const MergedCameraClipBar = memo(function MergedCameraClipBar({
+  clip,
+  pxPerSecond,
+  rowHeight,
+  isActive,
+  onSelectBeatAndCamera,
+}: {
+  clip: MergedCameraClip;
+  pxPerSecond: number;
+  rowHeight: number;
+  isActive: boolean;
+  onSelectBeatAndCamera: (beatIndex: number, cameraItem: TimelineSubStateItem) => void;
+}) {
+  const camStyle = getTrackClipStyle('camera');
+  const left = clip.startSec * pxPerSecond + 3;
+  const width = Math.max(14, (clip.endSec - clip.startSec) * pxPerSecond - 6);
+  const clipDuration = Math.max(0.05, clip.endSec - clip.startSec);
+  const showDescriptor = width >= 112 && Boolean(clip.descriptor);
+  const showSlot = width >= 38;
+
+  const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const frac = rect.width > 0 ? (e.clientX - rect.left) / rect.width : 0;
+    const clickSec = clip.startSec + Math.max(0, Math.min(1, frac)) * clipDuration;
+    const matched =
+      clip.memberBeats.find(
+        (m) => clickSec >= m.startSec - 1e-3 && clickSec <= m.endSec + 1e-3
+      ) ?? clip.memberBeats[0];
+    if (matched) {
+      onSelectBeatAndCamera(matched.beatIndex, matched.cameraItem);
+    }
+  };
+
+  return (
+    <div
+      data-substate-ids={clip.activeIds.join(' ')}
+      className="absolute z-10"
+      style={{
+        left,
+        width,
+        top: 5,
+        height: rowHeight - 10,
+      }}
+    >
+      <button
+        type="button"
+        onClick={handleClick}
+        title={clip.fullTooltip}
+        className={`relative h-full w-full rounded-md border border-l-[3px] text-left transition-colors cursor-pointer overflow-hidden flex items-center gap-1.5 ${
+          showSlot ? 'px-2' : 'px-0'
+        } ${camStyle.surface} ${camStyle.accentBorder} ${
+          isActive
+            ? 'ring-2 ring-inset ring-[var(--tok-continuity)] shadow-sm'
+            : 'shadow-2xs'
+        }`}
+      >
+        {/* Subtle internal hairline ticks marking held Macro-State segments inside this shot */}
+        {clip.memberBeats.length > 1 &&
+          clip.memberBeats.slice(1).map((member) => {
+            const pct = ((member.startSec - clip.startSec) / clipDuration) * 100;
+            return (
+              <span
+                key={`hold-tick-${member.beatIndex}`}
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1 bottom-1 w-px bg-sky-500/25"
+                style={{left: `${pct}%`}}
+              />
+            );
+          })}
+
+        {showSlot && (
+          <>
+            <span
+              className={`shrink-0 font-mono text-[10px] font-bold uppercase tracking-wide ${camStyle.text}`}
+            >
+              {clip.displayLabel}
+            </span>
+            {showDescriptor && (
+              <span className="truncate font-script text-[11px] text-text-muted">
+                {clip.descriptor}
+              </span>
+            )}
+          </>
+        )}
+      </button>
+    </div>
+  );
+});
 
 const SubStateScoreCard = memo(function SubStateScoreCard({
   item,
@@ -1259,23 +1389,31 @@ const SubStateScoreCard = memo(function SubStateScoreCard({
   isActive,
   isCamera = false,
   showAudioTimestamp = false,
+  speakerPalette,
   onSelect,
 }: SubStateScoreCardProps) {
   const labels = UI_LABELS.timeline;
   const metrics = item.dialogueMetrics;
   const dial = item.dialogueDisplay;
   const paceStyle = metrics ? getDialoguePaceColors(metrics.paceLevel) : null;
+  const trackStyle = getTrackClipStyle(item.dimension);
   const utilizationPct = metrics
     ? Math.min(100, Math.max(10, Math.round(metrics.utilization * 100)))
     : 0;
   const dimColor = `var(--graph-dim-${item.dimension})`;
 
   if (cardDensity === 'pills') {
-    const pillLabel = dial
-      ? dial.verb && dial.verb !== 'says'
-        ? `${dial.speaker} · ${dial.verb}`
-        : dial.speaker
-      : item.displayLabel;
+    const content = formatCompactClipLabel(item, width);
+    const clipSurface = dial && speakerPalette ? speakerPalette.surface : trackStyle.surface;
+    const clipAccent =
+      dial && speakerPalette ? speakerPalette.accentBorder : trackStyle.accentBorder;
+    const clipText = dial && speakerPalette ? speakerPalette.text : trackStyle.text;
+    const paceHeatClass =
+      dial && metrics?.paceLevel === 'tight'
+        ? 'bg-red-500'
+        : dial && metrics?.paceLevel === 'brisk'
+          ? 'bg-amber-500'
+          : null;
 
     return (
       <div
@@ -1292,37 +1430,73 @@ const SubStateScoreCard = memo(function SubStateScoreCard({
           type="button"
           onClick={onSelect}
           title={item.fullText}
-          className={`relative h-full w-full rounded-full border px-2 text-left transition-colors cursor-pointer overflow-hidden flex items-center justify-between gap-1 ${
-            dial && paceStyle
-              ? paceStyle.pillSurface
-              : 'border-border-main bg-surface hover:bg-surface-subtle/80'
-          } ${
+          className={`relative h-full w-full rounded-md border border-l-[3px] text-left transition-colors cursor-pointer overflow-hidden flex items-center justify-between gap-1.5 ${
+            content.kind === 'micro' ? 'px-0' : 'px-2'
+          } ${clipSurface} ${clipAccent} ${
             isActive
               ? 'ring-2 ring-inset ring-[var(--tok-continuity)] shadow-sm'
               : 'shadow-2xs'
           }`}
         >
-          <div className="flex items-center gap-1.5 min-w-0">
+          {content.kind === 'speaker' && (
             <span
-              aria-hidden="true"
-              className="h-1.5 w-1.5 shrink-0 rounded-full"
-              style={{backgroundColor: dimColor}}
-            />
-            <span
-              className="truncate font-mono text-[10px] font-bold uppercase tracking-wide"
-              style={{color: dimColor}}
+              className={`truncate font-mono text-[10px] font-bold uppercase tracking-wide ${clipText}`}
             >
-              {pillLabel}
+              {content.speaker}
             </span>
-          </div>
+          )}
 
-          {dial && metrics && width >= 72 && metrics.paceLevel === 'tight' && (
-            <span className="shrink-0 rounded-full bg-red-500/15 px-1.5 font-mono text-[9px] font-semibold tabular-nums text-red-700 dark:text-red-300">
+          {content.kind === 'speaker_line' && (
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span
+                className={`shrink-0 font-mono text-[10px] font-bold uppercase tracking-wide ${clipText}`}
+              >
+                {content.speaker}
+              </span>
+              <span className="truncate font-script text-[11px] text-text-main">
+                “{content.primary}”
+              </span>
+            </div>
+          )}
+
+          {content.kind === 'tag' && (
+            <span
+              className={`truncate font-mono text-[9.5px] font-bold uppercase tracking-wide ${clipText}`}
+            >
+              {content.tag}
+            </span>
+          )}
+
+          {content.kind === 'tag_text' && (
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span
+                className={`shrink-0 font-mono text-[9.5px] font-bold uppercase tracking-wide ${clipText}`}
+              >
+                {content.tag}
+              </span>
+              <span className="truncate font-script text-[11px] text-text-main">
+                {content.primary}
+              </span>
+            </div>
+          )}
+
+          {content.kind === 'text' && (
+            <span className={`truncate font-script text-[11px] ${clipText}`}>
+              {content.primary}
+            </span>
+          )}
+
+          {dial && metrics && width >= 88 && metrics.paceLevel === 'tight' && (
+            <span className="shrink-0 rounded bg-red-500/18 px-1 font-mono text-[9px] font-semibold tabular-nums text-red-700 dark:text-red-300">
               {labels.dialogueRushedShortBadge(metrics.overhangSec)}
             </span>
           )}
-          {dial && metrics && width >= 88 && metrics.paceLevel === 'brisk' && (
-            <span className="shrink-0 h-1.5 w-1.5 rounded-full bg-amber-500" />
+
+          {paceHeatClass && (
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-x-0 bottom-0 h-[2px] ${paceHeatClass}`}
+            />
           )}
         </button>
       </div>
@@ -1355,9 +1529,17 @@ const SubStateScoreCard = memo(function SubStateScoreCard({
         >
           <div className="flex items-center justify-between gap-1 min-w-0">
             <div className="flex items-center gap-1.5 min-w-0">
+              {speakerPalette && (
+                <span
+                  aria-hidden="true"
+                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${speakerPalette.dot}`}
+                />
+              )}
               <span
-                className="truncate font-mono text-[10px] font-bold uppercase tracking-wide"
-                style={{color: 'var(--graph-dim-dialogue)'}}
+                className={`truncate font-mono text-[10px] font-bold uppercase tracking-wide ${
+                  speakerPalette?.text ?? ''
+                }`}
+                style={speakerPalette ? undefined : {color: 'var(--graph-dim-dialogue)'}}
               >
                 {dial.speaker}
                 {dial.verb && dial.verb !== 'says' ? ` · ${dial.verb}` : ''}
