@@ -1,4 +1,4 @@
-import type {TimelineCardDensity, TimelineSubStateItem} from './types.ts';
+import type {TimelineSubStateItem} from './types.ts';
 
 export interface PackedTrackPlacement {
   item: TimelineSubStateItem;
@@ -14,12 +14,11 @@ export interface PackedTrackResult {
 
 export interface PackTrackLanesOptions {
   isCamera: boolean;
-  cardDensity?: TimelineCardDensity;
   macroBoundsByBeat?: ReadonlyMap<number, {startSec: number; endSec: number}>;
 }
 
 /**
- * Packs Sub-State cards or pills on a single track into non-overlapping horizontal lanes.
+ * Packs compact Sub-State clips on a single track into non-overlapping horizontal lanes.
  * Trailing items are clamped inside their parent Macro-State boundaries so a narrow slot
  * never spills past a CUT divider into the next Macro-State's column.
  */
@@ -30,7 +29,7 @@ export function packTrackLanes(
 ): PackedTrackResult {
   if (items.length === 0) return {placements: [], laneCount: 1};
 
-  const {isCamera, cardDensity = 'pills', macroBoundsByBeat} = options;
+  const {isCamera, macroBoundsByBeat} = options;
   const sorted = [...items].sort((a, b) =>
     a.startSec !== b.startSec
       ? a.startSec - b.startSec
@@ -41,13 +40,7 @@ export function packTrackLanes(
 
   const laneRightEdges: number[] = [];
   const placements: PackedTrackPlacement[] = [];
-  const minW = isCamera
-    ? cardDensity === 'pills'
-      ? 20
-      : 32
-    : cardDensity === 'pills'
-      ? 14
-      : 44;
+  const minW = isCamera ? 20 : 14;
 
   for (const item of sorted) {
     const bounds = macroBoundsByBeat?.get(item.macroStateIndex);

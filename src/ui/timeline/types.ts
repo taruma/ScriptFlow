@@ -5,8 +5,6 @@ export type TimelineClockMode = 'unscripted' | 'anchored' | 'timecoded';
 
 export type TimelineSpacingMode = 'natural' | 'audio' | 'even';
 
-export type TimelineCardDensity = 'pills' | 'cards';
-
 export type TimelineMetronomeMode = 'off' | '1s' | '4/4';
 
 export type TimelineMetronomeTone = 'wood' | 'click' | 'soft';
@@ -35,8 +33,6 @@ export interface TimelinePrefs {
   zoomMode: TimelineZoomMode;
   /** Untimed Macro-State distribution (`audio`, `natural`, or `even`) */
   spacingMode: TimelineSpacingMode;
-  /** Track item visual density (`pills` compact vs `cards` expanded) */
-  cardDensity?: TimelineCardDensity;
   /** Height of the bottom Cue Card Carousel pane in pixels (`null` = responsive 50/50 split) */
   carouselHeightPx?: number | null;
 }

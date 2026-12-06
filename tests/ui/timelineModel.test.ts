@@ -363,7 +363,6 @@ describe('timelinePrefs localStorage persistence', () => {
         wpmBaseline: 180,
         zoomMode: 'detail',
         spacingMode: 'even',
-        cardDensity: 'cards',
         carouselHeightPx: 280,
       },
       storage
@@ -373,7 +372,6 @@ describe('timelinePrefs localStorage persistence', () => {
       wpmBaseline: 180,
       zoomMode: 'detail',
       spacingMode: 'even',
-      cardDensity: 'cards',
       carouselHeightPx: 280,
     });
 
@@ -394,9 +392,11 @@ describe('timelinePrefs localStorage persistence', () => {
       'auteur-timeline-prefs-v1:script-clamp',
       JSON.stringify({carouselHeightPx: 9999, spacingMode: 'bad', cardDensity: 'bad'})
     );
-    expect(loadTimelinePrefs('script-clamp', storage)).toMatchObject({
+    expect(loadTimelinePrefs('script-clamp', storage)).toEqual({
+      targetDurationSec: null,
+      wpmBaseline: 175,
+      zoomMode: 'fit',
       spacingMode: 'audio',
-      cardDensity: 'pills',
       carouselHeightPx: 900,
     });
 
@@ -448,7 +448,6 @@ describe('packTrackLanes', () => {
     const pxPerSecond = 40;
     const packed = packTrackLanes(actionItems, pxPerSecond, {
       isCamera: false,
-      cardDensity: 'pills',
       macroBoundsByBeat,
     });
 
@@ -477,7 +476,6 @@ describe('packTrackLanes', () => {
 
     const packed = packTrackLanes(overlapping, 100, {
       isCamera: false,
-      cardDensity: 'pills',
       macroBoundsByBeat: new Map([[1, {startSec: 0, endSec: 2}]]),
     });
 

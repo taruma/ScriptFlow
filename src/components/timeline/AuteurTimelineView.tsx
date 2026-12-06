@@ -6,7 +6,6 @@ import {
   buildTimelineModel,
   clampCarouselHeight,
   DEFAULT_CAROUSEL_HEIGHT_PX,
-  DEFAULT_TIMELINE_CARD_DENSITY,
   DEFAULT_TIMELINE_METRONOME,
   DEFAULT_TIMELINE_WPM,
   findActiveTimelineCursor,
@@ -15,7 +14,6 @@ import {
   playMetronomeClick,
   playStateCueChime,
   saveTimelinePrefs,
-  type TimelineCardDensity,
   type TimelineMetronomeSettings,
   type TimelinePrefs,
   type TimelineReferenceMedia,
@@ -378,7 +376,6 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
 
   const handleResetView = useCallback(() => {
     updatePrefs({
-      cardDensity: DEFAULT_TIMELINE_CARD_DENSITY,
       zoomMode: 'fit',
       carouselHeightPx: null,
     });
@@ -430,9 +427,6 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
     }
     setReferenceMedia(null);
   }, []);
-
-  const cardDensity: TimelineCardDensity =
-    prefs.cardDensity ?? DEFAULT_TIMELINE_CARD_DENSITY;
 
   const carouselHeightPx: number | null = prefs.carouselHeightPx ?? null;
 
@@ -525,7 +519,6 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
         isLooping={isLooping}
         playbackRate={playbackRate}
         zoomMode={prefs.zoomMode}
-        cardDensity={cardDensity}
         metronome={metronome}
         isOutlineOpen={isOutlineOpen}
         isCarouselOpen={isCarouselOpen}
@@ -539,9 +532,6 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
         onChangeDuration={(targetDurationSec) => updatePrefs({targetDurationSec})}
         onChangeSpacingMode={(spacingMode: TimelineSpacingMode) => updatePrefs({spacingMode})}
         onChangeZoomMode={(zoomMode: TimelineZoomMode) => updatePrefs({zoomMode})}
-        onChangeCardDensity={(nextDensity: TimelineCardDensity) =>
-          updatePrefs({cardDensity: nextDensity})
-        }
         onChangeMetronome={handleChangeMetronome}
         onToggleOutline={() => setIsOutlineOpen((v) => !v)}
         onToggleCarousel={() => setIsCarouselOpen((v) => !v)}
@@ -578,7 +568,6 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
             <TimelineScoreCanvas
               model={model}
               zoomMode={prefs.zoomMode}
-              cardDensity={cardDensity}
               currentTimeSec={currentTimeSec}
               isPlaying={isPlaying}
               focusedBeatIndex={focusedBeatIndex}

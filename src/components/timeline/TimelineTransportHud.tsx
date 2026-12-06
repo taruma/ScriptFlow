@@ -28,7 +28,6 @@ import {
   playStateCueChime,
   TIMELINE_DURATION_PRESETS,
   TIMELINE_ZOOM_MODES,
-  type TimelineCardDensity,
   type TimelineMetronomeMode,
   type TimelineMetronomeSettings,
   type TimelineMetronomeTone,
@@ -51,7 +50,6 @@ export interface TimelineTransportHudProps {
   isLooping: boolean;
   playbackRate: TimelinePlaybackRate;
   zoomMode: TimelineZoomMode;
-  cardDensity: TimelineCardDensity;
   metronome: TimelineMetronomeSettings;
   isOutlineOpen: boolean;
   isCarouselOpen: boolean;
@@ -65,7 +63,6 @@ export interface TimelineTransportHudProps {
   onChangeDuration: (nextDurationSec: number | null) => void;
   onChangeSpacingMode: (nextMode: TimelineSpacingMode) => void;
   onChangeZoomMode: (nextZoom: TimelineZoomMode) => void;
-  onChangeCardDensity: (nextDensity: TimelineCardDensity) => void;
   onChangeMetronome: (patch: Partial<TimelineMetronomeSettings>) => void;
   onToggleOutline: () => void;
   onToggleCarousel: () => void;
@@ -123,7 +120,6 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
   isLooping,
   playbackRate,
   zoomMode,
-  cardDensity,
   metronome,
   isOutlineOpen,
   isCarouselOpen,
@@ -137,7 +133,6 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
   onChangeDuration,
   onChangeSpacingMode,
   onChangeZoomMode,
-  onChangeCardDensity,
   onChangeMetronome,
   onToggleOutline,
   onToggleCarousel,
@@ -893,38 +888,6 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
                 <p className="text-[11px] font-bold uppercase tracking-wider text-text-faint">
                   {labels.viewMenuHeading}
                 </p>
-
-                {/* Clip Style: Compact | Cards */}
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-medium text-text-muted">
-                    {labels.viewDensityLabel}
-                  </span>
-                  <div
-                    role="group"
-                    aria-label={labels.densityGroupAria}
-                    className="inline-flex h-7 items-center rounded-lg border border-border-main bg-surface-subtle/70 p-0.5"
-                  >
-                    {(['pills', 'cards'] as const).map((density) => {
-                      const active = cardDensity === density;
-                      return (
-                        <button
-                          key={density}
-                          type="button"
-                          aria-pressed={active}
-                          title={labels.densityTitles[density]}
-                          onClick={() => onChangeCardDensity(density)}
-                          className={
-                            active
-                              ? 'inline-flex h-6 items-center rounded-md bg-surface px-2 text-[11px] font-semibold text-text-main shadow-2xs ring-1 ring-border-main cursor-pointer'
-                              : 'inline-flex h-6 items-center rounded-md px-2 text-[11px] font-medium text-text-muted hover:text-text-main cursor-pointer'
-                          }
-                        >
-                          {labels.densityLabels[density]}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
 
                 {/* Zoom: Fit | Normal | Detail */}
                 <div className="flex items-center justify-between gap-2">

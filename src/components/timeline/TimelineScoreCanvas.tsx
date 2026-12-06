@@ -15,9 +15,7 @@ import {
   type PackedTrackPlacement,
   type PackedTrackResult,
   type SpeakerColorPalette,
-  type TimelineCardDensity,
   type TimelineModel,
-  type TimelinePaceLevel,
   type TimelineSubStateItem,
   type TimelineZoomMode,
 } from '../../ui/timeline/index.ts';
@@ -25,7 +23,6 @@ import {
 export interface TimelineScoreCanvasProps {
   model: TimelineModel;
   zoomMode: TimelineZoomMode;
-  cardDensity: TimelineCardDensity;
   currentTimeSec: number;
   isPlaying: boolean;
   focusedBeatIndex: number;
@@ -46,24 +43,11 @@ export interface TimelineScoreCanvasProps {
 }
 
 const TRACK_LABEL_WIDTH_PX = 132;
-const CAMERA_ROW_HEIGHT_PX = 58;
-const TRACK_ROW_HEIGHT_PX = 76;
-const DIALOGUE_ROW_HEIGHT_PX = 88;
-const PILL_ROW_HEIGHT_PX = 36;
+const CLIP_ROW_HEIGHT_PX = 36;
 const MUTED_ROW_HEIGHT_PX = 32;
 const GROUP_BAND_HEIGHT_PX = 22;
 const MAX_CANVAS_WIDTH_PX = 14000;
 const PAN_DRAG_THRESHOLD_PX = 4;
-
-function getTrackRowHeight(
-  dim: GraphDimension,
-  cardDensity: TimelineCardDensity
-): number {
-  if (cardDensity === 'pills') return PILL_ROW_HEIGHT_PX;
-  if (dim === 'camera') return CAMERA_ROW_HEIGHT_PX;
-  if (dim === 'dialogue') return DIALOGUE_ROW_HEIGHT_PX;
-  return TRACK_ROW_HEIGHT_PX;
-}
 
 function getZoomBasePxPerSec(zoomMode: TimelineZoomMode): number {
   switch (zoomMode) {
@@ -86,37 +70,6 @@ function getTickStepSeconds(pxPerSecond: number): number {
   return 120;
 }
 
-function getDialoguePaceColors(level: TimelinePaceLevel): {
-  accentBorder: string;
-  pillSurface: string;
-  badge: string;
-  meter: string;
-} {
-  switch (level) {
-    case 'comfortable':
-      return {
-        accentBorder: 'border-l-emerald-500/70',
-        pillSurface: 'border-border-main bg-surface hover:bg-surface-subtle/80',
-        badge: 'text-text-faint',
-        meter: 'bg-emerald-500/75',
-      };
-    case 'brisk':
-      return {
-        accentBorder: 'border-l-amber-500',
-        pillSurface: 'border-amber-500/45 bg-amber-500/10 hover:bg-amber-500/15',
-        badge: 'bg-amber-500/18 text-amber-700 dark:text-amber-300',
-        meter: 'bg-amber-500',
-      };
-    case 'tight':
-      return {
-        accentBorder: 'border-l-red-500',
-        pillSurface: 'border-red-500/55 bg-red-500/10 hover:bg-red-500/15',
-        badge: 'bg-red-500/18 text-red-700 dark:text-red-300',
-        meter: 'bg-red-500',
-      };
-  }
-}
-
 function buildTrackSvgPaths(
   itemsList: readonly TimelineSubStateItem[][],
   rowTopYByDim: ReadonlyMap<GraphDimension, number>,
@@ -124,8 +77,7 @@ function buildTrackSvgPaths(
   pxPerSecond: number,
   focusedBeatIndex: number,
   isTrackVisible: (dim: GraphDimension) => boolean,
-  beatIndices: readonly number[],
-  cardDensity: TimelineCardDensity
+  beatIndices: readonly number[]
 ): Array<{id: string; d: string; isFocused: boolean}> {
   const paths: Array<{id: string; d: string; isFocused: boolean}> = [];
 
@@ -146,10 +98,8 @@ function buildTrackSvgPaths(
       const p2 = placementBySubStateId.get(curr.id);
       const lane1 = p1?.laneIndex ?? 0;
       const lane2 = p2?.laneIndex ?? 0;
-      const rowH1 = getTrackRowHeight(prev.dimension, cardDensity);
-      const rowH2 = getTrackRowHeight(curr.dimension, cardDensity);
-      const y1 = top1 + lane1 * rowH1 + rowH1 / 2;
-      const y2 = top2 + lane2 * rowH2 + rowH2 / 2;
+      const y1 = top1 + lane1 * CLIP_ROW_HEIGHT_PX + CLIP_ROW_HEIGHT_PX / 2;
+      const y2 = top2 + lane2 * CLIP_ROW_HEIGHT_PX + CLIP_ROW_HEIGHT_PX / 2;
 
       const prevLeft = p1?.left ?? prev.startSec * pxPerSecond + 3;
       const prevWidth = p1?.width ?? Math.max(28, (prev.endSec - prev.startSec) * pxPerSecond - 6);
@@ -180,7 +130,7 @@ function buildTrackSvgPaths(
       } else {
         const startX = prevLeft + Math.min(prevWidth * 0.65, prevWidth - 6);
         const midY = (y1 + y2) / 2;
-        const offset = cardDensity === 'pills' ? 10 : 18;
+        const offset = 10;
         d = `M ${startX} ${y1 + (y2 > y1 ? offset : -offset)} L ${startX} ${midY} L ${Math.max(
           4,
           x2 - 4
@@ -201,7 +151,6 @@ function buildTrackSvgPaths(
 export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
   model,
   zoomMode,
-  cardDensity,
   currentTimeSec,
   isPlaying,
   focusedBeatIndex,
@@ -523,21 +472,10 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
     return bounds;
   }, [model.macroStates]);
 
-  // Pack overlapping cards/pills into clean sub-rows within the same track section
+  // Pack overlapping clips into clean sub-rows within the same track section
   const packedByDimension = useMemo(() => {
     const map = new Map<GraphDimension, PackedTrackResult>();
     const placementBySubStateId = new Map<string, PackedTrackPlacement>();
-
-    if (hasCameraTrack) {
-      const camItems = model.macroStates.flatMap((c) => c.cameraSubStates);
-      const packed = packTrackLanes(camItems, pxPerSecond, {
-        isCamera: true,
-        cardDensity,
-        macroBoundsByBeat,
-      });
-      map.set('camera', packed);
-      packed.placements.forEach((p) => placementBySubStateId.set(p.item.id, p));
-    }
 
     for (const dim of nonCameraVisualTracks) {
       const items = model.macroStates.flatMap((c) =>
@@ -545,7 +483,6 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
       );
       const packed = packTrackLanes(items, pxPerSecond, {
         isCamera: false,
-        cardDensity,
         macroBoundsByBeat,
       });
       map.set(dim, packed);
@@ -558,7 +495,6 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
       );
       const packed = packTrackLanes(items, pxPerSecond, {
         isCamera: false,
-        cardDensity,
         macroBoundsByBeat,
       });
       map.set(dim, packed);
@@ -567,8 +503,6 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
 
     return {map, placementBySubStateId};
   }, [
-    cardDensity,
-    hasCameraTrack,
     macroBoundsByBeat,
     model.audioTracks,
     model.macroStates,
@@ -582,14 +516,12 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
     for (const dim of nonCameraVisualTracks) {
       const visible = isTrackVisible(dim);
       const laneCount = packedByDimension.map.get(dim)?.laneCount ?? 1;
-      const height = visible
-        ? laneCount * getTrackRowHeight(dim, cardDensity)
-        : MUTED_ROW_HEIGHT_PX;
+      const height = visible ? laneCount * CLIP_ROW_HEIGHT_PX : MUTED_ROW_HEIGHT_PX;
       rowTopYByDim.set(dim, yCursor);
       yCursor += height;
     }
     return {rowTopYByDim, totalHeight: Math.max(0, yCursor)};
-  }, [cardDensity, isTrackVisible, nonCameraVisualTracks, packedByDimension.map]);
+  }, [isTrackVisible, nonCameraVisualTracks, packedByDimension.map]);
 
   const audioLayout = useMemo(() => {
     const rowTopYByDim = new Map<GraphDimension, number>();
@@ -597,14 +529,12 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
     for (const dim of model.audioTracks) {
       const visible = isTrackVisible(dim);
       const laneCount = packedByDimension.map.get(dim)?.laneCount ?? 1;
-      const height = visible
-        ? laneCount * getTrackRowHeight(dim, cardDensity)
-        : MUTED_ROW_HEIGHT_PX;
+      const height = visible ? laneCount * CLIP_ROW_HEIGHT_PX : MUTED_ROW_HEIGHT_PX;
       rowTopYByDim.set(dim, yCursor);
       yCursor += height;
     }
     return {rowTopYByDim, totalHeight: Math.max(0, yCursor)};
-  }, [cardDensity, isTrackVisible, model.audioTracks, packedByDimension.map]);
+  }, [isTrackVisible, model.audioTracks, packedByDimension.map]);
 
   const beatIndices = useMemo(
     () => model.macroStates.map((c) => c.beatIndex),
@@ -620,12 +550,10 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
         pxPerSecond,
         focusedBeatIndex,
         isTrackVisible,
-        beatIndices,
-        cardDensity
+        beatIndices
       ),
     [
       beatIndices,
-      cardDensity,
       focusedBeatIndex,
       isTrackVisible,
       model.macroStates,
@@ -644,13 +572,11 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
         pxPerSecond,
         focusedBeatIndex,
         isTrackVisible,
-        beatIndices,
-        cardDensity
+        beatIndices
       ),
     [
       audioLayout.rowTopYByDim,
       beatIndices,
-      cardDensity,
       focusedBeatIndex,
       isTrackVisible,
       model.macroStates,
@@ -812,12 +738,8 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
             <>
               <TrackRailGroupHeader label={labels.trackGroupVisual} />
               {hasCameraTrack && (() => {
-                const packedCam = packedByDimension.map.get('camera');
                 const visible = isTrackVisible('camera');
-                const rowHeight = getTrackRowHeight('camera', cardDensity);
-                const heightPx = visible
-                  ? (cardDensity === 'pills' ? 1 : (packedCam?.laneCount ?? 1)) * rowHeight
-                  : MUTED_ROW_HEIGHT_PX;
+                const heightPx = visible ? CLIP_ROW_HEIGHT_PX : MUTED_ROW_HEIGHT_PX;
                 return (
                   <TrackRailRow
                     dimension="camera"
@@ -833,9 +755,8 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
               {nonCameraVisualTracks.map((dim) => {
                 const visible = isTrackVisible(dim);
                 const packed = packedByDimension.map.get(dim);
-                const rowHeight = getTrackRowHeight(dim, cardDensity);
                 const heightPx = visible
-                  ? (packed?.laneCount ?? 1) * rowHeight
+                  ? (packed?.laneCount ?? 1) * CLIP_ROW_HEIGHT_PX
                   : MUTED_ROW_HEIGHT_PX;
                 return (
                   <TrackRailRow
@@ -863,9 +784,8 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
               {model.audioTracks.map((dim) => {
                 const visible = isTrackVisible(dim);
                 const packed = packedByDimension.map.get(dim);
-                const rowHeight = getTrackRowHeight(dim, cardDensity);
                 const heightPx = visible
-                  ? (packed?.laneCount ?? 1) * rowHeight
+                  ? (packed?.laneCount ?? 1) * CLIP_ROW_HEIGHT_PX
                   : MUTED_ROW_HEIGHT_PX;
                 return (
                   <TrackRailRow
@@ -983,44 +903,23 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
                 <TrackCanvasGroupBand totalWidthPx={totalWidthPx} />
 
                 {hasCameraTrack && (() => {
-                  const packedCam = packedByDimension.map.get('camera');
                   const visible = isTrackVisible('camera');
-                  const rowHeight = getTrackRowHeight('camera', cardDensity);
-                  const heightPx = visible
-                    ? (cardDensity === 'pills' ? 1 : (packedCam?.laneCount ?? 1)) * rowHeight
-                    : MUTED_ROW_HEIGHT_PX;
+                  const heightPx = visible ? CLIP_ROW_HEIGHT_PX : MUTED_ROW_HEIGHT_PX;
                   return (
                     <TrackCanvasRow heightPx={heightPx} totalWidthPx={totalWidthPx}>
-                      {visible && cardDensity === 'pills'
-                        ? mergedCameraClips.map((clip) => (
-                            <MergedCameraClipBar
-                              key={clip.id}
-                              clip={clip}
-                              pxPerSecond={pxPerSecond}
-                              rowHeight={rowHeight}
-                              isActive={clip.activeIds.some((id) => activeSet.has(id))}
-                              onSelectBeatAndCamera={(beatIdx, camItem) =>
-                                handleSafeSelectSubState(beatIdx, camItem)
-                              }
-                            />
-                          ))
-                        : visible &&
-                          packedCam?.placements.map((p) => (
-                            <SubStateScoreCard
-                              key={p.item.id}
-                              item={p.item}
-                              left={p.left}
-                              width={p.width}
-                              laneIndex={p.laneIndex}
-                              rowHeight={rowHeight}
-                              cardDensity={cardDensity}
-                              isActive={activeSet.has(p.item.id)}
-                              isCamera
-                              onSelect={() =>
-                                handleSafeSelectSubState(p.item.macroStateIndex, p.item)
-                              }
-                            />
-                          ))}
+                      {visible &&
+                        mergedCameraClips.map((clip) => (
+                          <MergedCameraClipBar
+                            key={clip.id}
+                            clip={clip}
+                            pxPerSecond={pxPerSecond}
+                            rowHeight={CLIP_ROW_HEIGHT_PX}
+                            isActive={clip.activeIds.some((id) => activeSet.has(id))}
+                            onSelectBeatAndCamera={(beatIdx, camItem) =>
+                              handleSafeSelectSubState(beatIdx, camItem)
+                            }
+                          />
+                        ))}
                     </TrackCanvasRow>
                   );
                 })()}
@@ -1038,9 +937,8 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
                     {nonCameraVisualTracks.map((dim) => {
                       const visible = isTrackVisible(dim);
                       const packed = packedByDimension.map.get(dim);
-                      const rowHeight = getTrackRowHeight(dim, cardDensity);
                       const heightPx = visible
-                        ? (packed?.laneCount ?? 1) * rowHeight
+                        ? (packed?.laneCount ?? 1) * CLIP_ROW_HEIGHT_PX
                         : MUTED_ROW_HEIGHT_PX;
                       return (
                         <TrackCanvasRow
@@ -1056,8 +954,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
                                 left={p.left}
                                 width={p.width}
                                 laneIndex={p.laneIndex}
-                                rowHeight={rowHeight}
-                                cardDensity={cardDensity}
+                                rowHeight={CLIP_ROW_HEIGHT_PX}
                                 isActive={activeSet.has(p.item.id)}
                                 onSelect={() =>
                                   handleSafeSelectSubState(p.item.macroStateIndex, p.item)
@@ -1089,9 +986,8 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
                   {model.audioTracks.map((dim) => {
                     const visible = isTrackVisible(dim);
                     const packed = packedByDimension.map.get(dim);
-                    const rowHeight = getTrackRowHeight(dim, cardDensity);
                     const heightPx = visible
-                      ? (packed?.laneCount ?? 1) * rowHeight
+                      ? (packed?.laneCount ?? 1) * CLIP_ROW_HEIGHT_PX
                       : MUTED_ROW_HEIGHT_PX;
                     return (
                       <TrackCanvasRow
@@ -1107,8 +1003,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
                               left={p.left}
                               width={p.width}
                               laneIndex={p.laneIndex}
-                              rowHeight={rowHeight}
-                              cardDensity={cardDensity}
+                              rowHeight={CLIP_ROW_HEIGHT_PX}
                               isActive={activeSet.has(p.item.id)}
                               speakerPalette={
                                 p.item.dialogueDisplay
@@ -1118,7 +1013,6 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
                                     )
                                   : undefined
                               }
-                              showAudioTimestamp
                               onSelect={() =>
                                 handleSafeSelectSubState(p.item.macroStateIndex, p.item)
                               }
@@ -1316,10 +1210,7 @@ interface SubStateScoreCardProps {
   width: number;
   laneIndex: number;
   rowHeight: number;
-  cardDensity: TimelineCardDensity;
   isActive: boolean;
-  isCamera?: boolean;
-  showAudioTimestamp?: boolean;
   speakerPalette?: SpeakerColorPalette;
   onSelect: () => void;
 }
@@ -1419,213 +1310,25 @@ const SubStateScoreCard = memo(function SubStateScoreCard({
   width,
   laneIndex,
   rowHeight,
-  cardDensity,
   isActive,
-  isCamera = false,
-  showAudioTimestamp = false,
   speakerPalette,
   onSelect,
 }: SubStateScoreCardProps) {
   const labels = UI_LABELS.timeline;
   const metrics = item.dialogueMetrics;
   const dial = item.dialogueDisplay;
-  const paceStyle = metrics ? getDialoguePaceColors(metrics.paceLevel) : null;
   const trackStyle = getTrackClipStyle(item.dimension);
-  const utilizationPct = metrics
-    ? Math.min(100, Math.max(10, Math.round(metrics.utilization * 100)))
-    : 0;
-  const dimColor = `var(--graph-dim-${item.dimension})`;
-
-  if (cardDensity === 'pills') {
-    const content = formatCompactClipLabel(item, width);
-    const clipSurface = dial && speakerPalette ? speakerPalette.surface : trackStyle.surface;
-    const clipAccent =
-      dial && speakerPalette ? speakerPalette.accentBorder : trackStyle.accentBorder;
-    const clipText = dial && speakerPalette ? speakerPalette.text : trackStyle.text;
-    const paceHeatClass =
-      dial && metrics?.paceLevel === 'tight'
-        ? 'bg-red-500'
-        : dial && metrics?.paceLevel === 'brisk'
-          ? 'bg-amber-500'
-          : null;
-
-    return (
-      <div
-        data-substate-id={item.id}
-        className="absolute z-10"
-        style={{
-          left,
-          width,
-          top: laneIndex * rowHeight + 5,
-          height: rowHeight - 10,
-        }}
-      >
-        <button
-          type="button"
-          onClick={onSelect}
-          title={item.fullText}
-          className={`relative h-full w-full rounded-md border border-l-[3px] text-left transition-colors cursor-pointer overflow-hidden flex items-center justify-between gap-1.5 ${
-            content.kind === 'micro' ? 'px-0' : 'px-2'
-          } ${clipSurface} ${clipAccent} ${
-            isActive
-              ? 'ring-2 ring-inset ring-[var(--tok-continuity)] shadow-sm'
-              : 'shadow-2xs'
-          }`}
-        >
-          {content.kind === 'speaker' && (
-            <span
-              className={`truncate font-mono text-[10px] font-bold uppercase tracking-wide ${clipText}`}
-            >
-              {content.speaker}
-            </span>
-          )}
-
-          {content.kind === 'speaker_line' && (
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span
-                className={`shrink-0 font-mono text-[10px] font-bold uppercase tracking-wide ${clipText}`}
-              >
-                {content.speaker}
-              </span>
-              <span className="truncate font-script text-[11px] text-text-main">
-                “{content.primary}”
-              </span>
-            </div>
-          )}
-
-          {content.kind === 'tag' && (
-            <span
-              className={`truncate font-mono text-[9.5px] font-bold uppercase tracking-wide ${clipText}`}
-            >
-              {content.tag}
-            </span>
-          )}
-
-          {content.kind === 'tag_text' && (
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span
-                className={`shrink-0 font-mono text-[9.5px] font-bold uppercase tracking-wide ${clipText}`}
-              >
-                {content.tag}
-              </span>
-              <span className="truncate font-script text-[11px] text-text-main">
-                {content.primary}
-              </span>
-            </div>
-          )}
-
-          {content.kind === 'text' && (
-            <span className={`truncate font-script text-[11px] ${clipText}`}>
-              {content.primary}
-            </span>
-          )}
-
-          {dial && metrics && width >= 88 && metrics.paceLevel === 'tight' && (
-            <span className="shrink-0 rounded bg-red-500/18 px-1 font-mono text-[9px] font-semibold tabular-nums text-red-700 dark:text-red-300">
-              {labels.dialogueRushedShortBadge(metrics.overhangSec)}
-            </span>
-          )}
-
-          {paceHeatClass && (
-            <span
-              aria-hidden="true"
-              className={`pointer-events-none absolute inset-x-0 bottom-0 h-[2px] ${paceHeatClass}`}
-            />
-          )}
-        </button>
-      </div>
-    );
-  }
-
-  if (dial) {
-    return (
-      <div
-        data-substate-id={item.id}
-        className="absolute z-10"
-        style={{
-          left,
-          width,
-          top: laneIndex * rowHeight + 6,
-          height: rowHeight - 12,
-        }}
-      >
-        <button
-          type="button"
-          onClick={onSelect}
-          title={item.fullText}
-          className={`relative h-full w-full rounded-lg border border-border-main border-l-[3px] ${
-            paceStyle?.accentBorder ?? 'border-l-[var(--graph-dim-dialogue)]'
-          } bg-surface hover:bg-surface-subtle/60 px-2 pt-1 pb-2 text-left transition-colors cursor-pointer overflow-hidden flex flex-col justify-between ${
-            isActive
-              ? 'ring-2 ring-inset ring-[var(--tok-continuity)] shadow-sm'
-              : 'shadow-2xs'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-1 min-w-0">
-            <div className="flex items-center gap-1.5 min-w-0">
-              {speakerPalette && (
-                <span
-                  aria-hidden="true"
-                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${speakerPalette.dot}`}
-                />
-              )}
-              <span
-                className={`truncate font-mono text-[10px] font-bold uppercase tracking-wide ${
-                  speakerPalette?.text ?? ''
-                }`}
-                style={speakerPalette ? undefined : {color: 'var(--graph-dim-dialogue)'}}
-              >
-                {dial.speaker}
-                {dial.verb && dial.verb !== 'says' ? ` · ${dial.verb}` : ''}
-              </span>
-              {width >= 190 && dial.delivery.length > 0 && (
-                <span className="truncate font-script text-[10px] italic text-text-muted">
-                  ({dial.delivery.join(', ')})
-                </span>
-              )}
-              {showAudioTimestamp && width >= 150 && dial.delivery.length === 0 && (
-                <span className="shrink-0 font-mono text-[9px] tabular-nums text-text-faint">
-                  {formatTimelineClock(item.startSec)}
-                </span>
-              )}
-            </div>
-            {metrics && paceStyle && width >= 88 && (
-              <span
-                className={`shrink-0 rounded px-1 font-mono text-[9.5px] tabular-nums ${
-                  metrics.paceLevel === 'comfortable'
-                    ? 'font-medium text-text-faint'
-                    : `font-semibold ${paceStyle.badge}`
-                }`}
-              >
-                {metrics.paceLevel === 'tight'
-                  ? width >= 150
-                    ? labels.dialogueRushedBadge(metrics.overhangSec)
-                    : labels.dialogueRushedShortBadge(metrics.overhangSec)
-                  : metrics.paceLevel === 'brisk'
-                    ? width >= 150
-                      ? `${labels.paceLabels.brisk} · ${labels.dialogueEstTimeBadge(metrics.estimatedSec)}`
-                      : labels.paceLabels.brisk
-                    : labels.dialogueEstTimeBadge(metrics.estimatedSec)}
-              </span>
-            )}
-          </div>
-
-          <p className="font-script text-[12.5px] font-semibold leading-snug text-text-main line-clamp-2">
-            “{dial.line}”
-          </p>
-
-          {metrics && paceStyle && (
-            <div className="absolute inset-x-0 bottom-0 h-[3px] bg-border-subtle/70 overflow-hidden">
-              <div
-                className={`h-full transition-all ${paceStyle.meter}`}
-                style={{width: `${utilizationPct}%`}}
-              />
-            </div>
-          )}
-        </button>
-      </div>
-    );
-  }
+  const content = formatCompactClipLabel(item, width);
+  const clipSurface = dial && speakerPalette ? speakerPalette.surface : trackStyle.surface;
+  const clipAccent =
+    dial && speakerPalette ? speakerPalette.accentBorder : trackStyle.accentBorder;
+  const clipText = dial && speakerPalette ? speakerPalette.text : trackStyle.text;
+  const paceHeatClass =
+    dial && metrics?.paceLevel === 'tight'
+      ? 'bg-red-500'
+      : dial && metrics?.paceLevel === 'brisk'
+        ? 'bg-amber-500'
+        : null;
 
   return (
     <div
@@ -1634,43 +1337,82 @@ const SubStateScoreCard = memo(function SubStateScoreCard({
       style={{
         left,
         width,
-        top: laneIndex * rowHeight + 6,
-        height: rowHeight - 12,
+        top: laneIndex * rowHeight + 5,
+        height: rowHeight - 10,
       }}
     >
       <button
         type="button"
         onClick={onSelect}
         title={item.fullText}
-        className={`relative h-full w-full rounded-lg border border-border-main bg-surface hover:bg-surface-subtle/80 px-2 py-1 text-left transition-colors cursor-pointer overflow-hidden flex flex-col justify-between ${
+        className={`relative h-full w-full rounded-md border border-l-[3px] text-left transition-colors cursor-pointer overflow-hidden flex items-center justify-between gap-1.5 ${
+          content.kind === 'micro' ? 'px-0' : 'px-2'
+        } ${clipSurface} ${clipAccent} ${
           isActive
             ? 'ring-2 ring-inset ring-[var(--tok-continuity)] shadow-sm'
             : 'shadow-2xs'
         }`}
       >
-        <div className="flex items-center justify-between gap-1 min-w-0">
-          <div className="flex items-center gap-1 min-w-0">
-            <span
-              className="truncate font-mono text-[10px] font-bold uppercase tracking-wide"
-              style={{color: dimColor}}
-            >
-              {item.displayLabel}
-            </span>
-            {showAudioTimestamp && width >= 104 && (
-              <span className="shrink-0 font-mono text-[9px] tabular-nums text-text-faint">
-                {formatTimelineClock(item.startSec)}
-              </span>
-            )}
-          </div>
-        </div>
+        {content.kind === 'speaker' && (
+          <span
+            className={`truncate font-mono text-[10px] font-bold uppercase tracking-wide ${clipText}`}
+          >
+            {content.speaker}
+          </span>
+        )}
 
-        <p
-          className={`font-script text-[11.5px] leading-tight text-text-main ${
-            isCamera ? 'truncate' : 'line-clamp-2'
-          }`}
-        >
-          {item.previewText}
-        </p>
+        {content.kind === 'speaker_line' && (
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span
+              className={`shrink-0 font-mono text-[10px] font-bold uppercase tracking-wide ${clipText}`}
+            >
+              {content.speaker}
+            </span>
+            <span className="truncate font-script text-[11px] text-text-main">
+              “{content.primary}”
+            </span>
+          </div>
+        )}
+
+        {content.kind === 'tag' && (
+          <span
+            className={`truncate font-mono text-[9.5px] font-bold uppercase tracking-wide ${clipText}`}
+          >
+            {content.tag}
+          </span>
+        )}
+
+        {content.kind === 'tag_text' && (
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span
+              className={`shrink-0 font-mono text-[9.5px] font-bold uppercase tracking-wide ${clipText}`}
+            >
+              {content.tag}
+            </span>
+            <span className="truncate font-script text-[11px] text-text-main">
+              {content.primary}
+            </span>
+          </div>
+        )}
+
+        {content.kind === 'text' && (
+          <span className={`truncate font-script text-[11px] ${clipText}`}>
+            {content.primary}
+          </span>
+        )}
+
+        {dial && metrics && width >= 88 && metrics.paceLevel === 'tight' && (
+          <span className="shrink-0 rounded bg-red-500/18 px-1 font-mono text-[9px] font-semibold tabular-nums text-red-700 dark:text-red-300">
+            {labels.dialogueRushedShortBadge(metrics.overhangSec)}
+          </span>
+        )}
+
+        {paceHeatClass && (
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-x-0 bottom-0 h-[2px] ${paceHeatClass}`}
+          />
+        )}
       </button>
     </div>
   );
