@@ -58,6 +58,8 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
   const [isCarouselOpen, setIsCarouselOpen] = useState(true);
   const [isOutlineOpen, setIsOutlineOpen] = useState(true);
   const [isVideoOpen, setIsVideoOpen] = useState(false);
+  const [videoWidthPx, setVideoWidthPx] = useState<number | null>(null);
+  const [isResizingVideoWidth, setIsResizingVideoWidth] = useState(false);
   const [referenceMedia, setReferenceMedia] = useState<TimelineReferenceMedia | null>(null);
   const activeObjectUrlRef = useRef<string | null>(null);
   const [metronome, setMetronome] = useState<TimelineMetronomeSettings>(
@@ -78,6 +80,11 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
     pointerId: number;
     startY: number;
     startHeight: number;
+  } | null>(null);
+  const videoResizeStartRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startWidth: number;
   } | null>(null);
 
   useEffect(() => {
@@ -368,6 +375,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
     });
     setIsOutlineOpen(true);
     setIsCarouselOpen(true);
+    setVideoWidthPx(null);
     setMetronome(DEFAULT_TIMELINE_METRONOME);
     setPlaybackRate(1);
     setIsLooping(false);
@@ -458,6 +466,41 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
     if (!resizeStartRef.current) return;
     resizeStartRef.current = null;
     setIsResizingSplit(false);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+  };
+
+  const handleVideoWidthPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const panelEl = e.currentTarget.nextElementSibling as HTMLElement | null;
+    const currentRenderedWidth =
+      videoWidthPx ?? Math.round(panelEl?.getBoundingClientRect().width ?? 340);
+    setIsResizingVideoWidth(true);
+    videoResizeStartRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startWidth: currentRenderedWidth,
+    };
+  };
+
+  const handleVideoWidthPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const start = videoResizeStartRef.current;
+    if (!start || start.pointerId !== e.pointerId) return;
+    const deltaX = start.startX - e.clientX;
+    const rowWidth = carouselHostRef.current?.getBoundingClientRect().width ?? 1000;
+    const pageHalfWidth =
+      typeof window !== 'undefined' ? Math.floor(window.innerWidth * 0.5) : 720;
+    const maxWidth = Math.max(220, Math.min(pageHalfWidth, Math.floor(rowWidth - 240)));
+    const clamped = Math.min(maxWidth, Math.max(220, Math.round(start.startWidth + deltaX)));
+    setVideoWidthPx(clamped);
+  };
+
+  const handleVideoWidthPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!videoResizeStartRef.current) return;
+    videoResizeStartRef.current = null;
+    setIsResizingVideoWidth(false);
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
@@ -594,6 +637,25 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
                     </div>
                   )}
 
+                  {isCarouselOpen && isVideoOpen && (
+                    <div
+                      role="separator"
+                      aria-orientation="vertical"
+                      aria-label={labels.videoResizeAria}
+                      title={labels.videoResizeTitle}
+                      onPointerDown={handleVideoWidthPointerDown}
+                      onPointerMove={handleVideoWidthPointerMove}
+                      onPointerUp={handleVideoWidthPointerUp}
+                      onPointerCancel={handleVideoWidthPointerUp}
+                      onDoubleClick={() => setVideoWidthPx(null)}
+                      className={`group relative w-2 shrink-0 cursor-col-resize touch-none border-t border-l border-border-main flex items-center justify-center bg-surface-subtle/60 hover:bg-surface-muted transition-colors ${
+                        isResizingVideoWidth ? 'bg-surface-muted' : ''
+                      }`}
+                    >
+                      <span className="w-0.5 h-10 rounded-full bg-border-main group-hover:bg-text-muted transition-colors" />
+                    </div>
+                  )}
+
                   {isVideoOpen && (
                     <TimelineReferenceVideoPanel
                       media={referenceMedia}
@@ -602,6 +664,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
                       playbackRate={playbackRate}
                       timelineDurationSec={model.totalDurationSec}
                       isStandalone={!isCarouselOpen}
+                      widthPx={videoWidthPx}
                       onLoadLocalFile={handleLoadLocalVideo}
                       onDurationDetected={handleVideoDurationDetected}
                       onRemoveMedia={handleRemoveVideo}

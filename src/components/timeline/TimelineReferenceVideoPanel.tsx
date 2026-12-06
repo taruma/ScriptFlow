@@ -3,6 +3,7 @@ import {
   Check,
   Film,
   Replace,
+  SlidersHorizontal,
   Trash2,
   Upload,
   Volume2,
@@ -22,6 +23,7 @@ export interface TimelineReferenceVideoPanelProps {
   playbackRate: number;
   timelineDurationSec: number;
   isStandalone?: boolean;
+  widthPx?: number | null;
   onLoadLocalFile: (file: File) => void;
   onDurationDetected: (durationSec: number) => void;
   onRemoveMedia: () => void;
@@ -44,6 +46,7 @@ export const TimelineReferenceVideoPanel = memo(function TimelineReferenceVideoP
   playbackRate,
   timelineDurationSec,
   isStandalone = false,
+  widthPx = null,
   onLoadLocalFile,
   onDurationDetected,
   onRemoveMedia,
@@ -59,6 +62,7 @@ export const TimelineReferenceVideoPanel = memo(function TimelineReferenceVideoP
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isMuted, setIsMuted] = useState(false);
   const [volume, setVolume] = useState(0.8);
+  const [isVideoOnly, setIsVideoOnly] = useState(false);
 
   const handleSelectedFile = useCallback(
     (file: File | undefined | null) => {
@@ -157,10 +161,17 @@ export const TimelineReferenceVideoPanel = memo(function TimelineReferenceVideoP
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
+      style={
+        !isStandalone && widthPx !== null
+          ? {width: widthPx, maxWidth: 'min(50vw, calc(100% - 240px))'}
+          : undefined
+      }
       className={`${
         isStandalone
           ? 'flex-1 min-w-0'
-          : 'w-[320px] xl:w-[380px] shrink-0 border-l border-border-main'
+          : widthPx !== null
+            ? 'shrink-0'
+            : 'w-[320px] xl:w-[380px] shrink-0'
       } border-t border-border-main bg-surface flex flex-col min-h-0 transition-colors ${
         isDragOver ? 'ring-2 ring-inset ring-emerald-500/60 bg-emerald-500/5' : ''
       }`}
@@ -174,14 +185,35 @@ export const TimelineReferenceVideoPanel = memo(function TimelineReferenceVideoP
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={labels.videoPanelCloseAria}
-          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-text-muted hover:text-text-main hover:bg-surface-subtle transition-colors cursor-pointer"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
+        <div className="flex items-center gap-1 shrink-0">
+          {media && (
+            <button
+              type="button"
+              onClick={() => setIsVideoOnly((v) => !v)}
+              aria-pressed={!isVideoOnly}
+              aria-label={
+                isVideoOnly ? labels.videoShowDetailsAria : labels.videoHideDetailsAria
+              }
+              title={isVideoOnly ? labels.videoShowDetailsTitle : labels.videoOnlyTitle}
+              className={`inline-flex h-6 w-6 items-center justify-center rounded-md border transition-colors cursor-pointer ${
+                !isVideoOnly
+                  ? 'border-border-main bg-surface-muted text-text-main shadow-2xs'
+                  : 'border-transparent text-text-muted hover:text-text-main hover:bg-surface-subtle'
+              }`}
+            >
+              <SlidersHorizontal className="h-3 w-3" />
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={labels.videoPanelCloseAria}
+            className="inline-flex h-6 w-6 items-center justify-center rounded-md text-text-muted hover:text-text-main hover:bg-surface-subtle transition-colors cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
       </div>
 
       <input
@@ -193,7 +225,13 @@ export const TimelineReferenceVideoPanel = memo(function TimelineReferenceVideoP
       />
 
       {/* Body */}
-      <div className="flex-1 min-h-0 overflow-y-auto auteur-pane-scroll p-2.5 flex flex-col gap-2">
+      <div
+        className={
+          media && isVideoOnly
+            ? 'flex-1 min-h-0 flex flex-col bg-black overflow-hidden'
+            : 'flex-1 min-h-0 overflow-y-auto auteur-pane-scroll p-2.5 flex flex-col gap-2'
+        }
+      >
         {!media ? (
           <div
             onClick={() => fileInputRef.current?.click()}
@@ -235,7 +273,11 @@ export const TimelineReferenceVideoPanel = memo(function TimelineReferenceVideoP
         ) : (
           <>
             {/* Synced Local Video Preview */}
-            <div className="flex-1 min-h-[120px] overflow-hidden rounded-xl border border-border-main bg-black shadow-2xs flex items-center justify-center">
+            <div
+              className={`flex-1 min-h-[120px] overflow-hidden bg-black flex items-center justify-center ${
+                isVideoOnly ? '' : 'rounded-xl border border-border-main shadow-2xs'
+              }`}
+            >
               <video
                 ref={videoRef}
                 src={media.objectUrl}
@@ -253,8 +295,10 @@ export const TimelineReferenceVideoPanel = memo(function TimelineReferenceVideoP
               />
             </div>
 
-            {/* Metadata & Actions */}
-            <div className="shrink-0 rounded-xl border border-border-subtle bg-surface-subtle/50 p-2 space-y-1.5">
+            {!isVideoOnly && (
+              <>
+                {/* Metadata & Actions */}
+                <div className="shrink-0 rounded-xl border border-border-subtle bg-surface-subtle/50 p-2 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <span
                   title={media.fileName}
@@ -344,6 +388,8 @@ export const TimelineReferenceVideoPanel = memo(function TimelineReferenceVideoP
                 </div>
               </div>
             </div>
+              </>
+            )}
           </>
         )}
 
@@ -356,7 +402,9 @@ export const TimelineReferenceVideoPanel = memo(function TimelineReferenceVideoP
           </p>
         )}
 
-        <p className="text-[10.5px] leading-snug text-text-faint">{labels.videoSyncHint}</p>
+        {(!media || !isVideoOnly) && (
+          <p className="text-[10.5px] leading-snug text-text-faint">{labels.videoSyncHint}</p>
+        )}
       </div>
     </aside>
   );

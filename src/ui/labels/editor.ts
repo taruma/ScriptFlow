@@ -885,6 +885,12 @@ export const EDITOR_LABELS = {
     videoMatchedBadge: 'Duration matched',
     videoErrorUnsupported: 'Please select a video file (MP4, WebM, or MOV).',
     videoSyncHint: 'Synced to timeline playhead, speed, and loop.',
+    videoResizeAria: 'Resize reference video panel width',
+    videoResizeTitle: 'Drag to resize width · Double-click to reset',
+    videoShowDetailsAria: 'Show video details and controls',
+    videoHideDetailsAria: 'Hide details (video only)',
+    videoOnlyTitle: 'Video only (hide details & volume)',
+    videoShowDetailsTitle: 'Show details & volume controls',
   },
 
   infoModal: {
