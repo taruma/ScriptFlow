@@ -1,0 +1,83 @@
+import type {KeyValueStorageLike} from '../aiSettings.ts';
+import type {TimelinePrefs, TimelineZoomMode} from './types.ts';
+
+export const TIMELINE_PREFS_STORAGE_PREFIX = 'auteur-timeline-prefs-v1:';
+export const DEFAULT_TIMELINE_DURATION_SEC = 10;
+export const DEFAULT_TIMELINE_WPM = 150;
+export const TIMELINE_WPM_PRESETS = [120, 150, 180] as const;
+export const TIMELINE_ZOOM_MODES: readonly TimelineZoomMode[] = ['fit', '1x', '1.5x', '2x'];
+
+export const DEFAULT_TIMELINE_PREFS: TimelinePrefs = {
+  targetDurationSec: null,
+  wpmBaseline: DEFAULT_TIMELINE_WPM,
+  zoomMode: 'fit',
+};
+
+function getDefaultStorage(): KeyValueStorageLike | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function resolveStorage(storage?: KeyValueStorageLike | null): KeyValueStorageLike | null {
+  return storage === undefined ? getDefaultStorage() : storage;
+}
+
+function isValidZoomMode(value: unknown): value is TimelineZoomMode {
+  return value === 'fit' || value === '1x' || value === '1.5x' || value === '2x';
+}
+
+export function loadTimelinePrefs(
+  scriptKey: string,
+  storage?: KeyValueStorageLike | null
+): TimelinePrefs {
+  const store = resolveStorage(storage);
+  if (!store || !scriptKey) return {...DEFAULT_TIMELINE_PREFS};
+
+  try {
+    const raw = store.getItem(`${TIMELINE_PREFS_STORAGE_PREFIX}${scriptKey}`);
+    if (!raw) return {...DEFAULT_TIMELINE_PREFS};
+    const parsed = JSON.parse(raw) as Partial<TimelinePrefs> | null;
+    if (!parsed || typeof parsed !== 'object') return {...DEFAULT_TIMELINE_PREFS};
+
+    const targetDurationSec =
+      typeof parsed.targetDurationSec === 'number' &&
+      Number.isFinite(parsed.targetDurationSec) &&
+      parsed.targetDurationSec >= 0.5 &&
+      parsed.targetDurationSec <= 3600
+        ? Math.round(parsed.targetDurationSec * 100) / 100
+        : null;
+
+    const wpmBaseline =
+      typeof parsed.wpmBaseline === 'number' &&
+      Number.isFinite(parsed.wpmBaseline) &&
+      parsed.wpmBaseline >= 60 &&
+      parsed.wpmBaseline <= 320
+        ? Math.round(parsed.wpmBaseline)
+        : DEFAULT_TIMELINE_WPM;
+
+    const zoomMode = isValidZoomMode(parsed.zoomMode) ? parsed.zoomMode : 'fit';
+
+    return {targetDurationSec, wpmBaseline, zoomMode};
+  } catch {
+    return {...DEFAULT_TIMELINE_PREFS};
+  }
+}
+
+export function saveTimelinePrefs(
+  scriptKey: string,
+  prefs: TimelinePrefs,
+  storage?: KeyValueStorageLike | null
+): void {
+  const store = resolveStorage(storage);
+  if (!store || !scriptKey) return;
+
+  try {
+    store.setItem(`${TIMELINE_PREFS_STORAGE_PREFIX}${scriptKey}`, JSON.stringify(prefs));
+  } catch {
+    // Ignore storage quota / privacy mode failures
+  }
+}

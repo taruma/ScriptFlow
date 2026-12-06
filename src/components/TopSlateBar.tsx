@@ -12,6 +12,7 @@ import {
   Eye,
   FileCode2,
   FileText,
+  GanttChart,
   GitFork,
   Info,
   Redo2,
@@ -29,7 +30,7 @@ import {UI_TOKENS} from '../ui/tokens/ui.ts';
 import {FileMenuDropdown} from './FileMenuDropdown.tsx';
 import {SettingsPopover} from './SettingsPopover.tsx';
 
-export type ViewMode = 'live' | 'source' | 'graph';
+export type ViewMode = 'live' | 'source' | 'graph' | 'timeline';
 export type CopyFormatKind = 'plain' | 'tagless' | 'json';
 
 interface TopSlateBarProps {
@@ -317,6 +318,20 @@ export function TopSlateBar({
             >
               <Workflow className="h-3.5 w-3.5 text-sky-500 shrink-0" />
               <span>{UI_LABELS.topBar.graphMode}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === 'timeline'}
+              onClick={() => onViewModeChange('timeline')}
+              className={
+                viewMode === 'timeline'
+                  ? UI_TOKENS.button.segmentedItemActive
+                  : UI_TOKENS.button.segmentedItem
+              }
+            >
+              <GanttChart className="h-3.5 w-3.5 text-rose-500 shrink-0" />
+              <span>{UI_LABELS.topBar.timelineMode}</span>
             </button>
             <button
               type="button"

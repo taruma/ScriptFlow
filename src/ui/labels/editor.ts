@@ -12,6 +12,7 @@ export const EDITOR_LABELS = {
     liveMode: 'Live',
     sourceMode: 'Source',
     graphMode: 'Graph',
+    timelineMode: 'Timeline',
     fileButton: 'File',
     fileMenuAria: 'File actions',
     fileMenuScriptHeader: 'Script & History',
@@ -633,6 +634,107 @@ export const EDITOR_LABELS = {
     hintMiddle: 'on any state to see its plain text · Click any',
     hintLabelEmphasis: 'Label',
     hintTail: 'to trace continuity threads',
+  },
+
+  timeline: {
+    loading: 'Loading Timeline View...',
+    emptyTitle: 'No [EXECUTION] Macro-States yet',
+    emptyBody:
+      'Add Macro-State lines inside [EXECUTION] in Live or Source mode to simulate pacing, camera holds, and spoken dialogue across a time ruler.',
+    clockModes: {
+      unscripted: 'Evenly Spaced (Est.)',
+      anchored: 'Anchored + Est.',
+      timecoded: 'Script Timecode',
+    } as const,
+    clockModeScaledSuffix: '· Scaled',
+    paceLabels: {
+      comfortable: 'Comfortable',
+      brisk: 'Brisk',
+      tight: 'Tight',
+    } as const,
+    globalPaceTooltip: (
+      words: number,
+      avgShotSec: number,
+      cutCount: number,
+      tightCount: number
+    ) =>
+      `${words} spoken words · Avg ${avgShotSec.toFixed(1)}s/shot (${cutCount} ${
+        cutCount === 1 ? 'cut' : 'cuts'
+      })${tightCount > 0 ? ` · ${tightCount} tight dialogue` : ''}`,
+    stateCount: (count: number) => `S1–S${count}`,
+    playAria: 'Play timeline preview (Space)',
+    pauseAria: 'Pause timeline preview (Space)',
+    playTitle: 'Play (Space)',
+    pauseTitle: 'Pause (Space)',
+    resetPlayheadAria: 'Reset playhead to 00:00',
+    resetPlayheadTitle: 'Reset to 00:00',
+    loopAria: 'Toggle loop playback',
+    loopTitle: 'Loop playback',
+    speedAria: 'Toggle playback speed',
+    speedTitle: (rate: number) => `Playback speed: ${rate}x`,
+    durationLabel: 'Duration',
+    durationUnit: 's',
+    durationAria: 'Target scene duration in seconds',
+    durationTitle: 'Simulate total scene duration (non-destructive)',
+    resetDurationAria: 'Reset duration to scripted timecode',
+    resetDurationTitle: (sec: number) => `Reset to scripted duration (${sec.toFixed(1)}s)`,
+    wpmLabel: 'Pace',
+    wpmGroupAria: 'Baseline speaking pace in words per minute',
+    wpmOptionLabel: (wpm: number) => `${wpm}`,
+    wpmOptionTitle: (wpm: number) => `${wpm} WPM baseline speaking pace`,
+    zoomGroupAria: 'Timeline horizontal zoom',
+    zoomLabels: {
+      fit: 'Fit',
+      '1x': '1x',
+      '1.5x': '1.5x',
+      '2x': '2x',
+    } as const,
+    cueCardsToggle: 'Cue Cards',
+    cueCardsToggleAria: 'Toggle bottom Macro-State Cue Card Carousel',
+    cueCardsToggleTitle: 'Show or hide bottom Cue Card Carousel',
+    rulerAria: 'Timeline scrub ruler',
+    trackLabels: {
+      camera: 'Camera',
+      block: 'Blocking',
+      action: 'Action',
+      dialogue: 'Dialogue',
+      foley: 'Foley',
+      score: 'Score',
+      light_vfx: 'Light / VFX',
+      onscreen_text: 'Text',
+      other: 'Other',
+    } as const,
+    trackSoloTitle: (label: string, isSolo: boolean) =>
+      isSolo ? `Show all tracks (unsolo ${label})` : `Solo ${label} track`,
+    trackMuteAria: (label: string, isMuted: boolean) =>
+      isMuted ? `Unmute ${label} track` : `Mute ${label} track`,
+    trackShowAll: 'Show all tracks',
+    cutDividerLabel: 'CUT',
+    recallDividerLabel: 'RECALL',
+    gapLabel: (sec: number) => `Gap ${sec.toFixed(1)}s`,
+    overlapLabel: (sec: number) => `Overlap ${sec.toFixed(1)}s`,
+    wordCountBadge: (words: number) => `${words}w`,
+    impliedWpmBadge: (words: number, impliedWpm: number) => `${words}w · ${impliedWpm} WPM`,
+    overhangBadge: (overhangSec: number) => `+${overhangSec.toFixed(1)}s over`,
+    carouselAria: 'Macro-State Cue Card Carousel',
+    carouselPrevAria: 'Previous Macro-State (Left Arrow)',
+    carouselNextAria: 'Next Macro-State (Right Arrow)',
+    carouselCounter: (current: number, total: number) => `S${current} / ${total}`,
+    carouselSourceToggle: '</>',
+    carouselSourceHide: 'Hide',
+    carouselSourceTitle: (beatIndex: number) => `Toggle raw source line for S${beatIndex}`,
+    carouselDialogueSummary: (
+      words: number,
+      estSec: number,
+      wpm: number,
+      paceLabel: string,
+      overhangSec: number
+    ) =>
+      `${words} words · ~${estSec.toFixed(1)}s @ ${wpm} WPM · ${paceLabel}${
+        overhangSec > 0 ? ` (+${overhangSec.toFixed(1)}s over)` : ''
+      }`,
+    carouselTimeWindow: (start: string, end: string, durationSec: number, isEstimated: boolean) =>
+      `${start} – ${end} · ${isEstimated ? '~' : ''}${durationSec.toFixed(1)}s`,
   },
 
   infoModal: {

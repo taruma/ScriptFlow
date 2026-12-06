@@ -870,6 +870,21 @@
   .auteur-graph-pulse-dot {
     display: none;
   }
+  .auteur-timeline-playhead {
+    transition: none !important;
+  }
 }
+
+.auteur-timeline-overhang {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, #ef4444 26%, transparent) 0px,
+    color-mix(in srgb, #ef4444 26%, transparent) 4px,
+    transparent 4px,
+    transparent 8px
+  );
+  border: 1px dashed color-mix(in srgb, #ef4444 65%, transparent);
+}
+
 
 

@@ -1,0 +1,292 @@
+import {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import type {AuteurDocument, ExtractedMetadata} from '../../core/index.ts';
+import type {GraphDimension} from '../../ui/canvas/index.ts';
+import {UI_LABELS} from '../../ui/labels.ts';
+import {
+  buildTimelineModel,
+  findActiveTimelineCursor,
+  loadTimelinePrefs,
+  saveTimelinePrefs,
+  type TimelinePrefs,
+  type TimelineZoomMode,
+} from '../../ui/timeline/index.ts';
+import {isEditableElement} from '../../ui/useGlobalEditorShortcuts.ts';
+import {TimelineCueCarousel} from './TimelineCueCarousel.tsx';
+import {TimelineScoreCanvas} from './TimelineScoreCanvas.tsx';
+import {TimelineTransportHud} from './TimelineTransportHud.tsx';
+
+export interface AuteurTimelineViewProps {
+  doc: AuteurDocument;
+  metadata: ExtractedMetadata;
+  scriptSessionKey: string;
+}
+
+export const AuteurTimelineView = memo(function AuteurTimelineView({
+  doc,
+  metadata,
+  scriptSessionKey,
+}: AuteurTimelineViewProps) {
+  const labels = UI_LABELS.timeline;
+
+  const [prefs, setPrefs] = useState<TimelinePrefs>(() =>
+    loadTimelinePrefs(scriptSessionKey)
+  );
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [isLooping, setIsLooping] = useState(false);
+  const [playbackRate, setPlaybackRate] = useState<0.5 | 1>(1);
+  const [currentTimeSec, setCurrentTimeSec] = useState(0);
+  const [focusedBeatIndex, setFocusedBeatIndex] = useState<number>(1);
+  const [isCarouselOpen, setIsCarouselOpen] = useState(true);
+  const [soloTrack, setSoloTrack] = useState<GraphDimension | null>(null);
+  const [mutedTracks, setMutedTracks] = useState<Set<GraphDimension>>(() => new Set());
+
+  // Reload per-script prefs and reset transport when switching scripts
+  useEffect(() => {
+    setPrefs(loadTimelinePrefs(scriptSessionKey));
+    setIsPlaying(false);
+    setCurrentTimeSec(0);
+    setFocusedBeatIndex(1);
+    setSoloTrack(null);
+    setMutedTracks(new Set());
+  }, [scriptSessionKey]);
+
+  const updatePrefs = useCallback(
+    (patch: Partial<TimelinePrefs>) => {
+      setPrefs((prev) => {
+        const next = {...prev, ...patch};
+        saveTimelinePrefs(scriptSessionKey, next);
+        return next;
+      });
+    },
+    [scriptSessionKey]
+  );
+
+  const model = useMemo(
+    () =>
+      buildTimelineModel(doc, metadata, {
+        targetDurationSec: prefs.targetDurationSec,
+        wpmBaseline: prefs.wpmBaseline,
+      }),
+    [doc, metadata, prefs.targetDurationSec, prefs.wpmBaseline]
+  );
+
+  // Clamp playhead and focused Beat if script shrinks
+  useEffect(() => {
+    setCurrentTimeSec((prev) => Math.min(prev, model.totalDurationSec));
+    if (
+      model.macroStates.length > 0 &&
+      !model.macroStates.some((col) => col.beatIndex === focusedBeatIndex)
+    ) {
+      setFocusedBeatIndex(model.macroStates[0].beatIndex);
+    }
+  }, [focusedBeatIndex, model.macroStates, model.totalDurationSec]);
+
+  // 60fps requestAnimationFrame playback loop
+  const timeRef = useRef(currentTimeSec);
+  timeRef.current = currentTimeSec;
+
+  useEffect(() => {
+    if (!isPlaying || model.macroStates.length === 0) return;
+
+    let rafId = 0;
+    let lastTimestamp = performance.now();
+
+    const step = (now: number) => {
+      const dtSec = ((now - lastTimestamp) / 1000) * playbackRate;
+      lastTimestamp = now;
+
+      let nextTime = timeRef.current + dtSec;
+      if (nextTime >= model.totalDurationSec) {
+        if (isLooping) {
+          nextTime = nextTime % Math.max(0.5, model.totalDurationSec);
+          setCurrentTimeSec(nextTime);
+          rafId = requestAnimationFrame(step);
+        } else {
+          setCurrentTimeSec(model.totalDurationSec);
+          setIsPlaying(false);
+        }
+        return;
+      }
+
+      setCurrentTimeSec(nextTime);
+      rafId = requestAnimationFrame(step);
+    };
+
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [isLooping, isPlaying, model.macroStates.length, model.totalDurationSec, playbackRate]);
+
+  const cursor = useMemo(
+    () => findActiveTimelineCursor(model, currentTimeSec),
+    [currentTimeSec, model]
+  );
+
+  // Sync Carousel focus with playhead during active playback
+  useEffect(() => {
+    if (isPlaying && cursor.beatIndex !== null) {
+      setFocusedBeatIndex(cursor.beatIndex);
+    }
+  }, [cursor.beatIndex, isPlaying]);
+
+  const handleTogglePlay = useCallback(() => {
+    if (model.macroStates.length === 0) return;
+    setIsPlaying((prev) => {
+      if (!prev && timeRef.current >= model.totalDurationSec - 0.02) {
+        setCurrentTimeSec(0);
+      }
+      return !prev;
+    });
+  }, [model.macroStates.length, model.totalDurationSec]);
+
+  const handleResetPlayhead = useCallback(() => {
+    setIsPlaying(false);
+    setCurrentTimeSec(0);
+    if (model.macroStates.length > 0) {
+      setFocusedBeatIndex(model.macroStates[0].beatIndex);
+    }
+  }, [model.macroStates]);
+
+  const handleSeek = useCallback(
+    (sec: number) => {
+      const clamped = Math.max(0, Math.min(model.totalDurationSec, sec));
+      setCurrentTimeSec(clamped);
+      const targetCursor = findActiveTimelineCursor(model, clamped);
+      if (targetCursor.beatIndex !== null) {
+        setFocusedBeatIndex(targetCursor.beatIndex);
+      }
+    },
+    [model]
+  );
+
+  const handleSelectBeat = useCallback(
+    (beatIndex: number) => {
+      const col = model.macroStates.find((entry) => entry.beatIndex === beatIndex);
+      if (!col) return;
+      setFocusedBeatIndex(col.beatIndex);
+      setCurrentTimeSec(col.startSec);
+    },
+    [model.macroStates]
+  );
+
+  // Guarded Space / ArrowLeft / ArrowRight playback & stepping shortcuts
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+
+      const active = document.activeElement;
+      if (
+        isEditableElement(active) ||
+        (active instanceof Element &&
+          (active.closest('[data-ai-sidebar="true"]') ||
+            active.closest('[data-native-undo="true"]')))
+      ) {
+        return;
+      }
+
+      if (event.code === 'Space') {
+        event.preventDefault();
+        handleTogglePlay();
+      } else if (event.key === 'ArrowLeft' && model.macroStates.length > 0) {
+        event.preventDefault();
+        const idx = model.macroStates.findIndex((c) => c.beatIndex === focusedBeatIndex);
+        const prevCol = model.macroStates[Math.max(0, idx - 1)];
+        if (prevCol) handleSelectBeat(prevCol.beatIndex);
+      } else if (event.key === 'ArrowRight' && model.macroStates.length > 0) {
+        event.preventDefault();
+        const idx = model.macroStates.findIndex((c) => c.beatIndex === focusedBeatIndex);
+        const nextCol =
+          model.macroStates[Math.min(model.macroStates.length - 1, idx + 1)];
+        if (nextCol) handleSelectBeat(nextCol.beatIndex);
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [focusedBeatIndex, handleSelectBeat, handleTogglePlay, model.macroStates]);
+
+  const handleToggleTrackSolo = useCallback((dim: GraphDimension) => {
+    setSoloTrack((prev) => (prev === dim ? null : dim));
+  }, []);
+
+  const handleToggleTrackMute = useCallback((dim: GraphDimension) => {
+    setSoloTrack(null);
+    setMutedTracks((prev) => {
+      const next = new Set(prev);
+      if (next.has(dim)) {
+        next.delete(dim);
+      } else {
+        next.add(dim);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleShowAllTracks = useCallback(() => {
+    setSoloTrack(null);
+    setMutedTracks(new Set());
+  }, []);
+
+  return (
+    <div className="flex h-full w-full flex-col bg-app text-text-main overflow-hidden">
+      <TimelineTransportHud
+        model={model}
+        currentTimeSec={currentTimeSec}
+        isPlaying={isPlaying}
+        isLooping={isLooping}
+        playbackRate={playbackRate}
+        zoomMode={prefs.zoomMode}
+        isCarouselOpen={isCarouselOpen}
+        onTogglePlay={handleTogglePlay}
+        onResetPlayhead={handleResetPlayhead}
+        onToggleLoop={() => setIsLooping((v) => !v)}
+        onToggleSpeed={() => setPlaybackRate((r) => (r === 1 ? 0.5 : 1))}
+        onChangeDuration={(targetDurationSec) => updatePrefs({targetDurationSec})}
+        onChangeWpm={(wpmBaseline) => updatePrefs({wpmBaseline})}
+        onChangeZoomMode={(zoomMode: TimelineZoomMode) => updatePrefs({zoomMode})}
+        onToggleCarousel={() => setIsCarouselOpen((v) => !v)}
+      />
+
+      {model.macroStates.length === 0 ? (
+        <div className="flex flex-1 items-center justify-center p-6">
+          <div className="max-w-md rounded-2xl border border-border-main bg-surface px-6 py-5 text-center shadow-xs">
+            <h2 className="font-serif text-base font-bold text-text-main">
+              {labels.emptyTitle}
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-text-muted">
+              {labels.emptyBody}
+            </p>
+          </div>
+        </div>
+      ) : (
+        <>
+          <TimelineScoreCanvas
+            model={model}
+            zoomMode={prefs.zoomMode}
+            currentTimeSec={currentTimeSec}
+            isPlaying={isPlaying}
+            focusedBeatIndex={focusedBeatIndex}
+            activeSubStateId={cursor.activeSubStateId}
+            soloTrack={soloTrack}
+            mutedTracks={mutedTracks}
+            onSeek={handleSeek}
+            onSelectBeat={handleSelectBeat}
+            onToggleTrackSolo={handleToggleTrackSolo}
+            onToggleTrackMute={handleToggleTrackMute}
+            onShowAllTracks={handleShowAllTracks}
+          />
+
+          {isCarouselOpen && (
+            <TimelineCueCarousel
+              macroStates={model.macroStates}
+              focusedBeatIndex={focusedBeatIndex}
+              activeSubStateId={cursor.activeSubStateId}
+              onSelectBeat={handleSelectBeat}
+            />
+          )}
+        </>
+      )}
+    </div>
+  );
+});
