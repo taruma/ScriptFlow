@@ -1,0 +1,136 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. v1.3.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Validate, Build & Publish Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve release tag
+        id: tag
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${{ github.ref_name }}"
+          fi
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid tag '$TAG'. Expected semver tag like v1.3.0."
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.tag.outputs.tag }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Validate version alignment & extract release metadata
+        id: meta
+        env:
+          RELEASE_TAG: ${{ steps.tag.outputs.tag }}
+          RELEASE_VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const tag = process.env.RELEASE_TAG;
+            const version = process.env.RELEASE_VERSION;
+
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            if (pkg.version !== version) {
+              throw new Error(`package.json version (${pkg.version}) does not match tag (${version})`);
+            }
+
+            const metaTs = fs.readFileSync("src/ui/labels/meta.ts", "utf8");
+            if (!new RegExp(`version:\\s*\x27${version.replace(/\./g, "\\.")}\x27`).test(metaTs)) {
+              throw new Error(`src/ui/labels/meta.ts APP_META.version does not match ${version}`);
+            }
+
+            const notesPath = `docs/release/${tag}.md`;
+            if (!fs.existsSync(notesPath)) {
+              throw new Error(`Missing release notes file: ${notesPath}`);
+            }
+            const notesRaw = fs.readFileSync(notesPath, "utf8").replace(/\r\n/g, "\n");
+            const h1Match = notesRaw.match(/^#\s+(.+)$/m);
+            if (!h1Match) {
+              throw new Error(`Missing # H1 release title in ${notesPath}`);
+            }
+            const releaseTitle = h1Match[1].replace(/`/g, "").trim();
+
+            const overviewMatch = notesRaw.match(/^##\s+Overview\s*\n+([\s\S]+)$/m);
+            if (!overviewMatch || !overviewMatch[1].trim()) {
+              throw new Error(`Missing ## Overview body section in ${notesPath}`);
+            }
+            fs.writeFileSync("/tmp/release-notes.md", overviewMatch[1].trim() + "\n", "utf8");
+
+            const skillRaw = fs.readFileSync(".agents/skills/auteur-script/SKILL.md", "utf8").replace(/\r\n/g, "\n");
+            const skillVerMatch = skillRaw.match(/^version:\s*["\x27]?([^"\x27\n]+)["\x27]?\s*$/m);
+            if (!skillVerMatch) {
+              throw new Error("Missing version frontmatter in .agents/skills/auteur-script/SKILL.md");
+            }
+            const skillVersion = skillVerMatch[1].trim();
+
+            const out = process.env.GITHUB_OUTPUT;
+            fs.appendFileSync(out, `release_title=${releaseTitle}\n`);
+            fs.appendFileSync(out, `skill_version=${skillVersion}\n`);
+            console.log(`Validated ${tag} | Title: ${releaseTitle} | Skill: ${skillVersion}`);
+          '
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Run TypeScript type check
+        run: npm run lint
+
+      - name: Run production build
+        run: npm run build
+
+      - name: Package Cinema Auteur skill archives (ephemeral)
+        env:
+          SKILL_VERSION: ${{ steps.meta.outputs.skill_version }}
+        run: |
+          mkdir -p /tmp/release-assets
+          (cd .agents/skills && zip -r "/tmp/release-assets/auteur-script-cinema-skill-${SKILL_VERSION}.zip" auteur-script)
+          (cd .agents/skills && zip -r "/tmp/release-assets/auteur-script-cinema-skill-${SKILL_VERSION}-no-cli.zip" auteur-script -x "auteur-script/scripts/*")
+          ls -lh /tmp/release-assets
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.tag.outputs.tag }}
+          RELEASE_TITLE: ${{ steps.meta.outputs.release_title }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" \
+              --title "$RELEASE_TITLE" \
+              --notes-file /tmp/release-notes.md
+            gh release upload "$RELEASE_TAG" /tmp/release-assets/*.zip --clobber
+          else
+            gh release create "$RELEASE_TAG" /tmp/release-assets/*.zip \
+              --title "$RELEASE_TITLE" \
+              --notes-file /tmp/release-notes.md
+          fi

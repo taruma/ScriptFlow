@@ -5,12 +5,12 @@ All notable changes to the **ScriptFlow** application (**Auteur Script Editor & 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 > **Versioning Scope Note**
-> - This file tracks **ScriptFlow application releases** (`1.2.0` in `package.json`).
+> - This file tracks **ScriptFlow application releases** (`1.3.0` in `package.json`).
 > - Changes to the platform- and model-agnostic **Auteur Script (`v0.4.0`)** canonical inline grammar, deterministic Script Supervisor linter, and programmatic JSON IR specification are tracked separately in [`docs/SPEC_CHANGELOG.md`](docs/SPEC_CHANGELOG.md).
 
 ---
 
-## [Unreleased]
+## [1.3.0] - 2026-12-06
 
 ### Added
 - **Read-Only Temporal Score & Pacing Simulator (`Timeline` View, `src/ui/timeline/*`, `src/components/timeline/*`, `TopSlateBar.tsx`, `App.tsx`, `useGlobalEditorShortcuts.ts`, `src/ui/labels/editor.ts`)**:
@@ -22,7 +22,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Added pure parser, highlighter, JSON IR, and Graph View support for clock ranges (`[00:00 - 00:04]`, `[00:00.0 - 00:04.5]`), seconds ranges (`[0.0s:4.0s]`, `[0s - 4s]`), and natural sparse anchors (`[START AT 00:06]`, `[AT 00:06]`, `[00:06]`) as Macro-State line prefixes (`ExecutionBeat.timestamp` / `MacroStateIR.timestamp`), `->`-chained `timestamp` Sub-States, and mid-line Sub-State prefixes while keeping `[CAM]`/`[ACT]` parsing, Live Mode `S#.1` inline editing, topology detection, and Rule 4 linting intact.
   - Updated `exportTagless()` to keep timestamp cues intact while stripping `[TAG]` prefixes and honoring prefix vs. `->`-chained join style; added theme-aware `.auteur-live-tok-time` live highlighting and Graph View `MacroStateNode` header timing badges.
   - Added the opt-in On-Demand `timed_execution` skill (`catalog.json`, mirrored to `.agents/skills/auteur-script/references/timed-execution.md`), bumped `AUTEUR_KNOWLEDGE_VERSION` to `0.4.0-k8` (mirrored as `version: "0.4.0-k8"` in `.agents/skills/auteur-script/SKILL.md` frontmatter), muted `first_person_pov` and `timed_execution` in `audio-auteur-pack.json`, and rebuilt `.agents/skills/auteur-script/scripts/auteur-cli.mjs` via `rolldown`.
-- **On-Demand Embodied First-Person POV Skill (`src/data/knowledge/skills/first_person_pov.md`, `catalog.json`, `.agents/skills/auteur-script/references/first-person-pov.md`)**: Added an additive On-Demand `first_person_pov` craft module separating First-Person Film Craft, Auteur Script Direction (including active voice/audio `@ref` retention and multi-cut POV/reverse light inversion), and Observed Failure Modes, synced across ScriptFlow's built-in AI skills and the standalone `auteur-script` workspace skill.
+- **On-Demand Embodied First-Person POV Skill (`src/data/knowledge/skills/first_person_pov.md`, `catalog.json`, `.agents/skills/auteur-script/references/first-person-pov.md`)**: Added an additive On-Demand `first_person_pov` craft module separating First-Person Film Craft, Auteur Script Direction (including active voice/audio `@ref` retention and multi-cut POV/reverse light inversion), and Observed Failure Modes, synced across ScriptFlow's built-in AI skills (10 total) and the standalone `auteur-script` workspace skill.
+- **Bundled Context Profile Catalog (`Cinema` & `Audio Auteur`) & Standalone Audio Pack (`src/data/profiles/`, `src/ui/aiContextProfiles.ts`, `AiContextInspectorModal.tsx`, `AiAssistantSidebar.tsx`, `packs/audio-auteur-pack/`)**:
+  - Added a file-based profile catalog (`src/data/profiles/catalog.json`) shipping default **Cinema** and bundled **Audio Auteur** (`audio-auteur-pack.json`, compiled from reviewable Markdown sources under `packs/audio-auteur-pack/` with Audio foundational craft, 5 tool overrides, 4 custom audio skills, 10 muted visual skills, and audio-tailored Quick Scan overrides/custom rules).
+  - Added per-profile storage key and baseline isolation across `aiSkillsStore`, `quickScanRulesStore`, and URL `?agents=` imports, surfaced a **Context Profile** switcher inside `AiContextInspectorModal`, and displayed the active profile short label in `AiAssistantSidebar`.
+- **Native `says`, `sings`, and `raps` Dialogue Verb Support (`src/core/parser.ts`, `highlighter.ts`, `irSchemas.ts`, `ir.ts`, `src/components/canvas/SculptedSubStateBody.tsx`)**:
+  - Extended `DIALOGUE_REGEX`, `DialogueParts`, `parseDialogueSubState()`, live/source highlighting, Zod schemas, and JSON IR round-tripping to support native `says`, `sings`, and `raps` verbs (omitting `verb` when `says` for full backward compatibility), and surfaced optional `sings` / `raps` badges in Graph View sculpted dialogue cards.
+- **Standalone Workspace Agent Skills (`auteur-script` + CLI & `dialogue-room`, `.agents/skills/`)**:
+  - Added `.agents/skills/auteur-script/` (`version: "0.4.0-k8"`) with progressive-disclosure craft, grammar, and 5-lens audit references, three curated topology exemplars, and the zero-dependency `scripts/auteur-cli.mjs` CLI wrapping `src/core/` `inspect`, `lint`, `slice`, `patch`, `format`, `tagless`, and `ir` commands.
+  - Added `.agents/skills/dialogue-room/` (`SKILL.md` + `references/dialogue-and-staging-craft.md`) for syntax-free scene ideation, subtext-to-friction translation, and natural non-theatrical dialogue crafting.
 - **Interactive AI & Studio Usage Dashboard (`src/ui/ai/usageAnalytics.ts`, `src/components/ai/usage/*`, `AiSessionHistoryModal.tsx`, `FileMenuDropdown.tsx`, `AiComposerDock.tsx`)**:
   - Added a **`[ Sessions | Usage ]`** mode switcher inside **`AiSessionHistoryModal`**, wired **`File ▾ → Usage Dashboard...`**, and made the AI sidebar's **Session Cost** pill (`~$...`) clickable to open straight to **`Usage`**.
   - Built two interactive sub-views styled in ScriptFlow's 4-theme editorial aesthetic with zero external charting dependencies:
@@ -30,6 +38,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
     - **Studio**: Library KPI cards (Scripts, Written Scale in Macro-States / Sub-States / words / Macro-Blocks, Version Snapshots via `scriptLibraryDb.listAllSnapshots()`, and Local Storage footprint), a dual-series **`Studio Rhythm`** SVG chart, **`Scene Topologies`** & **`Storage Footprint`** donut charts (with a quick **`Clean up AI Traces`** action), and a sortable **Library Craft Ledger**.
 - **Compact `usageSnapshot` Preservation on Trace Strip (`src/ui/ai/types.ts`, `src/ui/ai/sessionBackup.ts`, `src/ui/aiPricing.ts`, `src/ui/ai/sessionStore.ts`)**:
   - Stripping heavy raw API traces (`stripTracesFromSession`) now preserves a compact per-turn `usageSnapshot` (model, timestamp, duration, focus, and numeric token counts) so token, cache, and model analytics remain intact after storage cleanup.
+- **Vercel Web Analytics (`src/main.tsx`, `package.json`)**: Mounted `<Analytics />` from `@vercel/analytics/react` (`^2.0.1`) inside `StrictMode` at the app root.
 
 ### Changed
 - **Redesigned Craft-Generalized Quick Scan Rule Catalog (`0.4.0-qs4`, `src/data/knowledge/quick-scan-rules.json`, `src/data/knowledge/index.ts`, `src/services/decisions/`, `src/data/profiles/audio-auteur-pack.json`, `src/ui/labels/ai.ts`)**:
@@ -40,6 +49,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Replaced bracket-error flagging inside `[OPENING]` with normal inline `cam` / `tag` syntax highlighting (`tokenizeStagingBody` and `tokenizeSourceDocument`) while preserving lowercase prose brackets (`[note]`) as plain/clause text.
 - **Retained AI Session History Without Silent Auto-Pruning (`src/ui/scriptLibraryDb.ts`)**:
   - Removed the silent `MAX_AUTO_AI_SESSIONS = 100` auto-prune on `saveAiSession` so saved AI sessions and usage history remain intact until explicitly cleaned up via **`Clean up`** or deleted.
+
+### Verification & Engineering Notes
+- **Lazy-Loaded Chunks (`15`)**: Added `AuteurTimelineView` alongside the existing 14 `React.lazy` chunks.
+- **Verification Baseline**: Verified against `40` Vitest test files (`477` tests via `npm test`), strict TypeScript checking (`npm run lint` / `tsc --noEmit`), and Vite production bundling (`npm run build`).
 
 ---
 

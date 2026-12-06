@@ -10,17 +10,17 @@
 </div>
 
 <p align="center">
-  <a href="docs/release/v1.2.0.md"><img src="https://img.shields.io/badge/version-1.2.0-blue.svg?style=flat-square" alt="ScriptFlow v1.2.0" /></a>
+  <a href="docs/release/v1.3.0.md"><img src="https://img.shields.io/badge/version-1.3.0-blue.svg?style=flat-square" alt="ScriptFlow v1.3.0" /></a>
   <a href="docs/GRAMMAR_CONTRACT.md"><img src="https://img.shields.io/badge/Auteur_Script-v0.4.0-emerald.svg?style=flat-square" alt="Auteur Script v0.4.0" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-yellow.svg?style=flat-square" alt="License MIT" /></a>
-  <a href="#available-commands"><img src="https://img.shields.io/badge/tests-431%20passed-brightgreen.svg?style=flat-square" alt="Vitest 431 Passed" /></a>
+  <a href="#available-commands"><img src="https://img.shields.io/badge/tests-477%20passed-brightgreen.svg?style=flat-square" alt="Vitest 477 Passed" /></a>
   <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-7.0-blue.svg?style=flat-square" alt="TypeScript 7.0" /></a>
   <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-19-61dafb.svg?style=flat-square" alt="React 19" /></a>
   <a href="https://reactflow.dev/"><img src="https://img.shields.io/badge/React_Flow-13-ff0072.svg?style=flat-square" alt="React Flow 13" /></a>
 </p>
 
 <p align="center">
-  <a href="docs/release/v1.2.0.md"><strong>🚀 v1.2.0 Release Notes</strong></a> •
+  <a href="docs/release/v1.3.0.md"><strong>🚀 v1.3.0 Release Notes</strong></a> •
   <a href="docs/GRAMMAR_CONTRACT.md"><strong>📐 Grammar Contract</strong></a> •
   <a href="docs/GRAPH_VIEW.md"><strong>🗺️ Graph View</strong></a> •
   <a href="docs/SCRIPT_SUPERVISOR_AUDIT_RULES.md"><strong>🎬 Audit Rules</strong></a> •
@@ -32,12 +32,12 @@
 
 ## What is ScriptFlow?
 
-**ScriptFlow** (`v1.2.0`) is a local-first, Plain-Text-as-Truth editor and Scene Blueprint studio for authoring, visualizing, auditing, and exporting **Auteur Script (`v0.4.0`)**—a 100% platform- and model-agnostic canonical inline screenplay grammar designed for spatial, optical, temporal, and acoustic precision.
+**ScriptFlow** (`v1.3.0`) is a local-first, Plain-Text-as-Truth editor and Scene Blueprint studio for authoring, visualizing, auditing, and exporting **Auteur Script (`v0.4.0`)**—a 100% platform- and model-agnostic canonical inline screenplay grammar designed for spatial, optical, temporal, and acoustic precision.
 
-Live Mode, Graph View, Source Mode, deterministic Script Supervisor diagnostics, exports, and programmatic JSON IR all derive synchronously from a single canonical plain-text buffer—never from a parallel mutable UI document tree.
+Live Mode, Graph View, Timeline View, Source Mode, deterministic Script Supervisor diagnostics, exports, and programmatic JSON IR all derive synchronously from a single canonical plain-text buffer—never from a parallel mutable UI document tree.
 
 > **Version Separation Note**
-> - **ScriptFlow Application (`v1.2.0`):** Tracks the editor UI, Scene Blueprint Graph View, multi-script library & lineage, version history, and optional browser-local BYOK AI Assistant in `package.json`, [`CHANGELOG.md`](CHANGELOG.md), and [`docs/release/v1.2.0.md`](docs/release/v1.2.0.md).
+> - **ScriptFlow Application (`v1.3.0`):** Tracks the editor UI, Scene Blueprint Graph View, Temporal Score Timeline View, multi-script library & lineage, version history, and optional browser-local BYOK AI Assistant in `package.json`, [`CHANGELOG.md`](CHANGELOG.md), and [`docs/release/v1.3.0.md`](docs/release/v1.3.0.md).
 > - **Auteur Script Specification (`v0.4.0` — Locked):** Tracks the canonical inline syntax, deterministic Script Supervisor linter, and programmatic JSON IR schema (`AUTEUR_IR_SCHEMA_VERSION = "0.4.0"`) separately in [`docs/SPEC_CHANGELOG.md`](docs/SPEC_CHANGELOG.md).
 
 ---
@@ -68,7 +68,7 @@ Live Mode, Graph View, Source Mode, deterministic Script Supervisor diagnostics,
 
 6. **Optional Browser-Local BYOK AI Assistant, Session History & Layer 2.5 Quick Scan**
    - Lazy-loaded right-side AI Canvas Sidebar (`@google/genai` Interactions API streaming across Gemini 4 `Hydrogen` / `Neon` / `Carbon`, `Gemini 3.8 Flash`, and `Gemini 3.5 Flash-Lite`, with `Low` / `Medium` / `High` reasoning, cache-stable 3-Zone prompt prefixing, and `localStorage` or `sessionStorage` BYOK key storage).
-   - Action-oriented **`Plan` / `Write` / `Audit`** focus bar keeping all 7 strictly read-only/staging text-first browser tools cache-frozen in Zone 1 (`Plan` read-only brainstorming with 1-click **`Proceed to Write →`**, `Write` drafting/editing + phase-level Scope selector, `Audit` Script Supervisor reviews), delta-only turn context & recent-edit diff tracking (`Pacing ledger` + round-boundary `readGuard`), 8 extension skills (`0.4.0-k7`, including `draft_craft`, `execution_craft`, and default-pinned `production_guardrails`), default-on stepped `1 / N` pause-and-resume clarifying interviews (`ask_question` with batch-independence), compact collapsible Layer 2.5 **Quick Scan** in `Audit` (`gemini-decision-1` on `v1beta`, `0.4.0-qs3`, 16 atomic rules), detached **AI Session History** (`AiSessionHistoryModal` with session forking, `<prior_session_recap>` expired-chain bridging, scoped backup/preflight import/cleanup modals, and `.md` / evaluation-ready Full Conversation `.json` / Full Payload `.json` exports), multimodal **Scene Brief & References** modal (with `Asset Library` picker & opt-in Save), per-turn composer **`+`** attachments (`Files API`, `Gemini Cloud Files (48h)…`, `YouTube URL…`, XML `<tag>` text sections), collapsible turn thinking/activity timeline, Markdown-driven **AI Assistant Guide** (`?`), 5-tab **Context Inspector** with unified JSON pack Export/Import, Live Mode hover-to-diff margin indicators, prompt cache hit/miss telemetry & USD cost tracking, and opt-in sanitized **Trace Inspector**.
+   - Action-oriented **`Plan` / `Write` / `Audit`** focus bar keeping all 7 strictly read-only/staging text-first browser tools cache-frozen in Zone 1 (`Plan` read-only brainstorming with 1-click **`Proceed to Write →`**, `Write` drafting/editing + phase-level Scope selector, `Audit` Script Supervisor reviews), delta-only turn context & recent-edit diff tracking (`Pacing ledger` + round-boundary `readGuard`), 10 extension skills (`0.4.0-k8`, including `draft_craft`, `execution_craft`, `first_person_pov`, `timed_execution`, and default-pinned `production_guardrails`), default-on stepped `1 / N` pause-and-resume clarifying interviews (`ask_question` with batch-independence), compact collapsible Layer 2.5 **Quick Scan** in `Audit` (`gemini-decision-1` on `v1beta`, `0.4.0-qs4`, 15 atomic rules), detached **AI Session History** & **AI / Studio Usage Dashboard** (`AiSessionHistoryModal` with `[ Sessions | Usage ]` analytics, session forking, `<prior_session_recap>` expired-chain bridging, scoped backup/preflight import/cleanup modals, and `.md` / evaluation-ready Full Conversation `.json` / Full Payload `.json` exports), multimodal **Scene Brief & References** modal (with `Asset Library` picker & opt-in Save), per-turn composer **`+`** attachments (`Files API`, `Gemini Cloud Files (48h)…`, `YouTube URL…`, XML `<tag>` text sections), collapsible turn thinking/activity timeline, Markdown-driven **AI Assistant Guide** (`?`), 5-tab **Context Inspector** with bundled Context Profiles (`Cinema` / `Audio Auteur`) and unified JSON pack Export/Import, Live Mode hover-to-diff margin indicators, prompt cache hit/miss telemetry & USD cost tracking, and opt-in sanitized **Trace Inspector**.
 
 7. **Programmatic JSON IR, Debug Inspector & 4-Mode Themes**
    - Pure TypeScript + Zod `AuteurScriptIR`, `AuteurEnvelope`, transactional `applyAuteurPatch()`, `projectAuteurPatchPreview()`, Composable Lens Slicer (`AUDIT_LENS_PRESETS`), `getAuteurJsonSchemas()`, and zero-cost-when-closed 5-tab `JsonIrDebugDrawer`.
@@ -154,7 +154,7 @@ ScriptFlow runs **100% client-side in your browser**—no backend server or prox
 | Command | Task | Description |
 | :--- | :--- | :--- |
 | `npm run dev` | **Local Studio** | Starts Vite development server at `http://localhost:3000` |
-| `npm test` | **Unit Test Suite** | Runs `431` deterministic tests across `37` files via Vitest |
+| `npm test` | **Unit Test Suite** | Runs `477` deterministic tests across `40` files via Vitest |
 | `npm run lint` | **Type Check** | Runs strict TypeScript type-checking (`tsc --noEmit`) |
 | `npm run build` | **Typecheck & Bundle** | Runs `tsc --noEmit && vite build` to emit `dist/` |
 | `npm run preview` | **Preview Build** | Serves the production Vite build locally |
@@ -168,17 +168,18 @@ ScriptFlow enforces a strict pure-core boundary: **`src/core/` contains zero Rea
 ```mermaid
 graph TD
   L1["Pure Core Engine (src/core/: AST, Parser, Highlighter, Extractor, Linter, History, JSON IR/Patch/Slicer)"] --> L2["Services & UI State (src/services/: AI Knowledge, Tools, Gemini · src/ui/: Library, Graph Layout, Labels, Settings)"]
-  L2 --> L3["Presentational React Shell (src/components/: Live 40/60, Graph View, Source, Library, History, AI Canvas, Debug)"]
+  L2 --> L3["Presentational React Shell (src/components/: Live 40/60, Graph View, Timeline View, Source, Library, History, AI Canvas, Debug)"]
 ```
 
 ### Documentation Sitemap
 
 | Document | Purpose |
 |---|---|
+| [`docs/release/v1.3.0.md`](docs/release/v1.3.0.md) | **ScriptFlow `v1.3.0`** release notes (Temporal Score Timeline View, AI & Studio Usage Dashboard, Context Profiles, Timestamps, Named Cameras, `0.4.0-k8` & `0.4.0-qs4`). |
 | [`docs/release/v1.2.0.md`](docs/release/v1.2.0.md) | **ScriptFlow `v1.2.0`** release notes (3-Pane Library & Archive, IndexedDB `v4` Asset Library, `Plan · Write · Audit`, 7-Tool Harness, Composer Attachments & Cache Telemetry). |
 | [`docs/release/v1.1.0.md`](docs/release/v1.1.0.md) | **ScriptFlow `v1.1.0`** release notes (AI Session History, Cache-Stable 3-Zone Prompts, Stepped `ask_question`, URL Deep-Linking). |
 | [`docs/release/v1.0.0.md`](docs/release/v1.0.0.md) | **ScriptFlow `v1.0.0`** initial release notes, feature overview, and verification summary. |
-| [`CHANGELOG.md`](CHANGELOG.md) | Keep-a-Changelog application release history (`v1.2.0`). |
+| [`CHANGELOG.md`](CHANGELOG.md) | Keep-a-Changelog application release history (`v1.3.0`). |
 | [`AGENTS.md`](AGENTS.md) | Operational engineering contract, architectural invariants, extension recipes, and Definition of Done. |
 | [`docs/SPEC_CHANGELOG.md`](docs/SPEC_CHANGELOG.md) | Version history for the Auteur Script `v0.4.0` grammar, linter, and JSON IR specification. |
 | [`docs/GLOSSARY.md`](docs/GLOSSARY.md) | Authoritative Auteur Script vocabulary (`Macro-Block`, `Macro-State`, `Sub-State`, `Sub-State Tag`, inline `[BLOCK]`) mapped to `src/core/types.ts`. |
@@ -200,7 +201,7 @@ graph TD
 * **UI & Styling**: [React 19](https://react.dev/), [Tailwind CSS v4](https://tailwindcss.com/), [Lucide React](https://lucide.dev/), [Vite 8](https://vite.dev/)
 * **Graph View & Drag-and-Drop**: [React Flow (`@xyflow/react`)](https://reactflow.dev/) (`v13`), [`@dnd-kit`](https://dndkit.com/)
 * **Optional AI Runtime (BYOK)**: [`@google/genai`](https://github.com/googleapis/js-genai) (Interactions API, `v1beta` Decisions API, Files API)
-* **Local Persistence & Testing**: Browser IndexedDB + `localStorage`, [Vitest](https://vitest.dev/) (`431` tests across `37` files)
+* **Local Persistence & Testing**: Browser IndexedDB + `localStorage`, [Vitest](https://vitest.dev/) (`477` tests across `40` files)
 
 ---
 
@@ -213,7 +214,7 @@ graph TD
 * **Attribution**: If ScriptFlow inspires your writing, toolmaking, or cinema study, a shout-out or link back to [github.com/taruma/ScriptFlow](https://github.com/taruma/ScriptFlow) is always appreciated!
 
 > [!WARNING]
-> **Vibe-Coded Disclaimer**: This software was built through exploratory AI-assisted pair programming and rapid iterations. While backed by 431 unit tests and strict TypeScript checks, always back up important scripts (via `File ▾ → Backup All Scripts`).
+> **Vibe-Coded Disclaimer**: This software was built through exploratory AI-assisted pair programming and rapid iterations. While backed by 477 unit tests and strict TypeScript checks, always back up important scripts (via `File ▾ → Backup All Scripts`).
 
 ---
 

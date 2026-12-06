@@ -36,9 +36,9 @@ Write, direct, edit, and audit 100% platform- and model-agnostic scene blueprint
 - **`[OPENING]` → `S1` Handoff**: `[OPENING]` leads with `[CAM 01]` (continuous oner / multi-cam coverage) or `[CAM]` (discontinuous montage) and frames the opening moment like a visual-only photograph. `S1` continues directly on that exact camera tag (`[CAM 01] ->` or `[CAM 01] PUSHING IN ->` or `[CAM] ->`) without re-declaring static framing.
 - **Single-Dimension Law**: Separate dimensions with `->`. Baseline flow: `[CAM] -> [ACT] -> {dialogue} -> <foley>` (or `[CAM] -> [ACT] -> <foley>`). Never mix camera motion and actor choreography inside one Sub-State.
 - **Inline Syntax**:
-  - **Camera**: `[CAM]` (montage) or `[CAM 01]` / `[CAM 02]` (persistent slots). Recall/hold established slots with bare `[CAM 01] ->` or operator verbs (`PAN`, `TRACKING`, `CRANING`, `PUSHING`, `TILTING`, `ARCING`). Never re-declare static shot scales on an already-established numbered slot without an operator verb.
+  - **Camera**: `[CAM]` (montage) or persistent numbered/named slots (`[CAM 01]`, `[CAM 02]`, `[CAM POV]`, `[CAM HERO-1]`). Recall/hold established slots with bare `[CAM 01] ->` or operator verbs (`PAN`, `TRACKING`, `CRANING`, `PUSHING`, `TILTING`, `ARCING`). Never re-declare static shot scales on an already-established persistent slot without an operator verb.
   - **Performance**: `[ACT] Subject active-present-verb ...` — one beat per `[ACT]`; chain sequential beats with `-> [ACT]` instead of cramming behind semicolons.
-  - **Dialogue**: `Speaker says in English (delivery) {line}` (optional `in <Language>`, `(O.S.)`, `(V.O.)`). Never use quotation marks or legacy `[DIAL]`/`[AUDIO]`. **Dialogue Resolution**: never end a line on `{dialogue}`—always chain `[ACT]` or `<foley>` after it.
+  - **Dialogue**: `Speaker says|sings|raps in English (delivery) {line}` (default `says`; optional `in <Language>`, `(O.S.)`, `(V.O.)`). Never use quotation marks or legacy `[DIAL]`/`[AUDIO]`. **Dialogue Resolution**: never end a line on `{dialogue}`—always chain `[ACT]` or `<foley>` after it.
   - **Foley / Score / On-Screen Text**: Selective physical `<sound>` (keep continuous ambience in `[AESTHETIC]` `Audio:`), opt-in `(score)`, opt-in `【text】`.
   - **Multimodal `@ref` Isolation**: Keep `@imageX`, `@audioX`, `@videoX` in Phase 1 Staging (declared once where contextually appropriate); use canonical character/asset names inside `[EXECUTION]`.
 
@@ -119,7 +119,7 @@ node ./scripts/auteur-cli.mjs tagless path/to/script.txt
 1. **Plan / Clarify**: Follow Section 4 above—if material creative choices are open, ask 1–4 mutually independent, jargon-free questions and wait; if intent is clear (or *"Your call"*), proceed directly.
 2. **Draft or Patch**: Write canonical `v0.4.0` plain text (or apply targeted ops via `auteur-cli.mjs patch`).
 3. **Verify**: Run `node ./scripts/auteur-cli.mjs lint <file>` and `inspect <file>` to confirm zero errors, clean Pacing Ledger word counts (~2.0–2.5 words/sec for `{dialogue}`), and clean topology.
-4. **Audit (When Reviewing)**: Identify topology first, run `slice --lens <id|all>`, then walk through the topology-filtered checks and 16 Quick Scan items in [audit-rules.md](./references/audit-rules.md).
+4. **Audit (When Reviewing)**: Identify topology first, run `slice --lens <id|all>`, then walk through the topology-filtered checks and 15 Quick Scan items in [audit-rules.md](./references/audit-rules.md).
 
 ---
 
@@ -128,7 +128,7 @@ If the current agent environment lacks terminal/command execution or `node` is n
 
 1. **Manual 4-Rule Lint Pass** (using [audit-rules.md](./references/audit-rules.md)):
    - Check `[LOGIC]`, `[OPENING]`, and `[EXECUTION]` for banned `stage-left` / `stage-right`.
-   - Check numbered `[CAM ##]` lines 2+ for static shot-scale re-declarations lacking an operator motion verb (`PAN`, `TRACKING`, `CRANING`, `PUSHING`, etc.).
+   - Check established `[CAM ##]` / named `[CAM POV]` lines 2+ for static shot-scale re-declarations lacking an operator motion verb (`PAN`, `TRACKING`, `CRANING`, `PUSHING`, etc.).
    - Check every `[EXECUTION]` line to ensure none ends on spoken `{dialogue}` without a trailing `[ACT]` or `<foley>`.
    - Check `@image`/`@audio`/`@video` tokens: declared once in Staging, zero `@ref` tokens in `[EXECUTION]`.
 2. **Manual Pacing Ledger Math**:
