@@ -275,7 +275,7 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
             </p>
           </div>
         ) : (
-          <div className="flex-1 min-h-0 overflow-y-auto px-2 py-1.5 space-y-1">
+          <div className="auteur-pane-scroll flex-1 min-h-0 overflow-y-auto px-2 py-1.5 space-y-1">
             {filteredDialogueItems.map((item) => {
               const dial = item.dialogueDisplay!;
               const metrics = item.dialogueMetrics;
@@ -557,7 +557,7 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
                   </pre>
                 )}
 
-                <div className="flex-1 min-h-0 overflow-y-auto space-y-2 px-1 py-1 pr-2 select-text">
+                <div className="auteur-pane-scroll flex-1 min-h-0 overflow-y-auto space-y-2 px-1 py-1 pr-2 select-text">
                   {allSubStates.map((item) => {
                     const isActive = activeSet.has(item.id);
                     const isPinned = item.id === selectedSubStateId;

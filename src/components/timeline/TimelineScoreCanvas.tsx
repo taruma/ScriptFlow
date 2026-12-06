@@ -630,7 +630,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
       onPointerMove={handleCanvasPointerMove}
       onPointerUp={handleCanvasPointerEnd}
       onPointerCancel={handleCanvasPointerEnd}
-      className={`relative flex-1 min-h-0 overflow-y-auto bg-app select-none ${
+      className={`auteur-pane-scroll relative flex-1 min-h-0 overflow-y-auto bg-app select-none ${
         zoomMode === 'fit' ? 'overflow-x-hidden' : 'overflow-x-auto'
       } ${isPanning ? 'cursor-grabbing' : 'cursor-grab'}`}
     >
