@@ -7,6 +7,7 @@ import {
   DEFAULT_TIMELINE_PREFS,
   findActiveTimelineCursor,
   formatTimelineClock,
+  getMetronomeStepIndex,
   loadTimelinePrefs,
   parseTimestampToSeconds,
   resolveMacroStateIntervals,
@@ -355,6 +356,7 @@ describe('timelinePrefs localStorage persistence', () => {
         wpmBaseline: 180,
         zoomMode: 'detail',
         spacingMode: 'even',
+        cardDensity: 'cards',
         carouselHeightPx: 280,
       },
       storage
@@ -364,6 +366,7 @@ describe('timelinePrefs localStorage persistence', () => {
       wpmBaseline: 180,
       zoomMode: 'detail',
       spacingMode: 'even',
+      cardDensity: 'cards',
       carouselHeightPx: 280,
     });
 
@@ -382,10 +385,11 @@ describe('timelinePrefs localStorage persistence', () => {
 
     storage.setItem(
       'auteur-timeline-prefs-v1:script-clamp',
-      JSON.stringify({carouselHeightPx: 9999, spacingMode: 'bad'})
+      JSON.stringify({carouselHeightPx: 9999, spacingMode: 'bad', cardDensity: 'bad'})
     );
     expect(loadTimelinePrefs('script-clamp', storage)).toMatchObject({
-      spacingMode: 'natural',
+      spacingMode: 'audio',
+      cardDensity: 'pills',
       carouselHeightPx: 420,
     });
 
@@ -394,5 +398,17 @@ describe('timelinePrefs localStorage persistence', () => {
       ...DEFAULT_TIMELINE_PREFS,
       carouselHeightPx: DEFAULT_CAROUSEL_HEIGHT_PX,
     });
+  });
+
+  it('computes metronome step indices for 1s and 4/4 cadences', () => {
+    expect(getMetronomeStepIndex(0, '1s')).toBe(0);
+    expect(getMetronomeStepIndex(0.95, '1s')).toBe(0);
+    expect(getMetronomeStepIndex(1.0, '1s')).toBe(1);
+    expect(getMetronomeStepIndex(4.0, '1s')).toBe(4);
+
+    expect(getMetronomeStepIndex(0, '4/4')).toBe(0);
+    expect(getMetronomeStepIndex(0.5, '4/4')).toBe(1);
+    expect(getMetronomeStepIndex(1.0, '4/4')).toBe(2);
+    expect(getMetronomeStepIndex(2.0, '4/4')).toBe(4);
   });
 });

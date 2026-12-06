@@ -19,7 +19,6 @@ export interface TimelineCueCarouselProps {
 }
 
 const SIDE_CARD_WIDTH_PX = 236;
-type DialoguePanelFilter = 'all' | 'rushed' | {speaker: string};
 const CARD_GAP_PX = 14;
 
 function getPaceToneClass(level: TimelinePaceLevel): string {
@@ -75,63 +74,12 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
   const activeItemRef = useRef<HTMLDivElement | null>(null);
   const [containerWidth, setContainerWidth] = useState<number>(820);
   const [showRawSource, setShowRawSource] = useState(false);
-  const [dialogueFilter, setDialogueFilter] = useState<DialoguePanelFilter>('all');
 
   const activeSet = useMemo(() => {
     const set = new Set(activeSubStateIds);
     if (selectedSubStateId) set.add(selectedSubStateId);
     return set;
   }, [activeSubStateIds, selectedSubStateId]);
-
-  const allDialogueItems = useMemo(
-    () =>
-      macroStates.flatMap((col) =>
-        col.audioSubStates.filter((item) => Boolean(item.dialogueDisplay))
-      ),
-    [macroStates]
-  );
-
-  const speakerSummaries = useMemo(() => {
-    const byName = new Map<string, {speaker: string; words: number}>();
-    for (const item of allDialogueItems) {
-      const speaker = item.dialogueDisplay!.speaker;
-      const words = item.dialogueMetrics?.wordCount ?? 0;
-      const existing = byName.get(speaker);
-      if (existing) {
-        existing.words += words;
-      } else {
-        byName.set(speaker, {speaker, words});
-      }
-    }
-    return Array.from(byName.values());
-  }, [allDialogueItems]);
-
-  const rushedCount = model.globalPace.tightDialogueCount;
-
-  useEffect(() => {
-    if (dialogueFilter === 'rushed' && rushedCount === 0) {
-      setDialogueFilter('all');
-      return;
-    }
-    if (
-      typeof dialogueFilter === 'object' &&
-      !speakerSummaries.some((entry) => entry.speaker === dialogueFilter.speaker)
-    ) {
-      setDialogueFilter('all');
-    }
-  }, [dialogueFilter, rushedCount, speakerSummaries]);
-
-  const filteredDialogueItems = useMemo(() => {
-    if (dialogueFilter === 'all') return allDialogueItems;
-    if (dialogueFilter === 'rushed') {
-      return allDialogueItems.filter(
-        (item) => item.dialogueMetrics?.paceLevel === 'tight'
-      );
-    }
-    return allDialogueItems.filter(
-      (item) => item.dialogueDisplay?.speaker === dialogueFilter.speaker
-    );
-  }, [allDialogueItems, dialogueFilter]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -175,176 +123,13 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
 
   if (!current) return null;
 
-  const {globalPace} = model;
-
   return (
     <section
       aria-label={labels.carouselAria}
       style={{height: heightPx}}
       className="flex w-full shrink-0 border-t border-border-main bg-surface-subtle/55 overflow-hidden select-none"
     >
-      {/* Left Docked Interactive Dialogue / Speaker Breakdown Panel */}
-      <aside className="hidden sm:flex w-56 lg:w-64 shrink-0 border-r border-border-main bg-surface/90 flex-col overflow-hidden select-text">
-        <div className="shrink-0 border-b border-border-subtle px-3 py-2 space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[10px] font-black uppercase tracking-[0.14em] text-text-faint">
-              {labels.dialoguePanel.heading}
-            </span>
-            <span className="font-mono text-[10px] tabular-nums text-text-muted">
-              {labels.dialoguePanel.summaryWords(globalPace.totalWords)}
-            </span>
-          </div>
-
-          {(speakerSummaries.length > 1 || rushedCount > 0) && (
-            <div className="flex flex-wrap items-center gap-1">
-              <button
-                type="button"
-                aria-pressed={dialogueFilter === 'all'}
-                onClick={() => setDialogueFilter('all')}
-                className={`rounded-md border px-1.5 py-0.5 font-mono text-[9.5px] transition-colors cursor-pointer ${
-                  dialogueFilter === 'all'
-                    ? 'border-border-main bg-surface-muted font-semibold text-text-main'
-                    : 'border-border-subtle bg-surface-subtle/60 text-text-muted hover:text-text-main'
-                }`}
-              >
-                {labels.dialoguePanel.allSpeakers}
-              </button>
-              {rushedCount > 0 && (
-                <button
-                  type="button"
-                  aria-pressed={dialogueFilter === 'rushed'}
-                  onClick={() =>
-                    setDialogueFilter((prevFilter) =>
-                      prevFilter === 'rushed' ? 'all' : 'rushed'
-                    )
-                  }
-                  className={`rounded-md border px-1.5 py-0.5 font-mono text-[9.5px] font-semibold transition-colors cursor-pointer ${
-                    dialogueFilter === 'rushed'
-                      ? 'border-red-500/60 bg-red-500/20 text-red-700 dark:text-red-300'
-                      : 'border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300 hover:bg-red-500/15'
-                  }`}
-                >
-                  {labels.dialoguePanel.rushedFilter(rushedCount)}
-                </button>
-              )}
-              {speakerSummaries.length > 1 &&
-                speakerSummaries.map((entry) => {
-                  const active =
-                    typeof dialogueFilter === 'object' &&
-                    dialogueFilter.speaker === entry.speaker;
-                  return (
-                    <button
-                      key={entry.speaker}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() =>
-                        setDialogueFilter((prevFilter) =>
-                          typeof prevFilter === 'object' &&
-                          prevFilter.speaker === entry.speaker
-                            ? 'all'
-                            : {speaker: entry.speaker}
-                        )
-                      }
-                      className={`rounded-md border px-1.5 py-0.5 font-mono text-[9.5px] transition-colors cursor-pointer ${
-                        active
-                          ? 'border-border-main bg-surface-muted font-semibold text-text-main'
-                          : 'border-border-subtle bg-surface-subtle/60 text-text-muted hover:text-text-main'
-                      }`}
-                    >
-                      {entry.speaker} · {labels.dialoguePanel.speakerWordCount(entry.words)}
-                    </button>
-                  );
-                })}
-            </div>
-          )}
-        </div>
-
-        {allDialogueItems.length === 0 ? (
-          <div className="flex-1 flex flex-col justify-center px-3 py-2 space-y-1 text-left">
-            <p className="font-mono text-[11px] font-semibold text-text-muted">
-              {labels.dialoguePanel.emptyTitle}
-            </p>
-            <p className="font-mono text-[10px] leading-snug text-text-faint tabular-nums">
-              {labels.dialoguePanel.emptyMeta(
-                model.totalDurationSec,
-                globalPace.shotCount,
-                globalPace.cutCount,
-                globalPace.visualSubStateCount,
-                globalPace.audioSubStateCount
-              )}
-            </p>
-          </div>
-        ) : (
-          <div className="auteur-pane-scroll flex-1 min-h-0 overflow-y-auto px-2 py-1.5 space-y-1">
-            {filteredDialogueItems.map((item) => {
-              const dial = item.dialogueDisplay!;
-              const metrics = item.dialogueMetrics;
-              const paceInline = metrics ? getPaceInlineClasses(metrics.paceLevel) : null;
-              const isSelected =
-                item.id === selectedSubStateId || activeSet.has(item.id);
-
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onSelectSubState?.(item.macroStateIndex, item)}
-                  title={labels.dialoguePanel.jumpToLineTitle(
-                    item.macroStateIndex,
-                    item.subStateIndex + 1
-                  )}
-                  className={`w-full rounded-lg border px-2 py-1.5 text-left transition-colors cursor-pointer space-y-0.5 ${
-                    isSelected
-                      ? 'border-[var(--tok-continuity)]/60 bg-surface-subtle'
-                      : 'border-border-subtle/60 bg-transparent hover:border-border-main hover:bg-surface-subtle/60'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1.5 min-w-0">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="shrink-0 font-mono text-[9.5px] font-semibold tabular-nums text-text-faint">
-                        S{item.macroStateIndex}.{item.subStateIndex + 1}
-                      </span>
-                      <span
-                        className="truncate font-mono text-[9.5px] font-bold uppercase tracking-wide"
-                        style={{color: 'var(--graph-dim-dialogue)'}}
-                      >
-                        {dial.speaker}
-                      </span>
-                    </div>
-
-                    {metrics && paceInline && (
-                      metrics.paceLevel === 'comfortable' ? (
-                        <span className="shrink-0 font-mono text-[9.5px] tabular-nums text-text-faint">
-                          {labels.dialogueEstTimeBadge(metrics.estimatedSec)}
-                        </span>
-                      ) : (
-                        <span
-                          className={`shrink-0 inline-flex items-center gap-1 font-mono text-[9.5px] font-semibold tabular-nums ${paceInline.text}`}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className={`h-1.5 w-1.5 rounded-full ${paceInline.dot}`}
-                          />
-                          <span>
-                            {metrics.paceLevel === 'tight'
-                              ? labels.dialoguePanel.rushedRowLabel(metrics.overhangSec)
-                              : labels.paceLabels.brisk}
-                          </span>
-                        </span>
-                      )
-                    )}
-                  </div>
-
-                  <p className="truncate font-script text-[11.5px] leading-snug text-text-main">
-                    “{dial.line}”
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </aside>
-
-      {/* Right Centered Cue Card Filmstrip */}
+      {/* Centered Cue Card Filmstrip */}
       <div
         ref={containerRef}
         className="relative flex-1 min-w-0 h-full overflow-hidden"

@@ -6,12 +6,16 @@ import {
   HelpCircle,
   PanelBottomClose,
   PanelBottomOpen,
+  PanelLeftClose,
+  PanelLeftOpen,
   Pause,
   Play,
   Repeat,
   RotateCcw,
   Scan,
   StretchHorizontal,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import {UI_LABELS} from '../../ui/labels.ts';
 import {attachCaptureOutsideDismiss} from '../../ui/outsideDismiss.ts';
@@ -19,6 +23,8 @@ import {
   formatTimelineClock,
   TIMELINE_DURATION_PRESETS,
   TIMELINE_ZOOM_MODES,
+  type TimelineCardDensity,
+  type TimelineMetronomeMode,
   type TimelineModel,
   type TimelinePaceLevel,
   type TimelineSpacingMode,
@@ -28,6 +34,7 @@ import {
 export type TimelinePlaybackRate = 0.5 | 1 | 1.5;
 
 const SPEED_OPTIONS: readonly TimelinePlaybackRate[] = [0.5, 1, 1.5];
+const METRONOME_OPTIONS: readonly TimelineMetronomeMode[] = ['off', '1s', '4/4'];
 
 export interface TimelineTransportHudProps {
   model: TimelineModel;
@@ -36,6 +43,9 @@ export interface TimelineTransportHudProps {
   isLooping: boolean;
   playbackRate: TimelinePlaybackRate;
   zoomMode: TimelineZoomMode;
+  cardDensity: TimelineCardDensity;
+  metronomeMode: TimelineMetronomeMode;
+  isOutlineOpen: boolean;
   isCarouselOpen: boolean;
   onTogglePlay: () => void;
   onResetPlayhead: () => void;
@@ -44,10 +54,19 @@ export interface TimelineTransportHudProps {
   onChangeDuration: (nextDurationSec: number | null) => void;
   onChangeSpacingMode: (nextMode: TimelineSpacingMode) => void;
   onChangeZoomMode: (nextZoom: TimelineZoomMode) => void;
+  onChangeCardDensity: (nextDensity: TimelineCardDensity) => void;
+  onChangeMetronomeMode: (nextMode: TimelineMetronomeMode) => void;
+  onToggleOutline: () => void;
   onToggleCarousel: () => void;
 }
 
-type OpenHudPopover = 'spacingHelp' | 'paceHelp' | 'speedMenu' | 'durationMenu' | null;
+type OpenHudPopover =
+  | 'spacingHelp'
+  | 'paceHelp'
+  | 'speedMenu'
+  | 'durationMenu'
+  | 'metronomeMenu'
+  | null;
 
 function getPaceIndicatorStyle(level: TimelinePaceLevel): {
   dot: string;
@@ -90,6 +109,9 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
   isLooping,
   playbackRate,
   zoomMode,
+  cardDensity,
+  metronomeMode,
+  isOutlineOpen,
   isCarouselOpen,
   onTogglePlay,
   onResetPlayhead,
@@ -98,6 +120,9 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
   onChangeDuration,
   onChangeSpacingMode,
   onChangeZoomMode,
+  onChangeCardDensity,
+  onChangeMetronomeMode,
+  onToggleOutline,
   onToggleCarousel,
 }: TimelineTransportHudProps) {
   const labels = UI_LABELS.timeline;
@@ -110,6 +135,7 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
   const paceHelpRef = useRef<HTMLDivElement | null>(null);
   const speedMenuRef = useRef<HTMLDivElement | null>(null);
   const durationMenuRef = useRef<HTMLDivElement | null>(null);
+  const metronomeMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setDurationDraft(String(Math.round(model.totalDurationSec * 10) / 10));
@@ -127,6 +153,8 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
           return speedMenuRef.current;
         case 'durationMenu':
           return durationMenuRef.current;
+        case 'metronomeMenu':
+          return metronomeMenuRef.current;
       }
     };
     return attachCaptureOutsideDismiss(document, getActiveRef, () =>
@@ -169,8 +197,27 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
   return (
     <div className="relative z-40 shrink-0 border-b border-border-main bg-surface/95 backdrop-blur px-3 py-1.5">
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 min-h-[32px]">
-        {/* Left Zone: Spacing Mode + Help + Quiet Mode Metadata */}
+        {/* Left Zone: Outline Toggle + Spacing Mode + Help + Quiet Mode Metadata */}
         <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={onToggleOutline}
+            aria-pressed={isOutlineOpen}
+            aria-label={labels.sidebarToggleAria}
+            title={labels.sidebarToggleTitle}
+            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+              isOutlineOpen
+                ? 'border-border-main bg-surface-muted text-text-main shadow-2xs'
+                : 'border-border-main bg-surface text-text-muted hover:text-text-main hover:bg-surface-subtle'
+            }`}
+          >
+            {isOutlineOpen ? (
+              <PanelLeftClose className="h-3.5 w-3.5" />
+            ) : (
+              <PanelLeftOpen className="h-3.5 w-3.5" />
+            )}
+          </button>
+
           {model.clockMode === 'unscripted' ? (
             <>
               <div ref={spacingHelpRef} className="relative flex items-center gap-1.5 shrink-0">
@@ -179,7 +226,7 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
                   aria-label={labels.spacingGroupAria}
                   className="inline-flex h-7 items-center rounded-lg border border-border-main bg-surface-subtle/70 p-0.5"
                 >
-                  {(['natural', 'audio', 'even'] as const).map((mode) => {
+                  {(['audio', 'natural', 'even'] as const).map((mode) => {
                     const active = model.spacingMode === mode;
                     return (
                       <button
@@ -226,23 +273,23 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
                       <div className="space-y-1">
                         <p>
                           <span className="font-semibold text-text-main">
-                            {labels.spacingLabels.natural}:
-                          </span>{' '}
-                          {labels.spacingHelpNaturalDesc}
-                        </p>
-                        <code className="block rounded bg-surface-subtle px-2 py-1 font-mono text-[10px] text-text-muted break-words">
-                          {labels.spacingHelpNaturalFormula}
-                        </code>
-                      </div>
-                      <div className="space-y-1">
-                        <p>
-                          <span className="font-semibold text-text-main">
                             {labels.spacingLabels.audio}:
                           </span>{' '}
                           {labels.spacingHelpAudioDesc}
                         </p>
                         <code className="block rounded bg-surface-subtle px-2 py-1 font-mono text-[10px] text-text-muted break-words">
                           {labels.spacingHelpAudioFormula}
+                        </code>
+                      </div>
+                      <div className="space-y-1">
+                        <p>
+                          <span className="font-semibold text-text-main">
+                            {labels.spacingLabels.natural}:
+                          </span>{' '}
+                          {labels.spacingHelpNaturalDesc}
+                        </p>
+                        <code className="block rounded bg-surface-subtle px-2 py-1 font-mono text-[10px] text-text-muted break-words">
+                          {labels.spacingHelpNaturalFormula}
                         </code>
                       </div>
                       <p>
@@ -361,6 +408,65 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
                         }`}
                       >
                         <span>{labels.speedOptionLabel(rate)}</span>
+                        {selected && <Check className="h-3 w-3 text-emerald-500" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div ref={metronomeMenuRef} className="relative">
+              <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={openPopover === 'metronomeMenu'}
+                aria-label={labels.metronomeAria}
+                title={labels.metronomeTitle(labels.metronomeLabels[metronomeMode])}
+                onClick={() =>
+                  setOpenPopover((p) => (p === 'metronomeMenu' ? null : 'metronomeMenu'))
+                }
+                className={`inline-flex h-7 items-center justify-center gap-1 rounded-lg px-1.5 font-mono text-[10.5px] font-semibold tabular-nums transition-colors cursor-pointer ${
+                  metronomeMode !== 'off'
+                    ? 'bg-surface-muted text-text-main ring-1 ring-border-main'
+                    : 'text-text-muted hover:text-text-main hover:bg-surface-subtle'
+                }`}
+              >
+                {metronomeMode === 'off' ? (
+                  <VolumeX className="h-3.5 w-3.5 shrink-0" />
+                ) : (
+                  <>
+                    <Volume2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    <span>{labels.metronomeShortLabels[metronomeMode]}</span>
+                  </>
+                )}
+              </button>
+
+              {openPopover === 'metronomeMenu' && (
+                <div
+                  role="menu"
+                  aria-label={labels.metronomeMenuAria}
+                  className="absolute top-full left-0 mt-1.5 w-28 rounded-xl border border-border-main bg-surface py-1 shadow-xl z-50"
+                >
+                  {METRONOME_OPTIONS.map((mode) => {
+                    const selected = metronomeMode === mode;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={selected}
+                        onClick={() => {
+                          onChangeMetronomeMode(mode);
+                          setOpenPopover(null);
+                        }}
+                        className={`w-full flex items-center justify-between px-2.5 py-1.5 font-mono text-[11px] transition-colors cursor-pointer ${
+                          selected
+                            ? 'bg-surface-muted font-semibold text-text-main'
+                            : 'text-text-body hover:bg-surface-subtle hover:text-text-main'
+                        }`}
+                      >
+                        <span>{labels.metronomeLabels[mode]}</span>
                         {selected && <Check className="h-3 w-3 text-emerald-500" />}
                       </button>
                     );
@@ -584,8 +690,34 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
           </div>
         </div>
 
-        {/* Right Zone: 3-Mode Zoom & Cue Cards Toggle */}
+        {/* Right Zone: Pills/Cards Density, 3-Mode Zoom & Cue Cards Toggle */}
         <div className="flex items-center justify-end gap-1.5 lg:justify-self-end">
+          <div
+            role="group"
+            aria-label={labels.densityGroupAria}
+            className="inline-flex h-7 items-center rounded-lg border border-border-main bg-surface-subtle/70 p-0.5"
+          >
+            {(['pills', 'cards'] as const).map((density) => {
+              const active = cardDensity === density;
+              return (
+                <button
+                  key={density}
+                  type="button"
+                  aria-pressed={active}
+                  title={labels.densityTitles[density]}
+                  onClick={() => onChangeCardDensity(density)}
+                  className={
+                    active
+                      ? 'inline-flex h-6 items-center rounded-md bg-surface px-2 text-[11px] font-semibold text-text-main shadow-2xs ring-1 ring-border-main cursor-pointer'
+                      : 'inline-flex h-6 items-center rounded-md px-2 text-[11px] font-medium text-text-muted hover:text-text-main cursor-pointer'
+                  }
+                >
+                  {labels.densityLabels[density]}
+                </button>
+              );
+            })}
+          </div>
+
           <div
             role="group"
             aria-label={labels.zoomGroupAria}

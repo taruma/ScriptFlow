@@ -1,10 +1,16 @@
 import type {KeyValueStorageLike} from '../aiSettings.ts';
-import type {TimelinePrefs, TimelineSpacingMode, TimelineZoomMode} from './types.ts';
+import type {
+  TimelineCardDensity,
+  TimelinePrefs,
+  TimelineSpacingMode,
+  TimelineZoomMode,
+} from './types.ts';
 
 export const TIMELINE_PREFS_STORAGE_PREFIX = 'auteur-timeline-prefs-v1:';
 export const DEFAULT_TIMELINE_DURATION_SEC = 10;
 export const DEFAULT_TIMELINE_WPM = 175;
-export const DEFAULT_TIMELINE_SPACING_MODE: TimelineSpacingMode = 'natural';
+export const DEFAULT_TIMELINE_SPACING_MODE: TimelineSpacingMode = 'audio';
+export const DEFAULT_TIMELINE_CARD_DENSITY: TimelineCardDensity = 'pills';
 export const DEFAULT_CAROUSEL_HEIGHT_PX = 216;
 export const MIN_CAROUSEL_HEIGHT_PX = 150;
 export const MAX_CAROUSEL_HEIGHT_PX = 420;
@@ -17,6 +23,7 @@ export const DEFAULT_TIMELINE_PREFS: TimelinePrefs = {
   wpmBaseline: DEFAULT_TIMELINE_WPM,
   zoomMode: 'fit',
   spacingMode: DEFAULT_TIMELINE_SPACING_MODE,
+  cardDensity: DEFAULT_TIMELINE_CARD_DENSITY,
   carouselHeightPx: DEFAULT_CAROUSEL_HEIGHT_PX,
 };
 
@@ -42,6 +49,10 @@ function normalizeZoomMode(value: unknown): TimelineZoomMode {
 
 function isValidSpacingMode(value: unknown): value is TimelineSpacingMode {
   return value === 'natural' || value === 'audio' || value === 'even';
+}
+
+function isValidCardDensity(value: unknown): value is TimelineCardDensity {
+  return value === 'pills' || value === 'cards';
 }
 
 export function clampCarouselHeight(px: number): number {
@@ -82,12 +93,22 @@ export function loadTimelinePrefs(
     const spacingMode = isValidSpacingMode(parsed.spacingMode)
       ? parsed.spacingMode
       : DEFAULT_TIMELINE_SPACING_MODE;
+    const cardDensity = isValidCardDensity(parsed.cardDensity)
+      ? parsed.cardDensity
+      : DEFAULT_TIMELINE_CARD_DENSITY;
     const carouselHeightPx =
       typeof parsed.carouselHeightPx === 'number'
         ? clampCarouselHeight(parsed.carouselHeightPx)
         : DEFAULT_CAROUSEL_HEIGHT_PX;
 
-    return {targetDurationSec, wpmBaseline, zoomMode, spacingMode, carouselHeightPx};
+    return {
+      targetDurationSec,
+      wpmBaseline,
+      zoomMode,
+      spacingMode,
+      cardDensity,
+      carouselHeightPx,
+    };
   } catch {
     return {...DEFAULT_TIMELINE_PREFS};
   }

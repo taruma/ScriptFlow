@@ -5,7 +5,9 @@ export type TimelineClockMode = 'unscripted' | 'anchored' | 'timecoded';
 
 export type TimelineSpacingMode = 'natural' | 'audio' | 'even';
 
-export type TimelineTrackFilter = 'all' | 'audio' | 'dialogue';
+export type TimelineCardDensity = 'pills' | 'cards';
+
+export type TimelineMetronomeMode = 'off' | '1s' | '4/4';
 
 export type TimelineTrackGroup = 'visual' | 'audio';
 
@@ -22,8 +24,10 @@ export interface TimelinePrefs {
   wpmBaseline: number;
   /** Horizontal timeline zoom posture */
   zoomMode: TimelineZoomMode;
-  /** Untimed Macro-State distribution (`natural` speech-weighted vs `even`) */
+  /** Untimed Macro-State distribution (`audio`, `natural`, or `even`) */
   spacingMode: TimelineSpacingMode;
+  /** Track item visual density (`pills` compact vs `cards` expanded) */
+  cardDensity?: TimelineCardDensity;
   /** Height of the bottom Cue Card Carousel pane in pixels */
   carouselHeightPx?: number;
 }
