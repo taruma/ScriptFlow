@@ -3,6 +3,7 @@ import {
   Check,
   ChevronDown,
   Columns2,
+  Film,
   HelpCircle,
   PanelBottomClose,
   PanelBottomOpen,
@@ -52,6 +53,8 @@ export interface TimelineTransportHudProps {
   metronome: TimelineMetronomeSettings;
   isOutlineOpen: boolean;
   isCarouselOpen: boolean;
+  isVideoOpen: boolean;
+  hasReferenceVideo: boolean;
   onTogglePlay: () => void;
   onResetPlayhead: () => void;
   onToggleLoop: () => void;
@@ -63,6 +66,7 @@ export interface TimelineTransportHudProps {
   onChangeMetronome: (patch: Partial<TimelineMetronomeSettings>) => void;
   onToggleOutline: () => void;
   onToggleCarousel: () => void;
+  onToggleVideo: () => void;
   onResetView: () => void;
 }
 
@@ -119,6 +123,8 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
   metronome,
   isOutlineOpen,
   isCarouselOpen,
+  isVideoOpen,
+  hasReferenceVideo,
   onTogglePlay,
   onResetPlayhead,
   onToggleLoop,
@@ -130,6 +136,7 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
   onChangeMetronome,
   onToggleOutline,
   onToggleCarousel,
+  onToggleVideo,
   onResetView,
 }: TimelineTransportHudProps) {
   const labels = UI_LABELS.timeline;
@@ -884,6 +891,28 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
               );
             })}
           </div>
+
+          <button
+            type="button"
+            onClick={onToggleVideo}
+            aria-pressed={isVideoOpen}
+            aria-label={labels.videoToggleAria}
+            title={labels.videoToggleTitle}
+            className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2 text-[11px] font-medium transition-colors cursor-pointer ${
+              isVideoOpen
+                ? 'border-border-main bg-surface-muted text-text-main shadow-2xs'
+                : 'border-border-main bg-surface text-text-muted hover:text-text-main hover:bg-surface-subtle'
+            }`}
+          >
+            <Film className="h-3.5 w-3.5 text-text-muted shrink-0" />
+            <span className="hidden xl:inline">{labels.videoToggle}</span>
+            {hasReferenceVideo && (
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0"
+              />
+            )}
+          </button>
 
           <button
             type="button"

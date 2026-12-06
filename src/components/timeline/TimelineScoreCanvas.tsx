@@ -4,6 +4,9 @@ import type {GraphDimension} from '../../ui/canvas/index.ts';
 import {UI_LABELS} from '../../ui/labels.ts';
 import {
   formatTimelineClock,
+  packTrackLanes,
+  type PackedTrackPlacement,
+  type PackedTrackResult,
   type TimelineCardDensity,
   type TimelineModel,
   type TimelinePaceLevel,
@@ -52,60 +55,6 @@ function getTrackRowHeight(
   if (dim === 'camera') return CAMERA_ROW_HEIGHT_PX;
   if (dim === 'dialogue') return DIALOGUE_ROW_HEIGHT_PX;
   return TRACK_ROW_HEIGHT_PX;
-}
-
-interface PackedTrackPlacement {
-  item: TimelineSubStateItem;
-  left: number;
-  width: number;
-  laneIndex: number;
-}
-
-interface PackedTrackResult {
-  placements: PackedTrackPlacement[];
-  laneCount: number;
-}
-
-function packTrackLanes(
-  items: readonly TimelineSubStateItem[],
-  pxPerSecond: number,
-  isCamera: boolean
-): PackedTrackResult {
-  if (items.length === 0) return {placements: [], laneCount: 1};
-
-  const sorted = [...items].sort((a, b) =>
-    a.startSec !== b.startSec
-      ? a.startSec - b.startSec
-      : a.macroStateIndex !== b.macroStateIndex
-        ? a.macroStateIndex - b.macroStateIndex
-        : a.subStateIndex - b.subStateIndex
-  );
-
-  const laneRightEdges: number[] = [];
-  const placements: PackedTrackPlacement[] = [];
-  const minW = isCamera ? 32 : 44;
-
-  for (const item of sorted) {
-    const left = item.startSec * pxPerSecond + 4;
-    const width = Math.max(minW, (item.endSec - item.startSec) * pxPerSecond - 8);
-
-    let assignedLane = -1;
-    for (let lane = 0; lane < laneRightEdges.length; lane++) {
-      if (laneRightEdges[lane] <= left - 4) {
-        assignedLane = lane;
-        break;
-      }
-    }
-    if (assignedLane === -1) {
-      assignedLane = laneRightEdges.length;
-      laneRightEdges.push(0);
-    }
-    laneRightEdges[assignedLane] = left + width;
-
-    placements.push({item, left, width, laneIndex: assignedLane});
-  }
-
-  return {placements, laneCount: Math.max(1, laneRightEdges.length)};
 }
 
 function getZoomBasePxPerSec(zoomMode: TimelineZoomMode): number {
@@ -163,7 +112,7 @@ function getDialoguePaceColors(level: TimelinePaceLevel): {
 function buildTrackSvgPaths(
   itemsList: readonly TimelineSubStateItem[][],
   rowTopYByDim: ReadonlyMap<GraphDimension, number>,
-  laneBySubStateId: ReadonlyMap<string, number>,
+  placementBySubStateId: ReadonlyMap<string, PackedTrackPlacement>,
   pxPerSecond: number,
   focusedBeatIndex: number,
   isTrackVisible: (dim: GraphDimension) => boolean,
@@ -185,16 +134,18 @@ function buildTrackSvgPaths(
       const top2 = rowTopYByDim.get(curr.dimension);
       if (top1 === undefined || top2 === undefined) continue;
 
-      const lane1 = laneBySubStateId.get(prev.id) ?? 0;
-      const lane2 = laneBySubStateId.get(curr.id) ?? 0;
+      const p1 = placementBySubStateId.get(prev.id);
+      const p2 = placementBySubStateId.get(curr.id);
+      const lane1 = p1?.laneIndex ?? 0;
+      const lane2 = p2?.laneIndex ?? 0;
       const rowH1 = getTrackRowHeight(prev.dimension, cardDensity);
       const rowH2 = getTrackRowHeight(curr.dimension, cardDensity);
       const y1 = top1 + lane1 * rowH1 + rowH1 / 2;
       const y2 = top2 + lane2 * rowH2 + rowH2 / 2;
 
-      const prevLeft = prev.startSec * pxPerSecond + 4;
-      const prevWidth = Math.max(44, (prev.endSec - prev.startSec) * pxPerSecond - 8);
-      const currLeft = curr.startSec * pxPerSecond + 4;
+      const prevLeft = p1?.left ?? prev.startSec * pxPerSecond + 3;
+      const prevWidth = p1?.width ?? Math.max(28, (prev.endSec - prev.startSec) * pxPerSecond - 6);
+      const currLeft = p2?.left ?? curr.startSec * pxPerSecond + 3;
 
       const x1 = prevLeft + prevWidth;
       const x2 = currLeft;
@@ -529,38 +480,66 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
     [model.visualTracks]
   );
 
+  const macroBoundsByBeat = useMemo(() => {
+    const bounds = new Map<number, {startSec: number; endSec: number}>();
+    for (const col of model.macroStates) {
+      bounds.set(col.beatIndex, {startSec: col.startSec, endSec: col.endSec});
+    }
+    return bounds;
+  }, [model.macroStates]);
+
   // Pack overlapping cards/pills into clean sub-rows within the same track section
   const packedByDimension = useMemo(() => {
     const map = new Map<GraphDimension, PackedTrackResult>();
-    const laneBySubStateId = new Map<string, number>();
+    const placementBySubStateId = new Map<string, PackedTrackPlacement>();
 
     if (hasCameraTrack) {
       const camItems = model.macroStates.flatMap((c) => c.cameraSubStates);
-      const packed = packTrackLanes(camItems, pxPerSecond, true);
+      const packed = packTrackLanes(camItems, pxPerSecond, {
+        isCamera: true,
+        cardDensity,
+        macroBoundsByBeat,
+      });
       map.set('camera', packed);
-      packed.placements.forEach((p) => laneBySubStateId.set(p.item.id, p.laneIndex));
+      packed.placements.forEach((p) => placementBySubStateId.set(p.item.id, p));
     }
 
     for (const dim of nonCameraVisualTracks) {
       const items = model.macroStates.flatMap((c) =>
         c.visualSubStates.filter((ss) => ss.dimension === dim)
       );
-      const packed = packTrackLanes(items, pxPerSecond, false);
+      const packed = packTrackLanes(items, pxPerSecond, {
+        isCamera: false,
+        cardDensity,
+        macroBoundsByBeat,
+      });
       map.set(dim, packed);
-      packed.placements.forEach((p) => laneBySubStateId.set(p.item.id, p.laneIndex));
+      packed.placements.forEach((p) => placementBySubStateId.set(p.item.id, p));
     }
 
     for (const dim of model.audioTracks) {
       const items = model.macroStates.flatMap((c) =>
         c.audioSubStates.filter((ss) => ss.dimension === dim)
       );
-      const packed = packTrackLanes(items, pxPerSecond, false);
+      const packed = packTrackLanes(items, pxPerSecond, {
+        isCamera: false,
+        cardDensity,
+        macroBoundsByBeat,
+      });
       map.set(dim, packed);
-      packed.placements.forEach((p) => laneBySubStateId.set(p.item.id, p.laneIndex));
+      packed.placements.forEach((p) => placementBySubStateId.set(p.item.id, p));
     }
 
-    return {map, laneBySubStateId};
-  }, [hasCameraTrack, model.audioTracks, model.macroStates, nonCameraVisualTracks, pxPerSecond]);
+    return {map, placementBySubStateId};
+  }, [
+    cardDensity,
+    hasCameraTrack,
+    macroBoundsByBeat,
+    model.audioTracks,
+    model.macroStates,
+    nonCameraVisualTracks,
+    pxPerSecond,
+  ]);
 
   const visualLayout = useMemo(() => {
     const rowTopYByDim = new Map<GraphDimension, number>();
@@ -602,7 +581,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
       buildTrackSvgPaths(
         model.macroStates.map((c) => c.visualSubStates),
         visualLayout.rowTopYByDim,
-        packedByDimension.laneBySubStateId,
+        packedByDimension.placementBySubStateId,
         pxPerSecond,
         focusedBeatIndex,
         isTrackVisible,
@@ -615,7 +594,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
       focusedBeatIndex,
       isTrackVisible,
       model.macroStates,
-      packedByDimension.laneBySubStateId,
+      packedByDimension.placementBySubStateId,
       pxPerSecond,
       visualLayout.rowTopYByDim,
     ]
@@ -626,7 +605,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
       buildTrackSvgPaths(
         model.macroStates.map((c) => c.audioSubStates),
         audioLayout.rowTopYByDim,
-        packedByDimension.laneBySubStateId,
+        packedByDimension.placementBySubStateId,
         pxPerSecond,
         focusedBeatIndex,
         isTrackVisible,
@@ -640,7 +619,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
       focusedBeatIndex,
       isTrackVisible,
       model.macroStates,
-      packedByDimension.laneBySubStateId,
+      packedByDimension.placementBySubStateId,
       pxPerSecond,
     ]
   );
@@ -1151,13 +1130,12 @@ const TrackGroupSvgOverlay = memo(function TrackGroupSvgOverlay({
         <marker
           id={markerId}
           viewBox="0 0 8 8"
-          refX="6.5"
+          refX="4"
           refY="4"
-          markerWidth="5.5"
-          markerHeight="5.5"
-          orient="auto-start-reverse"
+          markerWidth="5"
+          markerHeight="5"
         >
-          <path d="M 1 1.5 L 7 4 L 1 6.5 z" fill="currentColor" />
+          <circle cx="4" cy="4" r="2.2" fill="currentColor" />
         </marker>
       </defs>
       {paths.map((edge) => (

@@ -18,6 +18,7 @@ import {
   type TimelineCardDensity,
   type TimelineMetronomeSettings,
   type TimelinePrefs,
+  type TimelineReferenceMedia,
   type TimelineSpacingMode,
   type TimelineSubStateItem,
   type TimelineZoomMode,
@@ -25,6 +26,7 @@ import {
 import {isEditableElement} from '../../ui/useGlobalEditorShortcuts.ts';
 import {TimelineCueCarousel} from './TimelineCueCarousel.tsx';
 import {TimelineOutlineSidebar} from './TimelineOutlineSidebar.tsx';
+import {TimelineReferenceVideoPanel} from './TimelineReferenceVideoPanel.tsx';
 import {TimelineScoreCanvas} from './TimelineScoreCanvas.tsx';
 import {
   TimelineTransportHud,
@@ -55,6 +57,9 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
   const [selectedSubStateId, setSelectedSubStateId] = useState<string | null>(null);
   const [isCarouselOpen, setIsCarouselOpen] = useState(true);
   const [isOutlineOpen, setIsOutlineOpen] = useState(true);
+  const [isVideoOpen, setIsVideoOpen] = useState(false);
+  const [referenceMedia, setReferenceMedia] = useState<TimelineReferenceMedia | null>(null);
+  const activeObjectUrlRef = useRef<string | null>(null);
   const [metronome, setMetronome] = useState<TimelineMetronomeSettings>(
     DEFAULT_TIMELINE_METRONOME
   );
@@ -369,6 +374,54 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
     setMutedTracks(new Set());
   }, [updatePrefs]);
 
+  useEffect(() => {
+    return () => {
+      if (activeObjectUrlRef.current) {
+        URL.revokeObjectURL(activeObjectUrlRef.current);
+        activeObjectUrlRef.current = null;
+      }
+    };
+  }, []);
+
+  const handleLoadLocalVideo = useCallback((file: File) => {
+    if (activeObjectUrlRef.current) {
+      URL.revokeObjectURL(activeObjectUrlRef.current);
+    }
+    const objectUrl = URL.createObjectURL(file);
+    activeObjectUrlRef.current = objectUrl;
+    setReferenceMedia({
+      kind: 'local',
+      objectUrl,
+      fileName: file.name,
+      durationSec: null,
+    });
+    setIsVideoOpen(true);
+  }, []);
+
+  const handleVideoDurationDetected = useCallback((durationSec: number) => {
+    if (!Number.isFinite(durationSec) || durationSec <= 0) return;
+    setReferenceMedia((prev) =>
+      prev ? {...prev, durationSec} : prev
+    );
+  }, []);
+
+  const handleRemoveVideo = useCallback(() => {
+    if (activeObjectUrlRef.current) {
+      URL.revokeObjectURL(activeObjectUrlRef.current);
+      activeObjectUrlRef.current = null;
+    }
+    setReferenceMedia(null);
+  }, []);
+
+  const handleMatchVideoDuration = useCallback(
+    (durationSec: number) => {
+      if (!Number.isFinite(durationSec) || durationSec <= 0) return;
+      const clamped = Math.min(3600, Math.max(0.5, Math.round(durationSec * 10) / 10));
+      updatePrefs({targetDurationSec: clamped});
+    },
+    [updatePrefs]
+  );
+
   const cardDensity: TimelineCardDensity =
     prefs.cardDensity ?? DEFAULT_TIMELINE_CARD_DENSITY;
 
@@ -427,6 +480,8 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
         metronome={metronome}
         isOutlineOpen={isOutlineOpen}
         isCarouselOpen={isCarouselOpen}
+        isVideoOpen={isVideoOpen}
+        hasReferenceVideo={referenceMedia !== null}
         onTogglePlay={handleTogglePlay}
         onResetPlayhead={handleResetPlayhead}
         onToggleLoop={() => setIsLooping((v) => !v)}
@@ -440,6 +495,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
         onChangeMetronome={handleChangeMetronome}
         onToggleOutline={() => setIsOutlineOpen((v) => !v)}
         onToggleCarousel={() => setIsCarouselOpen((v) => !v)}
+        onToggleVideo={() => setIsVideoOpen((v) => !v)}
         onResetView={handleResetView}
       />
 
@@ -524,6 +580,22 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
               </>
             )}
           </div>
+
+          {isVideoOpen && (
+            <TimelineReferenceVideoPanel
+              media={referenceMedia}
+              currentTimeSec={currentTimeSec}
+              isPlaying={isPlaying}
+              playbackRate={playbackRate}
+              timelineDurationSec={model.totalDurationSec}
+              onLoadLocalFile={handleLoadLocalVideo}
+              onDurationDetected={handleVideoDurationDetected}
+              onRemoveMedia={handleRemoveVideo}
+              onMatchDuration={handleMatchVideoDuration}
+              onTogglePlay={handleTogglePlay}
+              onClose={() => setIsVideoOpen(false)}
+            />
+          )}
         </div>
       )}
     </div>

@@ -8,6 +8,7 @@ import {
   formatTimelineClock,
   getMetronomeStepIndex,
   loadTimelinePrefs,
+  packTrackLanes,
   parseTimestampToSeconds,
   resolveMacroStateIntervals,
   saveTimelinePrefs,
@@ -407,5 +408,70 @@ describe('timelinePrefs localStorage persistence', () => {
     expect(getMetronomeStepIndex(0.5, '4/4')).toBe(1);
     expect(getMetronomeStepIndex(1.0, '4/4')).toBe(2);
     expect(getMetronomeStepIndex(2.0, '4/4')).toBe(4);
+  });
+});
+
+describe('packTrackLanes', () => {
+  it('clamps narrow trailing pills inside their parent Macro-State boundary so subsequent CUTs stay on lane 0', () => {
+    const doc = parseAuteurScript(`[EXECUTION]
+[CAM 01] -> [ACT] Rosa opens folder. -> Rosa says {Look.} -> [ACT] Glance
+[CAM 02] -> [ACT] Evan leans in. -> Evan says {Show me.}
+[CAM 03] -> [ACT] Fiona checks watch. -> Fiona says {Time is up.}`);
+
+    const model = buildTimelineModel(doc, extractMetadata(doc), {
+      targetDurationSec: 8,
+      wpmBaseline: 175,
+      spacingMode: 'even',
+    });
+
+    const macroBoundsByBeat = new Map(
+      model.macroStates.map((col) => [
+        col.beatIndex,
+        {startSec: col.startSec, endSec: col.endSec},
+      ])
+    );
+    const actionItems = model.macroStates.flatMap((col) =>
+      col.visualSubStates.filter((ss) => ss.dimension === 'action')
+    );
+
+    // Tight pxPerSecond where a 28px minimum width would overshoot a ~0.2s trailing slot
+    const pxPerSecond = 40;
+    const packed = packTrackLanes(actionItems, pxPerSecond, {
+      isCamera: false,
+      cardDensity: 'pills',
+      macroBoundsByBeat,
+    });
+
+    // Every Action pill must stay on lane 0, never pushed onto row 2 across CUT lines
+    expect(packed.laneCount).toBe(1);
+    for (const p of packed.placements) {
+      const bounds = macroBoundsByBeat.get(p.item.macroStateIndex)!;
+      expect(p.left + p.width).toBeLessThanOrEqual(bounds.endSec * pxPerSecond);
+      expect(p.left).toBeGreaterThanOrEqual(bounds.startSec * pxPerSecond);
+    }
+  });
+
+  it('still opens a second lane when items genuinely overlap inside the same Macro-State', () => {
+    const doc = parseAuteurScript(`[EXECUTION]
+[CAM 01] -> [ACT] First concurrent beat -> [ACT] Second beat`);
+    const model = buildTimelineModel(doc, extractMetadata(doc), {
+      targetDurationSec: 2,
+      wpmBaseline: 175,
+      spacingMode: 'even',
+    });
+    const baseAction = model.macroStates[0].visualSubStates[0];
+    const overlapping = [
+      {...baseAction, id: 'a1', startSec: 0, endSec: 1.5, subStateIndex: 2},
+      {...baseAction, id: 'a2', startSec: 0.4, endSec: 1.8, subStateIndex: 3},
+    ];
+
+    const packed = packTrackLanes(overlapping, 100, {
+      isCamera: false,
+      cardDensity: 'pills',
+      macroBoundsByBeat: new Map([[1, {startSec: 0, endSec: 2}]]),
+    });
+
+    expect(packed.laneCount).toBe(2);
+    expect(packed.placements.map((p) => p.laneIndex)).toEqual([0, 1]);
   });
 });

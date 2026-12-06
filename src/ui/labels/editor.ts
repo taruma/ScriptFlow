@@ -865,6 +865,26 @@ export const EDITOR_LABELS = {
           cuts === 1 ? 'cut' : 'cuts'
         } · ${visual} visual · ${audio} audio`,
     } as const,
+    videoToggle: 'Video',
+    videoToggleAria: 'Toggle local reference video panel',
+    videoToggleTitle: 'Compare a local video clip against the timeline',
+    videoPanelHeading: 'Reference Video',
+    videoPanelCloseAria: 'Close reference video panel',
+    videoDropTitle: 'Drop a local video',
+    videoDropSubtitle: 'MP4, WebM, or MOV · Stays local in this tab (not saved)',
+    videoBrowseButton: 'Choose Video',
+    videoReplaceButton: 'Replace',
+    videoRemoveAria: 'Remove reference video',
+    videoRemoveTitle: 'Remove video',
+    videoMuteAria: 'Mute reference video',
+    videoUnmuteAria: 'Unmute reference video',
+    videoVolumeAria: 'Reference video volume',
+    videoMatchDuration: (sec: number) => `Match ${sec.toFixed(1)}s`,
+    videoMatchDurationTitle: (sec: number) =>
+      `Set timeline duration to match video (${sec.toFixed(1)}s)`,
+    videoMatchedBadge: 'Duration matched',
+    videoErrorUnsupported: 'Please select a video file (MP4, WebM, or MOV).',
+    videoSyncHint: 'Synced to timeline playhead, speed, and loop.',
   },
 
   infoModal: {

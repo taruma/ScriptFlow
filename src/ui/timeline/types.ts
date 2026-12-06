@@ -174,3 +174,11 @@ export interface TimelineModel {
   gaps: TimelineGap[];
   globalPace: TimelineGlobalPace;
 }
+
+/** Session-only reference media attached to Timeline View for live sync comparison. */
+export type TimelineReferenceMedia = {
+  kind: 'local';
+  objectUrl: string;
+  fileName: string;
+  durationSec: number | null;
+};
