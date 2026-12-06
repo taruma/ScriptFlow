@@ -11,6 +11,7 @@ import {
   saveTimelinePrefs,
   type TimelinePrefs,
   type TimelineSpacingMode,
+  type TimelineSubStateItem,
   type TimelineZoomMode,
 } from '../../ui/timeline/index.ts';
 import {isEditableElement} from '../../ui/useGlobalEditorShortcuts.ts';
@@ -39,6 +40,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
   const [playbackRate, setPlaybackRate] = useState<0.5 | 1>(1);
   const [currentTimeSec, setCurrentTimeSec] = useState(0);
   const [focusedBeatIndex, setFocusedBeatIndex] = useState<number>(1);
+  const [selectedSubStateId, setSelectedSubStateId] = useState<string | null>(null);
   const [isCarouselOpen, setIsCarouselOpen] = useState(true);
   const [soloTrack, setSoloTrack] = useState<GraphDimension | null>(null);
   const [mutedTracks, setMutedTracks] = useState<Set<GraphDimension>>(() => new Set());
@@ -55,6 +57,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
     setIsPlaying(false);
     setCurrentTimeSec(0);
     setFocusedBeatIndex(1);
+    setSelectedSubStateId(null);
     setSoloTrack(null);
     setMutedTracks(new Set());
   }, [scriptSessionKey]);
@@ -132,11 +135,13 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
   useEffect(() => {
     if (isPlaying && cursor.beatIndex !== null) {
       setFocusedBeatIndex(cursor.beatIndex);
+      setSelectedSubStateId(null);
     }
   }, [cursor.beatIndex, isPlaying]);
 
   const handleTogglePlay = useCallback(() => {
     if (model.macroStates.length === 0) return;
+    setSelectedSubStateId(null);
     setIsPlaying((prev) => {
       if (!prev && timeRef.current >= model.totalDurationSec - 0.02) {
         setCurrentTimeSec(0);
@@ -147,6 +152,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
 
   const handleResetPlayhead = useCallback(() => {
     setIsPlaying(false);
+    setSelectedSubStateId(null);
     setCurrentTimeSec(0);
     if (model.macroStates.length > 0) {
       setFocusedBeatIndex(model.macroStates[0].beatIndex);
@@ -156,6 +162,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
   const handleSeek = useCallback(
     (sec: number) => {
       const clamped = Math.max(0, Math.min(model.totalDurationSec, sec));
+      setSelectedSubStateId(null);
       setCurrentTimeSec(clamped);
       const targetCursor = findActiveTimelineCursor(model, clamped);
       if (targetCursor.beatIndex !== null) {
@@ -169,10 +176,26 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
     (beatIndex: number) => {
       const col = model.macroStates.find((entry) => entry.beatIndex === beatIndex);
       if (!col) return;
+      setSelectedSubStateId(null);
       setFocusedBeatIndex(col.beatIndex);
       setCurrentTimeSec(col.startSec);
     },
     [model.macroStates]
+  );
+
+  const handleSelectSubState = useCallback(
+    (beatIndex: number, subState: TimelineSubStateItem) => {
+      setIsPlaying(false);
+      setFocusedBeatIndex(beatIndex);
+      setSelectedSubStateId(subState.id);
+      setCurrentTimeSec(
+        Math.min(
+          subState.endSec,
+          subState.startSec + Math.min(0.01, (subState.endSec - subState.startSec) * 0.25)
+        )
+      );
+    },
+    []
   );
 
   useEffect(() => {
@@ -263,6 +286,14 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
     }
   };
 
+  const effectiveActiveIds = useMemo(
+    () =>
+      selectedSubStateId
+        ? [selectedSubStateId, ...cursor.activeSubStateIds]
+        : cursor.activeSubStateIds,
+    [cursor.activeSubStateIds, selectedSubStateId]
+  );
+
   return (
     <div className="flex h-full w-full flex-col bg-app text-text-main overflow-hidden">
       <TimelineTransportHud
@@ -303,11 +334,12 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
             currentTimeSec={currentTimeSec}
             isPlaying={isPlaying}
             focusedBeatIndex={focusedBeatIndex}
-            activeSubStateIds={cursor.activeSubStateIds}
+            activeSubStateIds={effectiveActiveIds}
             soloTrack={soloTrack}
             mutedTracks={mutedTracks}
             onSeek={handleSeek}
             onSelectBeat={handleSelectBeat}
+            onSelectSubState={handleSelectSubState}
             onToggleTrackSolo={handleToggleTrackSolo}
             onToggleTrackMute={handleToggleTrackMute}
             onShowAllTracks={handleShowAllTracks}
@@ -338,8 +370,10 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
                 macroStates={model.macroStates}
                 focusedBeatIndex={focusedBeatIndex}
                 activeSubStateIds={cursor.activeSubStateIds}
+                selectedSubStateId={selectedSubStateId}
                 heightPx={carouselHeightPx}
                 onSelectBeat={handleSelectBeat}
+                onSelectSubState={handleSelectSubState}
               />
             </>
           )}

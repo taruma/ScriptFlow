@@ -14,6 +14,7 @@ import {
 } from './timestampMath.ts';
 import type {
   TimelineCursor,
+  TimelineDialogueDisplay,
   TimelineDialogueMetrics,
   TimelineGlobalPace,
   TimelineMacroStateColumn,
@@ -90,6 +91,8 @@ function formatSubStateDisplay(node: SubStateNode): {
   displayLabel: string;
   previewText: string;
   fullText: string;
+  cleanBody: string;
+  dialogueDisplay?: TimelineDialogueDisplay;
 } {
   if (node.kind === 'camera' && node.camera) {
     const slotLabel = node.camera.slot ?? 'CAM';
@@ -98,6 +101,7 @@ function formatSubStateDisplay(node: SubStateNode): {
       displayLabel: slotLabel,
       previewText: desc || 'HOLD',
       fullText: desc || `${slotLabel} (HOLD)`,
+      cleanBody: desc || 'HOLD',
     };
   }
 
@@ -120,6 +124,15 @@ function formatSubStateDisplay(node: SubStateNode): {
       fullText: `${speaker}${verb && verb !== 'says' ? ` ${verb}` : ''}${
         metaParts.length > 0 ? ` ${metaParts.join(' ')}` : ''
       }: “${line}”`,
+      cleanBody: line,
+      dialogueDisplay: {
+        speaker,
+        ...(verb ? {verb} : {}),
+        ...(language ? {language} : {}),
+        extensions: parsedMods.extensions,
+        delivery: parsedMods.delivery,
+        line,
+      },
     };
   }
 
@@ -128,6 +141,7 @@ function formatSubStateDisplay(node: SubStateNode): {
       displayLabel: 'Foley',
       previewText: node.body,
       fullText: node.body,
+      cleanBody: node.body,
     };
   }
 
@@ -136,6 +150,7 @@ function formatSubStateDisplay(node: SubStateNode): {
       displayLabel: 'Score',
       previewText: node.body,
       fullText: node.body,
+      cleanBody: node.body,
     };
   }
 
@@ -144,6 +159,7 @@ function formatSubStateDisplay(node: SubStateNode): {
       displayLabel: 'Title',
       previewText: node.body,
       fullText: node.body,
+      cleanBody: node.body,
     };
   }
 
@@ -153,6 +169,7 @@ function formatSubStateDisplay(node: SubStateNode): {
     displayLabel: tag || 'Note',
     previewText: body,
     fullText: tag ? `[${tag}] ${body}` : body,
+    cleanBody: body,
   };
 }
 
@@ -403,6 +420,7 @@ export function buildTimelineModel(
         displayLabel: formatted.displayLabel,
         previewText: formatted.previewText,
         fullText: formatted.fullText,
+        cleanBody: formatted.cleanBody,
         raw: sub.raw,
         startSec: interval.startSec,
         endSec: interval.endSec,
@@ -531,6 +549,8 @@ export function buildTimelineModel(
         displayLabel: formatted.displayLabel,
         previewText: formatted.previewText,
         fullText: formatted.fullText,
+        cleanBody: formatted.cleanBody,
+        ...(formatted.dialogueDisplay ? {dialogueDisplay: formatted.dialogueDisplay} : {}),
         raw: sub.raw,
         startSec,
         endSec,
@@ -668,11 +688,17 @@ export function findActiveTimelineCursor(
 
   const t = Math.max(0, Math.min(timeSec, model.totalDurationSec));
   let activeCol =
-    model.macroStates.find((col) => t >= col.startSec - 1e-4 && t <= col.endSec + 1e-4) ?? null;
+    model.macroStates.find((col, idx) => {
+      const isLast = idx === model.macroStates.length - 1;
+      return (
+        t >= col.startSec - 1e-4 &&
+        (isLast ? t <= col.endSec + 1e-4 : t < col.endSec - 1e-4)
+      );
+    }) ?? null;
 
   if (!activeCol) {
     for (let i = model.macroStates.length - 1; i >= 0; i--) {
-      if (t >= model.macroStates[i].startSec) {
+      if (t >= model.macroStates[i].startSec - 1e-4) {
         activeCol = model.macroStates[i];
         break;
       }
@@ -680,12 +706,16 @@ export function findActiveTimelineCursor(
     if (!activeCol) activeCol = model.macroStates[0];
   }
 
-  const activeAudio = activeCol.audioSubStates.filter(
-    (ss) => t >= ss.startSec - 1e-4 && t <= ss.endSec + 1e-4
-  );
-  const activeVisual = activeCol.visualSubStates.filter(
-    (ss) => t >= ss.startSec - 1e-4 && t <= ss.endSec + 1e-4
-  );
+  const matchesHalfOpen = (ss: TimelineSubStateItem) => {
+    const isAtColEnd = Math.abs(ss.endSec - activeCol!.endSec) < 1e-4;
+    return (
+      t >= ss.startSec - 1e-4 &&
+      (isAtColEnd ? t <= ss.endSec + 1e-4 : t < ss.endSec - 1e-4)
+    );
+  };
+
+  const activeAudio = activeCol.audioSubStates.filter(matchesHalfOpen);
+  const activeVisual = activeCol.visualSubStates.filter(matchesHalfOpen);
 
   const activeSubStateIds = [
     ...activeAudio.map((s) => s.id),

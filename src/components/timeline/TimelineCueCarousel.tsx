@@ -1,5 +1,5 @@
 import {memo, useEffect, useMemo, useRef, useState} from 'react';
-import {ChevronLeft, ChevronRight, Code2, Volume2} from 'lucide-react';
+import {ChevronLeft, ChevronRight, Code2, Music2, Volume2} from 'lucide-react';
 import {UI_LABELS} from '../../ui/labels.ts';
 import {
   formatTimelineClock,
@@ -12,8 +12,10 @@ export interface TimelineCueCarouselProps {
   macroStates: readonly TimelineMacroStateColumn[];
   focusedBeatIndex: number;
   activeSubStateIds: readonly string[];
+  selectedSubStateId: string | null;
   heightPx: number;
   onSelectBeat: (beatIndex: number) => void;
+  onSelectSubState?: (beatIndex: number, subState: TimelineSubStateItem) => void;
 }
 
 const SIDE_CARD_WIDTH_PX = 248;
@@ -34,8 +36,10 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
   macroStates,
   focusedBeatIndex,
   activeSubStateIds,
+  selectedSubStateId,
   heightPx,
   onSelectBeat,
+  onSelectSubState,
 }: TimelineCueCarouselProps) {
   const labels = UI_LABELS.timeline;
   const containerRef = useRef<HTMLElement | null>(null);
@@ -43,7 +47,11 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
   const [containerWidth, setContainerWidth] = useState<number>(1024);
   const [showRawSource, setShowRawSource] = useState(false);
 
-  const activeSet = useMemo(() => new Set(activeSubStateIds), [activeSubStateIds]);
+  const activeSet = useMemo(() => {
+    const set = new Set(activeSubStateIds);
+    if (selectedSubStateId) set.add(selectedSubStateId);
+    return set;
+  }, [activeSubStateIds, selectedSubStateId]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -64,18 +72,19 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
   const next =
     focusedPos < macroStates.length - 1 ? macroStates[focusedPos + 1] : null;
 
+  const scrollTargetId = selectedSubStateId ?? activeSubStateIds[0] ?? null;
+
   useEffect(() => {
     activeItemRef.current?.scrollIntoView({block: 'nearest', behavior: 'smooth'});
-  }, [activeSubStateIds]);
+  }, [scrollTargetId, focusedBeatIndex]);
 
   const focusedCardWidth = useMemo(() => {
     if (containerWidth < 720) {
       return Math.max(280, containerWidth - 88);
     }
-    return Math.min(580, Math.max(400, Math.round(containerWidth * 0.44)));
+    return Math.min(600, Math.max(420, Math.round(containerWidth * 0.45)));
   }, [containerWidth]);
 
-  // Compute exact translateX so the focused card sits dead-center while prev/next cards fill both sides
   const trackOffsetPx = useMemo(() => {
     let xBeforeFocused = 0;
     for (let i = 0; i < focusedPos; i++) {
@@ -85,8 +94,6 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
   }, [containerWidth, focusedCardWidth, focusedPos]);
 
   if (!current) return null;
-
-  const firstActiveId = activeSubStateIds[0] ?? null;
 
   return (
     <section
@@ -139,8 +146,8 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
                   ? 'opacity-45 hover:opacity-80'
                   : 'opacity-25 hover:opacity-65';
 
-            const visualPreview = col.visualSubStates[0]?.fullText;
-            const audioPreview = col.audioSubStates[0]?.fullText;
+            const firstVisual = col.visualSubStates[0];
+            const firstAudio = col.audioSubStates[0];
 
             return (
               <button
@@ -171,17 +178,41 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
                 </div>
 
                 <div className="my-auto space-y-1.5 py-1">
-                  {visualPreview && (
-                    <p className="line-clamp-2 font-script text-[11.5px] leading-snug text-text-muted">
-                      {visualPreview}
-                    </p>
+                  {firstVisual && (
+                    <div className="flex items-start gap-1.5">
+                      <span
+                        className="mt-0.5 shrink-0 rounded px-1 py-0.2 font-mono text-[9px] font-bold uppercase"
+                        style={{
+                          color: `var(--graph-dim-${firstVisual.dimension})`,
+                          backgroundColor: `color-mix(in srgb, var(--graph-dim-${firstVisual.dimension}) 12%, transparent)`,
+                        }}
+                      >
+                        {firstVisual.displayLabel}
+                      </span>
+                      <p className="line-clamp-2 font-script text-[11px] leading-snug text-text-muted">
+                        {firstVisual.cleanBody}
+                      </p>
+                    </div>
                   )}
-                  {audioPreview && (
-                    <p className="line-clamp-2 font-script text-[11.5px] leading-snug text-text-body">
-                      {audioPreview}
-                    </p>
+                  {firstAudio && (
+                    <div className="flex items-start gap-1.5">
+                      <span
+                        className="mt-0.5 shrink-0 rounded px-1 py-0.2 font-mono text-[9px] font-bold uppercase"
+                        style={{
+                          color: `var(--graph-dim-${firstAudio.dimension})`,
+                          backgroundColor: `color-mix(in srgb, var(--graph-dim-${firstAudio.dimension}) 12%, transparent)`,
+                        }}
+                      >
+                        {firstAudio.displayLabel}
+                      </span>
+                      <p className="line-clamp-2 font-script text-[11px] leading-snug text-text-body">
+                        {firstAudio.dialogueDisplay
+                          ? `“${firstAudio.dialogueDisplay.line}”`
+                          : firstAudio.cleanBody}
+                      </p>
+                    </div>
                   )}
-                  {!visualPreview && !audioPreview && (
+                  {!firstVisual && !firstAudio && (
                     <p className="line-clamp-2 font-script text-[11.5px] leading-snug text-text-muted">
                       {col.cameraDescriptor || col.rawLine}
                     </p>
@@ -269,57 +300,137 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
                 </pre>
               )}
 
-              <div className="flex-1 min-h-0 overflow-y-auto space-y-1 pr-1 select-text">
+              <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-1 select-text">
                 {allSubStates.map((item) => {
                   const isActive = activeSet.has(item.id);
-                  const isScrollTarget = item.id === firstActiveId;
+                  const isPinned = item.id === selectedSubStateId;
+                  const isScrollTarget = item.id === scrollTargetId;
                   const dimColor = `var(--graph-dim-${item.dimension})`;
                   const metrics = item.dialogueMetrics;
+                  const dial = item.dialogueDisplay;
+                  const isAudio = item.trackGroup === 'audio';
 
                   return (
                     <div
                       key={item.id}
                       ref={isScrollTarget ? activeItemRef : undefined}
+                      onClick={() => onSelectSubState?.(col.beatIndex, item)}
                       className={`rounded-lg border px-2.5 py-1.5 transition-colors ${
-                        isActive
-                          ? 'border-border-main bg-surface-subtle ring-1 ring-[var(--tok-continuity)]/45'
-                          : 'border-transparent bg-transparent'
+                        onSelectSubState ? 'cursor-pointer' : ''
+                      } ${
+                        isPinned
+                          ? 'border-[var(--tok-continuity)] bg-surface-subtle/90 ring-1 ring-[var(--tok-continuity)]/50'
+                          : isActive
+                            ? 'border-border-main bg-surface-subtle ring-1 ring-[var(--tok-continuity)]/35'
+                            : 'border-border-subtle/50 bg-transparent hover:bg-surface-subtle/40'
                       }`}
                     >
                       <div className="flex items-start gap-2">
-                        <span
-                          aria-hidden="true"
-                          className="mt-1.5 h-2 w-2 shrink-0 rounded-full"
-                          style={{backgroundColor: dimColor}}
-                        />
-                        <span className="mt-0.5 shrink-0 font-mono text-[10.5px] font-semibold text-text-faint tabular-nums">
-                          S{item.macroStateIndex}.{item.subStateIndex}
+                        <span className="mt-0.5 shrink-0 font-mono text-[10px] font-semibold text-text-faint tabular-nums">
+                          S{item.macroStateIndex}.{item.subStateIndex + 1}
                         </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="font-script text-[12.5px] leading-snug text-text-main break-words">
-                            {item.fullText}
-                          </p>
-                          {metrics && (
-                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                              <span
-                                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${getPaceToneClass(
-                                  metrics.paceLevel
-                                )}`}
-                              >
-                                <Volume2 className="h-2.5 w-2.5 shrink-0" />
-                                <span>
-                                  {labels.carouselDialogueSummary(
-                                    metrics.wordCount,
-                                    metrics.estimatedSec,
-                                    metrics.impliedWpm,
-                                    labels.paceLabels[metrics.paceLevel],
-                                    metrics.overhangSec
-                                  )}
+
+                        {dial ? (
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className="inline-flex items-center rounded-md border px-1.5 py-0.2 font-mono text-[10px] font-bold uppercase tracking-wide"
+                                  style={{
+                                    color: dimColor,
+                                    borderColor: `color-mix(in srgb, ${dimColor} 35%, transparent)`,
+                                    backgroundColor: `color-mix(in srgb, ${dimColor} 12%, transparent)`,
+                                  }}
+                                >
+                                  {dial.speaker}
+                                  {dial.verb && dial.verb !== 'says' ? ` · ${dial.verb}` : ''}
                                 </span>
+                                {dial.language && (
+                                  <span className="font-mono text-[10px] text-text-faint">
+                                    {dial.language}
+                                  </span>
+                                )}
+                                {dial.extensions.map((ext) => (
+                                  <span
+                                    key={ext}
+                                    className="rounded border border-border-main bg-surface-subtle px-1 py-0.2 font-mono text-[9.5px] font-semibold text-text-muted"
+                                  >
+                                    {ext}
+                                  </span>
+                                ))}
+                                {dial.delivery.length > 0 && (
+                                  <span className="font-script text-[11px] italic text-text-muted">
+                                    ({dial.delivery.join(', ')})
+                                  </span>
+                                )}
+                              </div>
+
+                              <span className="font-mono text-[10px] tabular-nums text-text-faint shrink-0">
+                                {formatTimelineClock(item.startSec)} –{' '}
+                                {formatTimelineClock(item.endSec)}
                               </span>
                             </div>
-                          )}
-                        </div>
+
+                            <p className="font-script text-[13px] font-medium leading-snug text-text-main break-words">
+                              “{dial.line}”
+                            </p>
+
+                            {metrics && (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${getPaceToneClass(
+                                    metrics.paceLevel
+                                  )}`}
+                                >
+                                  <Volume2 className="h-2.5 w-2.5 shrink-0" />
+                                  <span>
+                                    {labels.carouselDialogueSummary(
+                                      metrics.wordCount,
+                                      metrics.estimatedSec,
+                                      metrics.impliedWpm,
+                                      labels.paceLabels[metrics.paceLevel],
+                                      metrics.overhangSec
+                                    )}
+                                  </span>
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div className="flex items-start gap-2 min-w-0 flex-1">
+                                <span
+                                  className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.2 font-mono text-[10px] font-bold uppercase tracking-wide"
+                                  style={{
+                                    color: dimColor,
+                                    borderColor: `color-mix(in srgb, ${dimColor} 35%, transparent)`,
+                                    backgroundColor: `color-mix(in srgb, ${dimColor} 12%, transparent)`,
+                                  }}
+                                >
+                                  {item.kind === 'score' && (
+                                    <Music2 className="h-2.5 w-2.5 shrink-0" />
+                                  )}
+                                  <span>{item.displayLabel}</span>
+                                </span>
+                                <p
+                                  className={`font-script text-[12.5px] leading-snug text-text-main break-words ${
+                                    item.kind === 'foley' || item.kind === 'score' ? 'italic' : ''
+                                  }`}
+                                >
+                                  {item.cleanBody}
+                                </p>
+                              </div>
+
+                              {isAudio && (
+                                <span className="mt-0.5 shrink-0 font-mono text-[10px] tabular-nums text-text-faint">
+                                  {formatTimelineClock(item.startSec)} –{' '}
+                                  {formatTimelineClock(item.endSec)}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
                   );

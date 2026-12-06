@@ -203,6 +203,21 @@ describe('buildTimelineModel', () => {
     expect(cursor.beatIndex).toBe(1);
     expect(cursor.activeSubStateIds).toContain(firstDialogue.id);
     expect(cursor.activeSubStateIds).toContain(s1.visualSubStates[0].id);
+
+    // Regression: seeking to the exact boundary start of S2 (6.0s) must select S2, never bleed S1
+    const boundaryCursor = findActiveTimelineCursor(model, model.macroStates[1].startSec);
+    expect(boundaryCursor.beatIndex).toBe(2);
+    expect(boundaryCursor.activeSubStateIds).not.toContain(firstDialogue.id);
+
+    // Structured Cue Card fields strip redundant [ACT] prefixes and expose dialogue screenplay parts
+    expect(s1.visualSubStates[0].cleanBody).toBe('Mark looks down with a sheepish grin');
+    expect(firstDialogue.dialogueDisplay).toEqual({
+      speaker: 'Mark',
+      language: 'English',
+      extensions: [],
+      delivery: [],
+      line: 'Look, anyone who actually makes films...',
+    });
   });
 
   it('flags genuinely tight explicit dialogue windows and snaps mid-line [AT] anchors', () => {

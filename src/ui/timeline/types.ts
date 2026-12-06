@@ -41,6 +41,15 @@ export interface TimelineDialogueMetrics {
   paceLevel: TimelinePaceLevel;
 }
 
+export interface TimelineDialogueDisplay {
+  speaker: string;
+  verb?: string;
+  language?: string;
+  extensions: string[];
+  delivery: string[];
+  line: string;
+}
+
 export interface TimelineSubStateItem {
   id: string;
   macroStateIndex: number;
@@ -55,6 +64,10 @@ export interface TimelineSubStateItem {
   previewText: string;
   /** Full formatted text for Cue Card Carousel */
   fullText: string;
+  /** Clean body prose stripped of redundant leading [TAG] prefixes */
+  cleanBody: string;
+  /** Structured screenplay parts for spoken/sung/rapped dialogue */
+  dialogueDisplay?: TimelineDialogueDisplay;
   /** Unedited raw Sub-State token */
   raw: string;
   startSec: number;
