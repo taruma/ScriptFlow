@@ -1202,7 +1202,7 @@ const TrackRailRow = memo(function TrackRailRow({
 
   return (
     <div
-      className={`group border-b border-border-subtle/80 bg-surface px-2.5 flex items-center justify-between gap-1.5 transition-[height] duration-150 ${
+      className={`group border-b border-border-subtle/80 bg-surface px-2.5 flex items-center justify-between gap-1.5 ${
         isVisible ? '' : 'opacity-45'
       }`}
       style={{height: heightPx}}
@@ -1250,7 +1250,7 @@ const TrackCanvasRow = memo(function TrackCanvasRow({
 }) {
   return (
     <div
-      className="relative z-10 border-b border-border-subtle/80 transition-[height] duration-150"
+      className="relative z-10 border-b border-border-subtle/80"
       style={{height: heightPx, width: totalWidthPx}}
     >
       {children}
@@ -1314,7 +1314,7 @@ const SubStateScoreCard = memo(function SubStateScoreCard({
           type="button"
           onClick={onSelect}
           title={item.fullText}
-          className={`relative h-full w-full rounded-full border px-2 text-left transition-all cursor-pointer overflow-hidden flex items-center justify-between gap-1 ${
+          className={`relative h-full w-full rounded-full border px-2 text-left transition-colors cursor-pointer overflow-hidden flex items-center justify-between gap-1 ${
             dial && paceStyle
               ? paceStyle.pillSurface
               : 'border-border-main bg-surface hover:bg-surface-subtle/80'
@@ -1369,7 +1369,7 @@ const SubStateScoreCard = memo(function SubStateScoreCard({
           title={item.fullText}
           className={`relative h-full w-full rounded-lg border border-border-main border-l-[3px] ${
             paceStyle?.accentBorder ?? 'border-l-[var(--graph-dim-dialogue)]'
-          } bg-surface hover:bg-surface-subtle/60 px-2 pt-1 pb-2 text-left transition-all cursor-pointer overflow-hidden flex flex-col justify-between ${
+          } bg-surface hover:bg-surface-subtle/60 px-2 pt-1 pb-2 text-left transition-colors cursor-pointer overflow-hidden flex flex-col justify-between ${
             isActive
               ? 'ring-2 ring-inset ring-[var(--tok-continuity)] shadow-sm'
               : 'shadow-2xs'
@@ -1448,7 +1448,7 @@ const SubStateScoreCard = memo(function SubStateScoreCard({
         type="button"
         onClick={onSelect}
         title={item.fullText}
-        className={`relative h-full w-full rounded-lg border border-border-main bg-surface hover:bg-surface-subtle/80 px-2 py-1 text-left transition-all cursor-pointer overflow-hidden flex flex-col justify-between ${
+        className={`relative h-full w-full rounded-lg border border-border-main bg-surface hover:bg-surface-subtle/80 px-2 py-1 text-left transition-colors cursor-pointer overflow-hidden flex flex-col justify-between ${
           isActive
             ? 'ring-2 ring-inset ring-[var(--tok-continuity)] shadow-sm'
             : 'shadow-2xs'

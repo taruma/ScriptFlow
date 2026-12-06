@@ -21,10 +21,14 @@ import {UI_LABELS} from '../../ui/labels.ts';
 import {attachCaptureOutsideDismiss} from '../../ui/outsideDismiss.ts';
 import {
   formatTimelineClock,
+  playMetronomeClick,
+  playStateCueChime,
   TIMELINE_DURATION_PRESETS,
   TIMELINE_ZOOM_MODES,
   type TimelineCardDensity,
   type TimelineMetronomeMode,
+  type TimelineMetronomeSettings,
+  type TimelineMetronomeTone,
   type TimelineModel,
   type TimelinePaceLevel,
   type TimelineSpacingMode,
@@ -35,6 +39,7 @@ export type TimelinePlaybackRate = 0.5 | 1 | 1.5;
 
 const SPEED_OPTIONS: readonly TimelinePlaybackRate[] = [0.5, 1, 1.5];
 const METRONOME_OPTIONS: readonly TimelineMetronomeMode[] = ['off', '1s', '4/4'];
+const METRONOME_TONES: readonly TimelineMetronomeTone[] = ['wood', 'click', 'soft'];
 
 export interface TimelineTransportHudProps {
   model: TimelineModel;
@@ -44,7 +49,7 @@ export interface TimelineTransportHudProps {
   playbackRate: TimelinePlaybackRate;
   zoomMode: TimelineZoomMode;
   cardDensity: TimelineCardDensity;
-  metronomeMode: TimelineMetronomeMode;
+  metronome: TimelineMetronomeSettings;
   isOutlineOpen: boolean;
   isCarouselOpen: boolean;
   onTogglePlay: () => void;
@@ -55,9 +60,10 @@ export interface TimelineTransportHudProps {
   onChangeSpacingMode: (nextMode: TimelineSpacingMode) => void;
   onChangeZoomMode: (nextZoom: TimelineZoomMode) => void;
   onChangeCardDensity: (nextDensity: TimelineCardDensity) => void;
-  onChangeMetronomeMode: (nextMode: TimelineMetronomeMode) => void;
+  onChangeMetronome: (patch: Partial<TimelineMetronomeSettings>) => void;
   onToggleOutline: () => void;
   onToggleCarousel: () => void;
+  onResetView: () => void;
 }
 
 type OpenHudPopover =
@@ -110,7 +116,7 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
   playbackRate,
   zoomMode,
   cardDensity,
-  metronomeMode,
+  metronome,
   isOutlineOpen,
   isCarouselOpen,
   onTogglePlay,
@@ -121,9 +127,10 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
   onChangeSpacingMode,
   onChangeZoomMode,
   onChangeCardDensity,
-  onChangeMetronomeMode,
+  onChangeMetronome,
   onToggleOutline,
   onToggleCarousel,
+  onResetView,
 }: TimelineTransportHudProps) {
   const labels = UI_LABELS.timeline;
   const [durationDraft, setDurationDraft] = useState<string>(() =>
@@ -417,60 +424,193 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
             </div>
 
             <div ref={metronomeMenuRef} className="relative">
-              <button
-                type="button"
-                aria-haspopup="menu"
-                aria-expanded={openPopover === 'metronomeMenu'}
-                aria-label={labels.metronomeAria}
-                title={labels.metronomeTitle(labels.metronomeLabels[metronomeMode])}
-                onClick={() =>
-                  setOpenPopover((p) => (p === 'metronomeMenu' ? null : 'metronomeMenu'))
-                }
-                className={`inline-flex h-7 items-center justify-center gap-1 rounded-lg px-1.5 font-mono text-[10.5px] font-semibold tabular-nums transition-colors cursor-pointer ${
-                  metronomeMode !== 'off'
-                    ? 'bg-surface-muted text-text-main ring-1 ring-border-main'
-                    : 'text-text-muted hover:text-text-main hover:bg-surface-subtle'
-                }`}
-              >
-                {metronomeMode === 'off' ? (
-                  <VolumeX className="h-3.5 w-3.5 shrink-0" />
-                ) : (
-                  <>
-                    <Volume2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                    <span>{labels.metronomeShortLabels[metronomeMode]}</span>
-                  </>
-                )}
-              </button>
+              {(() => {
+                const audioActive =
+                  metronome.mode !== 'off' || metronome.cueOnStateChange;
+                const activeBadge =
+                  metronome.mode !== 'off'
+                    ? labels.metronomeShortLabels[metronome.mode]
+                    : metronome.cueOnStateChange
+                      ? labels.metronomeCueShort
+                      : null;
+                const statusTitle =
+                  metronome.mode !== 'off'
+                    ? labels.metronomeLabels[metronome.mode]
+                    : metronome.cueOnStateChange
+                      ? labels.metronomeStateCueLabel
+                      : labels.metronomeLabels.off;
+
+                return (
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    aria-expanded={openPopover === 'metronomeMenu'}
+                    aria-label={labels.metronomeAria}
+                    title={labels.metronomeTitle(statusTitle)}
+                    onClick={() =>
+                      setOpenPopover((p) =>
+                        p === 'metronomeMenu' ? null : 'metronomeMenu'
+                      )
+                    }
+                    className={`inline-flex h-7 items-center justify-center gap-1 rounded-lg px-1.5 font-mono text-[10.5px] font-semibold tabular-nums transition-colors cursor-pointer ${
+                      audioActive
+                        ? 'bg-surface-muted text-text-main ring-1 ring-border-main'
+                        : 'text-text-muted hover:text-text-main hover:bg-surface-subtle'
+                    }`}
+                  >
+                    {audioActive ? (
+                      <>
+                        <Volume2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                        {activeBadge && <span>{activeBadge}</span>}
+                      </>
+                    ) : (
+                      <VolumeX className="h-3.5 w-3.5 shrink-0" />
+                    )}
+                  </button>
+                );
+              })()}
 
               {openPopover === 'metronomeMenu' && (
                 <div
-                  role="menu"
+                  role="dialog"
                   aria-label={labels.metronomeMenuAria}
-                  className="absolute top-full left-0 mt-1.5 w-28 rounded-xl border border-border-main bg-surface py-1 shadow-xl z-50"
+                  className="absolute top-full left-0 mt-1.5 w-64 max-w-[calc(100vw-2rem)] rounded-xl border border-border-main bg-surface p-3 shadow-xl z-50 text-left space-y-2.5"
                 >
-                  {METRONOME_OPTIONS.map((mode) => {
-                    const selected = metronomeMode === mode;
-                    return (
-                      <button
-                        key={mode}
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={selected}
-                        onClick={() => {
-                          onChangeMetronomeMode(mode);
-                          setOpenPopover(null);
-                        }}
-                        className={`w-full flex items-center justify-between px-2.5 py-1.5 font-mono text-[11px] transition-colors cursor-pointer ${
-                          selected
-                            ? 'bg-surface-muted font-semibold text-text-main'
-                            : 'text-text-body hover:bg-surface-subtle hover:text-text-main'
-                        }`}
-                      >
-                        <span>{labels.metronomeLabels[mode]}</span>
-                        {selected && <Check className="h-3 w-3 text-emerald-500" />}
-                      </button>
-                    );
-                  })}
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-text-faint">
+                      {labels.metronomeHeading}
+                    </p>
+                    <span className="font-mono text-[10px] tabular-nums text-text-muted">
+                      {Math.round(metronome.volume * 100)}%
+                    </span>
+                  </div>
+
+                  {/* Cadence: Off | 1s Tick | 4/4 Beat */}
+                  <div
+                    role="group"
+                    aria-label={labels.metronomeMenuAria}
+                    className="grid grid-cols-3 gap-0.5 rounded-lg border border-border-main bg-surface-subtle/70 p-0.5"
+                  >
+                    {METRONOME_OPTIONS.map((mode) => {
+                      const active = metronome.mode === mode;
+                      return (
+                        <button
+                          key={mode}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => {
+                            onChangeMetronome({mode});
+                            if (mode !== 'off') {
+                              playMetronomeClick(true, {
+                                tone: metronome.tone,
+                                volume: metronome.volume,
+                              });
+                            }
+                          }}
+                          className={
+                            active
+                              ? 'h-6 rounded-md bg-surface px-1.5 text-[10.5px] font-semibold text-text-main shadow-2xs ring-1 ring-border-main cursor-pointer'
+                              : 'h-6 rounded-md px-1.5 text-[10.5px] font-medium text-text-muted hover:text-text-main cursor-pointer'
+                          }
+                        >
+                          {labels.metronomeLabels[mode]}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Tone: Wood | Click | Soft */}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium text-text-muted">
+                      {labels.metronomeToneLabel}
+                    </span>
+                    <div
+                      role="group"
+                      aria-label={labels.metronomeToneLabel}
+                      className="inline-flex items-center gap-0.5 rounded-lg border border-border-main bg-surface-subtle/70 p-0.5"
+                    >
+                      {METRONOME_TONES.map((tone) => {
+                        const active = metronome.tone === tone;
+                        return (
+                          <button
+                            key={tone}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => {
+                              onChangeMetronome({tone});
+                              playMetronomeClick(true, {
+                                tone,
+                                volume: metronome.volume,
+                              });
+                            }}
+                            className={
+                              active
+                                ? 'rounded-md bg-surface px-2 py-0.5 text-[10.5px] font-semibold text-text-main shadow-2xs ring-1 ring-border-main cursor-pointer'
+                                : 'rounded-md px-2 py-0.5 text-[10.5px] font-medium text-text-muted hover:text-text-main cursor-pointer'
+                            }
+                          >
+                            {labels.metronomeTones[tone]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Volume Slider */}
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-medium text-text-muted shrink-0">
+                      {labels.metronomeVolumeLabel}
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={Math.round(metronome.volume * 100)}
+                      aria-label={labels.metronomeVolumeAria}
+                      onChange={(e) =>
+                        onChangeMetronome({
+                          volume: Number(e.target.value) / 100,
+                        })
+                      }
+                      onPointerUp={() => {
+                        if (metronome.volume > 0.01) {
+                          playMetronomeClick(true, {
+                            tone: metronome.tone,
+                            volume: metronome.volume,
+                          });
+                        }
+                      }}
+                      className="flex-1 h-1.5 accent-emerald-600 dark:accent-emerald-400 cursor-pointer"
+                    />
+                  </div>
+
+                  {/* Macro-State / CUT Cue Chime */}
+                  <label className="flex items-start gap-2 border-t border-border-subtle pt-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={metronome.cueOnStateChange}
+                      onChange={(e) => {
+                        const next = e.target.checked;
+                        onChangeMetronome({cueOnStateChange: next});
+                        if (next) {
+                          playStateCueChime(true, {
+                            tone: metronome.tone,
+                            volume: metronome.volume,
+                          });
+                        }
+                      }}
+                      className="mt-0.5 h-3.5 w-3.5 rounded border-border-main accent-emerald-600 dark:accent-emerald-400 cursor-pointer"
+                    />
+                    <span className="min-w-0 flex-1 space-y-0.5">
+                      <span className="block text-[11px] font-semibold text-text-main leading-tight">
+                        {labels.metronomeStateCueLabel}
+                      </span>
+                      <span className="block text-[10px] text-text-faint leading-snug">
+                        {labels.metronomeStateCueDesc}
+                      </span>
+                    </span>
+                  </label>
                 </div>
               )}
             </div>
@@ -763,6 +903,17 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
               <PanelBottomOpen className="h-3.5 w-3.5 text-text-muted" />
             )}
             <span>{labels.cueCardsToggle}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onResetView}
+            aria-label={labels.resetViewAria}
+            title={labels.resetViewTitle}
+            className="inline-flex h-7 items-center gap-1 rounded-lg border border-border-main bg-surface px-2 text-[11px] font-medium text-text-muted hover:text-text-main hover:bg-surface-subtle transition-colors cursor-pointer"
+          >
+            <RotateCcw className="h-3 w-3 shrink-0" />
+            <span className="hidden xl:inline">{labels.resetViewLabel}</span>
           </button>
         </div>
       </div>

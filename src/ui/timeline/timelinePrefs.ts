@@ -24,7 +24,7 @@ export const DEFAULT_TIMELINE_PREFS: TimelinePrefs = {
   zoomMode: 'fit',
   spacingMode: DEFAULT_TIMELINE_SPACING_MODE,
   cardDensity: DEFAULT_TIMELINE_CARD_DENSITY,
-  carouselHeightPx: DEFAULT_CAROUSEL_HEIGHT_PX,
+  carouselHeightPx: null,
 };
 
 function getDefaultStorage(): KeyValueStorageLike | null {
@@ -99,7 +99,7 @@ export function loadTimelinePrefs(
     const carouselHeightPx =
       typeof parsed.carouselHeightPx === 'number'
         ? clampCarouselHeight(parsed.carouselHeightPx)
-        : DEFAULT_CAROUSEL_HEIGHT_PX;
+        : null;
 
     return {
       targetDurationSec,

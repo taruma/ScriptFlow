@@ -3,7 +3,6 @@ import {extractMetadata, parseAuteurScript} from '../../src/core/index.ts';
 import {
   buildTimelineModel,
   countSpokenWords,
-  DEFAULT_CAROUSEL_HEIGHT_PX,
   DEFAULT_TIMELINE_PREFS,
   findActiveTimelineCursor,
   formatTimelineClock,
@@ -394,10 +393,8 @@ describe('timelinePrefs localStorage persistence', () => {
     });
 
     storage.setItem('auteur-timeline-prefs-v1:script-bad', '{bad-json');
-    expect(loadTimelinePrefs('script-bad', storage)).toEqual({
-      ...DEFAULT_TIMELINE_PREFS,
-      carouselHeightPx: DEFAULT_CAROUSEL_HEIGHT_PX,
-    });
+    expect(loadTimelinePrefs('script-bad', storage)).toEqual(DEFAULT_TIMELINE_PREFS);
+    expect(DEFAULT_TIMELINE_PREFS.carouselHeightPx).toBeNull();
   });
 
   it('computes metronome step indices for 1s and 4/4 cadences', () => {

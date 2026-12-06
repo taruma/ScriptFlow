@@ -9,6 +9,15 @@ export type TimelineCardDensity = 'pills' | 'cards';
 
 export type TimelineMetronomeMode = 'off' | '1s' | '4/4';
 
+export type TimelineMetronomeTone = 'wood' | 'click' | 'soft';
+
+export interface TimelineMetronomeSettings {
+  mode: TimelineMetronomeMode;
+  tone: TimelineMetronomeTone;
+  volume: number; // 0..1
+  cueOnStateChange: boolean;
+}
+
 export type TimelineTrackGroup = 'visual' | 'audio';
 
 export type TimelineTimeSource = 'explicit' | 'interpolated' | 'assumed' | 'scaled';
@@ -28,8 +37,8 @@ export interface TimelinePrefs {
   spacingMode: TimelineSpacingMode;
   /** Track item visual density (`pills` compact vs `cards` expanded) */
   cardDensity?: TimelineCardDensity;
-  /** Height of the bottom Cue Card Carousel pane in pixels */
-  carouselHeightPx?: number;
+  /** Height of the bottom Cue Card Carousel pane in pixels (`null` = responsive 50/50 split) */
+  carouselHeightPx?: number | null;
 }
 
 export interface TimelineDialogueMetrics {

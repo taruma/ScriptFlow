@@ -13,7 +13,7 @@ export interface TimelineCueCarouselProps {
   focusedBeatIndex: number;
   activeSubStateIds: readonly string[];
   selectedSubStateId: string | null;
-  heightPx: number;
+  heightPx: number | null;
   onSelectBeat: (beatIndex: number) => void;
   onSelectSubState?: (beatIndex: number, subState: TimelineSubStateItem) => void;
 }
@@ -126,8 +126,10 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
   return (
     <section
       aria-label={labels.carouselAria}
-      style={{height: heightPx}}
-      className="flex w-full shrink-0 border-t border-border-main bg-surface-subtle/55 overflow-hidden select-none"
+      style={heightPx !== null ? {height: heightPx} : undefined}
+      className={`flex w-full border-t border-border-main bg-surface-subtle/55 overflow-hidden select-none ${
+        heightPx !== null ? 'shrink-0' : 'flex-1 min-h-0'
+      }`}
     >
       {/* Centered Cue Card Filmstrip */}
       <div

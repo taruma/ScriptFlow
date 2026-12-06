@@ -7,14 +7,16 @@ import {
   clampCarouselHeight,
   DEFAULT_CAROUSEL_HEIGHT_PX,
   DEFAULT_TIMELINE_CARD_DENSITY,
+  DEFAULT_TIMELINE_METRONOME,
   DEFAULT_TIMELINE_WPM,
   findActiveTimelineCursor,
   getMetronomeStepIndex,
   loadTimelinePrefs,
   playMetronomeClick,
+  playStateCueChime,
   saveTimelinePrefs,
   type TimelineCardDensity,
-  type TimelineMetronomeMode,
+  type TimelineMetronomeSettings,
   type TimelinePrefs,
   type TimelineSpacingMode,
   type TimelineSubStateItem,
@@ -53,7 +55,9 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
   const [selectedSubStateId, setSelectedSubStateId] = useState<string | null>(null);
   const [isCarouselOpen, setIsCarouselOpen] = useState(true);
   const [isOutlineOpen, setIsOutlineOpen] = useState(true);
-  const [metronomeMode, setMetronomeMode] = useState<TimelineMetronomeMode>('off');
+  const [metronome, setMetronome] = useState<TimelineMetronomeSettings>(
+    DEFAULT_TIMELINE_METRONOME
+  );
   const [soloTrack, setSoloTrack] = useState<GraphDimension | null>(null);
   const [mutedTracks, setMutedTracks] = useState<Set<GraphDimension>>(() => new Set());
   const [isResizingSplit, setIsResizingSplit] = useState(false);
@@ -63,6 +67,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
     subStateId: string | null;
   } | null>(null);
 
+  const carouselHostRef = useRef<HTMLDivElement | null>(null);
   const resizeStartRef = useRef<{
     pointerId: number;
     startY: number;
@@ -160,16 +165,45 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
   const lastMetronomeStepRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!isPlaying || metronomeMode === 'off') {
+    if (!isPlaying || metronome.mode === 'off') {
       lastMetronomeStepRef.current = null;
       return;
     }
-    const step = getMetronomeStepIndex(currentTimeSec, metronomeMode);
+    const step = getMetronomeStepIndex(currentTimeSec, metronome.mode);
     if (lastMetronomeStepRef.current !== step) {
       lastMetronomeStepRef.current = step;
-      playMetronomeClick(step % 4 === 0);
+      playMetronomeClick(step % 4 === 0, {
+        tone: metronome.tone,
+        volume: metronome.volume,
+      });
     }
-  }, [currentTimeSec, isPlaying, metronomeMode]);
+  }, [currentTimeSec, isPlaying, metronome.mode, metronome.tone, metronome.volume]);
+
+  const lastCueBeatRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!isPlaying || !metronome.cueOnStateChange || cursor.beatIndex === null) {
+      lastCueBeatRef.current = isPlaying ? cursor.beatIndex : null;
+      return;
+    }
+    if (lastCueBeatRef.current !== cursor.beatIndex) {
+      lastCueBeatRef.current = cursor.beatIndex;
+      const col = model.macroStates.find((c) => c.beatIndex === cursor.beatIndex);
+      if (col) {
+        playStateCueChime(col.isCutFromPrevious, {
+          tone: metronome.tone,
+          volume: metronome.volume,
+        });
+      }
+    }
+  }, [
+    cursor.beatIndex,
+    isPlaying,
+    metronome.cueOnStateChange,
+    metronome.tone,
+    metronome.volume,
+    model.macroStates,
+  ]);
 
   const handleTogglePlay = useCallback(() => {
     if (model.macroStates.length === 0) return;
@@ -313,19 +347,46 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
     setMutedTracks(new Set());
   }, []);
 
+  const handleChangeMetronome = useCallback(
+    (patch: Partial<TimelineMetronomeSettings>) => {
+      setMetronome((prev) => ({...prev, ...patch}));
+    },
+    []
+  );
+
+  const handleResetView = useCallback(() => {
+    updatePrefs({
+      cardDensity: DEFAULT_TIMELINE_CARD_DENSITY,
+      zoomMode: 'fit',
+      carouselHeightPx: null,
+    });
+    setIsOutlineOpen(true);
+    setIsCarouselOpen(true);
+    setMetronome(DEFAULT_TIMELINE_METRONOME);
+    setPlaybackRate(1);
+    setIsLooping(false);
+    setSoloTrack(null);
+    setMutedTracks(new Set());
+  }, [updatePrefs]);
+
   const cardDensity: TimelineCardDensity =
     prefs.cardDensity ?? DEFAULT_TIMELINE_CARD_DENSITY;
 
-  const carouselHeightPx = prefs.carouselHeightPx ?? DEFAULT_CAROUSEL_HEIGHT_PX;
+  const carouselHeightPx: number | null = prefs.carouselHeightPx ?? null;
 
   const handleSplitPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
+    const currentRenderedHeight =
+      carouselHeightPx ??
+      Math.round(
+        carouselHostRef.current?.getBoundingClientRect().height ?? DEFAULT_CAROUSEL_HEIGHT_PX
+      );
     setIsResizingSplit(true);
     resizeStartRef.current = {
       pointerId: e.pointerId,
       startY: e.clientY,
-      startHeight: carouselHeightPx,
+      startHeight: currentRenderedHeight,
     };
   };
 
@@ -363,7 +424,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
         playbackRate={playbackRate}
         zoomMode={prefs.zoomMode}
         cardDensity={cardDensity}
-        metronomeMode={metronomeMode}
+        metronome={metronome}
         isOutlineOpen={isOutlineOpen}
         isCarouselOpen={isCarouselOpen}
         onTogglePlay={handleTogglePlay}
@@ -376,9 +437,10 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
         onChangeCardDensity={(nextDensity: TimelineCardDensity) =>
           updatePrefs({cardDensity: nextDensity})
         }
-        onChangeMetronomeMode={setMetronomeMode}
+        onChangeMetronome={handleChangeMetronome}
         onToggleOutline={() => setIsOutlineOpen((v) => !v)}
         onToggleCarousel={() => setIsCarouselOpen((v) => !v)}
+        onResetView={handleResetView}
       />
 
       {model.macroStates.length === 0 ? (
@@ -435,9 +497,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
                   onPointerMove={handleSplitPointerMove}
                   onPointerUp={handleSplitPointerUp}
                   onPointerCancel={handleSplitPointerUp}
-                  onDoubleClick={() =>
-                    updatePrefs({carouselHeightPx: DEFAULT_CAROUSEL_HEIGHT_PX})
-                  }
+                  onDoubleClick={() => updatePrefs({carouselHeightPx: null})}
                   className={`group relative h-2 shrink-0 cursor-row-resize touch-none flex items-center justify-center bg-surface-subtle/60 hover:bg-surface-muted transition-colors ${
                     isResizingSplit ? 'bg-surface-muted' : ''
                   }`}
@@ -445,15 +505,22 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
                   <span className="h-0.5 w-10 rounded-full bg-border-main group-hover:bg-text-muted transition-colors" />
                 </div>
 
-                <TimelineCueCarousel
-                  model={model}
-                  focusedBeatIndex={focusedBeatIndex}
-                  activeSubStateIds={cursor.activeSubStateIds}
-                  selectedSubStateId={selectedSubStateId}
-                  heightPx={carouselHeightPx}
-                  onSelectBeat={handleFocusBeatFromCarousel}
-                  onSelectSubState={handleFocusSubStateFromCarousel}
-                />
+                <div
+                  ref={carouselHostRef}
+                  className={
+                    carouselHeightPx !== null ? 'shrink-0 flex' : 'flex-1 min-h-0 flex'
+                  }
+                >
+                  <TimelineCueCarousel
+                    model={model}
+                    focusedBeatIndex={focusedBeatIndex}
+                    activeSubStateIds={cursor.activeSubStateIds}
+                    selectedSubStateId={selectedSubStateId}
+                    heightPx={carouselHeightPx}
+                    onSelectBeat={handleFocusBeatFromCarousel}
+                    onSelectSubState={handleFocusSubStateFromCarousel}
+                  />
+                </div>
               </>
             )}
           </div>
