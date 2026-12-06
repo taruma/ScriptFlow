@@ -231,7 +231,7 @@ describe('buildTimelineModel', () => {
     expect(s1.audioSubStates[2].endSec).toBe(6);
 
     const firstDialogue = s1.audioSubStates[0];
-    expect(firstDialogue.dialogueMetrics?.paceLevel).toBe('brisk');
+    expect(firstDialogue.dialogueMetrics?.paceLevel).toBe('comfortable');
     expect(firstDialogue.dialogueMetrics?.impliedWpm).toBeLessThan(180);
 
     // Parallel Visual [ACT] and Audio {Dialogue} both light up simultaneously under playhead
@@ -285,11 +285,43 @@ describe('buildTimelineModel', () => {
     const s1Dial = model.macroStates[0].audioSubStates[0];
     expect(s1Dial.dialogueMetrics?.wordCount).toBe(14);
     expect(s1Dial.dialogueMetrics?.paceLevel).toBe('tight');
-    expect(s1Dial.dialogueMetrics?.overhangSec).toBeGreaterThan(3);
+    expect(s1Dial.dialogueMetrics?.overhangSec).toBeGreaterThan(2.5);
 
     const s2Act = model.macroStates[1].visualSubStates[0];
     expect(s2Act.anchoredSec).toBe(3.5);
     expect(s2Act.startSec).toBeCloseTo(3.5, 2);
+  });
+
+  it('keeps natural conversational dialogue scenes unflagged at 25s and flags rushed 12s squeeze', () => {
+    const raw = [
+      '[EXECUTION]',
+      '[CAM 01] -> [ACT] Robert squints -> Robert says {What model takes this?} -> [ACT] Mark shrugs -> Mark says {None. It is for me.} -> Robert says {You invented a whole notation just to talk to yourself.}',
+      '[CAM 01] -> [ACT] Mark grins -> Mark says {Look, anyone who actually makes films...} -> Mark says {...would tell me I am doing it wrong.} -> Robert says {Almost certainly.}',
+      '[CAM 01] -> [ACT] Mark gestures -> Mark says {Doesn’t matter.} -> Mark says {It is not for a model—} -> Mark says {I just needed a way to picture the scene.}',
+      '[CAM 01] -> [ACT] Mark looks ahead -> Mark says {Plus... it is nice seeing what actually clicked since last week.}',
+      '[CAM 01] -> [ACT] Robert halts -> <soft click>',
+      '[CAM 01] -> [ACT] Robert looks up -> Robert says {Huh. I can actually see the room.} -> Mark says {Right?}',
+      '[CAM 01] -> [ACT] Robert passes phone -> <soft metallic click>',
+    ].join('\n');
+
+    const doc = parseAuteurScript(raw);
+    const meta = extractMetadata(doc);
+
+    const at25s = buildTimelineModel(doc, meta, {
+      targetDurationSec: 25,
+      wpmBaseline: 175,
+      spacingMode: 'natural',
+    });
+    expect(at25s.globalPace.tightDialogueCount).toBe(0);
+    expect(at25s.globalPace.level).not.toBe('tight');
+
+    const at12s = buildTimelineModel(doc, meta, {
+      targetDurationSec: 12,
+      wpmBaseline: 175,
+      spacingMode: 'natural',
+    });
+    expect(at12s.globalPace.tightDialogueCount).toBeGreaterThan(0);
+    expect(at12s.globalPace.level).toBe('tight');
   });
 
   it('handles spoken word counts, clock formatting, and empty execution gracefully', () => {

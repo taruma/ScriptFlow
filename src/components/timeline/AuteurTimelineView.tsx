@@ -6,6 +6,7 @@ import {
   buildTimelineModel,
   clampCarouselHeight,
   DEFAULT_CAROUSEL_HEIGHT_PX,
+  DEFAULT_TIMELINE_WPM,
   findActiveTimelineCursor,
   loadTimelinePrefs,
   saveTimelinePrefs,
@@ -89,10 +90,10 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
     () =>
       buildTimelineModel(doc, metadata, {
         targetDurationSec: prefs.targetDurationSec,
-        wpmBaseline: prefs.wpmBaseline,
+        wpmBaseline: DEFAULT_TIMELINE_WPM,
         spacingMode: prefs.spacingMode,
       }),
-    [doc, metadata, prefs.spacingMode, prefs.targetDurationSec, prefs.wpmBaseline]
+    [doc, metadata, prefs.spacingMode, prefs.targetDurationSec]
   );
 
   useEffect(() => {
@@ -346,7 +347,6 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
         onToggleLoop={() => setIsLooping((v) => !v)}
         onChangePlaybackRate={setPlaybackRate}
         onChangeDuration={(targetDurationSec) => updatePrefs({targetDurationSec})}
-        onChangeWpm={(wpmBaseline) => updatePrefs({wpmBaseline})}
         onChangeSpacingMode={(spacingMode: TimelineSpacingMode) => updatePrefs({spacingMode})}
         onChangeZoomMode={(zoomMode: TimelineZoomMode) => updatePrefs({zoomMode})}
         onToggleCarousel={() => setIsCarouselOpen((v) => !v)}

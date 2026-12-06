@@ -87,9 +87,9 @@ function countBeatDialogueWords(line: string): number {
  */
 export function computeNaturalBeatWeights(
   beats: readonly ExecutionBeat[],
-  wpmBaseline = 150
+  wpmBaseline = 175
 ): number[] {
-  const safeWpm = Math.max(60, Math.min(320, wpmBaseline || 150));
+  const safeWpm = Math.max(60, Math.min(320, wpmBaseline || 175));
   const wordsPerSec = safeWpm / 60;
 
   return beats.map((beat) => {
@@ -118,9 +118,9 @@ export function computeNaturalBeatWeights(
  */
 export function computeAudioOnlyBeatWeights(
   beats: readonly ExecutionBeat[],
-  wpmBaseline = 150
+  wpmBaseline = 175
 ): number[] {
-  const safeWpm = Math.max(60, Math.min(320, wpmBaseline || 150));
+  const safeWpm = Math.max(60, Math.min(320, wpmBaseline || 175));
   const wordsPerSec = safeWpm / 60;
 
   return beats.map((beat) => {

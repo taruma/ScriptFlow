@@ -671,18 +671,20 @@ export const EDITOR_LABELS = {
     spacingHelpAudioFormula: 'max(0.8s, words ÷ (WPM/60) + 0.25s/turn + 0.6s/foley + 0.8s/score)',
     spacingHelpEvenDesc:
       'Divides Target Duration equally across every Macro-State (Duration ÷ N) as a uniform rhythm check.',
-    spacingHelpAutoNote: (wpm: number, autoSec: number) =>
-      `Auto runtime @ ${wpm} WPM: ~${autoSec.toFixed(1)}s`,
+    spacingHelpAutoNote: (autoSec: number) => `Auto natural runtime: ~${autoSec.toFixed(1)}s`,
     paceLabels: {
       comfortable: 'Comfortable',
       brisk: 'Brisk',
-      tight: 'Tight',
+      tight: 'Rushed',
     } as const,
+    paceTriggerCount: (label: string, tightCount: number) =>
+      tightCount > 0 ? `${label} (${tightCount})` : label,
     paceHelpAria: 'Explain scene pace rating',
     paceHelpHeading: 'Scene Pace Guide',
-    paceHelpComfortableDesc: '≤105% of WPM baseline — unhurried, generous breathing room.',
-    paceHelpBriskDesc: '105%–130% of WPM baseline — lively banter, fast but natural.',
-    paceHelpTightDesc: '>130% of WPM baseline (or <1.2s avg cuts) — likely rushed or crowded.',
+    paceHelpComfortableDesc: 'Unhurried conversational pace with natural room to breathe.',
+    paceHelpBriskDesc: 'Lively, energetic banter — fast, but still clear and natural.',
+    paceHelpTightDesc:
+      'Overcrowded time slot (or <1.2s avg cuts) — actor will need to rush or trim words.',
     globalPaceTooltip: (
       words: number,
       avgShotSec: number,
@@ -691,7 +693,7 @@ export const EDITOR_LABELS = {
     ) =>
       `${words} spoken words · Avg ${avgShotSec.toFixed(1)}s/shot (${cutCount} ${
         cutCount === 1 ? 'cut' : 'cuts'
-      })${tightCount > 0 ? ` · ${tightCount} tight dialogue` : ''}`,
+      })${tightCount > 0 ? ` · ${tightCount} rushed` : ''}`,
     stateCount: (count: number) => `S1–S${count}`,
     playAria: 'Play timeline preview (Space)',
     pauseAria: 'Pause timeline preview (Space)',
@@ -757,6 +759,7 @@ export const EDITOR_LABELS = {
     trackMuteAria: (label: string, isMuted: boolean) =>
       isMuted ? `Unmute ${label} track` : `Mute ${label} track`,
     trackShowAll: 'Show all tracks',
+    tracksRailHeading: 'Tracks',
     trackFilterGroupAria: 'Filter visible timeline tracks',
     trackFilterLabels: {
       all: 'All',
@@ -775,6 +778,11 @@ export const EDITOR_LABELS = {
     overlapLabel: (sec: number) => `Overlap ${sec.toFixed(1)}s`,
     wordCountBadge: (words: number) => `${words}w`,
     impliedWpmBadge: (words: number, impliedWpm: number) => `${words}w · ${impliedWpm} WPM`,
+    dialogueEstTimeBadge: (estSec: number) => `~${estSec.toFixed(1)}s`,
+    dialogueRushedBadge: (overhangSec: number) =>
+      overhangSec >= 0.1 ? `Rushed +${overhangSec.toFixed(1)}s` : 'Rushed',
+    dialogueRushedShortBadge: (overhangSec: number) =>
+      overhangSec >= 0.1 ? `+${overhangSec.toFixed(1)}s` : 'Rushed',
     overhangBadge: (overhangSec: number) => `+${overhangSec.toFixed(1)}s over`,
     resizeSplitAria: 'Resize score and cue card carousel',
     resizeSplitTitle: 'Drag to resize · Double-click to reset',
@@ -786,8 +794,8 @@ export const EDITOR_LABELS = {
     carouselSourceToggle: 'Source',
     carouselSourceHide: 'Hide',
     carouselSourceTitle: (beatIndex: number) => `Toggle raw source line for S${beatIndex}`,
-    carouselDialogueMetrics: (words: number, estSec: number, wpm: number) =>
-      `${words} words · ~${estSec.toFixed(1)}s @ ${wpm} WPM`,
+    carouselDialogueMetrics: (words: number, estSec: number) =>
+      `${words} ${words === 1 ? 'word' : 'words'} · ~${estSec.toFixed(1)}s`,
     carouselDialogueSummary: (
       words: number,
       estSec: number,
@@ -803,6 +811,10 @@ export const EDITOR_LABELS = {
     dialoguePanel: {
       heading: 'Dialogue',
       allSpeakers: 'All',
+      summaryWords: (words: number) => `${words} ${words === 1 ? 'word' : 'words'}`,
+      rushedFilter: (count: number) => `Rushed (${count})`,
+      rushedRowLabel: (overhangSec: number) =>
+        overhangSec >= 0.1 ? `+${overhangSec.toFixed(1)}s` : 'Rushed',
       summaryMeta: (words: number, wpm: number) => `${words}w · ${wpm} WPM`,
       speakerWordCount: (words: number) => `${words}w`,
       jumpToLineTitle: (beatIndex: number, subIndex: number) =>

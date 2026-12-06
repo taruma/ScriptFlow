@@ -133,9 +133,9 @@ function getDialoguePaceColors(level: TimelinePaceLevel): {
   switch (level) {
     case 'comfortable':
       return {
-        accentBorder: 'border-l-emerald-500',
-        badge: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-        meter: 'bg-emerald-500',
+        accentBorder: 'border-l-emerald-500/70',
+        badge: 'text-text-faint',
+        meter: 'bg-emerald-500/75',
       };
     case 'brisk':
       return {
@@ -647,7 +647,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
           >
             <div className="flex items-center justify-between gap-1">
               <span className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-text-faint truncate">
-                {labels.wpmLabel} · {model.wpmBaseline}
+                {labels.tracksRailHeading}
               </span>
               {hasAnyTrackFiltered && (
                 <button
@@ -1249,11 +1249,21 @@ const SubStateScoreCard = memo(function SubStateScoreCard({
             </div>
             {metrics && paceStyle && width >= 88 && (
               <span
-                className={`shrink-0 rounded px-1 font-mono text-[9.5px] font-semibold tabular-nums ${paceStyle.badge}`}
+                className={`shrink-0 rounded px-1 font-mono text-[9.5px] tabular-nums ${
+                  metrics.paceLevel === 'comfortable'
+                    ? 'font-medium text-text-faint'
+                    : `font-semibold ${paceStyle.badge}`
+                }`}
               >
-                {width >= 150
-                  ? labels.impliedWpmBadge(metrics.wordCount, metrics.impliedWpm)
-                  : labels.wordCountBadge(metrics.wordCount)}
+                {metrics.paceLevel === 'tight'
+                  ? width >= 150
+                    ? labels.dialogueRushedBadge(metrics.overhangSec)
+                    : labels.dialogueRushedShortBadge(metrics.overhangSec)
+                  : metrics.paceLevel === 'brisk'
+                    ? width >= 150
+                      ? `${labels.paceLabels.brisk} · ${labels.dialogueEstTimeBadge(metrics.estimatedSec)}`
+                      : labels.paceLabels.brisk
+                    : labels.dialogueEstTimeBadge(metrics.estimatedSec)}
               </span>
             )}
           </div>

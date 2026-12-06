@@ -18,7 +18,6 @@ import {attachCaptureOutsideDismiss} from '../../ui/outsideDismiss.ts';
 import {
   formatTimelineClock,
   TIMELINE_DURATION_PRESETS,
-  TIMELINE_WPM_PRESETS,
   TIMELINE_ZOOM_MODES,
   type TimelineModel,
   type TimelinePaceLevel,
@@ -43,7 +42,6 @@ export interface TimelineTransportHudProps {
   onToggleLoop: () => void;
   onChangePlaybackRate: (nextRate: TimelinePlaybackRate) => void;
   onChangeDuration: (nextDurationSec: number | null) => void;
-  onChangeWpm: (nextWpm: number) => void;
   onChangeSpacingMode: (nextMode: TimelineSpacingMode) => void;
   onChangeZoomMode: (nextZoom: TimelineZoomMode) => void;
   onToggleCarousel: () => void;
@@ -98,7 +96,6 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
   onToggleLoop,
   onChangePlaybackRate,
   onChangeDuration,
-  onChangeWpm,
   onChangeSpacingMode,
   onChangeZoomMode,
   onToggleCarousel,
@@ -256,7 +253,7 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
                       </p>
                     </div>
                     <p className="border-t border-border-subtle pt-2 font-mono text-[10.5px] text-text-muted">
-                      {labels.spacingHelpAutoNote(model.wpmBaseline, model.autoDurationSec)}
+                      {labels.spacingHelpAutoNote(model.autoDurationSec)}
                     </p>
                   </div>
                 )}
@@ -523,7 +520,7 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
 
           <span aria-hidden="true" className="h-4 w-px bg-border-main/80 shrink-0" />
 
-          {/* Unified Pace Status + WPM Baseline Popover */}
+          {/* Unified Pace Status Popover */}
           <div ref={paceHelpRef} className="relative">
             <button
               type="button"
@@ -544,79 +541,43 @@ export const TimelineTransportHud = memo(function TimelineTransportHud({
                 className={`h-1.5 w-1.5 rounded-full shrink-0 ${paceIndicator.dot}`}
               />
               <span className={`text-[11px] font-semibold whitespace-nowrap ${paceIndicator.text}`}>
-                {paceText}
-              </span>
-              <span className="font-mono text-[11px] tabular-nums text-text-muted whitespace-nowrap">
-                · {labels.wpmCompactValue(model.wpmBaseline)}
+                {labels.paceTriggerCount(paceText, model.globalPace.tightDialogueCount)}
               </span>
               <ChevronDown className="h-3 w-3 text-text-faint shrink-0" />
             </button>
 
             {openPopover === 'paceHelp' && (
-              <div className="absolute top-full right-0 lg:left-1/2 lg:-translate-x-1/2 mt-1.5 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-border-main bg-surface p-3 shadow-xl z-50 text-left space-y-2.5">
+              <div className="absolute top-full right-0 lg:left-1/2 lg:-translate-x-1/2 mt-1.5 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-border-main bg-surface p-3 shadow-xl z-50 text-left space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-text-faint">
-                    {labels.wpmBaselineHeading}
+                    {labels.paceHelpHeading}
                   </p>
-                  <div
-                    role="group"
-                    aria-label={labels.wpmGroupAria}
-                    className="inline-flex items-center gap-0.5 rounded-lg border border-border-main bg-surface-subtle/70 p-0.5"
-                  >
-                    {TIMELINE_WPM_PRESETS.map((wpm) => {
-                      const active = model.wpmBaseline === wpm;
-                      return (
-                        <button
-                          key={wpm}
-                          type="button"
-                          aria-pressed={active}
-                          title={labels.wpmOptionTitle(wpm)}
-                          onClick={() => onChangeWpm(wpm)}
-                          className={
-                            active
-                              ? 'rounded-md bg-surface px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-text-main shadow-2xs ring-1 ring-border-main cursor-pointer'
-                              : 'rounded-md px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-text-muted hover:text-text-main cursor-pointer'
-                          }
-                        >
-                          {labels.wpmOptionLabel(wpm)}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <span className={`text-[10.5px] font-semibold ${paceIndicator.text}`}>
+                    {labels.paceTriggerCount(paceText, model.globalPace.tightDialogueCount)}
+                  </span>
                 </div>
-
-                <div className="border-t border-border-subtle pt-2 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-text-faint">
-                      {labels.paceHelpHeading}
-                    </p>
-                    <span className={`text-[10.5px] font-semibold ${paceIndicator.text}`}>
-                      {paceText}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-text-muted">
-                    {paceSummary}
+                <p className="text-[11px] text-text-muted border-b border-border-subtle pb-2">
+                  {paceSummary}
+                </p>
+                <div className="space-y-1.5 text-[11px] leading-snug text-text-body">
+                  <p>
+                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                      {labels.paceLabels.comfortable}:
+                    </span>{' '}
+                    {labels.paceHelpComfortableDesc}
                   </p>
-                  <div className="space-y-1.5 text-[11px] leading-snug text-text-body">
-                    <p>
-                      <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                        {labels.paceLabels.comfortable}:
-                      </span>{' '}
-                      {labels.paceHelpComfortableDesc}
-                    </p>
-                    <p>
-                      <span className="font-semibold text-amber-600 dark:text-amber-400">
-                        {labels.paceLabels.brisk}:
-                      </span>{' '}
-                      {labels.paceHelpBriskDesc}
-                    </p>
-                    <p>
-                      <span className="font-semibold text-red-600 dark:text-red-400">
-                        {labels.paceLabels.tight}:
-                      </span>{' '}
-                      {labels.paceHelpTightDesc}
-                    </p>
-                  </div>
+                  <p>
+                    <span className="font-semibold text-amber-600 dark:text-amber-400">
+                      {labels.paceLabels.brisk}:
+                    </span>{' '}
+                    {labels.paceHelpBriskDesc}
+                  </p>
+                  <p>
+                    <span className="font-semibold text-red-600 dark:text-red-400">
+                      {labels.paceLabels.tight}:
+                    </span>{' '}
+                    {labels.paceHelpTightDesc}
+                  </p>
                 </div>
               </div>
             )}

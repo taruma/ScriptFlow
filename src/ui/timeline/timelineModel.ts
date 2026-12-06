@@ -39,9 +39,10 @@ const AUDIO_DIMENSION_ORDER: readonly GraphDimension[] = ['dialogue', 'foley', '
 
 const AUDIO_DIMENSION_SET = new Set<GraphDimension>(AUDIO_DIMENSION_ORDER);
 
-// Conversational film dialogue comfortably spans up to ~158 WPM on a 150 WPM baseline
-const COMFORTABLE_UTILIZATION_MAX = 1.05;
-const BRISK_UTILIZATION_MAX = 1.3;
+// Calibrated against conversational screen dialogue:
+// <= 190 WPM Comfortable, 191-230 WPM Brisk, > 230 WPM Rushed
+const COMFORTABLE_WPM_MAX = 190;
+const BRISK_WPM_MAX = 230;
 
 export function getTrackGroupForDimension(dim: GraphDimension): TimelineTrackGroup {
   return AUDIO_DIMENSION_SET.has(dim) ? 'audio' : 'visual';
@@ -67,9 +68,9 @@ export function formatTimelineClock(seconds: number): string {
   return `${mm}:${ss}.${tenths}`;
 }
 
-function classifyPaceLevel(utilization: number): TimelinePaceLevel {
-  if (utilization <= COMFORTABLE_UTILIZATION_MAX) return 'comfortable';
-  if (utilization <= BRISK_UTILIZATION_MAX) return 'brisk';
+function classifyPaceLevel(impliedWpm: number): TimelinePaceLevel {
+  if (impliedWpm <= COMFORTABLE_WPM_MAX) return 'comfortable';
+  if (impliedWpm <= BRISK_WPM_MAX) return 'brisk';
   return 'tight';
 }
 
@@ -374,7 +375,7 @@ export function buildTimelineModel(
   }
 ): TimelineModel {
   const beats = doc.execution?.beats ?? [];
-  const safeWpm = Math.max(60, Math.min(320, options.wpmBaseline || 150));
+  const safeWpm = Math.max(60, Math.min(320, options.wpmBaseline || 175));
   const spacingMode: TimelineSpacingMode = options.spacingMode ?? 'natural';
   const resolved = resolveMacroStateIntervals(beats, options.targetDurationSec, {
     spacingMode,
@@ -521,7 +522,7 @@ export function buildTimelineModel(
         const estimatedSec = wordCount / (safeWpm / 60);
         const impliedWpm = Math.round((wordCount / allocatedSec) * 60);
         const utilization = estimatedSec / allocatedSec;
-        const paceLevel = classifyPaceLevel(utilization);
+        const paceLevel = classifyPaceLevel(impliedWpm);
         const overhangSec = Math.max(0, estimatedSec - allocatedSec);
 
         if (paceLevel === 'comfortable') comfortableDialogueCount += 1;
@@ -649,7 +650,7 @@ export function buildTimelineModel(
     globalLevel = 'tight';
   } else if (
     briskDialogueCount > 0 ||
-    overallWpm > safeWpm * 1.05 ||
+    overallWpm > COMFORTABLE_WPM_MAX ||
     worstAnyDialogue === 'brisk'
   ) {
     globalLevel = 'brisk';

@@ -19,6 +19,7 @@ export interface TimelineCueCarouselProps {
 }
 
 const SIDE_CARD_WIDTH_PX = 236;
+type DialoguePanelFilter = 'all' | 'rushed' | {speaker: string};
 const CARD_GAP_PX = 14;
 
 function getPaceToneClass(level: TimelinePaceLevel): string {
@@ -74,7 +75,7 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
   const activeItemRef = useRef<HTMLDivElement | null>(null);
   const [containerWidth, setContainerWidth] = useState<number>(820);
   const [showRawSource, setShowRawSource] = useState(false);
-  const [selectedSpeaker, setSelectedSpeaker] = useState<string | null>(null);
+  const [dialogueFilter, setDialogueFilter] = useState<DialoguePanelFilter>('all');
 
   const activeSet = useMemo(() => {
     const set = new Set(activeSubStateIds);
@@ -105,24 +106,32 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
     return Array.from(byName.values());
   }, [allDialogueItems]);
 
-  useEffect(() => {
-    if (
-      selectedSpeaker !== null &&
-      !speakerSummaries.some((entry) => entry.speaker === selectedSpeaker)
-    ) {
-      setSelectedSpeaker(null);
-    }
-  }, [selectedSpeaker, speakerSummaries]);
+  const rushedCount = model.globalPace.tightDialogueCount;
 
-  const filteredDialogueItems = useMemo(
-    () =>
-      selectedSpeaker === null
-        ? allDialogueItems
-        : allDialogueItems.filter(
-            (item) => item.dialogueDisplay?.speaker === selectedSpeaker
-          ),
-    [allDialogueItems, selectedSpeaker]
-  );
+  useEffect(() => {
+    if (dialogueFilter === 'rushed' && rushedCount === 0) {
+      setDialogueFilter('all');
+      return;
+    }
+    if (
+      typeof dialogueFilter === 'object' &&
+      !speakerSummaries.some((entry) => entry.speaker === dialogueFilter.speaker)
+    ) {
+      setDialogueFilter('all');
+    }
+  }, [dialogueFilter, rushedCount, speakerSummaries]);
+
+  const filteredDialogueItems = useMemo(() => {
+    if (dialogueFilter === 'all') return allDialogueItems;
+    if (dialogueFilter === 'rushed') {
+      return allDialogueItems.filter(
+        (item) => item.dialogueMetrics?.paceLevel === 'tight'
+      );
+    }
+    return allDialogueItems.filter(
+      (item) => item.dialogueDisplay?.speaker === dialogueFilter.speaker
+    );
+  }, [allDialogueItems, dialogueFilter]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -182,46 +191,70 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
               {labels.dialoguePanel.heading}
             </span>
             <span className="font-mono text-[10px] tabular-nums text-text-muted">
-              {labels.dialoguePanel.summaryMeta(globalPace.totalWords, globalPace.overallWpm)}
+              {labels.dialoguePanel.summaryWords(globalPace.totalWords)}
             </span>
           </div>
 
-          {speakerSummaries.length > 1 && (
+          {(speakerSummaries.length > 1 || rushedCount > 0) && (
             <div className="flex flex-wrap items-center gap-1">
               <button
                 type="button"
-                aria-pressed={selectedSpeaker === null}
-                onClick={() => setSelectedSpeaker(null)}
+                aria-pressed={dialogueFilter === 'all'}
+                onClick={() => setDialogueFilter('all')}
                 className={`rounded-md border px-1.5 py-0.5 font-mono text-[9.5px] transition-colors cursor-pointer ${
-                  selectedSpeaker === null
+                  dialogueFilter === 'all'
                     ? 'border-border-main bg-surface-muted font-semibold text-text-main'
                     : 'border-border-subtle bg-surface-subtle/60 text-text-muted hover:text-text-main'
                 }`}
               >
                 {labels.dialoguePanel.allSpeakers}
               </button>
-              {speakerSummaries.map((entry) => {
-                const active = selectedSpeaker === entry.speaker;
-                return (
-                  <button
-                    key={entry.speaker}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() =>
-                      setSelectedSpeaker((prevSpeaker) =>
-                        prevSpeaker === entry.speaker ? null : entry.speaker
-                      )
-                    }
-                    className={`rounded-md border px-1.5 py-0.5 font-mono text-[9.5px] transition-colors cursor-pointer ${
-                      active
-                        ? 'border-border-main bg-surface-muted font-semibold text-text-main'
-                        : 'border-border-subtle bg-surface-subtle/60 text-text-muted hover:text-text-main'
-                    }`}
-                  >
-                    {entry.speaker} · {labels.dialoguePanel.speakerWordCount(entry.words)}
-                  </button>
-                );
-              })}
+              {rushedCount > 0 && (
+                <button
+                  type="button"
+                  aria-pressed={dialogueFilter === 'rushed'}
+                  onClick={() =>
+                    setDialogueFilter((prevFilter) =>
+                      prevFilter === 'rushed' ? 'all' : 'rushed'
+                    )
+                  }
+                  className={`rounded-md border px-1.5 py-0.5 font-mono text-[9.5px] font-semibold transition-colors cursor-pointer ${
+                    dialogueFilter === 'rushed'
+                      ? 'border-red-500/60 bg-red-500/20 text-red-700 dark:text-red-300'
+                      : 'border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300 hover:bg-red-500/15'
+                  }`}
+                >
+                  {labels.dialoguePanel.rushedFilter(rushedCount)}
+                </button>
+              )}
+              {speakerSummaries.length > 1 &&
+                speakerSummaries.map((entry) => {
+                  const active =
+                    typeof dialogueFilter === 'object' &&
+                    dialogueFilter.speaker === entry.speaker;
+                  return (
+                    <button
+                      key={entry.speaker}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        setDialogueFilter((prevFilter) =>
+                          typeof prevFilter === 'object' &&
+                          prevFilter.speaker === entry.speaker
+                            ? 'all'
+                            : {speaker: entry.speaker}
+                        )
+                      }
+                      className={`rounded-md border px-1.5 py-0.5 font-mono text-[9.5px] transition-colors cursor-pointer ${
+                        active
+                          ? 'border-border-main bg-surface-muted font-semibold text-text-main'
+                          : 'border-border-subtle bg-surface-subtle/60 text-text-muted hover:text-text-main'
+                      }`}
+                    >
+                      {entry.speaker} · {labels.dialoguePanel.speakerWordCount(entry.words)}
+                    </button>
+                  );
+                })}
             </div>
           )}
         </div>
@@ -279,15 +312,25 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
                     </div>
 
                     {metrics && paceInline && (
-                      <span
-                        className={`shrink-0 inline-flex items-center gap-1 font-mono text-[9.5px] font-semibold tabular-nums ${paceInline.text}`}
-                      >
+                      metrics.paceLevel === 'comfortable' ? (
+                        <span className="shrink-0 font-mono text-[9.5px] tabular-nums text-text-faint">
+                          {labels.dialogueEstTimeBadge(metrics.estimatedSec)}
+                        </span>
+                      ) : (
                         <span
-                          aria-hidden="true"
-                          className={`h-1.5 w-1.5 rounded-full ${paceInline.dot}`}
-                        />
-                        <span>{metrics.impliedWpm} WPM</span>
-                      </span>
+                          className={`shrink-0 inline-flex items-center gap-1 font-mono text-[9.5px] font-semibold tabular-nums ${paceInline.text}`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`h-1.5 w-1.5 rounded-full ${paceInline.dot}`}
+                          />
+                          <span>
+                            {metrics.paceLevel === 'tight'
+                              ? labels.dialoguePanel.rushedRowLabel(metrics.overhangSec)
+                              : labels.paceLabels.brisk}
+                          </span>
+                        </span>
+                      )
                     )}
                   </div>
 
@@ -612,11 +655,10 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
                                   <span className="text-text-muted">
                                     {labels.carouselDialogueMetrics(
                                       metrics.wordCount,
-                                      metrics.estimatedSec,
-                                      metrics.impliedWpm
+                                      metrics.estimatedSec
                                     )}
                                   </span>
-                                  {metrics.overhangSec > 0 && (
+                                  {(metrics.paceLevel === 'tight' || metrics.overhangSec >= 0.2) && (
                                     <span
                                       className={`rounded border px-1.5 py-0.2 text-[9.5px] font-semibold ${paceInline.overhang}`}
                                     >

@@ -3,7 +3,7 @@ import type {TimelinePrefs, TimelineSpacingMode, TimelineZoomMode} from './types
 
 export const TIMELINE_PREFS_STORAGE_PREFIX = 'auteur-timeline-prefs-v1:';
 export const DEFAULT_TIMELINE_DURATION_SEC = 10;
-export const DEFAULT_TIMELINE_WPM = 150;
+export const DEFAULT_TIMELINE_WPM = 175;
 export const DEFAULT_TIMELINE_SPACING_MODE: TimelineSpacingMode = 'natural';
 export const DEFAULT_CAROUSEL_HEIGHT_PX = 216;
 export const MIN_CAROUSEL_HEIGHT_PX = 150;
