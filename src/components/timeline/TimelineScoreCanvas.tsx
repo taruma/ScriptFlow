@@ -91,12 +91,10 @@ function packTrackLanes(
 
 function getZoomBasePxPerSec(zoomMode: TimelineZoomMode): number {
   switch (zoomMode) {
-    case '1x':
+    case 'normal':
       return 140;
-    case '1.5x':
-      return 210;
-    case '2x':
-      return 280;
+    case 'detail':
+      return 240;
     case 'fit':
     default:
       return 120;
@@ -594,7 +592,9 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
               onPointerMove={handleRulerPointerMove}
               onPointerUp={handleRulerPointerUp}
               onPointerCancel={handleRulerPointerUp}
-              className="relative h-7 border-b border-border-subtle bg-surface-subtle/50 cursor-ew-resize touch-none"
+              className={`relative h-7 border-b border-border-subtle bg-surface-subtle/50 touch-none ${
+                isScrubbing ? 'cursor-grabbing' : 'cursor-pointer'
+              }`}
             >
               {ticks.map((sec) => {
                 const leftPx = sec * pxPerSecond;

@@ -17,7 +17,10 @@ import {
 import {isEditableElement} from '../../ui/useGlobalEditorShortcuts.ts';
 import {TimelineCueCarousel} from './TimelineCueCarousel.tsx';
 import {TimelineScoreCanvas} from './TimelineScoreCanvas.tsx';
-import {TimelineTransportHud} from './TimelineTransportHud.tsx';
+import {
+  TimelineTransportHud,
+  type TimelinePlaybackRate,
+} from './TimelineTransportHud.tsx';
 
 export interface AuteurTimelineViewProps {
   doc: AuteurDocument;
@@ -37,7 +40,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
   );
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLooping, setIsLooping] = useState(false);
-  const [playbackRate, setPlaybackRate] = useState<0.5 | 1>(1);
+  const [playbackRate, setPlaybackRate] = useState<TimelinePlaybackRate>(1);
   const [currentTimeSec, setCurrentTimeSec] = useState(0);
   const [focusedBeatIndex, setFocusedBeatIndex] = useState<number>(1);
   const [selectedSubStateId, setSelectedSubStateId] = useState<string | null>(null);
@@ -307,7 +310,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
         onTogglePlay={handleTogglePlay}
         onResetPlayhead={handleResetPlayhead}
         onToggleLoop={() => setIsLooping((v) => !v)}
-        onToggleSpeed={() => setPlaybackRate((r) => (r === 1 ? 0.5 : 1))}
+        onChangePlaybackRate={setPlaybackRate}
         onChangeDuration={(targetDurationSec) => updatePrefs({targetDurationSec})}
         onChangeWpm={(wpmBaseline) => updatePrefs({wpmBaseline})}
         onChangeSpacingMode={(spacingMode: TimelineSpacingMode) => updatePrefs({spacingMode})}
@@ -367,7 +370,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
               </div>
 
               <TimelineCueCarousel
-                macroStates={model.macroStates}
+                model={model}
                 focusedBeatIndex={focusedBeatIndex}
                 activeSubStateIds={cursor.activeSubStateIds}
                 selectedSubStateId={selectedSubStateId}

@@ -218,6 +218,15 @@ describe('buildTimelineModel', () => {
       delivery: [],
       line: 'Look, anyone who actually makes films...',
     });
+
+    // Global Scene Stats counts for left Stats panel
+    expect(model.globalPace).toMatchObject({
+      shotCount: 1,
+      cutCount: 0,
+      totalWords: 16,
+      visualSubStateCount: 7, // 2 camera + 5 action
+      audioSubStateCount: 4, // 3 dialogue + 1 foley
+    });
   });
 
   it('flags genuinely tight explicit dialogue windows and snaps mid-line [AT] anchors', () => {
@@ -272,7 +281,7 @@ describe('timelinePrefs localStorage persistence', () => {
       {
         targetDurationSec: 18.5,
         wpmBaseline: 180,
-        zoomMode: '1.5x',
+        zoomMode: 'detail',
         spacingMode: 'even',
         carouselHeightPx: 280,
       },
@@ -281,10 +290,23 @@ describe('timelinePrefs localStorage persistence', () => {
     expect(loadTimelinePrefs('script-a', storage)).toEqual({
       targetDurationSec: 18.5,
       wpmBaseline: 180,
-      zoomMode: '1.5x',
+      zoomMode: 'detail',
       spacingMode: 'even',
       carouselHeightPx: 280,
     });
+
+    // Legacy zoomMode values ('1x', '1.5x', '2x') migrate cleanly to 'normal' / 'detail'
+    storage.setItem(
+      'auteur-timeline-prefs-v1:script-legacy-1x',
+      JSON.stringify({zoomMode: '1x'})
+    );
+    expect(loadTimelinePrefs('script-legacy-1x', storage).zoomMode).toBe('normal');
+
+    storage.setItem(
+      'auteur-timeline-prefs-v1:script-legacy-2x',
+      JSON.stringify({zoomMode: '2x'})
+    );
+    expect(loadTimelinePrefs('script-legacy-2x', storage).zoomMode).toBe('detail');
 
     storage.setItem(
       'auteur-timeline-prefs-v1:script-clamp',

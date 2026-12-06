@@ -386,8 +386,11 @@ export function buildTimelineModel(
   const presentDimensions = new Set<GraphDimension>();
 
   let totalWords = 0;
+  let comfortableDialogueCount = 0;
   let tightDialogueCount = 0;
   let briskDialogueCount = 0;
+  let visualSubStateCount = 0;
+  let audioSubStateCount = 0;
   let worstAnyDialogue: TimelinePaceLevel | null = null;
 
   const macroStates: TimelineMacroStateColumn[] = beats.map((beat, idx) => {
@@ -522,6 +525,7 @@ export function buildTimelineModel(
         const paceLevel = classifyPaceLevel(utilization);
         const overhangSec = Math.max(0, estimatedSec - allocatedSec);
 
+        if (paceLevel === 'comfortable') comfortableDialogueCount += 1;
         if (paceLevel === 'tight') tightDialogueCount += 1;
         if (paceLevel === 'brisk') briskDialogueCount += 1;
         worstColPace = worsePace(worstColPace, paceLevel);
@@ -562,12 +566,16 @@ export function buildTimelineModel(
 
       if (trackGroup === 'audio') {
         audioSubStates.push(item);
+        audioSubStateCount += 1;
       } else {
         visualSubStates.push(item);
+        visualSubStateCount += 1;
       }
 
       return item;
     });
+
+    visualSubStateCount += cameraSubStates.length;
 
     return {
       id: beat.id,
@@ -651,10 +659,15 @@ export function buildTimelineModel(
   const globalPace: TimelineGlobalPace = {
     level: globalLevel,
     totalWords,
+    overallWpm: Math.round(overallWpm),
     avgSecondsPerShot,
+    shotCount,
     cutCount,
-    tightDialogueCount,
+    comfortableDialogueCount,
     briskDialogueCount,
+    tightDialogueCount,
+    visualSubStateCount,
+    audioSubStateCount,
   };
 
   return {

@@ -657,11 +657,23 @@ export const EDITOR_LABELS = {
       natural: 'Weight untimed Macro-States by spoken dialogue & action density',
       even: 'Divide duration equally across all Macro-States',
     } as const,
+    spacingHelpAria: 'Explain Natural vs. Even spacing',
+    spacingHelpTitle: 'How Natural vs. Even spacing works',
+    spacingHelpHeading: 'Untimed Spacing Modes',
+    spacingHelpNaturalDesc:
+      'Weights each Macro-State by spoken word count, dialogue turns, and action density so dialogue-heavy beats breathe naturally.',
+    spacingHelpEvenDesc:
+      'Divides Target Duration equally across every Macro-State (Duration ÷ N) as a uniform rhythm check.',
     paceLabels: {
       comfortable: 'Comfortable',
       brisk: 'Brisk',
       tight: 'Tight',
     } as const,
+    paceHelpAria: 'Explain scene pace rating',
+    paceHelpHeading: 'Scene Pace Guide',
+    paceHelpComfortableDesc: '≤105% of WPM baseline — unhurried, generous breathing room.',
+    paceHelpBriskDesc: '105%–130% of WPM baseline — lively banter, fast but natural.',
+    paceHelpTightDesc: '>130% of WPM baseline (or <1.2s avg cuts) — likely rushed or crowded.',
     globalPaceTooltip: (
       words: number,
       avgShotSec: number,
@@ -680,8 +692,10 @@ export const EDITOR_LABELS = {
     resetPlayheadTitle: 'Reset to 00:00',
     loopAria: 'Toggle loop playback',
     loopTitle: 'Loop playback',
-    speedAria: 'Toggle playback speed',
-    speedTitle: (rate: number) => `Playback speed: ${rate}x`,
+    speedAria: 'Choose playback speed',
+    speedMenuAria: 'Playback speed options',
+    speedTitle: (rate: number) => `Playback speed: ${rate.toFixed(1)}x`,
+    speedOptionLabel: (rate: number) => `${rate.toFixed(1)}x`,
     durationLabel: 'Duration',
     durationUnit: 's',
     durationAria: 'Target scene duration in seconds',
@@ -695,9 +709,13 @@ export const EDITOR_LABELS = {
     zoomGroupAria: 'Timeline horizontal zoom',
     zoomLabels: {
       fit: 'Fit',
-      '1x': '1x',
-      '1.5x': '1.5x',
-      '2x': '2x',
+      normal: 'Normal',
+      detail: 'Detail',
+    } as const,
+    zoomTitles: {
+      fit: 'Fit entire scene to screen width with no horizontal scroll',
+      normal: 'Comfortable readable scale with horizontal panning',
+      detail: 'Expanded scale for dense dialogue and fine beat timing',
     } as const,
     cueCardsToggle: 'Cue Cards',
     cueCardsToggleAria: 'Toggle bottom Macro-State Cue Card Carousel',
@@ -749,6 +767,21 @@ export const EDITOR_LABELS = {
       }`,
     carouselTimeWindow: (start: string, end: string, durationSec: number, isEstimated: boolean) =>
       `${start} – ${end} · ${isEstimated ? '~' : ''}${durationSec.toFixed(1)}s`,
+    stats: {
+      heading: 'Scene Stats',
+      rhythmLabel: 'Rhythm',
+      dialogueLabel: 'Dialogue',
+      tracksLabel: 'Sub-States',
+      durationValue: (sec: number) => `${sec.toFixed(1)}s total`,
+      avgStateValue: (sec: number) => `~${sec.toFixed(1)}s / state`,
+      shotsValue: (shots: number, cuts: number, avgShotSec: number) =>
+        `${shots} ${shots === 1 ? 'shot' : 'shots'} · ${cuts} ${cuts === 1 ? 'cut' : 'cuts'} (${avgShotSec.toFixed(1)}s avg)`,
+      wordsValue: (words: number, wpm: number) =>
+        words > 0 ? `${words} words · ${wpm} WPM avg` : 'No spoken dialogue',
+      paceCountsValue: (comfortable: number, brisk: number, tight: number) =>
+        `${comfortable} ok · ${brisk} brisk · ${tight} tight`,
+      tracksValue: (visual: number, audio: number) => `${visual} visual · ${audio} audio`,
+    } as const,
   },
 
   infoModal: {

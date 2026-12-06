@@ -9,7 +9,7 @@ export const DEFAULT_CAROUSEL_HEIGHT_PX = 216;
 export const MIN_CAROUSEL_HEIGHT_PX = 150;
 export const MAX_CAROUSEL_HEIGHT_PX = 420;
 export const TIMELINE_WPM_PRESETS = [120, 150, 180] as const;
-export const TIMELINE_ZOOM_MODES: readonly TimelineZoomMode[] = ['fit', '1x', '1.5x', '2x'];
+export const TIMELINE_ZOOM_MODES: readonly TimelineZoomMode[] = ['fit', 'normal', 'detail'];
 
 export const DEFAULT_TIMELINE_PREFS: TimelinePrefs = {
   targetDurationSec: null,
@@ -32,8 +32,11 @@ function resolveStorage(storage?: KeyValueStorageLike | null): KeyValueStorageLi
   return storage === undefined ? getDefaultStorage() : storage;
 }
 
-function isValidZoomMode(value: unknown): value is TimelineZoomMode {
-  return value === 'fit' || value === '1x' || value === '1.5x' || value === '2x';
+function normalizeZoomMode(value: unknown): TimelineZoomMode {
+  if (value === 'fit' || value === 'normal' || value === 'detail') return value;
+  if (value === '1x') return 'normal';
+  if (value === '1.5x' || value === '2x') return 'detail';
+  return 'fit';
 }
 
 function isValidSpacingMode(value: unknown): value is TimelineSpacingMode {
@@ -74,7 +77,7 @@ export function loadTimelinePrefs(
         ? Math.round(parsed.wpmBaseline)
         : DEFAULT_TIMELINE_WPM;
 
-    const zoomMode = isValidZoomMode(parsed.zoomMode) ? parsed.zoomMode : 'fit';
+    const zoomMode = normalizeZoomMode(parsed.zoomMode);
     const spacingMode = isValidSpacingMode(parsed.spacingMode)
       ? parsed.spacingMode
       : DEFAULT_TIMELINE_SPACING_MODE;

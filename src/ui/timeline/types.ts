@@ -11,7 +11,7 @@ export type TimelineTimeSource = 'explicit' | 'interpolated' | 'assumed' | 'scal
 
 export type TimelinePaceLevel = 'comfortable' | 'brisk' | 'tight';
 
-export type TimelineZoomMode = 'fit' | '1x' | '1.5x' | '2x';
+export type TimelineZoomMode = 'fit' | 'normal' | 'detail';
 
 export interface TimelinePrefs {
   /** User-adjusted target duration in seconds (`null` uses scripted or default 10s) */
@@ -131,10 +131,15 @@ export interface TimelineCursor {
 export interface TimelineGlobalPace {
   level: TimelinePaceLevel;
   totalWords: number;
+  overallWpm: number;
   avgSecondsPerShot: number;
+  shotCount: number;
   cutCount: number;
-  tightDialogueCount: number;
+  comfortableDialogueCount: number;
   briskDialogueCount: number;
+  tightDialogueCount: number;
+  visualSubStateCount: number;
+  audioSubStateCount: number;
 }
 
 export interface TimelineModel {
