@@ -21,6 +21,7 @@ export interface TimelineReferenceVideoPanelProps {
   isPlaying: boolean;
   playbackRate: number;
   timelineDurationSec: number;
+  isStandalone?: boolean;
   onLoadLocalFile: (file: File) => void;
   onDurationDetected: (durationSec: number) => void;
   onRemoveMedia: () => void;
@@ -42,6 +43,7 @@ export const TimelineReferenceVideoPanel = memo(function TimelineReferenceVideoP
   isPlaying,
   playbackRate,
   timelineDurationSec,
+  isStandalone = false,
   onLoadLocalFile,
   onDurationDetected,
   onRemoveMedia,
@@ -155,12 +157,16 @@ export const TimelineReferenceVideoPanel = memo(function TimelineReferenceVideoP
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`w-80 xl:w-96 shrink-0 border-l border-border-main bg-surface flex flex-col min-h-0 transition-colors ${
+      className={`${
+        isStandalone
+          ? 'flex-1 min-w-0'
+          : 'w-[320px] xl:w-[380px] shrink-0 border-l border-border-main'
+      } border-t border-border-main bg-surface flex flex-col min-h-0 transition-colors ${
         isDragOver ? 'ring-2 ring-inset ring-emerald-500/60 bg-emerald-500/5' : ''
       }`}
     >
       {/* Header Bar */}
-      <div className="h-9 shrink-0 border-b border-border-subtle px-3 flex items-center justify-between gap-2">
+      <div className="h-8 shrink-0 border-b border-border-subtle px-2.5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
           <Film className="h-3.5 w-3.5 text-text-muted shrink-0" />
           <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-text-main truncate">
@@ -187,7 +193,7 @@ export const TimelineReferenceVideoPanel = memo(function TimelineReferenceVideoP
       />
 
       {/* Body */}
-      <div className="flex-1 min-h-0 overflow-y-auto auteur-pane-scroll p-3 flex flex-col gap-3">
+      <div className="flex-1 min-h-0 overflow-y-auto auteur-pane-scroll p-2.5 flex flex-col gap-2">
         {!media ? (
           <div
             onClick={() => fileInputRef.current?.click()}
@@ -199,18 +205,18 @@ export const TimelineReferenceVideoPanel = memo(function TimelineReferenceVideoP
                 fileInputRef.current?.click();
               }
             }}
-            className={`flex-1 min-h-[200px] rounded-xl border border-dashed p-5 flex flex-col items-center justify-center text-center gap-2.5 cursor-pointer transition-colors ${
+            className={`flex-1 min-h-[120px] rounded-xl border border-dashed p-4 flex flex-col items-center justify-center text-center gap-2 cursor-pointer transition-colors ${
               isDragOver
                 ? 'border-emerald-500 bg-emerald-500/10'
                 : 'border-border-main bg-surface-subtle/50 hover:bg-surface-subtle hover:border-text-faint'
             }`}
           >
-            <div className="h-10 w-10 rounded-full border border-border-main bg-surface flex items-center justify-center text-text-muted">
-              <Upload className="h-4 w-4" />
+            <div className="h-8 w-8 rounded-full border border-border-main bg-surface flex items-center justify-center text-text-muted">
+              <Upload className="h-3.5 w-3.5" />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               <p className="text-xs font-semibold text-text-main">{labels.videoDropTitle}</p>
-              <p className="text-[11px] leading-relaxed text-text-muted">
+              <p className="text-[10.5px] leading-snug text-text-muted">
                 {labels.videoDropSubtitle}
               </p>
             </div>
@@ -220,7 +226,7 @@ export const TimelineReferenceVideoPanel = memo(function TimelineReferenceVideoP
                 e.stopPropagation();
                 fileInputRef.current?.click();
               }}
-              className="mt-1 inline-flex h-7 items-center gap-1.5 rounded-lg border border-border-main bg-surface px-3 text-[11px] font-semibold text-text-main shadow-2xs hover:bg-surface-muted transition-colors cursor-pointer"
+              className="mt-0.5 inline-flex h-7 items-center gap-1.5 rounded-lg border border-border-main bg-surface px-3 text-[11px] font-semibold text-text-main shadow-2xs hover:bg-surface-muted transition-colors cursor-pointer"
             >
               <Film className="h-3.5 w-3.5 text-text-muted" />
               <span>{labels.videoBrowseButton}</span>
@@ -229,7 +235,7 @@ export const TimelineReferenceVideoPanel = memo(function TimelineReferenceVideoP
         ) : (
           <>
             {/* Synced Local Video Preview */}
-            <div className="overflow-hidden rounded-xl border border-border-main bg-black shadow-2xs">
+            <div className="flex-1 min-h-[120px] overflow-hidden rounded-xl border border-border-main bg-black shadow-2xs flex items-center justify-center">
               <video
                 ref={videoRef}
                 src={media.objectUrl}
@@ -243,12 +249,12 @@ export const TimelineReferenceVideoPanel = memo(function TimelineReferenceVideoP
                   }
                 }}
                 onClick={onTogglePlay}
-                className="w-full aspect-video object-contain cursor-pointer"
+                className="h-full w-full object-contain cursor-pointer"
               />
             </div>
 
             {/* Metadata & Actions */}
-            <div className="rounded-xl border border-border-subtle bg-surface-subtle/50 p-2.5 space-y-2.5">
+            <div className="shrink-0 rounded-xl border border-border-subtle bg-surface-subtle/50 p-2 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <span
                   title={media.fileName}

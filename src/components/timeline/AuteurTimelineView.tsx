@@ -467,6 +467,8 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
     [cursor.activeSubStateIds, selectedSubStateId]
   );
 
+  const isBottomPaneOpen = isCarouselOpen || isVideoOpen;
+
   return (
     <div className="flex h-full w-full flex-col bg-app text-text-main overflow-hidden">
       <TimelineTransportHud
@@ -542,7 +544,7 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
               onShowAllTracks={handleShowAllTracks}
             />
 
-            {isCarouselOpen && (
+            {isBottomPaneOpen && (
               <>
                 <div
                   role="separator"
@@ -563,39 +565,47 @@ export const AuteurTimelineView = memo(function AuteurTimelineView({
 
                 <div
                   ref={carouselHostRef}
+                  style={carouselHeightPx !== null ? {height: carouselHeightPx} : undefined}
                   className={
-                    carouselHeightPx !== null ? 'shrink-0 flex' : 'flex-1 min-h-0 flex'
+                    carouselHeightPx !== null
+                      ? 'shrink-0 flex min-h-0 overflow-hidden'
+                      : 'flex-1 min-h-0 flex overflow-hidden'
                   }
                 >
-                  <TimelineCueCarousel
-                    model={model}
-                    focusedBeatIndex={focusedBeatIndex}
-                    activeSubStateIds={cursor.activeSubStateIds}
-                    selectedSubStateId={selectedSubStateId}
-                    heightPx={carouselHeightPx}
-                    onSelectBeat={handleFocusBeatFromCarousel}
-                    onSelectSubState={handleFocusSubStateFromCarousel}
-                  />
+                  {isCarouselOpen && (
+                    <div className="flex-1 min-w-0 flex min-h-0">
+                      <TimelineCueCarousel
+                        model={model}
+                        focusedBeatIndex={focusedBeatIndex}
+                        activeSubStateIds={cursor.activeSubStateIds}
+                        selectedSubStateId={selectedSubStateId}
+                        heightPx={null}
+                        onSelectBeat={handleFocusBeatFromCarousel}
+                        onSelectSubState={handleFocusSubStateFromCarousel}
+                      />
+                    </div>
+                  )}
+
+                  {isVideoOpen && (
+                    <TimelineReferenceVideoPanel
+                      media={referenceMedia}
+                      currentTimeSec={currentTimeSec}
+                      isPlaying={isPlaying}
+                      playbackRate={playbackRate}
+                      timelineDurationSec={model.totalDurationSec}
+                      isStandalone={!isCarouselOpen}
+                      onLoadLocalFile={handleLoadLocalVideo}
+                      onDurationDetected={handleVideoDurationDetected}
+                      onRemoveMedia={handleRemoveVideo}
+                      onMatchDuration={handleMatchVideoDuration}
+                      onTogglePlay={handleTogglePlay}
+                      onClose={() => setIsVideoOpen(false)}
+                    />
+                  )}
                 </div>
               </>
             )}
           </div>
-
-          {isVideoOpen && (
-            <TimelineReferenceVideoPanel
-              media={referenceMedia}
-              currentTimeSec={currentTimeSec}
-              isPlaying={isPlaying}
-              playbackRate={playbackRate}
-              timelineDurationSec={model.totalDurationSec}
-              onLoadLocalFile={handleLoadLocalVideo}
-              onDurationDetected={handleVideoDurationDetected}
-              onRemoveMedia={handleRemoveVideo}
-              onMatchDuration={handleMatchVideoDuration}
-              onTogglePlay={handleTogglePlay}
-              onClose={() => setIsVideoOpen(false)}
-            />
-          )}
         </div>
       )}
     </div>
