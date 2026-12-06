@@ -664,10 +664,10 @@ export const EDITOR_LABELS = {
     spacingHelpTitle: 'Audio, Natural, and Equal spacing',
     spacingHelpHeading: 'Untimed Spacing Modes',
     spacingHelpNaturalDesc:
-      'Weights each Macro-State by spoken dialogue and visual action density running in parallel.',
-    spacingHelpNaturalFormula: 'max(1.8s, words ÷ (WPM/60) + 0.25s/turn, 1.5s + 0.35s/visual)',
+      'Weights each Macro-State by spoken dialogue and all non-camera cue density running in parallel.',
+    spacingHelpNaturalFormula: 'max(1.8s, words ÷ (WPM/60) + 0.25s/turn, 1.5s + 0.35s/cue)',
     spacingHelpAudioDesc:
-      'Ignores [ACT]/[BLOCK]/[LIGHT] density and spaces strictly by spoken dialogue, <foley>, and (score) cues.',
+      'Ignores all non-audio Sub-States and spaces strictly by spoken dialogue, <foley>, and (score) cues.',
     spacingHelpAudioFormula: 'max(0.8s, words ÷ (WPM/60) + 0.25s/turn + 0.6s/foley + 0.8s/score)',
     spacingHelpEvenDesc:
       'Divides Target Duration equally across every Macro-State (Duration ÷ N) as a uniform rhythm check.',
