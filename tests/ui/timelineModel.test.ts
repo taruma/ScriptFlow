@@ -209,8 +209,12 @@ describe('buildTimelineModel', () => {
     expect(boundaryCursor.beatIndex).toBe(2);
     expect(boundaryCursor.activeSubStateIds).not.toContain(firstDialogue.id);
 
-    // Structured Cue Card fields strip redundant [ACT] prefixes and expose dialogue screenplay parts
+    // Structured Cue Card fields strip redundant [ACT] prefixes and expose line-first dialogue parts
     expect(s1.visualSubStates[0].cleanBody).toBe('Mark looks down with a sheepish grin');
+    expect(firstDialogue.previewText).toBe('“Look, anyone who actually makes films...”');
+    expect(firstDialogue.fullText).toBe(
+      'Mark English: “Look, anyone who actually makes films...”'
+    );
     expect(firstDialogue.dialogueDisplay).toEqual({
       speaker: 'Mark',
       language: 'English',

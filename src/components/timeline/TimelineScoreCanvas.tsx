@@ -30,10 +30,17 @@ export interface TimelineScoreCanvasProps {
 const TRACK_LABEL_WIDTH_PX = 128;
 const CAMERA_ROW_HEIGHT_PX = 58;
 const TRACK_ROW_HEIGHT_PX = 76;
+const DIALOGUE_ROW_HEIGHT_PX = 88;
 const MUTED_ROW_HEIGHT_PX = 34;
 const GROUP_BAND_HEIGHT_PX = 22;
 const MAX_CANVAS_WIDTH_PX = 14000;
 const PAN_DRAG_THRESHOLD_PX = 4;
+
+function getTrackRowHeight(dim: GraphDimension): number {
+  if (dim === 'camera') return CAMERA_ROW_HEIGHT_PX;
+  if (dim === 'dialogue') return DIALOGUE_ROW_HEIGHT_PX;
+  return TRACK_ROW_HEIGHT_PX;
+}
 
 interface PackedTrackPlacement {
   item: TimelineSubStateItem;
@@ -111,26 +118,26 @@ function getTickStepSeconds(pxPerSecond: number): number {
 }
 
 function getDialoguePaceColors(level: TimelinePaceLevel): {
-  card: string;
+  accentBorder: string;
   badge: string;
   meter: string;
 } {
   switch (level) {
     case 'comfortable':
       return {
-        card: 'border-emerald-500/40 bg-emerald-500/7',
+        accentBorder: 'border-l-emerald-500',
         badge: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
         meter: 'bg-emerald-500',
       };
     case 'brisk':
       return {
-        card: 'border-amber-500/50 bg-amber-500/9',
+        accentBorder: 'border-l-amber-500',
         badge: 'bg-amber-500/18 text-amber-700 dark:text-amber-300',
         meter: 'bg-amber-500',
       };
     case 'tight':
       return {
-        card: 'border-red-500/55 bg-red-500/9',
+        accentBorder: 'border-l-red-500',
         badge: 'bg-red-500/18 text-red-700 dark:text-red-300',
         meter: 'bg-red-500',
       };
@@ -163,8 +170,10 @@ function buildTrackSvgPaths(
 
       const lane1 = laneBySubStateId.get(prev.id) ?? 0;
       const lane2 = laneBySubStateId.get(curr.id) ?? 0;
-      const y1 = top1 + lane1 * TRACK_ROW_HEIGHT_PX + TRACK_ROW_HEIGHT_PX / 2;
-      const y2 = top2 + lane2 * TRACK_ROW_HEIGHT_PX + TRACK_ROW_HEIGHT_PX / 2;
+      const rowH1 = getTrackRowHeight(prev.dimension);
+      const rowH2 = getTrackRowHeight(curr.dimension);
+      const y1 = top1 + lane1 * rowH1 + rowH1 / 2;
+      const y2 = top2 + lane2 * rowH2 + rowH2 / 2;
 
       const prevLeft = prev.startSec * pxPerSecond + 4;
       const prevWidth = Math.max(48, (prev.endSec - prev.startSec) * pxPerSecond - 8);
@@ -463,7 +472,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
     for (const dim of nonCameraVisualTracks) {
       const visible = isTrackVisible(dim);
       const laneCount = packedByDimension.map.get(dim)?.laneCount ?? 1;
-      const height = visible ? laneCount * TRACK_ROW_HEIGHT_PX : MUTED_ROW_HEIGHT_PX;
+      const height = visible ? laneCount * getTrackRowHeight(dim) : MUTED_ROW_HEIGHT_PX;
       rowTopYByDim.set(dim, yCursor);
       yCursor += height;
     }
@@ -476,7 +485,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
     for (const dim of model.audioTracks) {
       const visible = isTrackVisible(dim);
       const laneCount = packedByDimension.map.get(dim)?.laneCount ?? 1;
-      const height = visible ? laneCount * TRACK_ROW_HEIGHT_PX : MUTED_ROW_HEIGHT_PX;
+      const height = visible ? laneCount * getTrackRowHeight(dim) : MUTED_ROW_HEIGHT_PX;
       rowTopYByDim.set(dim, yCursor);
       yCursor += height;
     }
@@ -792,8 +801,9 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
                   {nonCameraVisualTracks.map((dim) => {
                     const visible = isTrackVisible(dim);
                     const packed = packedByDimension.map.get(dim);
+                    const rowHeight = getTrackRowHeight(dim);
                     const heightPx = visible
-                      ? (packed?.laneCount ?? 1) * TRACK_ROW_HEIGHT_PX
+                      ? (packed?.laneCount ?? 1) * rowHeight
                       : MUTED_ROW_HEIGHT_PX;
                     return (
                       <TimelineTrackRow
@@ -815,7 +825,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
                               left={p.left}
                               width={p.width}
                               laneIndex={p.laneIndex}
-                              rowHeight={TRACK_ROW_HEIGHT_PX}
+                              rowHeight={rowHeight}
                               isActive={activeSet.has(p.item.id)}
                               onSelect={() =>
                                 handleSafeSelectSubState(p.item.macroStateIndex, p.item)
@@ -847,8 +857,9 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
                 {model.audioTracks.map((dim) => {
                   const visible = isTrackVisible(dim);
                   const packed = packedByDimension.map.get(dim);
+                  const rowHeight = getTrackRowHeight(dim);
                   const heightPx = visible
-                    ? (packed?.laneCount ?? 1) * TRACK_ROW_HEIGHT_PX
+                    ? (packed?.laneCount ?? 1) * rowHeight
                     : MUTED_ROW_HEIGHT_PX;
                   return (
                     <TimelineTrackRow
@@ -870,7 +881,7 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
                             left={p.left}
                             width={p.width}
                             laneIndex={p.laneIndex}
-                            rowHeight={TRACK_ROW_HEIGHT_PX}
+                            rowHeight={rowHeight}
                             isActive={activeSet.has(p.item.id)}
                             showAudioTimestamp
                             onSelect={() =>
@@ -1078,10 +1089,82 @@ const SubStateScoreCard = memo(function SubStateScoreCard({
 }: SubStateScoreCardProps) {
   const labels = UI_LABELS.timeline;
   const metrics = item.dialogueMetrics;
+  const dial = item.dialogueDisplay;
   const paceStyle = metrics ? getDialoguePaceColors(metrics.paceLevel) : null;
   const utilizationPct = metrics
     ? Math.min(100, Math.max(10, Math.round(metrics.utilization * 100)))
     : 0;
+
+  if (dial) {
+    return (
+      <div
+        className="absolute z-10"
+        style={{
+          left,
+          width,
+          top: laneIndex * rowHeight + 6,
+          height: rowHeight - 12,
+        }}
+      >
+        <button
+          type="button"
+          onClick={onSelect}
+          title={item.fullText}
+          className={`relative h-full w-full rounded-lg border border-border-main border-l-[3px] ${
+            paceStyle?.accentBorder ?? 'border-l-[var(--graph-dim-dialogue)]'
+          } bg-surface hover:bg-surface-subtle/60 px-2 pt-1 pb-2 text-left transition-all cursor-pointer overflow-hidden flex flex-col justify-between ${
+            isActive
+              ? 'ring-2 ring-inset ring-[var(--tok-continuity)] shadow-sm'
+              : 'shadow-2xs'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-1 min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span
+                className="truncate font-mono text-[10px] font-bold uppercase tracking-wide"
+                style={{color: 'var(--graph-dim-dialogue)'}}
+              >
+                {dial.speaker}
+                {dial.verb && dial.verb !== 'says' ? ` · ${dial.verb}` : ''}
+              </span>
+              {width >= 190 && dial.delivery.length > 0 && (
+                <span className="truncate font-script text-[10px] italic text-text-muted">
+                  ({dial.delivery.join(', ')})
+                </span>
+              )}
+              {showAudioTimestamp && width >= 150 && dial.delivery.length === 0 && (
+                <span className="shrink-0 font-mono text-[9px] tabular-nums text-text-faint">
+                  {formatTimelineClock(item.startSec)}
+                </span>
+              )}
+            </div>
+            {metrics && paceStyle && width >= 88 && (
+              <span
+                className={`shrink-0 rounded px-1 font-mono text-[9.5px] font-semibold tabular-nums ${paceStyle.badge}`}
+              >
+                {width >= 150
+                  ? labels.impliedWpmBadge(metrics.wordCount, metrics.impliedWpm)
+                  : labels.wordCountBadge(metrics.wordCount)}
+              </span>
+            )}
+          </div>
+
+          <p className="font-script text-[12.5px] font-semibold leading-snug text-text-main line-clamp-2">
+            “{dial.line}”
+          </p>
+
+          {metrics && paceStyle && (
+            <div className="absolute inset-x-0 bottom-0 h-[3px] bg-border-subtle/70 overflow-hidden">
+              <div
+                className={`h-full transition-all ${paceStyle.meter}`}
+                style={{width: `${utilizationPct}%`}}
+              />
+            </div>
+          )}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -1097,13 +1180,9 @@ const SubStateScoreCard = memo(function SubStateScoreCard({
         type="button"
         onClick={onSelect}
         title={item.fullText}
-        className={`relative h-full w-full rounded-lg border px-2 py-1 text-left transition-all cursor-pointer overflow-hidden flex flex-col justify-between ${
-          paceStyle
-            ? paceStyle.card
-            : 'border-border-main bg-surface hover:bg-surface-subtle/80'
-        } ${
+        className={`relative h-full w-full rounded-lg border border-border-main bg-surface hover:bg-surface-subtle/80 px-2 py-1 text-left transition-all cursor-pointer overflow-hidden flex flex-col justify-between ${
           isActive
-            ? 'ring-2 ring-[var(--tok-continuity)] shadow-sm'
+            ? 'ring-2 ring-inset ring-[var(--tok-continuity)] shadow-sm'
             : 'shadow-2xs'
         }`}
       >
@@ -1121,15 +1200,6 @@ const SubStateScoreCard = memo(function SubStateScoreCard({
               </span>
             )}
           </div>
-          {metrics && paceStyle && width >= 88 && (
-            <span
-              className={`shrink-0 rounded px-1 font-mono text-[9.5px] font-semibold tabular-nums ${paceStyle.badge}`}
-            >
-              {width >= 150
-                ? labels.impliedWpmBadge(metrics.wordCount, metrics.impliedWpm)
-                : labels.wordCountBadge(metrics.wordCount)}
-            </span>
-          )}
         </div>
 
         <p
@@ -1139,15 +1209,6 @@ const SubStateScoreCard = memo(function SubStateScoreCard({
         >
           {item.previewText}
         </p>
-
-        {metrics && paceStyle && (
-          <div className="mt-0.5 h-1 w-full rounded-full bg-border-subtle/80 overflow-hidden shrink-0">
-            <div
-              className={`h-full rounded-full transition-all ${paceStyle.meter}`}
-              style={{width: `${utilizationPct}%`}}
-            />
-          </div>
-        )}
       </button>
     </div>
   );

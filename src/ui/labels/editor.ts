@@ -752,9 +752,11 @@ export const EDITOR_LABELS = {
     carouselPrevAria: 'Previous Macro-State (Left Arrow)',
     carouselNextAria: 'Next Macro-State (Right Arrow)',
     carouselCounter: (current: number, total: number) => `S${current} / ${total}`,
-    carouselSourceToggle: '</>',
+    carouselSourceToggle: 'Source',
     carouselSourceHide: 'Hide',
     carouselSourceTitle: (beatIndex: number) => `Toggle raw source line for S${beatIndex}`,
+    carouselDialogueMetrics: (words: number, estSec: number, wpm: number) =>
+      `${words} words · ~${estSec.toFixed(1)}s @ ${wpm} WPM`,
     carouselDialogueSummary: (
       words: number,
       estSec: number,

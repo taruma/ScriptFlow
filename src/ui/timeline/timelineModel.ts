@@ -117,10 +117,9 @@ function formatSubStateDisplay(node: SubStateNode): {
       metaParts.push(`(${parsedMods.delivery.join(', ')})`);
     }
     const verbSuffix = verb && verb !== 'says' ? ` [${verb}]` : '';
-    const prefix = metaParts.length > 0 ? `${metaParts.join(' ')} ` : '';
     return {
       displayLabel: `${speaker}${verbSuffix}`,
-      previewText: `${prefix}“${line}”`,
+      previewText: `“${line}”`,
       fullText: `${speaker}${verb && verb !== 'says' ? ` ${verb}` : ''}${
         metaParts.length > 0 ? ` ${metaParts.join(' ')}` : ''
       }: “${line}”`,

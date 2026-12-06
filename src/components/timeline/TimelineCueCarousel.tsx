@@ -1,5 +1,5 @@
 import {memo, useEffect, useMemo, useRef, useState} from 'react';
-import {ChevronLeft, ChevronRight, Code2, Music2, Volume2} from 'lucide-react';
+import {ChevronLeft, ChevronRight, Code2, Music2} from 'lucide-react';
 import {UI_LABELS} from '../../ui/labels.ts';
 import {
   formatTimelineClock,
@@ -29,6 +29,33 @@ function getPaceToneClass(level: TimelinePaceLevel): string {
       return 'text-amber-700 dark:text-amber-300 bg-amber-500/10 border-amber-500/30';
     case 'tight':
       return 'text-red-700 dark:text-red-300 bg-red-500/10 border-red-500/30';
+  }
+}
+
+function getPaceInlineClasses(level: TimelinePaceLevel): {
+  dot: string;
+  text: string;
+  overhang: string;
+} {
+  switch (level) {
+    case 'comfortable':
+      return {
+        dot: 'bg-emerald-500',
+        text: 'text-emerald-700 dark:text-emerald-300',
+        overhang: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+      };
+    case 'brisk':
+      return {
+        dot: 'bg-amber-500',
+        text: 'text-amber-700 dark:text-amber-300',
+        overhang: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+      };
+    case 'tight':
+      return {
+        dot: 'bg-red-500',
+        text: 'text-red-700 dark:text-red-300',
+        overhang: 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300',
+      };
   }
 }
 
@@ -107,7 +134,7 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
       className="flex w-full shrink-0 border-t border-border-main bg-surface-subtle/55 overflow-hidden select-none"
     >
       {/* Left Docked Scene Stats Panel (collapses & resizes with Cue Cards) */}
-      <aside className="hidden sm:flex w-52 lg:w-56 shrink-0 border-r border-border-main bg-surface/90 px-3 py-2.5 flex-col justify-between overflow-y-auto">
+      <aside className="hidden sm:flex w-52 lg:w-56 shrink-0 border-r border-border-main bg-surface/90 px-3 py-2.5 flex-col justify-between overflow-y-auto select-text cursor-text">
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2 border-b border-border-subtle pb-1.5">
             <span className="font-mono text-[10px] font-black uppercase tracking-[0.14em] text-text-faint">
@@ -278,7 +305,13 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
                         >
                           {firstAudio.displayLabel}
                         </span>
-                        <p className="line-clamp-2 font-script text-[11px] leading-snug text-text-body">
+                        <p
+                          className={`line-clamp-2 font-script text-[11px] leading-snug ${
+                            firstAudio.dialogueDisplay
+                              ? 'font-medium text-text-main'
+                              : 'text-text-body'
+                          }`}
+                        >
                           {firstAudio.dialogueDisplay
                             ? `“${firstAudio.dialogueDisplay.line}”`
                             : firstAudio.cleanBody}
@@ -373,7 +406,7 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
                   </pre>
                 )}
 
-                <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-1 select-text">
+                <div className="flex-1 min-h-0 overflow-y-auto space-y-2 px-1 py-1 pr-2 select-text">
                   {allSubStates.map((item) => {
                     const isActive = activeSet.has(item.id);
                     const isPinned = item.id === selectedSubStateId;
@@ -382,6 +415,7 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
                     const metrics = item.dialogueMetrics;
                     const dial = item.dialogueDisplay;
                     const isAudio = item.trackGroup === 'audio';
+                    const paceInline = metrics ? getPaceInlineClasses(metrics.paceLevel) : null;
 
                     return (
                       <div
@@ -392,9 +426,9 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
                           onSelectSubState ? 'cursor-pointer' : ''
                         } ${
                           isPinned
-                            ? 'border-[var(--tok-continuity)] bg-surface-subtle/90 ring-1 ring-[var(--tok-continuity)]/50'
+                            ? 'border-[var(--tok-continuity)] bg-surface-subtle/90 ring-1 ring-inset ring-[var(--tok-continuity)]/50'
                             : isActive
-                              ? 'border-border-main bg-surface-subtle ring-1 ring-[var(--tok-continuity)]/35'
+                              ? 'border-border-main bg-surface-subtle ring-1 ring-inset ring-[var(--tok-continuity)]/35'
                               : 'border-border-subtle/50 bg-transparent hover:bg-surface-subtle/40'
                         }`}
                       >
@@ -404,7 +438,7 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
                           </span>
 
                           {dial ? (
-                            <div className="min-w-0 flex-1 space-y-1">
+                            <div className="min-w-0 flex-1 space-y-1.5">
                               <div className="flex flex-wrap items-center justify-between gap-1.5">
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <span
@@ -444,28 +478,43 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
                                 </span>
                               </div>
 
-                              <p className="font-script text-[13px] font-medium leading-snug text-text-main break-words">
-                                “{dial.line}”
-                              </p>
+                              <div
+                                className="border-l-2 pl-2.5 py-0.5"
+                                style={{
+                                  borderColor:
+                                    'color-mix(in srgb, var(--graph-dim-dialogue) 55%, transparent)',
+                                }}
+                              >
+                                <p className="font-script text-[14px] font-semibold leading-snug text-text-main break-words">
+                                  “{dial.line}”
+                                </p>
+                              </div>
 
-                              {metrics && (
-                                <div className="flex flex-wrap items-center gap-1.5">
+                              {metrics && paceInline && (
+                                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5 font-mono text-[10px] tabular-nums">
                                   <span
-                                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${getPaceToneClass(
-                                      metrics.paceLevel
-                                    )}`}
+                                    className={`inline-flex items-center gap-1.5 font-semibold ${paceInline.text}`}
                                   >
-                                    <Volume2 className="h-2.5 w-2.5 shrink-0" />
-                                    <span>
-                                      {labels.carouselDialogueSummary(
-                                        metrics.wordCount,
-                                        metrics.estimatedSec,
-                                        metrics.impliedWpm,
-                                        labels.paceLabels[metrics.paceLevel],
-                                        metrics.overhangSec
-                                      )}
-                                    </span>
+                                    <span
+                                      aria-hidden="true"
+                                      className={`h-1.5 w-1.5 rounded-full shrink-0 ${paceInline.dot}`}
+                                    />
+                                    <span>{labels.paceLabels[metrics.paceLevel]}</span>
                                   </span>
+                                  <span className="text-text-muted">
+                                    {labels.carouselDialogueMetrics(
+                                      metrics.wordCount,
+                                      metrics.estimatedSec,
+                                      metrics.impliedWpm
+                                    )}
+                                  </span>
+                                  {metrics.overhangSec > 0 && (
+                                    <span
+                                      className={`rounded border px-1.5 py-0.2 text-[9.5px] font-semibold ${paceInline.overhang}`}
+                                    >
+                                      {labels.overhangBadge(metrics.overhangSec)}
+                                    </span>
+                                  )}
                                 </div>
                               )}
                             </div>
