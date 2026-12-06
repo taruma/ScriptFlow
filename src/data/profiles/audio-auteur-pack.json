@@ -87,7 +87,7 @@
     }
   },
   "quickScanRules": {
-    "rulesVersion": "0.4.0-qs3",
+    "rulesVersion": "0.4.0-qs4",
     "ruleOverrides": {
       "doc_opening_motion": {
         "enabled": false
@@ -95,19 +95,19 @@
       "doc_opening_audio": {
         "enabled": false
       },
-      "doc_eyeline_parity": {
-        "enabled": false
-      },
       "doc_s0_s1_handoff": {
         "enabled": false
       },
-      "doc_wear_persistence": {
+      "doc_numeric_framing": {
         "enabled": false
       },
       "state_single_dimension": {
         "enabled": false
       },
       "state_cam_visibility": {
+        "enabled": false
+      },
+      "state_optical_state": {
         "enabled": false
       },
       "state_hand_allocation": {
@@ -125,11 +125,6 @@
         "instructionsOverride": "Does Macro-State {{STATE_ID}} redundantly restate static [AESTHETIC] room/music prose or repeat permanent character accents/vocal timbre already locked in [VOICES]?",
         "trueDescriptionOverride": "{{STATE_ID}} repeats static [AESTHETIC] setup prose or leaks permanent [VOICES] accent/timbre labels into [EXECUTION] delivery cues.",
         "falseDescriptionOverride": "{{STATE_ID}} directs dynamic [SPACE], [ACT], delivery, music changes, or sound cues without duplicating static [AESTHETIC] or [VOICES] traits."
-      },
-      "state_ambient_foley": {
-        "instructionsOverride": "Does <audio cue> Sub-State {{SUB_STATE_ID}} (inside {{STATE_ID}}) act as redundant room-tone spam on an active dialogue line instead of a discrete physical sound, nonverbal vocal cue, or intentional timed audible hold?",
-        "trueDescriptionOverride": "{{SUB_STATE_ID}} spams static background room tone on an ordinary dialogue line instead of keeping continuous beds in [AESTHETIC] Room Tone or periodic [AMBIENT] anchors.",
-        "falseDescriptionOverride": "{{SUB_STATE_ID}} is a discrete physical impact/friction/trigger, a nonverbal vocal cue (breath, sigh, laugh, gasp), or a descriptive timed silence/hold cue (e.g. '<2 seconds of hearth embers popping>')."
       }
     },
     "customRules": [

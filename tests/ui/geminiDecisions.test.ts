@@ -24,40 +24,42 @@ const MONTAGE_SCRIPT = TEST_CRAFT_EXEMPLARS['heist-montage'].content;
 
 describe('Quick Scan declarative rule catalog & AST matrix builder', () => {
   it('loads and validates the bundled Quick Scan rules cleanly', () => {
-    expect(BUNDLED_QUICK_SCAN_RULES.length).toBeGreaterThanOrEqual(14);
-    expect(resolveQuickScanRuleCatalog(BUNDLED_QUICK_SCAN_RULES)).toHaveLength(
-      BUNDLED_QUICK_SCAN_RULES.length
-    );
+    expect(BUNDLED_QUICK_SCAN_RULES).toHaveLength(15);
+    expect(resolveQuickScanRuleCatalog(BUNDLED_QUICK_SCAN_RULES)).toHaveLength(15);
 
     const ids = new Set(BUNDLED_QUICK_SCAN_RULES.map((r) => r.id));
-    expect(ids.size).toBe(BUNDLED_QUICK_SCAN_RULES.length);
+    expect(ids.size).toBe(15);
   });
 
-  it('filters questions accurately by AST topology, foley presence, dialogue, and active Brief', () => {
+  it('filters questions accurately by AST topology, logic presence, action/prop presence, and active Brief', () => {
     const continuousPayload = buildQuickScanPayload({
       rawText: INTERROGATION_SCRIPT,
     });
 
-    // Continuous coverage should include eyeline/s0_s1/wear/diegetic_purity/dialogue_language, exclude montage_anchor and brief rules
-    expect(continuousPayload.questions['doc__doc_eyeline_parity']).toBeDefined();
+    // Continuous coverage should include core 1-hop craft probes, exclude montage_anchor, brief rules, and retired rules
     expect(continuousPayload.questions['doc__doc_s0_s1_handoff']).toBeDefined();
-    expect(continuousPayload.questions['doc__doc_diegetic_purity']).toBeDefined();
-    expect(continuousPayload.questions['S1_4__state_dialogue_language']).toBeDefined();
+    expect(continuousPayload.questions['doc__doc_intent_subtext']).toBeDefined();
+    expect(continuousPayload.questions['doc__doc_logic_bloat']).toBeDefined();
+    expect(continuousPayload.questions['doc__doc_numeric_framing']).toBeDefined();
+    expect(continuousPayload.questions['S1__state_optical_state']).toBeDefined();
     expect(continuousPayload.questions['doc__doc_brief_specs']).toBeUndefined();
     expect(continuousPayload.questions['doc__doc_brief_media']).toBeUndefined();
     expect(continuousPayload.questions['S1__state_montage_anchor']).toBeUndefined();
+    expect(continuousPayload.questions['doc__doc_eyeline_parity']).toBeUndefined();
+    expect(continuousPayload.questions['doc__doc_wear_persistence']).toBeUndefined();
+    expect(continuousPayload.questions['doc__doc_diegetic_purity']).toBeUndefined();
+    expect(continuousPayload.questions['S1_4__state_dialogue_language']).toBeUndefined();
+    expect(continuousPayload.questions['S3_4__state_ambient_foley']).toBeUndefined();
 
-    // AST foley sub-state filtering: only S3.4 is <foley> in interrogation-coverage
     // Question keys must strictly conform to Decisions API `[A-Za-z0-9_-]{1,64}` (no dots)
     for (const key of Object.keys(continuousPayload.questions)) {
       expect(key).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
     }
-    expect(continuousPayload.questions['S3_4__state_ambient_foley']).toBeDefined();
-    expect(continuousPayload.questionMeta['S3_4__state_ambient_foley']?.scope).toBe('sub_state');
-    expect(continuousPayload.questionMeta['S3_4__state_ambient_foley']?.targetId).toBe('S3.4');
-    expect(continuousPayload.questionMeta['S3_4__state_ambient_foley']?.beatIndex).toBe(3);
     // Single-dimension sub-state filtering: targets [ACT] Sub-States (e.g. S1.3) and skips [CAM] (S1.1)
     expect(continuousPayload.questions['S1_3__state_single_dimension']).toBeDefined();
+    expect(continuousPayload.questionMeta['S1_3__state_single_dimension']?.scope).toBe('sub_state');
+    expect(continuousPayload.questionMeta['S1_3__state_single_dimension']?.targetId).toBe('S1.3');
+    expect(continuousPayload.questionMeta['S1_3__state_single_dimension']?.beatIndex).toBe(1);
     expect(continuousPayload.questions['S1_1__state_single_dimension']).toBeUndefined();
 
     // Resolved active camera hint and explicit S#.# Sub-State labels should be annotated in enriched text
@@ -66,12 +68,17 @@ describe('Quick Scan declarative rule catalog & AST matrix builder', () => {
     expect(continuousPayload.input as string).toContain('S3.4: <steel table groaning');
     expect(continuousPayload.input as string).toContain('Resolved active camera:');
 
+    // has_logic gating: omit doc_logic_bloat when no [LOGIC] or [CONTINUITY PROTOCOL] block exists
+    const noLogicPayload = buildQuickScanPayload({
+      rawText: '[INTENT]\nCreate a brief quiet scene.\n\n[EXECUTION]\n[CAM 01] -> [ACT] Ray nods',
+    });
+    expect(noLogicPayload.questions['doc__doc_logic_bloat']).toBeUndefined();
+
     // Montage topology should suppress continuous rules and activate montage_anchor per S#
     const montagePayload = buildQuickScanPayload({
       rawText: MONTAGE_SCRIPT,
     });
-    expect(montagePayload.questions['doc__doc_eyeline_parity']).toBeUndefined();
-    expect(montagePayload.questions['doc__doc_wear_persistence']).toBeUndefined();
+    expect(montagePayload.questions['doc__doc_s0_s1_handoff']).toBeUndefined();
     expect(montagePayload.questions['S1__state_montage_anchor']).toBeDefined();
   });
 
@@ -232,7 +239,7 @@ describe('runQuickScan execution, Layer 2 merge, escalation prompt & Live Mode i
     expect(multiEscalation.prompt).toContain('lens1_spatial_optics');
     expect(multiEscalation.prompt).toContain('lens3_props_inventory');
     expect(multiEscalation.prompt).not.toContain('lens4_acoustics_voice');
-    expect(multiEscalation.prompt).toContain('S2 · Action Visibility vs. Active Camera');
+    expect(multiEscalation.prompt).toContain('S2 · Camera Angle & EWS Visibility');
     expect(multiEscalation.displayText).toContain('L1, L3');
 
     // Single-state Live Mode escalation (`Audit S2`)

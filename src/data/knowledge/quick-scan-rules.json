@@ -3,22 +3,22 @@
     "id": "doc_opening_motion",
     "lens": "lens5_blocks_grammar",
     "scope": "document",
-    "label": "Opening Snapshot Discipline",
+    "label": "Single Moment [OPENING]",
     "when": ["has_opening"],
-    "instructions": "Does [OPENING] write a multi-step sequence of ongoing actions or camera moves instead of a single opening photograph-of-a-moment (leading [CAM 01]/[CAM] tag and captured kinetic energy are allowed)?",
-    "trueDescription": "[OPENING] turns into a multi-step action sequence or describes camera pans/tracks/pushes over time.",
-    "falseDescription": "[OPENING] frames a single opening moment (with optional leading [CAM 01]/[CAM] tag and captured pose or motion energy).",
-    "escalationHint": "Condense [OPENING] into a single opening photograph-of-a-moment (leading with [CAM 01] or [CAM]) and move sequential actions into [EXECUTION]."
+    "instructions": "Does the opening frame description depict multiple sequential actions happening one after another instead of a single continuous moment?",
+    "trueDescription": "Describes sequential before-and-after steps (such as \"stops, then pulls out\", \"walks over and sits\", or \"pans from A to B\").",
+    "falseDescription": "Describes one single visual moment or ongoing pose/motion (naming a tracking shot or simultaneous motion is clean).",
+    "escalationHint": "Condense [OPENING] into a single opening moment and move sequential actions into [EXECUTION]."
   },
   {
     "id": "doc_opening_audio",
     "lens": "lens5_blocks_grammar",
     "scope": "document",
-    "label": "Opening Visual-Only Purity",
+    "label": "Visual-Only [OPENING]",
     "when": ["has_opening"],
-    "instructions": "Does [OPENING] describe any sound, noise, buzzing, humming, footsteps, foley, or spoken dialogue (leading [CAM 01]/[CAM] tag is allowed)?",
-    "trueDescription": "[OPENING] mentions audible sounds, noises, humming/buzzing, ambience, or speech.",
-    "falseDescription": "[OPENING] is strictly visual (with optional leading [CAM 01]/[CAM] tag) and zero audio or sound cues.",
+    "instructions": "Does the opening frame description mention any audible sound, noise, footsteps, music, or spoken voice?",
+    "trueDescription": "The opening contains sound cues, birdsong, noises, voices, or audible effects.",
+    "falseDescription": "The opening describes purely visual framing, light, space, and body posture.",
     "escalationHint": "Remove audio or sound cues from [OPENING] and relocate continuous ambience to [AESTHETIC] Audio."
   },
   {
@@ -27,54 +27,54 @@
     "scope": "document",
     "label": "Flowing [INTENT] (No Shot List)",
     "when": ["has_intent"],
-    "instructions": "Does [INTENT] read like a multi-step shot list or play-by-play choreography instead of one flowing directorial paragraph?",
-    "trueDescription": "[INTENT] breaks down multiple sequential shots, camera cuts, or detailed action choreography.",
-    "falseDescription": "[INTENT] is a concise flowing high-level directorial pitch paragraph.",
-    "escalationHint": "Condense [INTENT] into one flowing directorial paragraph starting with 'Create ...'."
+    "instructions": "Does the opening intent/premise section read like a sequential shot-by-shot list or step-by-step camera choreography instead of a dramatic premise?",
+    "trueDescription": "The premise breaks down sequential shots, cuts, or step-by-step blocking.",
+    "falseDescription": "The premise describes the overall scene setup, tone, and dramatic situation.",
+    "escalationHint": "Condense [INTENT] into one flowing directorial premise paragraph without shot-by-shot breakdowns."
   },
   {
-    "id": "doc_eyeline_parity",
-    "lens": "lens1_spatial_optics",
+    "id": "doc_intent_subtext",
+    "lens": "lens5_blocks_grammar",
     "scope": "document",
-    "label": "180° Axis & Eyeline Parity",
-    "when": ["continuous"],
-    "instructions": "Does [EXECUTION] violate the 180-degree axis or flip a character's screen placement or facing direction compared to [LOGIC] and [OPENING] without a motivating camera arc or neutral bridge?",
-    "trueDescription": "A character swaps screen sides (e.g., frame-right facing screen-left becomes frame-left facing screen-right) across a cut without an arcing camera move or neutral bridge.",
-    "falseDescription": "Character screen placement and facing yaw stay consistent with [LOGIC] and [OPENING], or any axis cross is physically bridged.",
-    "escalationHint": "Audit 180-degree axis parity and facing directions across cuts against [LOGIC] and [OPENING]."
+    "label": "Diegetic [INTENT] (No Essay Subtext)",
+    "when": ["has_intent"],
+    "instructions": "Does the opening intent/premise section explain an abstract theme, thesis, or meta-note for viewers instead of concrete dramatic events inside the scene?",
+    "trueDescription": "The premise explains abstract themes, viewer lessons, or meta-references to outside material instead of story action.",
+    "falseDescription": "The premise describes tangible characters, setting, and dramatic conflict inside the scene itself.",
+    "escalationHint": "Strip abstract thesis or outside meta-notes from [INTENT] so it states only the concrete dramatic situation."
+  },
+  {
+    "id": "doc_logic_bloat",
+    "lens": "lens5_blocks_grammar",
+    "scope": "document",
+    "label": "Lean [LOGIC] Invariants",
+    "when": ["has_logic"],
+    "instructions": "Does the continuity/rules section ([LOGIC] or [CONTINUITY PROTOCOL]) repeat lookbook atmosphere (lighting, weather, textures, sound) or beat-by-beat choreography instead of concise spatial, axis, and prop invariants?",
+    "trueDescription": "The rules section is overstuffed with static lighting, texture, weather, audio, or step-by-step prose better kept in lookbook or execution.",
+    "falseDescription": "The rules section states lean, load-bearing spatial layout, camera axis, and prop/hand invariants.",
+    "escalationHint": "Trim static lookbook atmosphere and beat-by-beat choreography out of [LOGIC] so only spatial, axis, and prop invariants remain."
   },
   {
     "id": "doc_s0_s1_handoff",
     "lens": "lens1_spatial_optics",
     "scope": "document",
-    "label": "Clean S0 -> S1 Opening Handoff",
+    "label": "Clean [OPENING] -> S1 Handoff",
     "when": ["continuous", "has_opening"],
-    "instructions": "Does Macro-State S1 contradict the camera slot ([CAM 01]/[CAM]), framing, character posture, viewport layout, or hand grips established in [OPENING]?",
-    "trueDescription": "S1 starts from a conflicting camera setup, shot scale, repositioned character, different posture, or altered hand grip compared to [OPENING].",
-    "falseDescription": "S1 continues seamlessly from the exact camera slot, framing, posture, layout, and grips established in [OPENING].",
-    "escalationHint": "Align S1's leading camera slot ([CAM 01] ->), posture, viewport coordinates, and hand grips with [OPENING]."
+    "instructions": "Does the first execution beat S1 contradict the camera setup, framing, character screen sides, or held props established in the opening frame?",
+    "trueDescription": "S1 abruptly flips screen sides, changes camera setup unexpectedly, or teleports held props compared to [OPENING].",
+    "falseDescription": "S1 flows naturally out of [OPENING] preserving camera slot, screen placement, posture, and props.",
+    "escalationHint": "Align S1's leading camera setup, character screen placement, posture, and hand grips with [OPENING]."
   },
   {
-    "id": "doc_diegetic_purity",
-    "lens": "lens5_blocks_grammar",
+    "id": "doc_numeric_framing",
+    "lens": "lens1_spatial_optics",
     "scope": "document",
-    "label": "Diegetic Script Purity (No Meta-Leakage)",
+    "label": "Filmmaking Framing Terms (No Arbitrary Numbers)",
     "when": ["all"],
-    "instructions": "Do script blocks ([INTENT], [LOGIC], [AESTHETIC], [OPENING], [EXECUTION]) leak framework or structural meta-terms (such as 'Macro-Block', 'Macro-State', 'Sub-State', 'MB#', 'S#', 'Audit Lens', or 'Auteur Script') instead of staying 100% diegetic?",
-    "trueDescription": "Framework or structural meta-vocabulary leaks inside the script text instead of pure cinematic, physical, or diegetic wording.",
-    "falseDescription": "All script blocks stay 100% diegetic and cinematic with zero framework meta-terms.",
-    "escalationHint": "Rewrite any framework meta-terms inside script prose into plain diegetic filmmaking instructions."
-  },
-  {
-    "id": "doc_wear_persistence",
-    "lens": "lens2_temporal_pacing_wear",
-    "scope": "document",
-    "label": "Physical Wear Persistence",
-    "when": ["continuous"],
-    "instructions": "Once physical wear or environmental baggage appears (sweat, blood, mud, bruises, soaked clothes, exhaustion), does a later visible Macro-State drop it without it being cleaned or resolved?",
-    "trueDescription": "Accumulated wear established earlier vanishes from visible [ACT] descriptions in later Macro-States without explanation.",
-    "falseDescription": "Either no persistent physical wear is introduced, or accumulated wear is restated whenever visible.",
-    "escalationHint": "Verify physical wear repetition across all visible Macro-States after wear is introduced."
+    "instructions": "Does the script specify subject size, headroom, or screen layout using arbitrary frame percentages or exact pixel/meter measurements instead of filmmaking terms?",
+    "trueDescription": "Uses arbitrary frame percentages or measurements like \"55% of frame height\" or \"15% headroom\".",
+    "falseDescription": "Uses filmmaking terms like hips-up, off-center, profile, generous headroom, or 180-degree axis.",
+    "escalationHint": "Replace arbitrary frame percentages or exact pixel/meter measurements with standard filmmaking framing and body-landmark terms."
   },
   {
     "id": "doc_brief_specs",
@@ -82,10 +82,10 @@
     "scope": "document",
     "label": "Scene Brief Specs & Constraints",
     "when": ["has_brief_text"],
-    "instructions": "Does the script contradict any explicit format, line-count, shot-style, tone, or production constraint stated in the active Scene Brief?",
-    "trueDescription": "The script violates a concrete requirement from the Scene Brief (e.g., wrong shot style, extra dialogue lines, conflicting setting or character rule).",
-    "falseDescription": "The script follows all constraints and directorial notes in the active Scene Brief.",
-    "escalationHint": "Reconcile script blocks and execution lines against the active Scene Brief specs and subtext."
+    "instructions": "Does the script contradict an explicit constraint stated in the active Scene Brief (such as shot style, forbidden element, or required setting/prop)?",
+    "trueDescription": "The script violates a concrete stated requirement in the active Scene Brief.",
+    "falseDescription": "The script follows all concrete requirements stated in the active Scene Brief.",
+    "escalationHint": "Reconcile script blocks and execution lines against the active Scene Brief specs and constraints."
   },
   {
     "id": "doc_brief_media",
@@ -93,76 +93,54 @@
     "scope": "document",
     "label": "Multimodal Reference Fidelity",
     "when": ["has_brief_media"],
-    "instructions": "Does the script contradict facial/physical identity, styled character-sheet wardrobe (when a costumed sheet is supplied; neutral headshots/portraits default to fresh scene wardrobe), setting, audio identity, or continuation frame details shown in the attached Scene Brief reference media?",
-    "trueDescription": "Character identity, costumed-sheet wardrobe, setting details, audio identity, or continuation handoff conflict with the attached reference media.",
-    "falseDescription": "The script honors attached media consistently (treating clean headshots as facial/physical identity while preserving styled sheets, settings, props, and continuation frames).",
-    "escalationHint": "Cross-check character identity, styled-sheet vs. headshot wardrobe intent, setting, and continuation handoff against the attached reference media."
+    "instructions": "Does the script contradict the visual identity, setting, or styled outfit details shown in the attached Scene Brief reference media?",
+    "trueDescription": "Character identity, location look, or styled outfit/prop details conflict with the attached reference media.",
+    "falseDescription": "The script honors attached reference identity and details (fresh wardrobe for plain headshots is clean).",
+    "escalationHint": "Cross-check character identity, styled outfit vs. headshot intent, and setting details against the attached reference media."
   },
   {
     "id": "state_lookbook_bleed",
     "lens": "lens5_blocks_grammar",
     "scope": "macro_state",
-    "label": "Lookbook Bleed",
+    "label": "No Static Lookbook / Wardrobe Bleed",
     "when": ["has_aesthetic"],
-    "instructions": "Does Macro-State {{STATE_ID}} redundantly restate static wardrobe, film medium/lens stock, color palette, or room architecture already locked in [AESTHETIC]?",
-    "trueDescription": "{{STATE_ID}} repeats static lookbook prose (outfit, film format/grain, color palette, or unchanging room decor) already declared in [AESTHETIC].",
-    "falseDescription": "{{STATE_ID}} focuses on dynamic camera, blocking, action, dialogue, or foley without repeating static [AESTHETIC] prose.",
-    "escalationHint": "Trim static [AESTHETIC] descriptions repeated inside {{STATE_ID}} (use declared shorthand tokens when recalling competing [AESTHETIC] states)."
-  },
-  {
-    "id": "state_single_dimension",
-    "lens": "lens5_blocks_grammar",
-    "scope": "sub_state",
-    "label": "Single-Dimension Sub-State Law",
-    "when": ["sub_is_action"],
-    "instructions": "Does Sub-State {{SUB_STATE_ID}} (inside {{STATE_ID}}) violate the Single-Dimension Law by cramming camera movement/cuts, spoken dialogue lines, or explicit foley/score cues inside an [ACT] unit?",
-    "trueDescription": "{{SUB_STATE_ID}} mixes camera motion (pan/track/cut), spoken dialogue, or dedicated sound effects into an [ACT] Sub-State instead of splitting them with '->'.",
-    "falseDescription": "{{SUB_STATE_ID}} focuses on physical acting, posture, gaze, gesture, or expression (simultaneous action and reaction inside one [ACT] is valid).",
-    "escalationHint": "Split mixed camera/dialogue/sound cues out of {{SUB_STATE_ID}} into separate '->'-chained Sub-States."
+    "instructions": "In beat {{STATE_ID}}, does the action repeat decorative static wardrobe lists, color palettes, or camera-stock prose already locked in the lookbook?",
+    "trueDescription": "{{STATE_ID}} restates static outfit lists, fabric/color adjectives, or lens/grain prose from [AESTHETIC] when no new wear or functional change occurs.",
+    "falseDescription": "{{STATE_ID}} directs live action; brief functional mentions of a pocket, glasses, harness, or accumulated wetness/mud are clean.",
+    "escalationHint": "Trim repeated static lookbook or decorative wardrobe prose from {{STATE_ID}} while keeping functional prop/wear mentions."
   },
   {
     "id": "state_cam_visibility",
     "lens": "lens1_spatial_optics",
     "scope": "macro_state",
-    "label": "Action Visibility vs. Active Camera",
+    "label": "Camera Angle & EWS Visibility",
     "when": ["has_action"],
-    "instructions": "Does {{STATE_ID}} describe a visual [ACT] detail (such as eyes, pupils, subtle expression, or hidden hand action) that is physically hidden or unreadable from {{STATE_ID}}'s active [CAM] framing and angle?",
-    "trueDescription": "{{STATE_ID}} describes facial or fine physical details that cannot be seen because the active camera is behind the subject, too wide, or aimed elsewhere.",
-    "falseDescription": "Every [ACT] detail in {{STATE_ID}} is plausibly visible from its active [CAM] angle and shot scale.",
-    "escalationHint": "Verify whether every [ACT] detail in {{STATE_ID}} is visible from its resolved camera framing, and adjust framing or action."
+    "instructions": "In beat {{STATE_ID}}, does the direction ask to see fine facial/eye details or small handheld props that are physically blocked by camera angle or lost in an extreme wide shot (EWS)?",
+    "trueDescription": "{{STATE_ID}} directs fine facial/eye details from behind the subject, or directs small handheld prop grips on tiny distant silhouettes in an EWS.",
+    "falseDescription": "All directed actions, props, and facial cues in {{STATE_ID}} are physically readable at its active camera angle and shot scale.",
+    "escalationHint": "Verify whether every facial cue and handheld prop detail in {{STATE_ID}} is readable from its resolved camera angle and distance."
+  },
+  {
+    "id": "state_optical_state",
+    "lens": "lens1_spatial_optics",
+    "scope": "macro_state",
+    "label": "Optical Evidence vs. Hidden State",
+    "when": ["has_action_or_prop"],
+    "instructions": "In the visual action/stage direction of beat {{STATE_ID}} (ignoring any words spoken inside dialogue braces {...}), does it assert an invisible software, ownership, or hidden screen/text condition instead of visible physical cues?",
+    "trueDescription": "The visual [ACT] text of {{STATE_ID}} asserts non-visible prop/screen states like \"unlocked phone\", \"upside-down timetable\", \"reads several lines\" on a rear-facing screen, or pre-reveal ownership.",
+    "falseDescription": "The visual [ACT] text of {{STATE_ID}} describes only camera-observable evidence (lit screen, glow, squinting, facial expression, posture); characters mentioning unseen facts inside spoken {...} dialogue is clean.",
+    "escalationHint": "Replace invisible software, ownership, or hidden-screen assertions in {{STATE_ID}} with observable optical cues."
   },
   {
     "id": "state_hand_allocation",
     "lens": "lens3_props_inventory",
     "scope": "macro_state",
-    "label": "Explicit Hand Allocation",
+    "label": "Pragmatic Hand Allocation",
     "when": ["has_action_or_prop"],
-    "instructions": "Does {{STATE_ID}} have a character grab, pick up, hold, open, or manipulate a distinct handheld prop without naming left hand, right hand, or both hands?",
-    "trueDescription": "In {{STATE_ID}}, a character handles a distinct handheld object/prop without specifying left hand, right hand, or both hands.",
-    "falseDescription": "Either {{STATE_ID}} has no handheld prop manipulation, or every handled prop explicitly names left, right, or both hands.",
-    "escalationHint": "Specify exact hand allocation (left hand, right hand, or both hands) for handheld props in {{STATE_ID}}."
-  },
-  {
-    "id": "state_dialogue_language",
-    "lens": "lens4_acoustics_voice",
-    "scope": "sub_state",
-    "label": "Explicit Dialogue Language Anchor",
-    "when": ["sub_is_dialogue"],
-    "instructions": "Does spoken dialogue Sub-State {{SUB_STATE_ID}} (inside {{STATE_ID}}) omit an explicit language anchor (such as `in English` or `in <Language>` in `Speaker says in English {line}`)?",
-    "trueDescription": "{{SUB_STATE_ID}} uses `Speaker says {line}` without specifying `in English` or another target language.",
-    "falseDescription": "{{SUB_STATE_ID}} explicitly specifies `in English` (or the intended spoken language).",
-    "escalationHint": "Add `in English` (or the target language) to {{SUB_STATE_ID}} (`Speaker says in English {line}`)."
-  },
-  {
-    "id": "state_ambient_foley",
-    "lens": "lens4_acoustics_voice",
-    "scope": "sub_state",
-    "label": "Room Tone Isolation (No Ambient Foley)",
-    "when": ["sub_is_foley"],
-    "instructions": "Does foley Sub-State {{SUB_STATE_ID}} (inside {{STATE_ID}}) describe continuous environmental room tone (such as steady rain, fluorescent hum, wind, or traffic bed) instead of a discrete physical or character sound event?",
-    "trueDescription": "{{SUB_STATE_ID}} describes continuous environmental room tone or ambient background bed noise that belongs in [AESTHETIC] Audio.",
-    "falseDescription": "{{SUB_STATE_ID}} is a discrete physical impact, friction, trigger, or diegetic character vocal/respiratory sound (cough, wheeze, gasp, footsteps, creak).",
-    "escalationHint": "Move continuous ambient room tone out of {{SUB_STATE_ID}} into [AESTHETIC] Audio."
+    "instructions": "In beat {{STATE_ID}}, does a character grab, pass, or juggle handheld objects in a way that leaves which hand holds what genuinely ambiguous?",
+    "trueDescription": "In {{STATE_ID}}, a new grab, handoff, or multi-prop action lacks clear left/right hand ownership or risks a hand collision.",
+    "falseDescription": "Hand ownership in {{STATE_ID}} is clear from {{STATE_ID}} or prior established framing, or no handheld prop is manipulated (worn items excluded).",
+    "escalationHint": "Clarify left/right/both hand allocation on the ambiguous grab, handoff, or multi-prop beat in {{STATE_ID}}."
   },
   {
     "id": "state_montage_anchor",
@@ -170,9 +148,20 @@
     "scope": "macro_state",
     "label": "Self-Contained Montage Anchoring",
     "when": ["montage"],
-    "instructions": "Does independent montage Macro-State {{STATE_ID}} omit its subject or setting/location cue (or rely on an unstated prior cut), leaving the shot visually unanchored?",
-    "trueDescription": "{{STATE_ID}} lacks an explicit subject, setting/shorthand token cue, or self-contained plain [CAM] framing.",
-    "falseDescription": "{{STATE_ID}} cleanly anchors its own framing, subject, and setting or declared shorthand token.",
-    "escalationHint": "Ensure montage Macro-State {{STATE_ID}} explicitly establishes its own framing, subject, and setting (or declared shorthand token)."
+    "instructions": "In independent montage beat {{STATE_ID}}, does the shot leave its subject or setting unclear without stating who/what is on screen and where?",
+    "trueDescription": "{{STATE_ID}} assumes context from a prior cut without anchoring its own subject and setting or location token.",
+    "falseDescription": "{{STATE_ID}} clearly establishes its own framing, subject, and setting (or location token).",
+    "escalationHint": "Ensure montage beat {{STATE_ID}} explicitly establishes its own framing, subject, and setting (or location token)."
+  },
+  {
+    "id": "state_single_dimension",
+    "lens": "lens5_blocks_grammar",
+    "scope": "sub_state",
+    "label": "Action Unit Purity",
+    "when": ["sub_is_action"],
+    "instructions": "In {{SUB_STATE_ID}} inside {{STATE_ID}}, does the performance block mix camera movement, spoken dialogue, or explicit sound effects inside an action unit?",
+    "trueDescription": "{{SUB_STATE_ID}} embeds camera motion (pan, push in, cut), spoken speech, or sound effects inside an action unit instead of separating them.",
+    "falseDescription": "{{SUB_STATE_ID}} describes only physical acting, movement, posture, gaze, or facial expression.",
+    "escalationHint": "Split mixed camera, dialogue, or sound cues out of {{SUB_STATE_ID}} into separate sequential units."
   }
 ]

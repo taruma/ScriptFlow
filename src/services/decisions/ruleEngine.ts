@@ -16,6 +16,7 @@ export interface DocumentPredicateContext {
   topology: SceneTopology;
   hasOpening: boolean;
   hasIntent: boolean;
+  hasLogic: boolean;
   hasAesthetic: boolean;
   hasDialogue: boolean;
   hasBriefText: boolean;
@@ -124,6 +125,8 @@ export function evaluatePredicate(
       return docCtx.hasOpening;
     case 'has_intent':
       return docCtx.hasIntent;
+    case 'has_logic':
+      return docCtx.hasLogic;
     case 'has_aesthetic':
       return docCtx.hasAesthetic;
     case 'has_dialogue':

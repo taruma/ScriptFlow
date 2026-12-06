@@ -704,6 +704,7 @@ export const AI_LABELS = {
           montage: 'Montage scenes only',
           has_opening: 'Has [OPENING]',
           has_intent: 'Has [INTENT]',
+          has_logic: 'Has [LOGIC]',
           has_aesthetic: 'Has [AESTHETIC]',
           has_dialogue: 'Has {dialogue}',
           has_foley: 'State has <foley>',

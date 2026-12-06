@@ -81,21 +81,20 @@ Use `node scripts/auteur-cli.mjs slice <file> --lens <id>` (or evaluate manually
 
 ---
 
-## 4. Semantic Quick Scan Pre-Screen (16 Binary Checks)
+## 4. Semantic Quick Scan Pre-Screen (`0.4.0-qs4`, 15 Binary Checks)
 
-Run silently or report explicitly during audits:
-1. `doc_opening_motion`: `[OPENING]` frames one moment (captured pose/kinetic energy OK, no multi-step sequence or camera pan over time).
-2. `doc_opening_audio`: `[OPENING]` has zero audible sounds, humming, footsteps, or speech.
-3. `doc_intent_shotlist`: `[INTENT]` is one flowing `"Create ..."` pitch paragraph, not a shot list.
-4. `doc_eyeline_parity` *(continuous)*: No unbridged screen-side or yaw flips vs. `[LOGIC]`/`[OPENING]`.
-5. `doc_s0_s1_handoff` *(continuous + opening)*: `S1` matches `[OPENING]` camera slot, framing, posture, layout, and grips.
-6. `doc_diegetic_purity`: Zero framework meta-terms inside script blocks.
-7. `doc_wear_persistence` *(continuous)*: Accumulated wear stays restated across visible lines.
-8. `doc_brief_specs` / `doc_brief_media` *(if user supplied constraints/media)*: Script honors format/line/tone specs and reference identity/wardrobe defaults.
-9. `state_lookbook_bleed`: `[EXECUTION]` lines don't repeat static `[AESTHETIC]` wardrobe/palette/medium prose.
-10. `state_single_dimension`: `[ACT]` doesn't mix camera motion, dialogue, or foley inside one tag.
-11. `state_cam_visibility`: Every `[ACT]` detail is visible from the active `[CAM]` angle/scale.
-12. `state_hand_allocation`: Handheld props specify `left`, `right`, or `both` hands.
-13. `state_dialogue_language`: Spoken `{dialogue}` specifies `in English` (or target language).
-14. `state_ambient_foley`: `<foley>` is discrete physical sound, not continuous room ambience.
-15. `state_montage_anchor` *(montage)*: Each montage line anchors subject + setting (or `LOC##` token).
+Run silently or report explicitly during pre-audit triage (`true` = inspect closer manually or escalate to Deep Audit):
+1. `doc_opening_motion`: `[OPENING]` frames a single continuous visual moment or ongoing pose/motion (not sequential before-and-after beats).
+2. `doc_opening_audio`: `[OPENING]` has zero audible sounds, birdsong, footsteps, music, or spoken voice.
+3. `doc_intent_shotlist`: `[INTENT]` is a dramatic premise, not a sequential shot-by-shot list or blocking breakdown.
+4. `doc_intent_subtext`: `[INTENT]` describes concrete dramatic events inside the scene, not an abstract essay thesis or viewer lesson.
+5. `doc_logic_bloat` *(has_logic)*: `[LOGIC]`/`[CONTINUITY PROTOCOL]` states lean spatial, axis, and prop invariants without lookbook atmosphere or beat-by-beat choreography bloat.
+6. `doc_s0_s1_handoff` *(continuous + opening)*: `S1` matches `[OPENING]` camera setup, framing, screen sides, and held props.
+7. `doc_numeric_framing`: Subject size, headroom, and layout use standard filmmaking terms rather than arbitrary frame percentages or pixel/meter measurements.
+8. `doc_brief_specs` / `doc_brief_media` *(if user supplied constraints/media)*: Script honors concrete Scene Brief constraints and attached reference identity/setting/styled-outfit details.
+9. `state_lookbook_bleed` *(per S#)*: `S#` avoids repeating decorative static wardrobe lists, palette, or camera-stock prose from `[AESTHETIC]` (functional prop/pocket/wear mentions are clean).
+10. `state_cam_visibility` *(per S#)*: Facial/eye details and handheld props in `S#` are physically readable from the active camera angle and shot scale (including `EWS` silhouettes).
+11. `state_optical_state` *(per S#)*: Visual `[ACT]` direction in `S#` (ignoring spoken `{...}` dialogue) uses observable physical cues rather than invisible software, ownership, or hidden-screen assertions (`unlocked`, away-facing `reads lines`).
+12. `state_hand_allocation` *(per S#)*: New grabs, handoffs, or multi-prop actions specify clear left/right hand ownership without genuine ambiguity.
+13. `state_montage_anchor` *(montage, per S#)*: Each montage beat anchors its own framing, subject, and setting (or location token).
+14. `state_single_dimension` *(per S#.# `[ACT]`)*: Performance unit does not mix camera motion, spoken dialogue, or explicit sound effects inside `[ACT]`.

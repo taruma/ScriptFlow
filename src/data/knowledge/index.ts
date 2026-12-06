@@ -14,6 +14,7 @@ export type QuickScanRulePredicate =
   | 'montage'
   | 'has_opening'
   | 'has_intent'
+  | 'has_logic'
   | 'has_aesthetic'
   | 'has_dialogue'
   | 'has_foley'
@@ -40,7 +41,7 @@ export interface QuickScanRuleDefinition {
   defaultEnabled?: boolean;
 }
 
-export const QUICK_SCAN_RULES_VERSION = '0.4.0-qs3';
+export const QUICK_SCAN_RULES_VERSION = '0.4.0-qs4';
 
 export const QUICK_SCAN_RULE_LENSES: readonly QuickScanRuleLens[] = [
   'lens1_spatial_optics',
@@ -64,6 +65,7 @@ export const QUICK_SCAN_RULE_PREDICATES: readonly QuickScanRulePredicate[] = [
   'montage',
   'has_opening',
   'has_intent',
+  'has_logic',
   'has_aesthetic',
   'has_dialogue',
   'has_foley',

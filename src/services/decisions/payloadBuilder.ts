@@ -142,6 +142,9 @@ export function buildQuickScanPayload(options: {
   const hasIntent = envelope.document.stagingMacroBlocks.some(
     (b) => b.kind === 'INTENT' || b.header.trim().toUpperCase() === 'GOAL'
   );
+  const hasLogic = envelope.document.stagingMacroBlocks.some(
+    (b) => b.kind === 'LOGIC' || b.header.trim().toUpperCase() === 'CONTINUITY PROTOCOL'
+  );
   const hasAesthetic = envelope.document.stagingMacroBlocks.some((b) => b.kind === 'AESTHETIC');
   const hasDialogue = macroStates.some((ms) =>
     ms.subStates.some((sub) => sub.dimension === 'dialogue')
@@ -214,6 +217,7 @@ export function buildQuickScanPayload(options: {
     topology: envelope.derived.sceneTopology,
     hasOpening,
     hasIntent,
+    hasLogic,
     hasAesthetic,
     hasDialogue,
     hasBriefText,
