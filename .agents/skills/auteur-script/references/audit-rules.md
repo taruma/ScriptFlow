@@ -87,7 +87,7 @@ Run silently or report explicitly during pre-audit triage (`true` = inspect clos
 1. `doc_opening_motion`: `[OPENING]` frames a single continuous visual moment or ongoing pose/motion (not sequential before-and-after beats).
 2. `doc_opening_audio`: `[OPENING]` has zero audible sounds, birdsong, footsteps, music, or spoken voice.
 3. `doc_intent_shotlist`: `[INTENT]` is a dramatic premise, not a sequential shot-by-shot list or blocking breakdown.
-4. `doc_intent_subtext`: `[INTENT]` describes concrete dramatic events inside the scene, not an abstract essay thesis or viewer lesson.
+4. `doc_intent_subtext`: `[INTENT]` describes concrete dramatic events inside the scene with self-contained era/setting cues, not an abstract essay thesis, viewer lesson, or unexplained series/universe title.
 5. `doc_logic_bloat` *(has_logic)*: `[LOGIC]`/`[CONTINUITY PROTOCOL]` states lean spatial, axis, and prop invariants without lookbook atmosphere or beat-by-beat choreography bloat.
 6. `doc_s0_s1_handoff` *(continuous + opening)*: `S1` matches `[OPENING]` camera setup, framing, screen sides, and held props.
 7. `doc_numeric_framing`: Subject size, headroom, and layout use standard filmmaking terms rather than arbitrary frame percentages or pixel/meter measurements.

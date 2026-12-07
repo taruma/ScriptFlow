@@ -38,10 +38,10 @@
     "scope": "document",
     "label": "Diegetic [INTENT] (No Essay Subtext)",
     "when": ["has_intent"],
-    "instructions": "Does the opening intent/premise section explain an abstract theme, thesis, or meta-note for viewers instead of concrete dramatic events inside the scene?",
-    "trueDescription": "The premise explains abstract themes, viewer lessons, or meta-references to outside material instead of story action.",
-    "falseDescription": "The premise describes tangible characters, setting, and dramatic conflict inside the scene itself.",
-    "escalationHint": "Strip abstract thesis or outside meta-notes from [INTENT] so it states only the concrete dramatic situation."
+    "instructions": "Does the opening intent/premise section explain an abstract theme, thesis, meta-note, or unexplained universe/series title for a stateless renderer instead of concrete dramatic events inside the scene?",
+    "trueDescription": "The premise explains abstract themes, viewer lessons, meta-references to outside material, or unexplained franchise/universe titles instead of self-contained story action.",
+    "falseDescription": "The premise describes tangible characters, concrete era/setting, and dramatic conflict inside the scene itself.",
+    "escalationHint": "Replace abstract thesis, outside meta-notes, or unexplained series/universe titles in [INTENT] with self-contained era, setting, and dramatic situation."
   },
   {
     "id": "doc_logic_bloat",

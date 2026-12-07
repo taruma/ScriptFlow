@@ -1019,6 +1019,11 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
     expect(droneSkill?.body).toContain('Freestyle FPV');
     expect(droneSkill?.body).toContain('Cinewhoop');
     expect(droneSkill?.body).toContain('Stabilized Cinema');
+    expect(droneSkill?.body).toContain('Pivot Clearance Before 180° Reversals');
+    expect(droneSkill?.body).toContain('(O.S.)` Reveal Timing');
+    expect(droneSkill?.body).toContain('Hybrid Dialogue');
+    const draftCraftSkill = BUILTIN_AUTEUR_SKILLS.find((skill) => skill.id === 'draft_craft');
+    expect(draftCraftSkill?.body).toContain('stateless renderer');
     expect(BUILTIN_AUTEUR_SKILLS.find((skill) => skill.id === 'clarifying_interview')).toBeUndefined();
     expect(customCtx.sections.toolProtocol.text).toContain('recommended choice first');
     expect(customCtx.sections.toolProtocol.text).toContain('never include an "Other" option');
