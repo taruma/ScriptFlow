@@ -11,6 +11,7 @@ import {
   Copy,
   Eye,
   FileCode2,
+  FileOutput,
   FileText,
   GanttChart,
   GitFork,
@@ -56,6 +57,7 @@ interface TopSlateBarProps {
   onDownloadCanonical: () => void;
   onDownloadTagless: () => void;
   onDownloadJsonEnvelope: () => void;
+  onOpenExportModal?: () => void;
   onBackupAll: () => void;
   onRestoreBackup?: () => void;
   onOpenLibrary: () => void;
@@ -105,6 +107,7 @@ export function TopSlateBar({
   onDownloadCanonical,
   onDownloadTagless,
   onDownloadJsonEnvelope,
+  onOpenExportModal,
   onBackupAll,
   onRestoreBackup,
   onOpenLibrary,
@@ -201,6 +204,7 @@ export function TopSlateBar({
               onDownloadCanonical={onDownloadCanonical}
               onDownloadTagless={onDownloadTagless}
               onDownloadJsonEnvelope={onDownloadJsonEnvelope}
+              onOpenExportModal={onOpenExportModal}
               onBackupAll={onBackupAll}
               onRestoreBackup={onRestoreBackup}
               onBrowseLibrary={onOpenLibrary}
@@ -644,6 +648,35 @@ export function TopSlateBar({
                     {UI_LABELS.topBar.fileMenuTagJson}
                   </span>
                 </button>
+                {onOpenExportModal && (
+                  <>
+                    <div className="border-t border-border-subtle my-1" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOpenMenu(null);
+                        onOpenExportModal();
+                      }}
+                      className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left hover:bg-surface-subtle transition-colors group cursor-pointer"
+                    >
+                      <div className="flex items-start gap-2 min-w-0">
+                        <FileOutput className="h-3.5 w-3.5 text-emerald-500 mt-0.5 shrink-0" />
+                        <div className="flex flex-col min-w-0">
+                          <span className="text-xs font-medium text-text-body group-hover:text-text-main">
+                            {UI_LABELS.topBar.copyExportModalTitle}
+                          </span>
+                          <span className="text-[10px] font-normal text-text-faint">
+                            {UI_LABELS.topBar.copyExportModalDesc}
+                          </span>
+                        </div>
+                      </div>
+                      <span className="text-[9px] font-mono uppercase tracking-wider text-text-faint shrink-0">
+                        {UI_LABELS.topBar.fileMenuTagExport}
+                      </span>
+                    </button>
+                  </>
+                )}
               </div>
             )}
           </div>

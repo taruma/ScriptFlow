@@ -104,6 +104,12 @@ const ScriptImportModal = lazy(() =>
   }))
 );
 
+const ScriptExportModal = lazy(() =>
+  import('./components/ScriptExportModal.tsx').then((mod) => ({
+    default: mod.ScriptExportModal,
+  }))
+);
+
 const AgentContextImportDialog = lazy(() =>
   import('./components/AgentContextImportDialog.tsx').then((mod) => ({
     default: mod.AgentContextImportDialog,
@@ -146,6 +152,7 @@ export default function App() {
   const [isAssetLibraryOpen, setIsAssetLibraryOpen] = useState<boolean>(false);
   const [isQuickSwitcherOpen, setIsQuickSwitcherOpen] = useState<boolean>(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState<boolean>(false);
+  const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
   const [remoteImportUrl, setRemoteImportUrl] = useState<string | null>(null);
   const [remoteImportReport, setRemoteImportReport] = useState<ImportPreflightResult | null>(null);
   const [pendingAgentImport, setPendingAgentImport] = useState<PendingAgentUrlImport | null>(null);
@@ -208,6 +215,7 @@ export default function App() {
     setIsDebugOpen(false);
     setIsQuickSwitcherOpen(false);
     setIsImportModalOpen(false);
+    setIsExportModalOpen(false);
     setRemoteImportUrl(null);
     setRemoteImportReport(null);
     setPendingAgentImport(null);
@@ -622,6 +630,7 @@ export default function App() {
     setRemoteImportUrl(null);
     setRemoteImportReport(null);
     setIsImportModalOpen(false);
+    setIsExportModalOpen(false);
   }, []);
 
   const handleExportAgentBackup = useCallback((): boolean => {
@@ -751,6 +760,7 @@ export default function App() {
         onDownloadCanonical={library.handleDownloadCanonical}
         onDownloadTagless={library.handleDownloadTagless}
         onDownloadJsonEnvelope={library.handleDownloadJsonEnvelope}
+        onOpenExportModal={isNarrow ? undefined : () => setIsExportModalOpen(true)}
         onBackupAll={() => void library.handleBackupAll()}
         onOpenLibrary={() => setIsLibraryOpen(true)}
         onOpenAssetLibrary={isNarrow ? undefined : () => setIsAssetLibraryOpen(true)}
@@ -1038,6 +1048,22 @@ export default function App() {
             onForkExample={library.handleForkExample}
             onCommitSingleScript={library.handleCommitSingleScriptImport}
             onCommitLibraryBackup={library.handleCommitLibraryBackupImport}
+          />
+        </Suspense>
+      )}
+
+      {!isNarrow && isExportModalOpen && (
+        <Suspense fallback={null}>
+          <ScriptExportModal
+            isOpen={isExportModalOpen}
+            onClose={() => setIsExportModalOpen(false)}
+            rawText={rawText}
+            sceneTitle={sceneTitle}
+            onOpenAiSidebar={() => {
+              setIsExportModalOpen(false);
+              setHasOpenedAi(true);
+              setIsAiOpen(true);
+            }}
           />
         </Suspense>
       )}

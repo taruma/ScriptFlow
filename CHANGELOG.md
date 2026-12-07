@@ -10,12 +10,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
-## [1.3.0] - 2026-12-06
+## [Unreleased]
 
 ### Added
+- **Prompt Export Studio (`ScriptExportModal`, `src/core/promptExport.ts`, `src/ui/promptExportPrefs.ts`, `src/services/geminiPromptExport.ts`, `FileMenuDropdown.tsx`, `TopSlateBar.tsx`)**:
+  - Added a lazy-loaded **Prompt Export Studio** (`Export...` under both `File ▾ → Export & Library` and the top-bar `Copy ▾` chevron menu) for converting Auteur Script blueprints into platform- and model-agnostic prompt writing styles.
+  - Built a pure deterministic conversion engine (`exportPromptDeterministic()`) with 5 built-in presets (`Narrative Prose`, `Multi-Shot List`, `Timecoded A/V`, `Visual-Only Prose`, `Compact Tagless`) and granular modular controls for Layout, Staging context, Dialogue formatting (plus `(no subtitles)` guard), Camera abbreviation expansion/slot handling, Audio/SFX & Score formatting, On-screen text, `@ref` character resolution, `[AESTHETIC]` token expansion, and timestamps.
+  - Added an **AI Rewrite** tab backed by streaming BYOK Gemini Interactions (`runGeminiPromptExportRewrite()`) across 5 prose style presets (`Cinematic Prose`, `Multi-Shot Director`, `Timecoded A/V`, `Visual-Only Prose`, `Ultra-Compact`) plus custom user constraints, editable live preview with live char/word/token/shot stats, and 1-click **Copy Prompt** / **Download `.txt`**.
 - **On-Demand Aerial Drone & FPV POV Skill (`src/data/knowledge/skills/drone_pov.md`, `catalog.json`, `.agents/skills/auteur-script/references/drone-pov.md`)**:
   - Added a standalone On-Demand `drone_pov` module (`11` built-in skills total, bumped `AUTEUR_KNOWLEDGE_VERSION` to `0.4.0-k9` and synced `audio-auteur-pack.json` / `.agents/skills/auteur-script/`) covering `[CAM FPV]` vs. `[CAM AERIAL]` slot choice, flight-mode physics (`Freestyle FPV`, `Cinewhoop`, `Stabilized Cinema`), the Unbodied Lens Law (zero aircraft nouns or negative exclusions), chasm/void horizon separation, pre-sighted threshold sightlines, `180°` pivot clearance, level portal entries, pitch-sign bridges, portal `[ENV]` swaps, `(O.S.)` reveal timing, empty-airspace `[CAM FPV] -> <foley>` chains, and 10s / hybrid-dialogue maneuver budgets.
   - Strengthened `draft_craft` (`draft_craft.md`, `.agents/skills/auteur-script/references/draft-craft.md`) and Layer 2.5 Quick Scan `doc_intent_subtext` (`quick-scan-rules.json`) to reject unexplained series/universe titles inside `[INTENT]` so scripts stay 100% self-contained for stateless renderers.
+
+---
+
+## [1.3.0] - 2026-12-06
+
+### Added
 - **Read-Only Temporal Score & Pacing Simulator (`Timeline` View, `src/ui/timeline/*`, `src/components/timeline/*`, `TopSlateBar.tsx`, `App.tsx`, `useGlobalEditorShortcuts.ts`, `src/ui/labels/editor.ts`)**:
   - Added a lazy-loaded **`Timeline`** tab to **`[ Live | Graph | Timeline | Source ]`** (`>= 640px`; narrow viewports coerce cleanly to Live Mode) focused strictly on `[EXECUTION]` pacing and rhythm without mutating `rawText` or adding third-party dependencies, isolated in its own CSS stacking context (`relative z-0`) so top-bar menus and HUD popovers stay above the canvas playhead.
   - Built a pure temporal engine (`timestampMath.ts`, `timelineModel.ts`, `lanePacking.ts`, `clipStyling.ts`, `metronome.ts`, `timelinePrefs.ts`, `types.ts`) supporting untimed scripts (**`Audio | Natural | Equal`** spacing with transparent `?` formula guide), sparse `[START AT ...]` anchors (interpolating upstream and inheriting averages for trailing states), explicit `[00:00 - 00:04]` / `[0.0s:4.0s]` timecodes with gap/overlap detection, non-destructive **`Duration`** simulation (`Auto`, `8s`–`30s` presets, `Custom`), and per-script `localStorage` prefs (`targetDurationSec`, `spacingMode`, `zoomMode`, and `carouselHeightPx`).
