@@ -1,6 +1,6 @@
 ---
 name: auteur-script
-version: "0.4.0-k8"
+version: "0.4.0-k9"
 description: >-
   Use this skill whenever the user wants to write, plan, direct, edit, lint,
   audit, format, or export a video or film scene blueprint in Auteur Script
@@ -66,6 +66,7 @@ Read the matching reference before drafting or auditing specialized scenes:
 | Explicit timestamps (`[00:00.0 - 00:00.0]`, `[0.0s:0.0s]`) or sparse `[START AT 00:06]` anchors when requested | [timed-execution.md](./references/timed-execution.md) |
 | 3+ subjects (`[BLOCK]`), `[ENV]`, `[VFX]`, `[TRANS]`/`[EDIT]`, or custom `[TAG]` | [spatial-fences.md](./references/spatial-fences.md) |
 | Directing or auditing embodied first-person POV scenes (mirrors, multi-cut reverse, fast turns, proximity) | [first-person-pov.md](./references/first-person-pov.md) |
+| Directing aerial FPV, cinewhoop, or stabilized cinema drone POV fly-throughs | [drone-pov.md](./references/drone-pov.md) |
 | 2+ competing `[AESTHETIC]` states with back-and-forth recall (`LOC01`, `MR01`) | [token-mapping.md](./references/token-mapping.md) |
 | `@imageX` / `@audioX` / `[STORYBOARD]` bindings | [image-reference.md](./references/image-reference.md) |
 | `@videoX` motion refs, forward extensions, or prequel lead-ins | [video-reference.md](./references/video-reference.md) |

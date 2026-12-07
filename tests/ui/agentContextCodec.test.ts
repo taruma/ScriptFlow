@@ -1,7 +1,10 @@
 import {describe, expect, it} from 'vitest';
 import {computeSnapshotHash} from '../../src/core/index.ts';
 import {BUNDLED_QUICK_SCAN_RULES} from '../../src/data/knowledge/index.ts';
-import {BUILTIN_AUTEUR_SKILLS} from '../../src/services/auteurKnowledge.ts';
+import {
+  AUTEUR_KNOWLEDGE_VERSION,
+  BUILTIN_AUTEUR_SKILLS,
+} from '../../src/services/auteurKnowledge.ts';
 import {
   AUTEUR_AGENT_CONTEXT_PACK_FORMAT,
   AUTEUR_AGENT_CONTEXT_PACK_VERSION,
@@ -625,6 +628,6 @@ describe('agentContextCodec', () => {
       exportedAt: '2026-11-26T09:00:00.000Z',
     });
     expect(reExported.pack.packVersion).toBe(1);
-    expect(reExported.pack.skills?.knowledgeVersion).toBe('0.4.0-k8');
+    expect(reExported.pack.skills?.knowledgeVersion).toBe(AUTEUR_KNOWLEDGE_VERSION);
   });
 });

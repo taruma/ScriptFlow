@@ -149,5 +149,27 @@
     "relatedSkills": ["spatial_fences", "draft_craft"],
     "triggerHint": "Battle-tested writing and execution habits across camera, performance, continuity/wardrobe defaults, and diegetic dialogue/sound. Pinned by default.",
     "file": "production_guardrails.md"
+  },
+  {
+    "id": "drone_pov",
+    "name": "Drone & FPV POV",
+    "category": "module",
+    "defaultPinMode": "auto",
+    "owns": [
+      "drone_pov",
+      "fpv_pov",
+      "cinewhoop_flight",
+      "aerial_threshold_continuity",
+      "unbodied_flight_lens"
+    ],
+    "relatedSkills": [
+      "execution_craft",
+      "draft_craft",
+      "temporal_calibration",
+      "spatial_fences",
+      "production_guardrails"
+    ],
+    "triggerHint": "Load for aerial FPV, cinewhoop, or stabilized cinema drone POV fly-throughs: [CAM FPV] vs. [CAM AERIAL] slot choice, flight mode lock, zero aircraft nouns, pre-sighted threshold sightlines, portal [ENV] swaps, pitch continuity, and 10s maneuver caps.",
+    "file": "drone_pov.md"
   }
 ]

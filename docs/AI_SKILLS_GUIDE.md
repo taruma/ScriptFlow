@@ -139,7 +139,7 @@ Use this structure when authoring or upgrading any module or workflow skill:
 
 ## 4. Built-In Skill Catalog (Index)
 
-All 10 built-in skills registered in [`src/data/knowledge/skills/catalog.json`](../src/data/knowledge/skills/catalog.json). Click any link to read or edit its authoritative Markdown file:
+All 11 built-in skills registered in [`src/data/knowledge/skills/catalog.json`](../src/data/knowledge/skills/catalog.json). Click any link to read or edit its authoritative Markdown file:
 
 | Skill ID | Category | Default Pin | Purpose | Source File |
 |---|---|---|---|---|
@@ -152,6 +152,7 @@ All 10 built-in skills registered in [`src/data/knowledge/skills/catalog.json`](
 | `timed_execution` | `module` | `On-Demand` | Opt-in timestamp direction (loaded only when explicitly requested): `[00:00.0 - 00:00.0]` vs. sparse `[START AT 00:06]` anchors, prefix placement before `[CAM]`, `<=2s` anti-slip dialogue ordering, and quiet `<stillness>` silence anchors. | [`timed_execution.md`](../src/data/knowledge/skills/timed_execution.md) |
 | `spatial_fences` | `module` | `On-Demand` | Single-tag scoped opt-in Sub-State extensions: primary tags (`[BLOCK]`, `[ENV]`, `[VFX]`, `[TRANS]`/`[EDIT]`) plus a user-confirmed Custom Sub-State Tag Framework inheriting `execution_craft`. | [`spatial_fences.md`](../src/data/knowledge/skills/spatial_fences.md) |
 | `first_person_pov` | `module` | `On-Demand` | Additive embodied first-person POV craft: optical cone & single-focal-zone openings, asymmetric side-light orientation, passed-landmark turns, lens-first lower-edge limbs, active voice `@ref` retention, mirror eye-lock & clearance, multi-cut POV/reverse light inversion, and zero-distance occlusion pivots. | [`first_person_pov.md`](../src/data/knowledge/skills/first_person_pov.md) |
+| `drone_pov` | `module` | `On-Demand` | Standalone aerial FPV, cinewhoop, and stabilized cinema drone POV craft: `[CAM FPV]` vs. `[CAM AERIAL]` slot choice, flight mode physics lock, unbodied lens law (zero aircraft nouns), pre-sighted threshold sightlines, level portal entries, pitch-sign bridges, portal `[ENV]` swaps, empty-airspace `[CAM FPV] -> <foley>` chains, and 10s maneuver caps. | [`drone_pov.md`](../src/data/knowledge/skills/drone_pov.md) |
 | `production_guardrails` | `module` | **`Pinned`** | Always-on empirical habits: viewport coordinates, repetition mandate, headshot wardrobe default, one-beat `[ACT]` chaining, explicit-English `{dialogue}`, dialogue resolution, and positive diegetic acoustic framing & room-tone anchoring. | [`production_guardrails.md`](../src/data/knowledge/skills/production_guardrails.md) |
 
 ---
