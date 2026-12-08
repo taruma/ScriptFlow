@@ -1085,6 +1085,12 @@ export const EDITOR_LABELS = {
     prefixPlaceholder: 'e.g. Style: 35mm documentary, steady camera.',
     suffixLabel: 'Bottom suffix / negative prompt (optional)',
     suffixPlaceholder: 'e.g. Avoid subtitles, watermarks, or extra characters.',
+    aiPresetsHeading: 'Saved Presets',
+    defaultAiPresetButton: 'Default',
+    defaultAiPresetTitle:
+      'Restore built-in AI Rewrite defaults (From Rules, Polish, Hydrogen · Low)',
+    saveAiPresetPlaceholder: 'Preset name (e.g. Tight Shotlist)...',
+    deleteAiPresetAria: (name: string) => `Delete preset ${name}`,
     aiSourceHeading: 'Input Source',
     aiSourceOptions: {
       rule_based: 'From Rules',
@@ -1101,14 +1107,31 @@ export const EDITOR_LABELS = {
     aiRuleBasedEmptyHint:
       'Rule-Based output is empty. Enable sections in Rule-Based or switch to Full Script.',
     aiStyleHeading: 'Templates',
+    aiTemplateShortLabels: {
+      smooth_polish: 'Polish',
+      cinematic_prose: 'Prose',
+      shot_by_shot: 'Shots',
+      ultra_compact: 'Compact',
+    } as const,
+    aiRewriteLabel: 'Rewrite Instructions',
+    aiRewriteEditedBadge: 'Edited',
+    aiRewriteResetButton: 'Reset',
+    aiRewritePlaceholder:
+      'Describe the rewrite style, pacing, length limit, or formatting goal...',
     aiSystemInstructionLabel: 'System Instruction',
     aiSystemEditedBadge: 'Edited',
     aiSystemResetButton: 'Reset',
     aiSystemChars: (count: number) => `${count.toLocaleString()} chars`,
+    aiSystemCombinedHint: 'Sent above Rewrite Instructions as system_instruction.',
     aiSystemPlaceholder:
-      'Define the exact role, style rules, and output contract sent as Gemini system_instruction...',
+      'Optional role, Auteur Script format guide, and strict output contract...',
     aiModelLabel: 'Model (Gemini 4)',
     aiReasoningLabel: 'Thinking',
+    aiModelResetButton: 'Reset (Hydrogen · Low)',
+    aiModelRateNote: (inRate: string, outRate: string, isPromo: boolean) =>
+      isPromo
+        ? `Promo rate: ${inRate} in · ${outRate} out / 1M tokens`
+        : `Est. rate: ${inRate} in · ${outRate} out / 1M tokens`,
     aiRunTelemetry: (modelLabel: string, thinkingLabel: string, seconds: string, costText: string | null) =>
       costText
         ? `${modelLabel} · ${thinkingLabel} · ${seconds} · ${costText}`
@@ -1122,7 +1145,7 @@ export const EDITOR_LABELS = {
       'Rule-based recipes work offline without a key. Add your BYOK Gemini API key in the AI Assistant to enable AI prose rewriting.',
     aiOpenSettingsButton: 'Open AI Assistant',
     aiEmptyPreviewHint:
-      'Choose From Rules or Full Script, edit System Instruction freely if needed, and click Rewrite Prompt.',
+      'Pick a template or saved preset, adjust Rewrite Instructions or System Instruction, and click Rewrite Prompt.',
     emptyScriptHint: 'Your script is currently empty. Add Staging or Execution lines to export.',
     previewHeading: 'Export Preview',
     previewAria: 'Exported prompt preview',

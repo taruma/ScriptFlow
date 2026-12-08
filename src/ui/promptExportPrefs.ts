@@ -19,7 +19,8 @@ import {
   type PromptSectionHeaderStyle,
 } from '../core/index.ts';
 import {
-  buildDefaultAiSystemInstruction,
+  buildDefaultAiSystemContext,
+  getAiExportStylePreset,
   type AiExportSourceMode,
   type AiExportStylePresetId,
 } from '../services/geminiPromptExport.ts';
@@ -49,14 +50,34 @@ export interface SavedExportRecipe {
   updatedAt: number;
 }
 
+export interface AiRewriteConfig {
+  sourceMode: AiExportSourceMode;
+  templateId: AiExportStylePresetId;
+  rewriteInstructions: string;
+  systemContext: string;
+  model: GeminiModelId;
+  reasoningLevel: ReasoningLevel;
+}
+
+export interface SavedAiExportPreset {
+  id: string;
+  name: string;
+  config: AiRewriteConfig;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface PromptExportPrefs {
   activeTab: PromptExportModeTab;
   activeRecipeId: string | null;
   deterministicOptions: DeterministicExportOptions;
   savedRecipes: SavedExportRecipe[];
+  activeAiPresetId: string | null;
+  savedAiPresets: SavedAiExportPreset[];
   aiSourceMode: AiExportSourceMode;
   aiPresetId: AiExportStylePresetId;
-  aiSystemInstruction: string;
+  aiRewriteInstructions: string;
+  aiSystemContext: string;
   aiModel: GeminiModelId;
   aiReasoningLevel: ReasoningLevel;
 }
@@ -65,16 +86,28 @@ export const GEMINI_4_EXPORT_MODEL_OPTIONS = GEMINI_MODEL_OPTIONS.filter(
   (model) => model.family === 'gemini-4'
 );
 
+export const DEFAULT_AI_REWRITE_CONFIG: AiRewriteConfig = {
+  sourceMode: 'rule_based',
+  templateId: 'smooth_polish',
+  rewriteInstructions: getAiExportStylePreset('smooth_polish').instruction,
+  systemContext: buildDefaultAiSystemContext('rule_based'),
+  model: DEFAULT_GEMINI_MODEL,
+  reasoningLevel: DEFAULT_REASONING_LEVEL,
+};
+
 export const DEFAULT_PROMPT_EXPORT_PREFS: PromptExportPrefs = {
   activeTab: 'deterministic',
   activeRecipeId: null,
   deterministicOptions: cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),
   savedRecipes: [],
-  aiSourceMode: 'rule_based',
-  aiPresetId: 'smooth_polish',
-  aiSystemInstruction: buildDefaultAiSystemInstruction('rule_based', 'smooth_polish'),
-  aiModel: DEFAULT_GEMINI_MODEL,
-  aiReasoningLevel: DEFAULT_REASONING_LEVEL,
+  activeAiPresetId: null,
+  savedAiPresets: [],
+  aiSourceMode: DEFAULT_AI_REWRITE_CONFIG.sourceMode,
+  aiPresetId: DEFAULT_AI_REWRITE_CONFIG.templateId,
+  aiRewriteInstructions: DEFAULT_AI_REWRITE_CONFIG.rewriteInstructions,
+  aiSystemContext: DEFAULT_AI_REWRITE_CONFIG.systemContext,
+  aiModel: DEFAULT_AI_REWRITE_CONFIG.model,
+  aiReasoningLevel: DEFAULT_AI_REWRITE_CONFIG.reasoningLevel,
 };
 
 const VALID_TABS = new Set<PromptExportModeTab>(['deterministic', 'ai']);
@@ -630,6 +663,131 @@ export function deterministicOptionsEqual(
   return true;
 }
 
+function generateUniqueExportSlugId(
+  existingIds: ReadonlySet<string>,
+  prefix: string,
+  rawName: string,
+  fallbackSlug: string
+): string {
+  const baseSlug = slugifyFilename(rawName, fallbackSlug);
+  let id = `${prefix}-${baseSlug}`;
+  let suffix = 2;
+  while (existingIds.has(id)) {
+    id = `${prefix}-${baseSlug}-${suffix}`;
+    suffix += 1;
+  }
+  return id;
+}
+
+export function getActiveAiRewriteConfig(prefs: PromptExportPrefs): AiRewriteConfig {
+  return {
+    sourceMode: prefs.aiSourceMode,
+    templateId: prefs.aiPresetId,
+    rewriteInstructions: prefs.aiRewriteInstructions,
+    systemContext: prefs.aiSystemContext,
+    model: prefs.aiModel,
+    reasoningLevel: prefs.aiReasoningLevel,
+  };
+}
+
+export function applyAiRewriteConfigToPrefs(
+  prefs: PromptExportPrefs,
+  config: AiRewriteConfig,
+  activeAiPresetId: string | null = prefs.activeAiPresetId
+): PromptExportPrefs {
+  return {
+    ...prefs,
+    activeAiPresetId,
+    aiSourceMode: config.sourceMode,
+    aiPresetId: config.templateId,
+    aiRewriteInstructions: config.rewriteInstructions,
+    aiSystemContext: config.systemContext,
+    aiModel: config.model,
+    aiReasoningLevel: config.reasoningLevel,
+  };
+}
+
+export function aiConfigsEqual(a: AiRewriteConfig, b: AiRewriteConfig): boolean {
+  return (
+    a.sourceMode === b.sourceMode &&
+    a.templateId === b.templateId &&
+    a.rewriteInstructions === b.rewriteInstructions &&
+    a.systemContext === b.systemContext &&
+    a.model === b.model &&
+    a.reasoningLevel === b.reasoningLevel
+  );
+}
+
+function sanitizeAiRewriteConfig(raw: unknown): AiRewriteConfig {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {...DEFAULT_AI_REWRITE_CONFIG};
+  }
+  const obj = raw as Record<string, unknown>;
+  const sourceMode = pickValid(
+    obj.sourceMode,
+    VALID_AI_SOURCE_MODES,
+    DEFAULT_AI_REWRITE_CONFIG.sourceMode
+  );
+  const templateId = normalizeAiPresetId(
+    obj.templateId,
+    DEFAULT_AI_REWRITE_CONFIG.templateId
+  );
+  const rewriteInstructions =
+    typeof obj.rewriteInstructions === 'string' && obj.rewriteInstructions.trim().length > 0
+      ? obj.rewriteInstructions
+      : getAiExportStylePreset(templateId).instruction;
+  const systemContext =
+    typeof obj.systemContext === 'string'
+      ? obj.systemContext
+      : buildDefaultAiSystemContext(sourceMode);
+  const model = pickValid(obj.model, VALID_GEMINI_4_MODELS, DEFAULT_AI_REWRITE_CONFIG.model);
+  const reasoningLevel = pickValid(
+    obj.reasoningLevel,
+    VALID_REASONING_LEVELS,
+    DEFAULT_AI_REWRITE_CONFIG.reasoningLevel
+  );
+  return {
+    sourceMode,
+    templateId,
+    rewriteInstructions,
+    systemContext,
+    model,
+    reasoningLevel,
+  };
+}
+
+function sanitizeSavedAiPresets(raw: unknown): SavedAiExportPreset[] {
+  if (!Array.isArray(raw)) return [];
+  const presets: SavedAiExportPreset[] = [];
+  const seenIds = new Set<string>();
+
+  for (const item of raw) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const rec = item as Record<string, unknown>;
+    const id = typeof rec.id === 'string' ? rec.id.trim() : '';
+    const name = typeof rec.name === 'string' ? rec.name.trim() : '';
+    if (!id || !name || seenIds.has(id)) continue;
+    seenIds.add(id);
+
+    const createdAt =
+      typeof rec.createdAt === 'number' && Number.isFinite(rec.createdAt) ? rec.createdAt : 0;
+    const updatedAt =
+      typeof rec.updatedAt === 'number' && Number.isFinite(rec.updatedAt)
+        ? rec.updatedAt
+        : createdAt;
+
+    presets.push({
+      id,
+      name,
+      config: sanitizeAiRewriteConfig(rec.config),
+      createdAt,
+      updatedAt,
+    });
+  }
+
+  return presets;
+}
+
 export function createSavedExportRecipe(
   prefs: PromptExportPrefs,
   rawName: string,
@@ -640,14 +798,12 @@ export function createSavedExportRecipe(
   if (!name) return prefs;
 
   const timestamp = now();
-  const baseSlug = slugifyFilename(name, 'recipe');
-  const existingIds = new Set(prefs.savedRecipes.map((r) => r.id));
-  let id = `recipe-${baseSlug}`;
-  let suffix = 2;
-  while (existingIds.has(id)) {
-    id = `recipe-${baseSlug}-${suffix}`;
-    suffix += 1;
-  }
+  const id = generateUniqueExportSlugId(
+    new Set(prefs.savedRecipes.map((r) => r.id)),
+    'recipe',
+    name,
+    'recipe'
+  );
 
   const recipe: SavedExportRecipe = {
     id,
@@ -662,6 +818,73 @@ export function createSavedExportRecipe(
     activeRecipeId: id,
     deterministicOptions: cloneDeterministicExportOptions(options),
     savedRecipes: [...prefs.savedRecipes, recipe],
+  };
+}
+
+export function createSavedAiExportPreset(
+  prefs: PromptExportPrefs,
+  rawName: string,
+  config: AiRewriteConfig = getActiveAiRewriteConfig(prefs),
+  now: () => number = Date.now
+): PromptExportPrefs {
+  const name = rawName.trim().slice(0, 48);
+  if (!name) return prefs;
+
+  const timestamp = now();
+  const id = generateUniqueExportSlugId(
+    new Set(prefs.savedAiPresets.map((p) => p.id)),
+    'ai-preset',
+    name,
+    'preset'
+  );
+
+  const preset: SavedAiExportPreset = {
+    id,
+    name,
+    config: {...config},
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  };
+
+  return applyAiRewriteConfigToPrefs(
+    {
+      ...prefs,
+      savedAiPresets: [...prefs.savedAiPresets, preset],
+    },
+    config,
+    id
+  );
+}
+
+export function updateSavedAiExportPreset(
+  prefs: PromptExportPrefs,
+  presetId: string,
+  config: AiRewriteConfig = getActiveAiRewriteConfig(prefs),
+  now: () => number = Date.now
+): PromptExportPrefs {
+  const timestamp = now();
+  return {
+    ...prefs,
+    savedAiPresets: prefs.savedAiPresets.map((preset) =>
+      preset.id === presetId
+        ? {
+            ...preset,
+            config: {...config},
+            updatedAt: timestamp,
+          }
+        : preset
+    ),
+  };
+}
+
+export function deleteSavedAiExportPreset(
+  prefs: PromptExportPrefs,
+  presetId: string
+): PromptExportPrefs {
+  return {
+    ...prefs,
+    activeAiPresetId: prefs.activeAiPresetId === presetId ? null : prefs.activeAiPresetId,
+    savedAiPresets: prefs.savedAiPresets.filter((preset) => preset.id !== presetId),
   };
 }
 
@@ -731,6 +954,7 @@ export function loadPromptExportPrefs(
         ...DEFAULT_PROMPT_EXPORT_PREFS,
         deterministicOptions: cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),
         savedRecipes: [],
+        savedAiPresets: [],
       };
     }
     const parsed = JSON.parse(raw) as Record<string, unknown>;
@@ -739,6 +963,7 @@ export function loadPromptExportPrefs(
         ...DEFAULT_PROMPT_EXPORT_PREFS,
         deterministicOptions: cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),
         savedRecipes: [],
+        savedAiPresets: [],
       };
     }
 
@@ -752,37 +977,51 @@ export function loadPromptExportPrefs(
         ? rawActiveRecipeId
         : null;
 
+    const savedAiPresets = sanitizeSavedAiPresets(parsed.savedAiPresets);
+    const rawActiveAiPresetId =
+      typeof parsed.activeAiPresetId === 'string' ? parsed.activeAiPresetId : null;
+    const activeAiPresetId =
+      rawActiveAiPresetId && savedAiPresets.some((p) => p.id === rawActiveAiPresetId)
+        ? rawActiveAiPresetId
+        : null;
+
     const aiSourceMode = pickValid(
       parsed.aiSourceMode,
       VALID_AI_SOURCE_MODES,
-      DEFAULT_PROMPT_EXPORT_PREFS.aiSourceMode
+      DEFAULT_AI_REWRITE_CONFIG.sourceMode
     );
     const aiPresetId = normalizeAiPresetId(
       parsed.aiPresetId,
-      DEFAULT_PROMPT_EXPORT_PREFS.aiPresetId
+      DEFAULT_AI_REWRITE_CONFIG.templateId
     );
-    const defaultSystem = buildDefaultAiSystemInstruction(aiSourceMode, aiPresetId);
-    const rawSystemInstruction =
-      typeof parsed.aiSystemInstruction === 'string' ? parsed.aiSystemInstruction : '';
-    const legacyCustomInstructions =
-      typeof parsed.aiCustomInstructions === 'string'
-        ? parsed.aiCustomInstructions.trim()
-        : '';
-    const aiSystemInstruction =
-      rawSystemInstruction.trim().length > 0
-        ? rawSystemInstruction
-        : legacyCustomInstructions.length > 0
-          ? `${defaultSystem}\n\nAdditional Notes:\n${legacyCustomInstructions}`
-          : defaultSystem;
+    const rawRewrite =
+      typeof parsed.aiRewriteInstructions === 'string'
+        ? parsed.aiRewriteInstructions
+        : typeof parsed.aiCustomInstructions === 'string'
+          ? parsed.aiCustomInstructions
+          : '';
+    const aiRewriteInstructions =
+      rawRewrite.trim().length > 0
+        ? rawRewrite
+        : getAiExportStylePreset(aiPresetId).instruction;
+
+    const aiSystemContext =
+      typeof parsed.aiSystemContext === 'string'
+        ? parsed.aiSystemContext
+        : typeof parsed.aiSystemInstruction === 'string' &&
+            parsed.aiSystemInstruction.trim().length > 0
+          ? parsed.aiSystemInstruction
+          : buildDefaultAiSystemContext(aiSourceMode);
+
     const aiModel = pickValid(
       parsed.aiModel,
       VALID_GEMINI_4_MODELS,
-      DEFAULT_PROMPT_EXPORT_PREFS.aiModel
+      DEFAULT_AI_REWRITE_CONFIG.model
     );
     const aiReasoningLevel = pickValid(
       parsed.aiReasoningLevel,
       VALID_REASONING_LEVELS,
-      DEFAULT_PROMPT_EXPORT_PREFS.aiReasoningLevel
+      DEFAULT_AI_REWRITE_CONFIG.reasoningLevel
     );
 
     return {
@@ -793,9 +1032,12 @@ export function loadPromptExportPrefs(
         legacyDefaults
       ),
       savedRecipes,
+      activeAiPresetId,
+      savedAiPresets,
       aiSourceMode,
       aiPresetId,
-      aiSystemInstruction,
+      aiRewriteInstructions,
+      aiSystemContext,
       aiModel,
       aiReasoningLevel,
     };
@@ -804,6 +1046,7 @@ export function loadPromptExportPrefs(
       ...DEFAULT_PROMPT_EXPORT_PREFS,
       deterministicOptions: cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),
       savedRecipes: [],
+      savedAiPresets: [],
     };
   }
 }

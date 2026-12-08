@@ -54,11 +54,13 @@ export function getAiExportStylePreset(id: AiExportStylePresetId): AiExportStyle
   );
 }
 
-export function buildDefaultAiSystemInstruction(
-  sourceMode: AiExportSourceMode = 'rule_based',
-  presetId: AiExportStylePresetId = 'smooth_polish'
+/**
+ * Builds the default System Instruction frame (Role + Source Format Reference + Output Contract)
+ * kept intentionally separate from the user's editable Rewrite Instructions.
+ */
+export function buildDefaultAiSystemContext(
+  sourceMode: AiExportSourceMode = 'rule_based'
 ): string {
-  const preset = getAiExportStylePreset(presetId);
   const parts: string[] = [
     'You are an expert cinematography & video-prompt editor producing clean, natural-language generation prompts.',
     '',
@@ -76,19 +78,16 @@ export function buildDefaultAiSystemInstruction(
     parts.push(
       'Source Format (Pre-Formatted Rule-Based Draft):',
       '- The user has already chosen section order, included/excluded dimensions, formatting, and prefix/suffix wrappers.',
-      '- Honor what was kept or omitted in the draft unless the Rewrite Instructions explicitly ask to change structure.',
+      '- Honor what was kept or omitted in the draft unless Rewrite Instructions explicitly ask to change structure.',
       ''
     );
   }
 
   parts.push(
-    'Rewrite Instructions:',
-    preset.instruction,
-    '',
     'Output Contract:',
     '- Output ONLY the final ready-to-paste prompt text.',
     '- Do NOT include markdown code fences, commentary, explanations, or introductory phrases.',
-    '- Preserve concrete visual, spatial, continuity, character, and timing details faithfully unless the Rewrite Instructions request omission or compression.'
+    '- Preserve concrete visual, spatial, continuity, character, and timing details faithfully unless Rewrite Instructions request omission or compression.'
   );
 
   return parts.join('\n');
@@ -97,6 +96,9 @@ export function buildDefaultAiSystemInstruction(
 export interface BuildPromptExportRewriteOptions {
   sourceMode?: AiExportSourceMode;
   presetId?: AiExportStylePresetId;
+  systemContext?: string;
+  rewriteInstructions?: string;
+  /** Optional raw override combining everything verbatim if explicitly provided. */
   systemInstruction?: string;
   sceneTitle?: string;
 }
@@ -107,17 +109,32 @@ export function buildPromptExportRewritePrompt(
 ): {systemInstruction: string; input: string} {
   const sourceMode: AiExportSourceMode = options.sourceMode ?? 'rule_based';
   const presetId: AiExportStylePresetId = options.presetId ?? 'smooth_polish';
-  const customSystem = options.systemInstruction?.trim() ?? '';
-  const systemInstruction =
-    customSystem.length > 0
-      ? customSystem
-      : buildDefaultAiSystemInstruction(sourceMode, presetId);
+
+  let systemInstruction: string;
+  if (options.systemInstruction !== undefined && options.systemInstruction.trim().length > 0) {
+    systemInstruction = options.systemInstruction.trim();
+  } else {
+    const contextPart =
+      options.systemContext !== undefined
+        ? options.systemContext.trim()
+        : buildDefaultAiSystemContext(sourceMode);
+    const rewritePart =
+      options.rewriteInstructions !== undefined
+        ? options.rewriteInstructions.trim()
+        : getAiExportStylePreset(presetId).instruction;
+
+    if (contextPart.length > 0 && rewritePart.length > 0) {
+      systemInstruction = `${contextPart}\n\nRewrite Instructions:\n${rewritePart}`;
+    } else {
+      systemInstruction = contextPart || rewritePart || buildDefaultAiSystemContext(sourceMode);
+    }
+  }
 
   const titleLine = options.sceneTitle?.trim() ? `Scene Title: ${options.sceneTitle.trim()}\n` : '';
   const promptLead =
     sourceMode === 'full_script'
-      ? 'Rewrite this Auteur Script according to the system instructions:'
-      : 'Refine this curated prompt draft according to the system instructions:';
+      ? 'Rewrite this Auteur Script according to the instructions:'
+      : 'Refine this curated prompt draft according to the instructions:';
   const input = `${titleLine}${promptLead}\n\n${sourceText.trim()}`;
 
   return {systemInstruction, input};
@@ -131,6 +148,8 @@ export interface RunPromptExportRewriteOptions {
   sceneTitle?: string;
   sourceMode?: AiExportSourceMode;
   presetId?: AiExportStylePresetId;
+  systemContext?: string;
+  rewriteInstructions?: string;
   systemInstruction?: string;
   signal?: AbortSignal;
   onTextDelta?: (delta: string) => void;
@@ -173,6 +192,8 @@ export async function runGeminiPromptExportRewrite(
   const {systemInstruction, input} = buildPromptExportRewritePrompt(trimmedSource, {
     sourceMode: options.sourceMode,
     presetId: options.presetId,
+    systemContext: options.systemContext,
+    rewriteInstructions: options.rewriteInstructions,
     systemInstruction: options.systemInstruction,
     sceneTitle: options.sceneTitle,
   });

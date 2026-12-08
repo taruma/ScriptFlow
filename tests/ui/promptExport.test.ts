@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {
   AI_EXPORT_STYLE_PRESETS,
-  buildDefaultAiSystemInstruction,
+  buildDefaultAiSystemContext,
   buildPromptExportRewritePrompt,
   runGeminiPromptExportRewrite,
 } from '../../src/services/geminiPromptExport.ts';
@@ -10,16 +10,21 @@ import type {
   InteractionsClientLike,
 } from '../../src/services/geminiInteractions.ts';
 import {
+  DEFAULT_AI_REWRITE_CONFIG,
   DEFAULT_PROMPT_EXPORT_PREFS,
   GEMINI_4_EXPORT_MODEL_OPTIONS,
   PROMPT_EXPORT_PREFS_STORAGE_KEY,
+  aiConfigsEqual,
   buildPromptExportFile,
+  createSavedAiExportPreset,
   createSavedExportRecipe,
+  deleteSavedAiExportPreset,
   deleteSavedExportRecipe,
   deterministicOptionsEqual,
   loadPromptExportPrefs,
   normalizeDeterministicOptions,
   savePromptExportPrefs,
+  updateSavedAiExportPreset,
   updateSavedExportRecipe,
 } from '../../src/ui/promptExportPrefs.ts';
 import {asAsyncStream, SAMPLE_SCRIPT} from './aiTestFixtures.ts';
@@ -203,13 +208,51 @@ describe('promptExportPrefs, recipe CRUD & legacy v1 migration', () => {
     expect(migrated.aiPresetId).toBe('cinematic_prose');
     expect(migrated.aiModel).toBe('gemini-4-hydrogen');
     expect(migrated.aiReasoningLevel).toBe('low');
-    expect(migrated.aiSystemInstruction).toContain('Keep under 350 chars.');
+    expect(migrated.aiRewriteInstructions).toBe('Keep under 350 chars.');
+    expect(migrated.aiSystemContext).toContain('Source Format (Pre-Formatted Rule-Based Draft)');
     expect(GEMINI_4_EXPORT_MODEL_OPTIONS.every((m) => m.family === 'gemini-4')).toBe(true);
     expect(GEMINI_4_EXPORT_MODEL_OPTIONS.map((m) => m.id)).toEqual([
       'gemini-4-hydrogen',
       'gemini-4-neon',
       'gemini-4-carbon',
     ]);
+  });
+
+  it('supports Saved AI Preset CRUD and equality checks', () => {
+    const storage = createMemoryStorage();
+    const customConfig = {
+      ...DEFAULT_AI_REWRITE_CONFIG,
+      sourceMode: 'full_script' as const,
+      templateId: 'shot_by_shot' as const,
+      rewriteInstructions: 'Write 2-line shot beats.',
+      systemContext: 'Custom role frame.',
+      model: 'gemini-4-neon' as const,
+      reasoningLevel: 'medium' as const,
+    };
+
+    let prefs = createSavedAiExportPreset(
+      DEFAULT_PROMPT_EXPORT_PREFS,
+      'Neon Shotlist',
+      customConfig,
+      () => 1_700_000_020_000
+    );
+    expect(prefs.savedAiPresets).toHaveLength(1);
+    expect(prefs.activeAiPresetId).toBe('ai-preset-neon-shotlist');
+
+    prefs = updateSavedAiExportPreset(
+      prefs,
+      prefs.savedAiPresets[0].id,
+      {...customConfig, reasoningLevel: 'high'},
+      () => 1_700_000_025_000
+    );
+    savePromptExportPrefs(prefs, storage);
+    const reloaded = loadPromptExportPrefs(storage);
+    expect(reloaded.savedAiPresets[0].config.reasoningLevel).toBe('high');
+    expect(aiConfigsEqual(reloaded.savedAiPresets[0].config, customConfig)).toBe(false);
+
+    const afterDelete = deleteSavedAiExportPreset(reloaded, reloaded.savedAiPresets[0].id);
+    expect(afterDelete.savedAiPresets).toHaveLength(0);
+    expect(afterDelete.activeAiPresetId).toBeNull();
   });
 
   it('builds deterministic export filenames with slug, timestamp, and style suffix', () => {
@@ -224,21 +267,23 @@ describe('promptExportPrefs, recipe CRUD & legacy v1 migration', () => {
 });
 
 describe('geminiPromptExport AI rewrite service', () => {
-  it('builds default templates and respects custom edited System Instruction verbatim', () => {
-    const defaultFull = buildDefaultAiSystemInstruction('full_script', 'cinematic_prose');
-    expect(defaultFull).toContain('Source Format (Auteur Script v0.4.0)');
+  it('separates editable System Context from Rewrite Instructions and composes cleanly', () => {
+    const defaultFullContext = buildDefaultAiSystemContext('full_script');
+    expect(defaultFullContext).toContain('Source Format (Auteur Script v0.4.0)');
 
-    const customSystem = 'You are my custom film prompt writer. Output 1 punchy sentence.';
-    const customPrompt = buildPromptExportRewritePrompt(SAMPLE_SCRIPT, {
+    const composed = buildPromptExportRewritePrompt(SAMPLE_SCRIPT, {
       sourceMode: 'full_script',
       presetId: 'cinematic_prose',
-      systemInstruction: customSystem,
+      systemContext: 'You are a custom film adapter.',
+      rewriteInstructions: 'Output 1 punchy sentence.',
       sceneTitle: 'Rainy Alley',
     });
 
-    expect(customPrompt.systemInstruction).toBe(customSystem);
-    expect(customPrompt.input).toContain('Scene Title: Rainy Alley');
-    expect(customPrompt.input).toContain('[EXECUTION]');
+    expect(composed.systemInstruction).toBe(
+      'You are a custom film adapter.\n\nRewrite Instructions:\nOutput 1 punchy sentence.'
+    );
+    expect(composed.input).toContain('Scene Title: Rainy Alley');
+    expect(composed.input).toContain('[EXECUTION]');
 
     const ruleBasedPrompt = buildPromptExportRewritePrompt('## EXECUTION\nShot 1: Close-up.', {
       sourceMode: 'rule_based',
