@@ -19,8 +19,17 @@ import {
 } from '../../data/examples/index.ts';
 import {DEFAULT_PRESET} from '../../data/presets.ts';
 import {APP_META} from '../labels.ts';
-import {scriptLibraryDb, sortScriptRecords, type ScriptRecord} from '../scriptLibraryDb.ts';
-import type {ActiveScriptRef} from '../scriptLibraryView.ts';
+import {
+  scriptLibraryDb,
+  sortScriptRecords,
+  type ScriptLibraryStore,
+  type ScriptRecord,
+} from '../scriptLibraryDb.ts';
+import {
+  isDefaultUntitledSceneTitle,
+  isUntouchedBlankScriptRecord,
+  type ActiveScriptRef,
+} from '../scriptLibraryView.ts';
 import {
   mirrorActiveScriptToLocalStorage,
   readActiveScriptId,
@@ -234,6 +243,79 @@ export function upsertSortedScript(
   return sortScriptRecords([record, ...withoutTarget]);
 }
 
+export interface PruneUntouchedBlankOptions {
+  candidate: ScriptRecord | null | undefined;
+  currentRawText: string;
+  currentTitle: string;
+  allScripts: readonly ScriptRecord[];
+  nextTargetId?: string;
+  defaultTitle?: string;
+  store?: Pick<
+    ScriptLibraryStore,
+    'listSnapshots' | 'listAiSessions' | 'listPromptExportHistory' | 'delete'
+  >;
+  /** Optional post-async guard to abort deletion if the user edited the active script mid-check. */
+  canCommitDelete?: () => boolean;
+}
+
+/**
+ * Deletes an untouched blank custom script on switch ONLY when it has empty text,
+ * an untouched default title, no library metadata/branches, and zero linked
+ * snapshots, AI sessions, or Prompt Export History runs. Fails closed on store errors.
+ */
+export async function pruneUntouchedBlankIfUnused({
+  candidate,
+  currentRawText,
+  currentTitle,
+  allScripts,
+  nextTargetId,
+  defaultTitle = APP_META.untitledScene,
+  store = scriptLibraryDb,
+  canCommitDelete,
+}: PruneUntouchedBlankOptions): Promise<boolean> {
+  if (!candidate) return false;
+  if (nextTargetId && nextTargetId === candidate.id) return false;
+
+  if (
+    !isUntouchedBlankScriptRecord(candidate, {
+      currentRawText,
+      currentTitle,
+      defaultTitle,
+      allScripts,
+    })
+  ) {
+    return false;
+  }
+
+  const targetSessionKey = `custom:${candidate.id}`;
+  try {
+    const [snapshots, aiSessions, promptExports] = await Promise.all([
+      store.listSnapshots(candidate.id),
+      store.listAiSessions(),
+      store.listPromptExportHistory(),
+    ]);
+    if (snapshots.length > 0) return false;
+    if (
+      aiSessions.some(
+        (session) =>
+          session.scriptSessionKey === targetSessionKey || session.scriptId === candidate.id
+      )
+    ) {
+      return false;
+    }
+    if (promptExports.some((run) => run.scriptSessionKey === targetSessionKey)) {
+      return false;
+    }
+    if (canCommitDelete && !canCommitDelete()) {
+      return false;
+    }
+    await store.delete(candidate.id);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export interface UseLibraryPersistenceOptions {
   initial: InitialEditorState;
   initialExampleId?: string | null;
@@ -264,6 +346,7 @@ export interface UseLibraryPersistenceResult {
   persistCurrentCustomIfDirty: (
     override?: PersistCurrentCustomOverride
   ) => Promise<ScriptRecord | null>;
+  flushOrPruneBeforeSwitch: (options?: {nextTargetId?: string}) => Promise<void>;
   cancelPendingSave: () => void;
   markSavedSnapshot: (snapshot: SavedScriptSnapshot) => void;
 }
@@ -483,6 +566,55 @@ export function useLibraryPersistence({
     [cancelPendingSave, activeScriptRef, rawTextRef, sceneTitleRef, customScriptsRef, setCustomScripts]
   );
 
+  const flushOrPruneBeforeSwitch = useCallback(
+    async (options?: {nextTargetId?: string}): Promise<void> => {
+      cancelPendingSave();
+
+      if (!isLibraryHydratedRef.current) return;
+      const currentRef = activeScriptRef.current;
+      if (currentRef.kind !== 'custom') return;
+
+      const candidate =
+        customScriptsRef.current.find((item) => item.id === currentRef.id) ??
+        (await scriptLibraryDb.get(currentRef.id));
+
+      if (candidate) {
+        const pruned = await pruneUntouchedBlankIfUnused({
+          candidate,
+          currentRawText: rawTextRef.current,
+          currentTitle: sceneTitleRef.current,
+          allScripts: customScriptsRef.current,
+          nextTargetId: options?.nextTargetId,
+          defaultTitle: APP_META.untitledScene,
+          store: scriptLibraryDb,
+          canCommitDelete: () =>
+            activeScriptRef.current.kind === 'custom' &&
+            activeScriptRef.current.id === candidate.id &&
+            rawTextRef.current.trim().length === 0 &&
+            isDefaultUntitledSceneTitle(sceneTitleRef.current, APP_META.untitledScene),
+        });
+
+        if (pruned) {
+          const nextList = customScriptsRef.current.filter((item) => item.id !== candidate.id);
+          customScriptsRef.current = nextList;
+          setCustomScripts(nextList);
+          return;
+        }
+      }
+
+      await persistCurrentCustomIfDirty();
+    },
+    [
+      cancelPendingSave,
+      activeScriptRef,
+      customScriptsRef,
+      rawTextRef,
+      sceneTitleRef,
+      setCustomScripts,
+      persistCurrentCustomIfDirty,
+    ]
+  );
+
   // Mount lifecycle: reconcile fallback storage, migrate legacy localStorage once, hydrate IndexedDB library, open active script
   useEffect(() => {
     let cancelled = false;
@@ -619,6 +751,7 @@ export function useLibraryPersistence({
     activateExample,
     activateRemotePreview,
     persistCurrentCustomIfDirty,
+    flushOrPruneBeforeSwitch,
     cancelPendingSave,
     markSavedSnapshot,
   };

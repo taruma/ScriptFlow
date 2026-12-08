@@ -50,6 +50,7 @@ import {
   type SingleScriptImportCommitOptions,
 } from './library/useLibraryFileIO.ts';
 import {
+  pruneUntouchedBlankIfUnused,
   reconcileHydratedScript,
   resolveInitialEditorState,
   upsertSortedScript,
@@ -58,15 +59,17 @@ import {
   type HydrationMirrorState,
   type InitialEditorState,
   type PersistCurrentCustomOverride,
+  type PruneUntouchedBlankOptions,
   type ReconcileHydratedScriptOptions,
 } from './library/useLibraryPersistence.ts';
 import {useLibrarySnapshots} from './library/useLibrarySnapshots.ts';
 
-export {reconcileHydratedScript, resolveInitialEditorState};
+export {pruneUntouchedBlankIfUnused, reconcileHydratedScript, resolveInitialEditorState};
 export type {
   HydratedScriptResolution,
   HydrationMirrorState,
   PersistCurrentCustomOverride,
+  PruneUntouchedBlankOptions,
   ReconcileHydratedScriptOptions,
 };
 
@@ -261,6 +264,7 @@ export function useScriptLibrary({
     activateExample,
     activateRemotePreview,
     persistCurrentCustomIfDirty,
+    flushOrPruneBeforeSwitch,
     cancelPendingSave,
     markSavedSnapshot,
   } = useLibraryPersistence({
@@ -363,6 +367,7 @@ export function useScriptLibrary({
     onTitleChange: handleTitleChange,
     onSwitchToLive,
     persistCurrentCustomIfDirty,
+    flushOrPruneBeforeSwitch,
     activateCustomScript,
     onToast,
   });
@@ -370,32 +375,32 @@ export function useScriptLibrary({
   // Script Library CRUD Actions
   const handleOpenCustomScript = useCallback(
     async (record: ScriptRecord) => {
-      await persistCurrentCustomIfDirty();
+      await flushOrPruneBeforeSwitch({nextTargetId: record.id});
       const latest = (await scriptLibraryDb.get(record.id)) ?? record;
       activateCustomScript(latest);
     },
-    [persistCurrentCustomIfDirty, activateCustomScript]
+    [flushOrPruneBeforeSwitch, activateCustomScript]
   );
 
   const handleOpenExample = useCallback(
     async (example: BundledExample) => {
-      await persistCurrentCustomIfDirty();
+      await flushOrPruneBeforeSwitch();
       activateExample(example);
     },
-    [persistCurrentCustomIfDirty, activateExample]
+    [flushOrPruneBeforeSwitch, activateExample]
   );
 
   const handleOpenRemotePreview = useCallback(
     async (title: string, nextRawText: string, remoteId = 'remote-preview') => {
-      await persistCurrentCustomIfDirty();
+      await flushOrPruneBeforeSwitch();
       activateRemotePreview(title, nextRawText, remoteId, {switchToLive: true});
     },
-    [persistCurrentCustomIfDirty, activateRemotePreview]
+    [flushOrPruneBeforeSwitch, activateRemotePreview]
   );
 
   const handleForkExample = useCallback(
     async (example: BundledExample) => {
-      await persistCurrentCustomIfDirty();
+      await flushOrPruneBeforeSwitch();
       const existingTitles = new Set(customScriptsRef.current.map((s) => s.title));
       const forked = buildDuplicatedScriptRecord({
         id: createScriptId('script'),
@@ -414,7 +419,7 @@ export function useScriptLibrary({
       activateCustomScript(saved);
       onToast(UI_LABELS.toasts.forkedExample(saved.title));
     },
-    [persistCurrentCustomIfDirty, activateCustomScript, onToast]
+    [flushOrPruneBeforeSwitch, activateCustomScript, onToast]
   );
 
   const handleForkCurrentExample = useCallback(() => {
@@ -538,7 +543,7 @@ export function useScriptLibrary({
   );
 
   const handleNewBlank = useCallback(async () => {
-    await persistCurrentCustomIfDirty();
+    await flushOrPruneBeforeSwitch();
     const existingTitles = new Set(customScriptsRef.current.map((s) => s.title));
     const title = createCopyTitle(APP_META.untitledScene, existingTitles, 'Copy');
     const now = Date.now();
@@ -554,14 +559,18 @@ export function useScriptLibrary({
     setCustomScripts((prev) => upsertSortedScript(prev, saved));
     activateCustomScript(saved, {switchToLive: true});
     onToast(UI_LABELS.toasts.createdBlankScript);
-  }, [persistCurrentCustomIfDirty, activateCustomScript, onToast]);
+  }, [flushOrPruneBeforeSwitch, activateCustomScript, onToast]);
 
   const handleDuplicateScript = useCallback(
     async (
       record: ScriptRecord,
       options?: {title?: string; branchNote?: string; suffix?: string; activate?: boolean}
     ): Promise<ScriptRecord> => {
-      await persistCurrentCustomIfDirty();
+      if (options?.activate) {
+        await flushOrPruneBeforeSwitch({nextTargetId: record.id});
+      } else {
+        await persistCurrentCustomIfDirty();
+      }
       const source = (await scriptLibraryDb.get(record.id)) ?? record;
       const existingTitles = new Set(customScriptsRef.current.map((s) => s.title));
       const duplicated = buildDuplicatedScriptRecord({
@@ -586,7 +595,7 @@ export function useScriptLibrary({
       onToast(UI_LABELS.toasts.branchedScript(saved.title));
       return saved;
     },
-    [persistCurrentCustomIfDirty, activateCustomScript, onToast]
+    [flushOrPruneBeforeSwitch, persistCurrentCustomIfDirty, activateCustomScript, onToast]
   );
 
   const handleDuplicateActiveScript = useCallback(

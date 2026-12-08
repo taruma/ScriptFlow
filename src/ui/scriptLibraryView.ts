@@ -1209,6 +1209,60 @@ export function buildDuplicatedScriptRecord({
   };
 }
 
+/**
+ * Returns true when `title` is empty or matches the default untitled scene name
+ * (including auto-generated `(Copy)` / `(Copy N)` suffixes, case-insensitively).
+ */
+export function isDefaultUntitledSceneTitle(
+  title: string,
+  defaultTitle = 'Untitled Scene'
+): boolean {
+  const cleanTitle = title.trim().toLowerCase();
+  const cleanDefault = (defaultTitle.trim() || 'Untitled Scene').toLowerCase();
+  if (!cleanTitle || cleanTitle === cleanDefault) return true;
+  if (!cleanTitle.startsWith(`${cleanDefault} (copy`)) return false;
+  const suffix = cleanTitle.slice(cleanDefault.length);
+  return /^\s*\(copy(?:\s+\d+)?\)$/.test(suffix);
+}
+
+export interface UntouchedBlankCheckOptions {
+  currentRawText?: string;
+  currentTitle?: string;
+  defaultTitle?: string;
+  allScripts?: readonly ScriptRecord[];
+}
+
+/**
+ * Pure structural check for whether a custom script is an untouched blank draft
+ * (empty body, default untitled title, no library metadata, and no lineage links).
+ * Callers must also verify zero snapshots/AI sessions/prompt exports before deleting.
+ */
+export function isUntouchedBlankScriptRecord(
+  record: ScriptRecord,
+  options?: UntouchedBlankCheckOptions
+): boolean {
+  const effectiveRaw = options?.currentRawText ?? record.rawText;
+  if (effectiveRaw.trim().length > 0) return false;
+
+  const effectiveTitle = options?.currentTitle ?? record.title;
+  if (!isDefaultUntitledSceneTitle(effectiveTitle, options?.defaultTitle)) {
+    return false;
+  }
+
+  if (record.forkedFromId) return false;
+  if (record.branchNote && record.branchNote.trim().length > 0) return false;
+  if (record.pinned === true) return false;
+  if (record.archived === true) return false;
+  if (record.folder && record.folder.trim().length > 0) return false;
+  if (record.tags && record.tags.length > 0) return false;
+
+  if (options?.allScripts?.some((item) => item.id !== record.id && item.forkedFromId === record.id)) {
+    return false;
+  }
+
+  return true;
+}
+
 export type FolderPickerOption =
   | {kind: 'existing'; folder: string; isCurrent: boolean}
   | {kind: 'create'; folder: string}

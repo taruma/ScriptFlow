@@ -53,6 +53,7 @@ export interface UseLibraryFileIOOptions {
   persistCurrentCustomIfDirty: (
     override?: PersistCurrentCustomOverride
   ) => Promise<ScriptRecord | null>;
+  flushOrPruneBeforeSwitch?: (options?: {nextTargetId?: string}) => Promise<void>;
   activateCustomScript: (record: ScriptRecord, options?: {switchToLive?: boolean}) => void;
   onToast: (message: string) => void;
 }
@@ -95,6 +96,7 @@ export function useLibraryFileIO({
   onTitleChange,
   onSwitchToLive,
   persistCurrentCustomIfDirty,
+  flushOrPruneBeforeSwitch,
   activateCustomScript,
   onToast,
 }: UseLibraryFileIOOptions): UseLibraryFileIOResult {
@@ -216,7 +218,11 @@ export function useLibraryFileIO({
         return;
       }
 
-      await persistCurrentCustomIfDirty();
+      if (flushOrPruneBeforeSwitch) {
+        await flushOrPruneBeforeSwitch();
+      } else {
+        await persistCurrentCustomIfDirty();
+      }
       const now = Date.now();
       const importedRecord: ScriptRecord = {
         id: createScriptId('script'),
@@ -239,6 +245,7 @@ export function useLibraryFileIO({
       commitRawText,
       onTitleChange,
       persistCurrentCustomIfDirty,
+      flushOrPruneBeforeSwitch,
       onSwitchToLive,
       customScriptsRef,
       setCustomScripts,
@@ -296,7 +303,11 @@ export function useLibraryFileIO({
           return;
         }
 
-        await persistCurrentCustomIfDirty();
+        if (flushOrPruneBeforeSwitch) {
+          await flushOrPruneBeforeSwitch();
+        } else {
+          await persistCurrentCustomIfDirty();
+        }
         const now = Date.now();
         const importedRecord: ScriptRecord = {
           id: createScriptId('script'),
@@ -317,6 +328,7 @@ export function useLibraryFileIO({
     [
       applyLibraryBackupRestore,
       persistCurrentCustomIfDirty,
+      flushOrPruneBeforeSwitch,
       setCustomScripts,
       activateCustomScript,
       onToast,

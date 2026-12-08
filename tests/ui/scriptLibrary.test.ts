@@ -55,6 +55,7 @@ import {
   type AiSessionRecord,
 } from '../../src/ui/aiSessions.ts';
 import {EMPTY_DRAFT_BRIEF} from '../../src/ui/aiAssistant.ts';
+import {DEFAULT_AI_REWRITE_CONFIG} from '../../src/ui/promptExportPrefs.ts';
 import {
   mirrorActiveScriptToLocalStorage,
   readActiveScriptId,
@@ -64,6 +65,7 @@ import {
   writeMirrorUpdatedAt,
 } from '../../src/ui/scriptStorage.ts';
 import {
+  pruneUntouchedBlankIfUnused,
   reconcileHydratedScript,
   resolveInitialEditorState,
 } from '../../src/ui/useScriptLibrary.ts';
@@ -89,6 +91,8 @@ import {
   filterAndSortLibraryFacets,
   formatRelativeUpdatedTime,
   getScriptFamilyTree,
+  isDefaultUntitledSceneTitle,
+  isUntouchedBlankScriptRecord,
   LIBRARY_PAGE_SIZE,
   loadLibraryPreferences,
   paginateLibraryRows,
@@ -2704,6 +2708,204 @@ describe('Library Scale Upgrade: Archive Lifecycle, Slim Rail, Bulk Organization
     expect(new Set(unarchivePlan.familyAffectedIds)).toEqual(
       new Set(['root', 'branch-a', 'branch-b'])
     );
+  });
+
+  it('identifies untouched blank scripts and auto-prunes them on switch unless linked to AI sessions, snapshots, or prompt exports', async () => {
+    expect(isDefaultUntitledSceneTitle('Untitled Scene')).toBe(true);
+    expect(isDefaultUntitledSceneTitle('  untitled scene (copy)  ')).toBe(true);
+    expect(isDefaultUntitledSceneTitle('Untitled Scene (Copy 3)')).toBe(true);
+    expect(isDefaultUntitledSceneTitle('')).toBe(true);
+    expect(isDefaultUntitledSceneTitle('Untitled Scene (Branch)')).toBe(false);
+    expect(isDefaultUntitledSceneTitle('My Scene')).toBe(false);
+
+    const untouchedBlank = makeRecord('blank-1', 'Untitled Scene', 1000, {rawText: ''});
+    expect(
+      isUntouchedBlankScriptRecord(untouchedBlank, {
+        currentRawText: '   \n  ',
+        currentTitle: 'Untitled Scene',
+        allScripts: [untouchedBlank],
+      })
+    ).toBe(true);
+
+    // Rejects when body text, title, metadata, or child branches exist
+    expect(
+      isUntouchedBlankScriptRecord(untouchedBlank, {
+        currentRawText: '[INTENT]\nFirst draft',
+        currentTitle: 'Untitled Scene',
+      })
+    ).toBe(false);
+    expect(
+      isUntouchedBlankScriptRecord(untouchedBlank, {
+        currentRawText: '',
+        currentTitle: 'Renamed Scene',
+      })
+    ).toBe(false);
+    expect(isUntouchedBlankScriptRecord({...untouchedBlank, folder: 'Shorts'})).toBe(false);
+    expect(isUntouchedBlankScriptRecord({...untouchedBlank, tags: ['noir']})).toBe(false);
+    expect(isUntouchedBlankScriptRecord({...untouchedBlank, pinned: true})).toBe(false);
+    expect(isUntouchedBlankScriptRecord({...untouchedBlank, archived: true})).toBe(false);
+    expect(isUntouchedBlankScriptRecord({...untouchedBlank, branchNote: 'Idea'})).toBe(false);
+    expect(isUntouchedBlankScriptRecord({...untouchedBlank, forkedFromId: 'other'})).toBe(false);
+    expect(
+      isUntouchedBlankScriptRecord(untouchedBlank, {
+        allScripts: [untouchedBlank, makeRecord('child-1', 'Branch', 2000, {forkedFromId: 'blank-1'})],
+      })
+    ).toBe(false);
+
+    // 1. Untouched blank is pruned on switch, keeping 'Untitled Scene' available for next New Blank
+    const store = createScriptLibraryStore({indexedDB: null, fallbackStorageKey: null});
+    const other = makeRecord('other-1', 'Harbor Scene', 500, {rawText: '[INTENT]\nHarbor'});
+    await store.put(other);
+    await store.put(untouchedBlank);
+
+    const pruned = await pruneUntouchedBlankIfUnused({
+      candidate: untouchedBlank,
+      currentRawText: '',
+      currentTitle: 'Untitled Scene',
+      allScripts: [untouchedBlank, other],
+      nextTargetId: other.id,
+      store,
+    });
+    expect(pruned).toBe(true);
+    const afterPrune = await store.list();
+    expect(afterPrune.map((s) => s.id)).toEqual(['other-1']);
+    expect(createCopyTitle('Untitled Scene', new Set(afterPrune.map((s) => s.title)), 'Copy')).toBe(
+      'Untitled Scene'
+    );
+
+    // 2. Does not prune when re-opening the same blank script
+    const blankReopen = makeRecord('blank-reopen', 'Untitled Scene', 1500, {rawText: ''});
+    await store.put(blankReopen);
+    expect(
+      await pruneUntouchedBlankIfUnused({
+        candidate: blankReopen,
+        currentRawText: '',
+        currentTitle: 'Untitled Scene',
+        allScripts: [blankReopen, other],
+        nextTargetId: blankReopen.id,
+        store,
+      })
+    ).toBe(false);
+    expect(await store.get('blank-reopen')).not.toBeNull();
+
+    // 3. Preserves blank script when an AI Chat session is linked to it
+    const blankWithAi = makeRecord('blank-ai', 'Untitled Scene', 2000, {rawText: ''});
+    await store.put(blankWithAi);
+    await store.saveAiSession({
+      id: 'aisess-blank-1',
+      schemaVersion: AI_SESSION_SCHEMA_VERSION,
+      title: 'Brainstorm scene',
+      createdAt: 2100,
+      updatedAt: 2100,
+      scriptSessionKey: 'custom:blank-ai',
+      scriptId: 'blank-ai',
+      scriptKind: 'custom',
+      scriptTitleSnapshot: 'Untitled Scene',
+      focus: 'plan',
+      selectedTargetKey: 'whole',
+      model: 'gemini-4-hydrogen',
+      messageCount: 2,
+      turnCount: 1,
+      estimatedCostUsd: 0.001,
+      messages: [],
+      brief: EMPTY_DRAFT_BRIEF,
+      continuity: {},
+    });
+    expect(
+      await pruneUntouchedBlankIfUnused({
+        candidate: blankWithAi,
+        currentRawText: '',
+        currentTitle: 'Untitled Scene',
+        allScripts: [blankWithAi, other],
+        nextTargetId: other.id,
+        store,
+      })
+    ).toBe(false);
+    expect(await store.get('blank-ai')).not.toBeNull();
+
+    // 4. Preserves blank script when a snapshot or Prompt Export History run exists
+    const blankWithSnap = makeRecord('blank-snap', 'Untitled Scene (Copy)', 3000, {rawText: ''});
+    await store.put(blankWithSnap);
+    await store.saveSnapshot({
+      scriptId: 'blank-snap',
+      trigger: 'manual',
+      label: 'Checkpoint',
+      rawText: '',
+    });
+    expect(
+      await pruneUntouchedBlankIfUnused({
+        candidate: blankWithSnap,
+        currentRawText: '',
+        currentTitle: 'Untitled Scene (Copy)',
+        allScripts: [blankWithSnap, other],
+        nextTargetId: other.id,
+        store,
+      })
+    ).toBe(false);
+    expect(await store.get('blank-snap')).not.toBeNull();
+
+    const blankWithPromptExport = makeRecord('blank-export', 'Untitled Scene (Copy 2)', 4000, {
+      rawText: '',
+    });
+    await store.put(blankWithPromptExport);
+    await store.savePromptExportHistoryRun({
+      id: 'pex-1',
+      schemaVersion: 1,
+      createdAt: 4100,
+      scriptSessionKey: 'custom:blank-export',
+      scriptTitleSnapshot: 'Untitled Scene (Copy 2)',
+      config: {...DEFAULT_AI_REWRITE_CONFIG},
+      inputText: '',
+      outputText: 'Prompt output',
+      thoughtSummary: '',
+      durationMs: 250,
+    });
+    expect(
+      await pruneUntouchedBlankIfUnused({
+        candidate: blankWithPromptExport,
+        currentRawText: '',
+        currentTitle: 'Untitled Scene (Copy 2)',
+        allScripts: [blankWithPromptExport, other],
+        nextTargetId: other.id,
+        store,
+      })
+    ).toBe(false);
+    expect(await store.get('blank-export')).not.toBeNull();
+
+    // 5. Aborts deletion when canCommitDelete() detects mid-check edits or store read fails
+    const blankMidEdit = makeRecord('blank-edit', 'Untitled Scene (Copy 3)', 5000, {rawText: ''});
+    await store.put(blankMidEdit);
+    expect(
+      await pruneUntouchedBlankIfUnused({
+        candidate: blankMidEdit,
+        currentRawText: '',
+        currentTitle: 'Untitled Scene (Copy 3)',
+        allScripts: [blankMidEdit, other],
+        nextTargetId: other.id,
+        store,
+        canCommitDelete: () => false,
+      })
+    ).toBe(false);
+    expect(await store.get('blank-edit')).not.toBeNull();
+
+    const failingStore = {
+      listSnapshots: async () => {
+        throw new Error('IDB read failed');
+      },
+      listAiSessions: async () => [],
+      listPromptExportHistory: async () => [],
+      delete: async () => {},
+    };
+    expect(
+      await pruneUntouchedBlankIfUnused({
+        candidate: blankMidEdit,
+        currentRawText: '',
+        currentTitle: 'Untitled Scene (Copy 3)',
+        allScripts: [blankMidEdit, other],
+        nextTargetId: other.id,
+        store: failingStore,
+      })
+    ).toBe(false);
   });
 });
 
