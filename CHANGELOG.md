@@ -10,6 +10,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [Unreleased]
+
+### Added
+- **Prompt Export Studio (`ScriptExportModal`, `PromptExportImportModal`, `PromptExportHistoryModal`, `PromptExportHistoryBackupModal`, `src/core/promptExport.ts`, `src/ui/promptExportPrefs.ts`, `src/ui/promptExportPack.ts`, `src/ui/promptExportHistory.ts`, `src/services/geminiPromptExport.ts`, `FileMenuDropdown.tsx`, `TopSlateBar.tsx`)**:
+  - **Studio Launch & Dual Mode**: Added a lazy-loaded **Prompt Export Studio** (`File ▾ → Export...` and `Copy ▾ → Export...`) with editable live preview, character/word/token/shot stats, **Copy Prompt**, and **Download `.txt`**.
+  - **Rule-Based Blueprint Transformer (`src/core/promptExport.ts`)**: Added `exportPromptDeterministic()` with a pinned **`Recipes`** dock (`Default` + CRUD **Saved Recipes**) across 5 collapsible groups (`Sections & Order`, `Execution Layout & Order` with customizable subsections & `Combined` Sub-State priority ordering, `Sub-State Groups` for `[CAM]` / adaptive inline `[TAG]`s / `{dialogue}` / `<sound>` / `(score)` / `【text】`, `Staging, Continuity & Guards` including `@ref`/token expansion and `(no subtitles)`, and `Prompt Prefix & Suffix`).
+  - **AI Rewrite & Live Reasoning (`src/services/geminiPromptExport.ts`)**: Added a streaming BYOK Gemini Rewrite tab with pinned **`Saved Presets`** (`Default` + CRUD), **`Input Source`** (`From Rules` vs. `Full Script` with `v0.4.0` reader semantics and inline `View input`), 4 quick **`Templates`** (`Polish`, `Prose`, `Shots`, `Compact`), editable **`Rewrite Instructions`** and collapsible editable **`System Instruction`**, horizontal Gemini 4 **`Model`** (`Hydrogen` | `Neon` | `Carbon`) and **`Thinking`** (`Low` | `Medium` | `High`) pill controls with live per-1M token rates, post-run duration/cost telemetry, and a live streaming **`Thinking` / `Thought for Xs`** disclosure.
+  - **Unified Export Pack (`src/ui/promptExportPack.ts`)**: Added portable `.json` **`Export Pack`** (Saved Recipes + Saved AI Presets), **`Import Pack`** inspector (drag-drop/file/paste, `New`/`Conflict`/`Duplicate` detection, per-item breakdown, selective checkboxes, `Merge` rename/overwrite or `Replace`), and **`Reset Saved`** via `ConfirmDialog` with inline backup.
+  - **Read-Only AI Rewrite History (`src/ui/promptExportHistory.ts`, IndexedDB `v5` `promptExportHistory`)**: Added automatic recording of completed AI rewrites (`History (N)` in Export Preview; keeps pinned runs and caps unpinned runs at `100` with `localStorage` fallback), `All` / `This Script` / `Pinned` search & filters, **Pin/Unpin**, **`Clear Unpinned`**, single-run **`.txt` / `.md` / `.json`** downloads, scoped **`.json` Backup** (no import needed), and **Add / Replace Preset** recovery without modifying active editor drafts.
+
+---
+
 ## [1.3.0] - 2026-12-06
 
 ### Added

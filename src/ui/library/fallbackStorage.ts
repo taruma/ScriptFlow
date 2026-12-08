@@ -6,6 +6,12 @@ import {
   sortAiSessions,
   type AiSessionRecord,
 } from '../ai/sessionStore.ts';
+import {
+  isValidStoredPromptExportHistory,
+  sanitizePromptExportHistoryRecord,
+  sortPromptExportHistory,
+  type PromptExportHistoryRecord,
+} from '../promptExportHistory.ts';
 import {sortScriptSnapshots, type ScriptSnapshot} from '../scriptSnapshots.ts';
 import type {ScriptRecord} from './dbTypes.ts';
 import {
@@ -22,6 +28,10 @@ export function getSnapshotsFallbackKey(storageKey: string | null): string | nul
 
 export function getAiSessionsFallbackKey(storageKey: string | null): string | null {
   return storageKey ? `${storageKey}-ai-sessions` : null;
+}
+
+export function getPromptExportHistoryFallbackKey(storageKey: string | null): string | null {
+  return storageKey ? `${storageKey}-prompt-export-history` : null;
 }
 
 export function readFallbackMap(storageKey: string | null): Map<string, ScriptRecord> {
@@ -141,6 +151,55 @@ export function persistFallbackAiSessionsMap(
 
 export function clearFallbackAiSessionsStorage(storageKey: string | null): void {
   const key = getAiSessionsFallbackKey(storageKey);
+  if (!key) return;
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Ignore storage removal failures
+  }
+}
+
+export function readFallbackPromptExportHistoryMap(
+  storageKey: string | null
+): Map<string, PromptExportHistoryRecord> {
+  const map = new Map<string, PromptExportHistoryRecord>();
+  const key = getPromptExportHistoryFallbackKey(storageKey);
+  if (!key) return map;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return map;
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return map;
+    for (const item of parsed) {
+      if (isValidStoredPromptExportHistory(item)) {
+        const clean = sanitizePromptExportHistoryRecord(item);
+        map.set(clean.id, clean);
+      }
+    }
+  } catch {
+    // Ignore storage read/parse failures
+  }
+  return map;
+}
+
+export function persistFallbackPromptExportHistoryMap(
+  storageKey: string | null,
+  map: Map<string, PromptExportHistoryRecord>
+): void {
+  const key = getPromptExportHistoryFallbackKey(storageKey);
+  if (!key) return;
+  try {
+    const cleanList = sortPromptExportHistory(Array.from(map.values())).map((item) =>
+      sanitizePromptExportHistoryRecord(item)
+    );
+    window.localStorage.setItem(key, JSON.stringify(cleanList));
+  } catch {
+    // Ignore storage quota or restricted environment errors
+  }
+}
+
+export function clearFallbackPromptExportHistoryStorage(storageKey: string | null): void {
+  const key = getPromptExportHistoryFallbackKey(storageKey);
   if (!key) return;
   try {
     window.localStorage.removeItem(key);
