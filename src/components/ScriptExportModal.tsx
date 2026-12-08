@@ -12,6 +12,7 @@ import {
   Copy,
   Download,
   FolderArchive,
+  History,
   Loader2,
   RotateCcw,
   SlidersHorizontal,
@@ -73,6 +74,11 @@ import {
 } from '../ui/aiSettings.ts';
 import {copyTextToClipboard} from '../ui/clipboard.ts';
 import {UI_LABELS} from '../ui/labels.ts';
+import {
+  MAX_AUTO_PROMPT_EXPORT_HISTORY,
+  createPromptExportHistoryId,
+  toPromptExportHistoryUsage,
+} from '../ui/promptExportHistory.ts';
 import {buildPromptExportPackExport} from '../ui/promptExportPack.ts';
 import {
   DEFAULT_AI_REWRITE_CONFIG,
@@ -91,12 +97,15 @@ import {
   savePromptExportPrefs,
   updateSavedAiExportPreset,
   updateSavedExportRecipe,
+  upsertSavedAiExportPresetFromHistory,
   type PromptExportModeTab,
 } from '../ui/promptExportPrefs.ts';
 import {triggerTextFileDownload} from '../ui/scriptFileIO.ts';
+import {scriptLibraryDb} from '../ui/scriptLibraryDb.ts';
 import {UI_TOKENS} from '../ui/tokens/ui.ts';
 import {ConfirmDialog, type ConfirmDialogRequest} from './ConfirmDialog.tsx';
 import {MarkdownContent} from './MarkdownContent.tsx';
+import {PromptExportHistoryModal} from './PromptExportHistoryModal.tsx';
 import {PromptExportImportModal} from './PromptExportImportModal.tsx';
 
 export interface ScriptExportModalProps {
@@ -104,6 +113,7 @@ export interface ScriptExportModalProps {
   onClose: () => void;
   rawText: string;
   sceneTitle: string;
+  scriptSessionKey?: string;
   onOpenAiSidebar?: () => void;
 }
 
@@ -116,6 +126,7 @@ function ScriptExportModalContent({
   onClose,
   rawText,
   sceneTitle,
+  scriptSessionKey = 'standalone',
   onOpenAiSidebar,
 }: Omit<ScriptExportModalProps, 'isOpen'>) {
   const labels = UI_LABELS.exportModal;
@@ -149,6 +160,8 @@ function ScriptExportModalContent({
   const [aiPresetNameDraft, setAiPresetNameDraft] = useState('');
   const [confirmDeleteAiPresetId, setConfirmDeleteAiPresetId] = useState<string | null>(null);
   const [showPackImportModal, setShowPackImportModal] = useState(false);
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [historyCount, setHistoryCount] = useState(0);
   const [packExported, setPackExported] = useState(false);
   const [confirmResetSavedRequest, setConfirmResetSavedRequest] =
     useState<ConfirmDialogRequest | null>(null);
@@ -168,9 +181,21 @@ function ScriptExportModalContent({
   }, [prefs]);
 
   useEffect(() => {
+    let cancelled = false;
+    void scriptLibraryDb.listPromptExportHistory().then((runs) => {
+      if (!cancelled) {
+        setHistoryCount(runs.length);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        if (showPackImportModal || confirmResetSavedRequest) return;
+        if (showPackImportModal || showHistoryModal || confirmResetSavedRequest) return;
         event.preventDefault();
         abortControllerRef.current?.abort();
         onClose();
@@ -181,7 +206,7 @@ function ScriptExportModalContent({
       window.removeEventListener('keydown', handleKeyDown);
       abortControllerRef.current?.abort();
     };
-  }, [onClose, showPackImportModal, confirmResetSavedRequest]);
+  }, [onClose, showPackImportModal, showHistoryModal, confirmResetSavedRequest]);
 
   useEffect(() => {
     if (!packExported) return;
@@ -562,6 +587,17 @@ function ScriptExportModalContent({
     try {
       const activeModel = prefs.aiModel;
       const activeReasoning = prefs.aiReasoningLevel;
+      const snapshotConfig = getActiveAiRewriteConfig(prefs);
+      const snapshotPresetId = activeAiPreset?.id;
+      const snapshotPresetName =
+        activeAiPreset?.name ?? getAiExportStylePreset(prefs.aiPresetId).label;
+      const snapshotPresetModified = activeAiPreset
+        ? isAiPresetModified
+        : isAiRewriteCustomized || isAiSystemContextCustomized;
+      const snapshotInputText = aiPromptPreview.input;
+      const snapshotTitle = sceneTitle.trim() || 'Untitled Scene';
+      const snapshotKey = scriptSessionKey.trim() || 'standalone';
+
       const result = await runGeminiPromptExportRewrite({
         apiKey: aiSettings.apiKey,
         model: activeModel,
@@ -595,6 +631,40 @@ function ScriptExportModalContent({
         durationMs: result.durationMs,
         costText,
       });
+
+      if (result.text.trim().length > 0) {
+        void scriptLibraryDb
+          .savePromptExportHistoryRun(
+            {
+              id: createPromptExportHistoryId(),
+              schemaVersion: 1,
+              createdAt: Date.now(),
+              scriptSessionKey: snapshotKey,
+              scriptTitleSnapshot: snapshotTitle,
+              ...(snapshotPresetId ? {presetId: snapshotPresetId} : {}),
+              ...(snapshotPresetName ? {presetName: snapshotPresetName} : {}),
+              ...(snapshotPresetModified ? {presetWasModified: true} : {}),
+              config: snapshotConfig,
+              inputText: snapshotInputText,
+              outputText: result.text,
+              thoughtSummary: result.thoughtSummary,
+              durationMs: result.durationMs,
+              ...(costText ? {costText} : {}),
+              ...(costEstimate && costEstimate.usage.totalTokens > 0
+                ? {
+                    estimatedCostUsd: costEstimate.totalCostUsd,
+                    usage: toPromptExportHistoryUsage(costEstimate.usage),
+                  }
+                : {}),
+            },
+            {maxAuto: MAX_AUTO_PROMPT_EXPORT_HISTORY}
+          )
+          .then(() => scriptLibraryDb.listPromptExportHistory())
+          .then((list) => setHistoryCount(list.length))
+          .catch(() => {
+            // Non-blocking history persistence failure
+          });
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to rewrite prompt.';
       if (!controller.signal.aborted) {
@@ -1900,6 +1970,22 @@ function ScriptExportModalContent({
                     <span>{labels.resetPreviewButton}</span>
                   </button>
                 )}
+                {(prefs.activeTab === 'ai' || historyCount > 0) && (
+                  <button
+                    type="button"
+                    title={labels.historyButtonTitle}
+                    onClick={() => setShowHistoryModal(true)}
+                    className="ml-1.5 inline-flex items-center gap-1 rounded-lg border border-border-main bg-surface px-2 py-0.5 text-[11px] font-sans font-medium text-text-body hover:bg-surface-subtle hover:text-text-main transition-colors cursor-pointer"
+                  >
+                    <History className="h-3 w-3 text-violet-500" />
+                    <span>{labels.historyButton}</span>
+                    {historyCount > 0 && (
+                      <span className="font-mono text-[10px] text-text-faint tabular-nums">
+                        ({historyCount})
+                      </span>
+                    )}
+                  </button>
+                )}
               </div>
             </div>
 
@@ -2034,6 +2120,20 @@ function ScriptExportModalContent({
           setPrefs(nextPrefs);
         }}
         onClose={() => setShowPackImportModal(false)}
+      />
+
+      <PromptExportHistoryModal
+        isOpen={showHistoryModal}
+        onClose={() => setShowHistoryModal(false)}
+        currentScriptSessionKey={scriptSessionKey.trim() || 'standalone'}
+        prefs={prefs}
+        onSaveOrReplacePreset={(options) => {
+          const outcome = upsertSavedAiExportPresetFromHistory(prefs, options);
+          if (!outcome) return null;
+          setPrefs((prev) => upsertSavedAiExportPresetFromHistory(prev, options)?.prefs ?? prev);
+          return outcome;
+        }}
+        onHistoryCountChange={setHistoryCount}
       />
 
       <ConfirmDialog

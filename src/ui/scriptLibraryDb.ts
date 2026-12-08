@@ -9,6 +9,12 @@ import {
   type AiSessionRecord,
 } from './ai/sessionStore.ts';
 import {
+  sanitizePromptExportHistoryRecord,
+  selectPromptExportHistoryToPrune,
+  sortPromptExportHistory,
+  type PromptExportHistoryRecord,
+} from './promptExportHistory.ts';
+import {
   MAX_AUTO_SNAPSHOTS_PER_SCRIPT,
   selectSnapshotsToPrune,
   shouldSkipAutoSnapshot,
@@ -30,6 +36,9 @@ import {
   AI_SESSIONS_SCRIPT_KEY_INDEX,
   AI_SESSIONS_STORE_NAME,
   AI_SESSIONS_UPDATED_AT_INDEX,
+  PROMPT_EXPORT_HISTORY_CREATED_AT_INDEX,
+  PROMPT_EXPORT_HISTORY_SCRIPT_KEY_INDEX,
+  PROMPT_EXPORT_HISTORY_STORE_NAME,
   REFERENCE_ASSETS_HASH_INDEX,
   REFERENCE_ASSETS_STORE_NAME,
   REFERENCE_ASSETS_UPDATED_AT_INDEX,
@@ -54,12 +63,15 @@ import {
 } from './library/dbTypes.ts';
 import {
   clearFallbackAiSessionsStorage,
+  clearFallbackPromptExportHistoryStorage,
   clearFallbackStorage,
   persistFallbackAiSessionsMap,
   persistFallbackMap,
+  persistFallbackPromptExportHistoryMap,
   persistFallbackSnapshotsMap,
   readFallbackAiSessionsMap,
   readFallbackMap,
+  readFallbackPromptExportHistoryMap,
   readFallbackSnapshotsMap,
 } from './library/fallbackStorage.ts';
 import {
@@ -69,11 +81,14 @@ import {
   idbBulkDeleteReferenceAssets,
   idbBulkPut,
   idbBulkPutAiSessions,
+  idbBulkPutPromptExportHistory,
   idbBulkPutSnapshots,
   idbClearAll,
   idbClearSnapshotsForScript,
+  idbClearUnpinnedPromptExportHistory,
   idbDelete,
   idbDeleteAiSession,
+  idbDeletePromptExportHistoryRun,
   idbDeleteReferenceAsset,
   idbDeleteSnapshot,
   idbGet,
@@ -83,12 +98,15 @@ import {
   idbList,
   idbListAiSessions,
   idbListAllSnapshots,
+  idbListPromptExportHistory,
   idbListReferenceAssets,
   idbListSnapshots,
   idbPutAiSessionAndPrune,
+  idbPutPromptExportHistoryAndPrune,
   idbPutSnapshotAndPrune,
   idbSaveReferenceAssetDedup,
   idbUpdateAiSessionMeta,
+  idbUpdatePromptExportHistoryMeta,
   idbUpdateReferenceAssetMeta,
   idbUpdateSnapshot,
   openIndexedDb,
@@ -108,6 +126,9 @@ export {
   AI_SESSIONS_SCRIPT_KEY_INDEX,
   AI_SESSIONS_STORE_NAME,
   AI_SESSIONS_UPDATED_AT_INDEX,
+  PROMPT_EXPORT_HISTORY_CREATED_AT_INDEX,
+  PROMPT_EXPORT_HISTORY_SCRIPT_KEY_INDEX,
+  PROMPT_EXPORT_HISTORY_STORE_NAME,
   REFERENCE_ASSETS_HASH_INDEX,
   REFERENCE_ASSETS_STORE_NAME,
   REFERENCE_ASSETS_UPDATED_AT_INDEX,
@@ -183,6 +204,7 @@ export function createScriptLibraryStore(
   let fallbackMap: Map<string, ScriptRecord> | null = null;
   let fallbackSnapshotsMap: Map<string, ScriptSnapshot> | null = null;
   let fallbackAiSessionsMap: Map<string, AiSessionRecord> | null = null;
+  let fallbackPromptHistoryMap: Map<string, PromptExportHistoryRecord> | null = null;
   // Binary reference assets stay in memory only during fallback so localStorage quota is never exceeded
   let fallbackAssetsMap: Map<string, ReferenceAssetRecord> | null = null;
   let hasPendingFallbackData = false;
@@ -219,6 +241,13 @@ export function createScriptLibraryStore(
       fallbackAiSessionsMap = readFallbackAiSessionsMap(fallbackStorageKey);
     }
     return fallbackAiSessionsMap;
+  };
+
+  const ensureFallbackPromptHistoryMap = (): Map<string, PromptExportHistoryRecord> => {
+    if (!fallbackPromptHistoryMap) {
+      fallbackPromptHistoryMap = readFallbackPromptExportHistoryMap(fallbackStorageKey);
+    }
+    return fallbackPromptHistoryMap;
   };
 
   const ensureFallbackAssetsMap = (): Map<string, ReferenceAssetRecord> => {
@@ -279,10 +308,21 @@ export function createScriptLibraryStore(
       }
     }
 
+    const promptHistoryToInspect = new Map<string, PromptExportHistoryRecord>();
+    for (const [id, run] of readFallbackPromptExportHistoryMap(fallbackStorageKey).entries()) {
+      promptHistoryToInspect.set(id, run);
+    }
+    if (fallbackPromptHistoryMap) {
+      for (const [id, run] of fallbackPromptHistoryMap.entries()) {
+        promptHistoryToInspect.set(id, run);
+      }
+    }
+
     if (
       scriptsToInspect.size === 0 &&
       snapshotsToInspect.size === 0 &&
-      aiSessionsToInspect.size === 0
+      aiSessionsToInspect.size === 0 &&
+      promptHistoryToInspect.size === 0
     ) {
       hasPendingFallbackData = false;
       return {mergedScripts: 0, mergedSnapshots: 0, mergedAiSessions: 0};
@@ -341,11 +381,24 @@ export function createScriptLibraryStore(
       }
     }
 
+    if (promptHistoryToInspect.size > 0) {
+      const existingHistory = await idbListPromptExportHistory(db);
+      const existingHistoryIds = new Set(existingHistory.map((item) => item.id));
+      const historyToPut = Array.from(promptHistoryToInspect.values()).filter(
+        (item) => !existingHistoryIds.has(item.id)
+      );
+      if (historyToPut.length > 0) {
+        await idbBulkPutPromptExportHistory(db, historyToPut);
+      }
+    }
+
     fallbackMap?.clear();
     fallbackSnapshotsMap?.clear();
     fallbackAiSessionsMap?.clear();
+    fallbackPromptHistoryMap?.clear();
     clearFallbackStorage(fallbackStorageKey);
     clearFallbackAiSessionsStorage(fallbackStorageKey);
+    clearFallbackPromptExportHistoryStorage(fallbackStorageKey);
     hasPendingFallbackData = false;
 
     return {mergedScripts, mergedSnapshots, mergedAiSessions};
@@ -952,6 +1005,111 @@ export function createScriptLibraryStore(
           for (const id of cleanIds) {
             assetMap.delete(id);
           }
+        }
+      );
+    },
+
+    async listPromptExportHistory(): Promise<PromptExportHistoryRecord[]> {
+      return runWithFallback(
+        (db) => idbListPromptExportHistory(db),
+        () => {
+          const histMap = ensureFallbackPromptHistoryMap();
+          return sortPromptExportHistory(Array.from(histMap.values()).map((r) => ({...r})));
+        }
+      );
+    },
+
+    async savePromptExportHistoryRun(
+      record: PromptExportHistoryRecord,
+      options?: {maxAuto?: number}
+    ): Promise<PromptExportHistoryRecord> {
+      const sanitized = sanitizePromptExportHistoryRecord(record);
+      if (!sanitized.id) {
+        throw new Error('Cannot store a PromptExportHistoryRecord with an empty id.');
+      }
+      let pruneIds: string[] = [];
+      if (typeof options?.maxAuto === 'number') {
+        const existing = await store.listPromptExportHistory();
+        const withoutCurrent = existing.filter((item) => item.id !== sanitized.id);
+        pruneIds = selectPromptExportHistoryToPrune(
+          [sanitized, ...withoutCurrent],
+          options.maxAuto
+        );
+      }
+      return runWithFallback(
+        (db) => idbPutPromptExportHistoryAndPrune(db, sanitized, pruneIds),
+        () => {
+          const histMap = ensureFallbackPromptHistoryMap();
+          histMap.set(sanitized.id, sanitized);
+          for (const pruneId of pruneIds) {
+            if (pruneId !== sanitized.id) {
+              histMap.delete(pruneId);
+            }
+          }
+          persistFallbackPromptExportHistoryMap(fallbackStorageKey, histMap);
+          hasPendingFallbackData = true;
+          return {...sanitized};
+        }
+      );
+    },
+
+    async updatePromptExportHistoryMeta(
+      id: string,
+      patch: {pinned?: boolean}
+    ): Promise<PromptExportHistoryRecord | null> {
+      const cleanId = id.trim();
+      if (!cleanId) return null;
+      return runWithFallback(
+        (db) => idbUpdatePromptExportHistoryMeta(db, cleanId, patch),
+        () => {
+          const histMap = ensureFallbackPromptHistoryMap();
+          const existing = histMap.get(cleanId);
+          if (!existing) return null;
+          const next = sanitizePromptExportHistoryRecord({
+            ...existing,
+            ...(patch.pinned !== undefined ? {pinned: patch.pinned} : {}),
+          });
+          if (patch.pinned === false) {
+            delete next.pinned;
+          }
+          histMap.set(cleanId, next);
+          persistFallbackPromptExportHistoryMap(fallbackStorageKey, histMap);
+          hasPendingFallbackData = true;
+          return {...next};
+        }
+      );
+    },
+
+    async deletePromptExportHistoryRun(id: string): Promise<void> {
+      const cleanId = id.trim();
+      if (!cleanId) return;
+      return runWithFallback(
+        (db) => idbDeletePromptExportHistoryRun(db, cleanId),
+        () => {
+          const histMap = ensureFallbackPromptHistoryMap();
+          if (histMap.delete(cleanId)) {
+            persistFallbackPromptExportHistoryMap(fallbackStorageKey, histMap);
+          }
+        }
+      );
+    },
+
+    async clearUnpinnedPromptExportHistory(): Promise<number> {
+      return runWithFallback(
+        (db) => idbClearUnpinnedPromptExportHistory(db),
+        () => {
+          const histMap = ensureFallbackPromptHistoryMap();
+          let deletedCount = 0;
+          for (const [id, item] of histMap.entries()) {
+            if (item.pinned !== true) {
+              histMap.delete(id);
+              deletedCount += 1;
+            }
+          }
+          if (deletedCount > 0) {
+            persistFallbackPromptExportHistoryMap(fallbackStorageKey, histMap);
+          }
+          return deletedCount;
         }
       );
     },

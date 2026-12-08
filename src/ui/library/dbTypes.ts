@@ -1,9 +1,10 @@
 import type {BundledExample} from '../../data/examples/index.ts';
 import type {AiSessionRecord} from '../ai/sessionStore.ts';
+import type {PromptExportHistoryRecord} from '../promptExportHistory.ts';
 import type {ScriptSnapshot, SnapshotTrigger} from '../scriptSnapshots.ts';
 
 export const SCRIPT_LIBRARY_DB_NAME = 'auteur-script-library-v1';
-export const SCRIPT_LIBRARY_DB_VERSION = 4;
+export const SCRIPT_LIBRARY_DB_VERSION = 5;
 export const SCRIPT_LIBRARY_STORE_NAME = 'scripts';
 export const SCRIPT_LIBRARY_UPDATED_AT_INDEX = 'updatedAt';
 export const SCRIPT_SNAPSHOTS_STORE_NAME = 'snapshots';
@@ -14,6 +15,9 @@ export const AI_SESSIONS_SCRIPT_KEY_INDEX = 'scriptSessionKey';
 export const REFERENCE_ASSETS_STORE_NAME = 'referenceAssets';
 export const REFERENCE_ASSETS_UPDATED_AT_INDEX = 'updatedAt';
 export const REFERENCE_ASSETS_HASH_INDEX = 'contentHash';
+export const PROMPT_EXPORT_HISTORY_STORE_NAME = 'promptExportHistory';
+export const PROMPT_EXPORT_HISTORY_CREATED_AT_INDEX = 'createdAt';
+export const PROMPT_EXPORT_HISTORY_SCRIPT_KEY_INDEX = 'scriptSessionKey';
 
 export interface SaveSnapshotInput {
   scriptId: string;
@@ -160,6 +164,17 @@ export interface ScriptLibraryStore {
   ): Promise<ReferenceAssetRecord | null>;
   deleteReferenceAsset(id: string): Promise<void>;
   bulkDeleteReferenceAssets(ids: readonly string[]): Promise<void>;
+  listPromptExportHistory(): Promise<PromptExportHistoryRecord[]>;
+  savePromptExportHistoryRun(
+    record: PromptExportHistoryRecord,
+    options?: {maxAuto?: number}
+  ): Promise<PromptExportHistoryRecord>;
+  updatePromptExportHistoryMeta(
+    id: string,
+    patch: {pinned?: boolean}
+  ): Promise<PromptExportHistoryRecord | null>;
+  deletePromptExportHistoryRun(id: string): Promise<void>;
+  clearUnpinnedPromptExportHistory(): Promise<number>;
   reconcileFallbackStorage(): Promise<FallbackReconcileResult>;
   migrateFromLegacyLocalStorage(options?: LegacyMigrationOptions): Promise<LegacyMigrationResult>;
 }

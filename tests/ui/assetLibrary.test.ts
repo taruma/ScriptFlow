@@ -121,7 +121,7 @@ describe('briefMedia hashing, passthrough, and download helpers', () => {
 
 describe('Asset Library store CRUD & hash deduplication', () => {
   it('declares DB version 4 with referenceAssets store and unique contentHash index constants', () => {
-    expect(SCRIPT_LIBRARY_DB_VERSION).toBe(4);
+    expect(SCRIPT_LIBRARY_DB_VERSION).toBe(5);
     expect(REFERENCE_ASSETS_STORE_NAME).toBe('referenceAssets');
     expect(REFERENCE_ASSETS_HASH_INDEX).toBe('contentHash');
   });

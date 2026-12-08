@@ -718,7 +718,7 @@ export function aiConfigsEqual(a: AiRewriteConfig, b: AiRewriteConfig): boolean 
   );
 }
 
-function sanitizeAiRewriteConfig(raw: unknown): AiRewriteConfig {
+export function sanitizeAiRewriteConfig(raw: unknown): AiRewriteConfig {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return {...DEFAULT_AI_REWRITE_CONFIG};
   }
@@ -885,6 +885,75 @@ export function deleteSavedAiExportPreset(
     ...prefs,
     activeAiPresetId: prefs.activeAiPresetId === presetId ? null : prefs.activeAiPresetId,
     savedAiPresets: prefs.savedAiPresets.filter((preset) => preset.id !== presetId),
+  };
+}
+
+export interface UpsertSavedAiPresetResult {
+  prefs: PromptExportPrefs;
+  preset: SavedAiExportPreset;
+  action: 'added' | 'replaced';
+}
+
+/**
+ * Adds a new Saved AI Preset or replaces an existing preset's config in place
+ * without disturbing the user's currently active AI Rewrite editor fields.
+ */
+export function upsertSavedAiExportPresetFromHistory(
+  prefs: PromptExportPrefs,
+  options: {
+    name: string;
+    config: AiRewriteConfig;
+    replacePresetId?: string;
+  },
+  now: () => number = Date.now
+): UpsertSavedAiPresetResult | null {
+  const name = options.name.trim().slice(0, 48);
+  const configSnapshot = sanitizeAiRewriteConfig(options.config);
+  const timestamp = now();
+
+  if (options.replacePresetId) {
+    const target = prefs.savedAiPresets.find((p) => p.id === options.replacePresetId);
+    if (target) {
+      const updatedPreset: SavedAiExportPreset = {
+        ...target,
+        name: name || target.name,
+        config: {...configSnapshot},
+        updatedAt: timestamp,
+      };
+      return {
+        action: 'replaced',
+        preset: updatedPreset,
+        prefs: {
+          ...prefs,
+          savedAiPresets: prefs.savedAiPresets.map((p) =>
+            p.id === target.id ? updatedPreset : p
+          ),
+        },
+      };
+    }
+  }
+
+  if (!name) return null;
+  const id = generateUniqueExportSlugId(
+    new Set(prefs.savedAiPresets.map((p) => p.id)),
+    'ai-preset',
+    name,
+    'preset'
+  );
+  const createdPreset: SavedAiExportPreset = {
+    id,
+    name,
+    config: {...configSnapshot},
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  };
+  return {
+    action: 'added',
+    preset: createdPreset,
+    prefs: {
+      ...prefs,
+      savedAiPresets: [...prefs.savedAiPresets, createdPreset],
+    },
   };
 }
 

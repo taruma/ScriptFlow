@@ -1059,6 +1059,7 @@ export default function App() {
             onClose={() => setIsExportModalOpen(false)}
             rawText={rawText}
             sceneTitle={sceneTitle}
+            scriptSessionKey={aiScriptSessionKey}
             onOpenAiSidebar={() => {
               setIsExportModalOpen(false);
               setHasOpenedAi(true);

@@ -6,11 +6,20 @@ import {
   sortAiSessions,
   type AiSessionRecord,
 } from '../ai/sessionStore.ts';
+import {
+  isValidStoredPromptExportHistory,
+  sanitizePromptExportHistoryRecord,
+  sortPromptExportHistory,
+  type PromptExportHistoryRecord,
+} from '../promptExportHistory.ts';
 import {sortScriptSnapshots, type ScriptSnapshot} from '../scriptSnapshots.ts';
 import {
   AI_SESSIONS_SCRIPT_KEY_INDEX,
   AI_SESSIONS_STORE_NAME,
   AI_SESSIONS_UPDATED_AT_INDEX,
+  PROMPT_EXPORT_HISTORY_CREATED_AT_INDEX,
+  PROMPT_EXPORT_HISTORY_SCRIPT_KEY_INDEX,
+  PROMPT_EXPORT_HISTORY_STORE_NAME,
   REFERENCE_ASSETS_HASH_INDEX,
   REFERENCE_ASSETS_STORE_NAME,
   REFERENCE_ASSETS_UPDATED_AT_INDEX,
@@ -131,6 +140,31 @@ export function openIndexedDb(factory: IDBFactory, dbName: string): Promise<IDBD
         assetStore.createIndex(REFERENCE_ASSETS_HASH_INDEX, REFERENCE_ASSETS_HASH_INDEX, {
           unique: true,
         });
+      }
+
+      let promptHistoryStore: IDBObjectStore;
+      if (!db.objectStoreNames.contains(PROMPT_EXPORT_HISTORY_STORE_NAME)) {
+        promptHistoryStore = db.createObjectStore(PROMPT_EXPORT_HISTORY_STORE_NAME, {
+          keyPath: 'id',
+        });
+      } else {
+        promptHistoryStore = request.transaction!.objectStore(PROMPT_EXPORT_HISTORY_STORE_NAME);
+      }
+
+      if (!promptHistoryStore.indexNames.contains(PROMPT_EXPORT_HISTORY_CREATED_AT_INDEX)) {
+        promptHistoryStore.createIndex(
+          PROMPT_EXPORT_HISTORY_CREATED_AT_INDEX,
+          PROMPT_EXPORT_HISTORY_CREATED_AT_INDEX,
+          {unique: false}
+        );
+      }
+
+      if (!promptHistoryStore.indexNames.contains(PROMPT_EXPORT_HISTORY_SCRIPT_KEY_INDEX)) {
+        promptHistoryStore.createIndex(
+          PROMPT_EXPORT_HISTORY_SCRIPT_KEY_INDEX,
+          PROMPT_EXPORT_HISTORY_SCRIPT_KEY_INDEX,
+          {unique: false}
+        );
       }
     };
 
@@ -758,5 +792,161 @@ export function idbBulkDeleteReferenceAssets(
     tx.onerror = () => reject(tx.error ?? new Error('Failed to delete reference assets.'));
     tx.onabort = () =>
       reject(tx.error ?? new Error('Reference assets bulk delete transaction aborted.'));
+  });
+}
+
+export function idbListPromptExportHistory(
+  db: IDBDatabase
+): Promise<PromptExportHistoryRecord[]> {
+  if (!db.objectStoreNames.contains(PROMPT_EXPORT_HISTORY_STORE_NAME)) {
+    return Promise.resolve([]);
+  }
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(PROMPT_EXPORT_HISTORY_STORE_NAME, 'readonly');
+    const store = tx.objectStore(PROMPT_EXPORT_HISTORY_STORE_NAME);
+    const index = store.index(PROMPT_EXPORT_HISTORY_CREATED_AT_INDEX);
+    const req = index.openCursor(null, 'prev');
+    const results: PromptExportHistoryRecord[] = [];
+
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (cursor) {
+        if (isValidStoredPromptExportHistory(cursor.value)) {
+          results.push(sanitizePromptExportHistoryRecord(cursor.value));
+        }
+        cursor.continue();
+      } else {
+        resolve(sortPromptExportHistory(results));
+      }
+    };
+    req.onerror = () => reject(req.error ?? new Error('Failed to list prompt export history.'));
+  });
+}
+
+export function idbPutPromptExportHistoryAndPrune(
+  db: IDBDatabase,
+  record: PromptExportHistoryRecord,
+  pruneIds: readonly string[]
+): Promise<PromptExportHistoryRecord> {
+  if (!db.objectStoreNames.contains(PROMPT_EXPORT_HISTORY_STORE_NAME)) {
+    return Promise.resolve(sanitizePromptExportHistoryRecord(record));
+  }
+  const clean = sanitizePromptExportHistoryRecord(record);
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(PROMPT_EXPORT_HISTORY_STORE_NAME, 'readwrite');
+    const store = tx.objectStore(PROMPT_EXPORT_HISTORY_STORE_NAME);
+    store.put(clean);
+    for (const pruneId of pruneIds) {
+      if (pruneId !== clean.id) {
+        store.delete(pruneId);
+      }
+    }
+    tx.oncomplete = () => resolve(clean);
+    tx.onerror = () => reject(tx.error ?? new Error('Failed to save prompt export run.'));
+    tx.onabort = () =>
+      reject(tx.error ?? new Error('Prompt export run save transaction aborted.'));
+  });
+}
+
+export function idbBulkPutPromptExportHistory(
+  db: IDBDatabase,
+  records: readonly PromptExportHistoryRecord[]
+): Promise<PromptExportHistoryRecord[]> {
+  if (records.length === 0 || !db.objectStoreNames.contains(PROMPT_EXPORT_HISTORY_STORE_NAME)) {
+    return Promise.resolve([]);
+  }
+  const cleanList = records.map(sanitizePromptExportHistoryRecord);
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(PROMPT_EXPORT_HISTORY_STORE_NAME, 'readwrite');
+    const store = tx.objectStore(PROMPT_EXPORT_HISTORY_STORE_NAME);
+    for (const item of cleanList) {
+      store.put(item);
+    }
+    tx.oncomplete = () => resolve(cleanList);
+    tx.onerror = () => reject(tx.error ?? new Error('Failed to save prompt export runs.'));
+    tx.onabort = () =>
+      reject(tx.error ?? new Error('Prompt export history bulk save transaction aborted.'));
+  });
+}
+
+export function idbUpdatePromptExportHistoryMeta(
+  db: IDBDatabase,
+  id: string,
+  patch: {pinned?: boolean}
+): Promise<PromptExportHistoryRecord | null> {
+  if (!db.objectStoreNames.contains(PROMPT_EXPORT_HISTORY_STORE_NAME)) {
+    return Promise.resolve(null);
+  }
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(PROMPT_EXPORT_HISTORY_STORE_NAME, 'readwrite');
+    const store = tx.objectStore(PROMPT_EXPORT_HISTORY_STORE_NAME);
+    const req = store.get(id);
+    let updated: PromptExportHistoryRecord | null = null;
+
+    req.onsuccess = () => {
+      if (!isValidStoredPromptExportHistory(req.result)) {
+        return;
+      }
+      const existing = sanitizePromptExportHistoryRecord(req.result);
+      const next = sanitizePromptExportHistoryRecord({
+        ...existing,
+        ...(patch.pinned !== undefined ? {pinned: patch.pinned} : {}),
+      });
+      if (patch.pinned === false) {
+        delete next.pinned;
+      }
+      updated = next;
+      store.put(next);
+    };
+    req.onerror = () => reject(req.error ?? new Error('Failed to update prompt export run.'));
+    tx.oncomplete = () => resolve(updated);
+    tx.onerror = () => reject(tx.error ?? new Error('Failed to update prompt export run.'));
+    tx.onabort = () =>
+      reject(tx.error ?? new Error('Prompt export run update transaction aborted.'));
+  });
+}
+
+export function idbDeletePromptExportHistoryRun(db: IDBDatabase, id: string): Promise<void> {
+  if (!db.objectStoreNames.contains(PROMPT_EXPORT_HISTORY_STORE_NAME)) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(PROMPT_EXPORT_HISTORY_STORE_NAME, 'readwrite');
+    tx.objectStore(PROMPT_EXPORT_HISTORY_STORE_NAME).delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('Failed to delete prompt export run.'));
+    tx.onabort = () =>
+      reject(tx.error ?? new Error('Prompt export run delete transaction aborted.'));
+  });
+}
+
+export function idbClearUnpinnedPromptExportHistory(db: IDBDatabase): Promise<number> {
+  if (!db.objectStoreNames.contains(PROMPT_EXPORT_HISTORY_STORE_NAME)) {
+    return Promise.resolve(0);
+  }
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(PROMPT_EXPORT_HISTORY_STORE_NAME, 'readwrite');
+    const store = tx.objectStore(PROMPT_EXPORT_HISTORY_STORE_NAME);
+    const req = store.openCursor();
+    let deletedCount = 0;
+
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (cursor) {
+        const val = cursor.value as {pinned?: unknown} | undefined;
+        if (val?.pinned !== true) {
+          cursor.delete();
+          deletedCount += 1;
+        }
+        cursor.continue();
+      }
+    };
+    req.onerror = () =>
+      reject(req.error ?? new Error('Failed to clear unpinned prompt export history.'));
+    tx.oncomplete = () => resolve(deletedCount);
+    tx.onerror = () =>
+      reject(tx.error ?? new Error('Failed to clear unpinned prompt export history.'));
+    tx.onabort = () =>
+      reject(tx.error ?? new Error('Clear unpinned prompt export history transaction aborted.'));
   });
 }
