@@ -35,7 +35,6 @@ import {
   type PromptAestheticStyle,
   type PromptAudioFormat,
   type PromptCameraFormat,
-  type PromptClipSplitMode,
   type PromptDialogueFormat,
   type PromptExecutionDimensionMode,
   type PromptExecutionSubHeaderStyle,
@@ -97,7 +96,6 @@ function ScriptExportModalContent({
   const [isStreamingAi, setIsStreamingAi] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [copiedClipIndex, setCopiedClipIndex] = useState<number | null>(null);
 
   // Recipe saving / confirmation state
   const [isSavingRecipe, setIsSavingRecipe] = useState(false);
@@ -135,12 +133,6 @@ function ScriptExportModalContent({
     const timer = window.setTimeout(() => setCopied(false), 1800);
     return () => window.clearTimeout(timer);
   }, [copied]);
-
-  useEffect(() => {
-    if (copiedClipIndex === null) return;
-    const timer = window.setTimeout(() => setCopiedClipIndex(null), 1800);
-    return () => window.clearTimeout(timer);
-  }, [copiedClipIndex]);
 
   const parsedDoc = useMemo(() => parseAuteurScript(rawText), [rawText]);
 
@@ -446,14 +438,6 @@ function ScriptExportModalContent({
     }
   };
 
-  const handleCopyClip = async (clipIndex: number, clipText: string) => {
-    if (!clipText.trim()) return;
-    const ok = await copyTextToClipboard(clipText);
-    if (ok) {
-      setCopiedClipIndex(clipIndex);
-    }
-  };
-
   const handleDownloadPrompt = () => {
     if (!previewText.trim()) return;
     const suffix =
@@ -465,11 +449,6 @@ function ScriptExportModalContent({
   };
 
   const opts = prefs.deterministicOptions;
-  const showClipPills =
-    prefs.activeTab === 'deterministic' &&
-    manualDeterministicOverride === null &&
-    opts.splitMode !== 'single_document' &&
-    deterministicResult.clips.length > 1;
 
   return (
     <div
@@ -1012,14 +991,6 @@ function ScriptExportModalContent({
                     }
                     options={labels.numberingOptions}
                   />
-                  <SelectField
-                    label={labels.splitModeLabel}
-                    value={opts.splitMode}
-                    onChange={(v) =>
-                      updateDeterministicOption('splitMode', v as PromptClipSplitMode)
-                    }
-                    options={labels.splitModeOptions}
-                  />
                 </CollapsibleGroup>
 
                 {/* 3. Sub-State Groups */}
@@ -1262,15 +1233,6 @@ function ScriptExportModalContent({
                         updateDeterministicOption('repeatCharacterDescriptors', checked)
                       }
                     />
-                    {opts.splitMode !== 'single_document' && (
-                      <CheckboxToggle
-                        label={labels.toggleRepeatStagingPerClip}
-                        checked={opts.repeatStagingPerClip}
-                        onChange={(checked) =>
-                          updateDeterministicOption('repeatStagingPerClip', checked)
-                        }
-                      />
-                    )}
                     <CheckboxToggle
                       label={labels.toggleNoSubtitlesGuard}
                       checked={opts.noSubtitlesGuard}
@@ -1502,41 +1464,6 @@ function ScriptExportModalContent({
                 )}
               </div>
             </div>
-
-            {/* Per-Clip Quick Copy Bar (Case 4) */}
-            {showClipPills && (
-              <div className="px-4 py-2 border-b border-border-subtle bg-surface-subtle/30 flex items-center gap-1.5 overflow-x-auto">
-                {deterministicResult.clips.map((clip) => {
-                  const isClipCopied = copiedClipIndex === clip.index;
-                  return (
-                    <button
-                      key={clip.index}
-                      type="button"
-                      onClick={() => void handleCopyClip(clip.index, clip.text)}
-                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                        isClipCopied
-                          ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-600 dark:text-emerald-400'
-                          : 'bg-surface border-border-main text-text-body hover:text-text-main hover:bg-surface-subtle'
-                      }`}
-                    >
-                      {isClipCopied ? (
-                        <>
-                          <Check className="h-3 w-3" />
-                          <span>{labels.copiedClipLabel}</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3 w-3 text-emerald-500" />
-                          <span>
-                            {labels.copyClipPrefix} {clip.label}
-                          </span>
-                        </>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
 
             {/* Editable Output Textarea */}
             <div className="flex-1 min-h-0 p-4 flex flex-col">

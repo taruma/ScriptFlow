@@ -35,7 +35,6 @@ describe('Deterministic Blueprint Transformer', () => {
   it('converts empty or whitespace-only scripts cleanly', () => {
     const empty = exportPromptDeterministic('   \n  ');
     expect(empty.text).toBe('');
-    expect(empty.clips).toEqual([]);
     expect(empty.stats.chars).toBe(0);
     expect(empty.stats.words).toBe(0);
     expect(empty.stats.approxTokens).toBe(0);
@@ -58,7 +57,6 @@ describe('Deterministic Blueprint Transformer', () => {
     expect(result.text).not.toContain('Shot 4');
     const shot1Line = result.text.split('\n').find((line) => line.startsWith('Shot 1'));
     expect(shot1Line).toContain('Eli steps from the stairwell.');
-    expect(result.clips).toHaveLength(1);
     expect(result.stats.shotCount).toBe(3);
   });
 
@@ -201,32 +199,6 @@ describe('Deterministic Blueprint Transformer', () => {
     expect(result.text).toContain('### On-Screen Text');
     expect(result.text).toContain('1. [00:00.0 - 00:02.5] Medium shot steady.');
     expect(result.text).toContain('2. [00:02.5 - 00:05.0] Eli (low, guarded): "You\'re late."');
-  });
-
-  it('Case 4: splits output into self-contained per-shot clips with repeated Staging', () => {
-    const result = exportPromptDeterministic(RICH_SCENE, {
-      headerStyle: 'markdown',
-      blockRules: {
-        INTENT: {included: false},
-        LOGIC: {included: false},
-        OPENING: {included: false},
-      },
-      splitMode: 'per_shot',
-      repeatStagingPerClip: true,
-      layout: 'shot_list',
-      numberingStyle: 'shot',
-      includeTimestamps: true,
-    });
-
-    expect(result.clips).toHaveLength(3);
-    expect(result.clips[0].label).toBe('Clip 1');
-    expect(result.clips[0].timestamp).toBe('00:00.0 - 00:05.0');
-    expect(result.clips[1].label).toBe('Clip 2');
-    expect(result.clips[2].label).toBe('Clip 3');
-    for (const clip of result.clips) {
-      expect(clip.text).toContain('## AESTHETIC');
-    }
-    expect(result.text).toContain('\n\n---\n\n');
   });
 
   it('Case 5, 6 & 7: dynamically extracts & filters [TAG]s, applies Prefix/Suffix, and carries over character look descriptors', () => {
@@ -390,7 +362,6 @@ describe('Deterministic Blueprint Transformer', () => {
         const exported = exportPromptDeterministic(example.content, config);
         expect(exported.text.length).toBeGreaterThan(0);
         expect(exported.stats.words).toBeGreaterThan(0);
-        expect(exported.clips.length).toBeGreaterThan(0);
       }
     }
   });

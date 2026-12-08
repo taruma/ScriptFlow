@@ -27,7 +27,6 @@ export type PromptExportLayout = 'prose_paragraph' | 'prose_beats' | 'shot_list'
 export type PromptExecutionDimensionMode = 'combined' | 'separated_subsections';
 export type PromptNumberingStyle = 'none' | 'decimal' | 'state_id' | 'shot';
 export type PromptAestheticStyle = 'key_value' | 'markdown_bullets' | 'values_only';
-export type PromptClipSplitMode = 'single_document' | 'per_shot' | 'per_beat';
 export type PromptInlineTagStyle = 'strip' | 'colon_label' | 'keep_brackets';
 
 export type PromptDialogueFormat = 'quoted_prose' | 'colon_quoted' | 'curly_canonical' | 'omit';
@@ -67,8 +66,6 @@ export interface DeterministicExportOptions {
   layout: PromptExportLayout;
   dimensionMode: PromptExecutionDimensionMode;
   numberingStyle: PromptNumberingStyle;
-  splitMode: PromptClipSplitMode;
-  repeatStagingPerClip: boolean;
   repeatCharacterDescriptors: boolean;
   excludedSubStateTags: string[];
   dialogueFormat: PromptDialogueFormat;
@@ -92,17 +89,9 @@ export interface PromptExportStats {
   hasTimestamps: boolean;
 }
 
-export interface PromptExportClip {
-  index: number;
-  label: string;
-  timestamp?: string;
-  text: string;
-}
-
 export interface DeterministicExportResult {
   text: string;
   stats: PromptExportStats;
-  clips: PromptExportClip[];
 }
 
 export interface ExecutionTagInfo {
@@ -145,8 +134,6 @@ export const DEFAULT_DETERMINISTIC_EXPORT_OPTIONS: DeterministicExportOptions = 
   layout: 'shot_list',
   dimensionMode: 'combined',
   numberingStyle: 'shot',
-  splitMode: 'single_document',
-  repeatStagingPerClip: true,
   repeatCharacterDescriptors: false,
   excludedSubStateTags: [],
   dialogueFormat: 'quoted_prose',
@@ -1084,12 +1071,11 @@ function pushToBucket(
 function buildExecutionItems(
   beats: readonly ExecutionBeat[],
   beatLinks: readonly BeatCameraLink[],
-  ctx: TransformContext,
-  forceBeatGrouping = false
+  ctx: TransformContext
 ): ExportExecutionItem[] {
   if (beats.length === 0) return [];
 
-  const useShotGrouping = !forceBeatGrouping && ctx.options.layout === 'shot_list';
+  const useShotGrouping = ctx.options.layout === 'shot_list';
 
   if (!useShotGrouping) {
     return beats
@@ -1441,7 +1427,6 @@ export function exportPromptDeterministic(
     return {
       text: '',
       stats: computePromptExportStats('', shotCount, hasDialogue, hasTimestamps),
-      clips: [],
     };
   }
 
@@ -1452,135 +1437,41 @@ export function exportPromptDeterministic(
   const mergedStagingProse = renderMergedStagingProse(mergedStagingBlocks, ctx);
 
   const beats = doc.execution?.beats ?? [];
+  const items = buildExecutionItems(beats, beatLinks, ctx);
+  const renderedSections: Array<{isParagraph: boolean; text: string}> = [];
 
-  // Single-document mode (Case 1, 2, 3, 5, 6, 7)
-  if (options.splitMode === 'single_document' || beats.length === 0) {
-    const items = buildExecutionItems(beats, beatLinks, ctx);
-    const renderedSections: Array<{isParagraph: boolean; text: string}> = [];
+  for (const block of includedPipeline) {
+    if (block.mergeIntoExecution) continue;
 
-    for (const block of includedPipeline) {
-      if (block.mergeIntoExecution) continue;
-
-      if (block.isExecution) {
-        const execBody = renderExecutionItemsBody(items, mergedStagingProse, ctx);
-        if (!execBody) continue;
-        const header = formatSectionHeader(block.outputHeader, options.headerStyle, 2);
-        renderedSections.push({
-          isParagraph: !header && options.layout === 'prose_paragraph',
-          text: header ? `${header}\n${execBody}` : execBody,
-        });
-      } else {
-        const sectionText = renderStagingSection(block, ctx);
-        if (!sectionText) continue;
-        renderedSections.push({
-          isParagraph: options.headerStyle === 'none',
-          text: sectionText,
-        });
-      }
-    }
-
-    let assembled = '';
-    if (
-      options.headerStyle === 'none' &&
-      options.layout === 'prose_paragraph' &&
-      options.dimensionMode === 'combined'
-    ) {
-      assembled = renderedSections.map((s) => s.text).join(' ');
+    if (block.isExecution) {
+      const execBody = renderExecutionItemsBody(items, mergedStagingProse, ctx);
+      if (!execBody) continue;
+      const header = formatSectionHeader(block.outputHeader, options.headerStyle, 2);
+      renderedSections.push({
+        isParagraph: !header && options.layout === 'prose_paragraph',
+        text: header ? `${header}\n${execBody}` : execBody,
+      });
     } else {
-      assembled = renderedSections.map((s) => s.text).join('\n\n');
+      const sectionText = renderStagingSection(block, ctx);
+      if (!sectionText) continue;
+      renderedSections.push({
+        isParagraph: options.headerStyle === 'none',
+        text: sectionText,
+      });
     }
-
-    const finalBody = wrapWithPrefixSuffix(assembled, options.prefixText, options.suffixText);
-    const clips: PromptExportClip[] = finalBody
-      ? [
-          {
-            index: 1,
-            label: 'Prompt',
-            text: finalBody,
-          },
-        ]
-      : [];
-
-    return {
-      text: finalBody,
-      stats: computePromptExportStats(finalBody, shotCount, hasDialogue, hasTimestamps),
-      clips,
-    };
   }
 
-  // Per-clip split mode (Case 4: per_shot or per_beat)
-  const groupedItems =
-    options.splitMode === 'per_shot'
-      ? buildExecutionItems(
-          beats,
-          beatLinks,
-          {...ctx, options: {...options, layout: 'shot_list'}},
-          false
-        )
-      : buildExecutionItems(beats, beatLinks, ctx, true);
+  const assembled =
+    options.headerStyle === 'none' &&
+    options.layout === 'prose_paragraph' &&
+    options.dimensionMode === 'combined'
+      ? renderedSections.map((s) => s.text).join(' ')
+      : renderedSections.map((s) => s.text).join('\n\n');
 
-  const execBlock = includedPipeline.find((b) => b.isExecution);
-  const clipSections: PromptExportClip[] = groupedItems.map((item, idx) => {
-    const parts: string[] = [];
-    const leadMerged = idx === 0 ? mergedStagingProse : '';
-
-    for (const block of includedPipeline) {
-      if (block.mergeIntoExecution) continue;
-
-      if (block.isExecution) {
-        const singleExecBody = renderExecutionItemsBody([item], leadMerged, ctx);
-        if (!singleExecBody) continue;
-        const header = formatSectionHeader(block.outputHeader, options.headerStyle, 2);
-        parts.push(header ? `${header}\n${singleExecBody}` : singleExecBody);
-      } else if (options.repeatStagingPerClip || idx === 0) {
-        const sectionText = renderStagingSection(block, ctx);
-        if (sectionText) parts.push(sectionText);
-      }
-    }
-
-    const joinedBody =
-      options.headerStyle === 'none' &&
-      options.layout === 'prose_paragraph' &&
-      options.dimensionMode === 'combined'
-        ? parts.join(' ')
-        : parts.join('\n\n');
-
-    const wrappedClip = wrapWithPrefixSuffix(joinedBody, options.prefixText, options.suffixText);
-    const clipLabel =
-      options.splitMode === 'per_shot'
-        ? `Clip ${idx + 1}`
-        : `Clip ${idx + 1} (S${item.beatIndex})`;
-
-    return {
-      index: idx + 1,
-      label: clipLabel,
-      ...(item.timestamp ? {timestamp: item.timestamp} : {}),
-      text: wrappedClip,
-    };
-  });
-
-  // Handle edge case where EXECUTION was excluded in per_shot/per_beat mode
-  const nonEmptyClips = execBlock
-    ? clipSections.filter((c) => c.text.length > 0)
-    : [];
-
-  const fullText =
-    nonEmptyClips.length <= 1
-      ? (nonEmptyClips[0]?.text ?? '')
-      : nonEmptyClips
-          .map((clip) => {
-            const ts = options.includeTimestamps && clip.timestamp ? ` (${clip.timestamp})` : '';
-            const clipBanner =
-              options.headerStyle === 'markdown'
-                ? `### ${clip.label}${ts}`
-                : `[${clip.label}${ts}]`;
-            return `${clipBanner}\n${clip.text}`;
-          })
-          .join('\n\n---\n\n');
+  const finalBody = wrapWithPrefixSuffix(assembled, options.prefixText, options.suffixText);
 
   return {
-    text: fullText,
-    stats: computePromptExportStats(fullText, shotCount, hasDialogue, hasTimestamps),
-    clips: nonEmptyClips,
+    text: finalBody,
+    stats: computePromptExportStats(finalBody, shotCount, hasDialogue, hasTimestamps),
   };
 }

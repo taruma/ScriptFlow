@@ -8,7 +8,6 @@ import {
   type PromptAestheticStyle,
   type PromptAudioFormat,
   type PromptCameraFormat,
-  type PromptClipSplitMode,
   type PromptDialogueFormat,
   type PromptExecutionDimensionMode,
   type PromptExecutionSubHeaderStyle,
@@ -83,11 +82,6 @@ const VALID_NUMBERING_STYLES = new Set<PromptNumberingStyle>([
   'decimal',
   'state_id',
   'shot',
-]);
-const VALID_SPLIT_MODES = new Set<PromptClipSplitMode>([
-  'single_document',
-  'per_shot',
-  'per_beat',
 ]);
 const VALID_DIALOGUE_FORMATS = new Set<PromptDialogueFormat>([
   'quoted_prose',
@@ -409,11 +403,6 @@ export function normalizeDeterministicOptions(
     subStateOrder: sanitizeSubStateOrder(obj.subStateOrder, fallback.subStateOrder),
     inlineTagRules: sanitizeInlineTagRules(obj.inlineTagRules, fallback.inlineTagRules),
     numberingStyle: pickValid(obj.numberingStyle, VALID_NUMBERING_STYLES, fallback.numberingStyle),
-    splitMode: pickValid(obj.splitMode, VALID_SPLIT_MODES, fallback.splitMode),
-    repeatStagingPerClip:
-      typeof obj.repeatStagingPerClip === 'boolean'
-        ? obj.repeatStagingPerClip
-        : fallback.repeatStagingPerClip,
     repeatCharacterDescriptors:
       typeof obj.repeatCharacterDescriptors === 'boolean'
         ? obj.repeatCharacterDescriptors
@@ -488,8 +477,6 @@ export function deterministicOptionsEqual(
     a.dimensionMode !== b.dimensionMode ||
     a.executionSubHeaderStyle !== b.executionSubHeaderStyle ||
     a.numberingStyle !== b.numberingStyle ||
-    a.splitMode !== b.splitMode ||
-    a.repeatStagingPerClip !== b.repeatStagingPerClip ||
     a.repeatCharacterDescriptors !== b.repeatCharacterDescriptors ||
     a.dialogueFormat !== b.dialogueFormat ||
     a.noSubtitlesGuard !== b.noSubtitlesGuard ||
