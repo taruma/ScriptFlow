@@ -21,6 +21,7 @@ import {
   cloneDeterministicExportOptions,
   computePromptExportStats,
   exportPromptDeterministic,
+  extractExecutionSubStateTags,
   getDeterministicExportPreset,
   parseAuteurScript,
   resolveDocumentBlockPipeline,
@@ -137,6 +138,8 @@ function ScriptExportModalContent({
 
   const parsedDoc = useMemo(() => parseAuteurScript(rawText), [rawText]);
 
+  const executionTags = useMemo(() => extractExecutionSubStateTags(parsedDoc), [parsedDoc]);
+
   const resolvedBlocks = useMemo(
     () => resolveDocumentBlockPipeline(parsedDoc, prefs.deterministicOptions),
     [parsedDoc, prefs.deterministicOptions]
@@ -249,6 +252,16 @@ function ScriptExportModalContent({
     const [moved] = nextOrder.splice(index, 1);
     nextOrder.splice(targetIndex, 0, moved);
     updateDeterministicOption('blockOrder', nextOrder);
+  };
+
+  const toggleExecutionTag = (tag: string) => {
+    const upper = tag.trim().toUpperCase();
+    const current = prefs.deterministicOptions.excludedSubStateTags;
+    const isExcluded = current.some((t) => t.trim().toUpperCase() === upper);
+    const next = isExcluded
+      ? current.filter((t) => t.trim().toUpperCase() !== upper)
+      : [...current, upper];
+    updateDeterministicOption('excludedSubStateTags', next);
   };
 
   const resetBlockPipeline = () => {
@@ -413,128 +426,70 @@ function ScriptExportModalContent({
 
         {/* Body */}
         <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-[390px_1fr] divide-y md:divide-y-0 md:divide-x divide-border-subtle">
-          {/* Left Pane */}
-          <div className="min-h-0 overflow-y-auto [scrollbar-gutter:stable] auteur-pane-scroll p-4 space-y-3 bg-surface-subtle/40">
-            {/* Mode Switcher */}
-            <div
-              role="tablist"
-              aria-label={labels.modeGroupAria}
-              className={`${UI_TOKENS.button.segmentedGroup} w-full grid grid-cols-2`}
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={prefs.activeTab === 'deterministic'}
-                onClick={() => setActiveTab('deterministic')}
-                className={`${
-                  prefs.activeTab === 'deterministic'
-                    ? UI_TOKENS.button.segmentedItemActive
-                    : UI_TOKENS.button.segmentedItem
-                } justify-center`}
+          {/* Left Pane: Pinned Top Dock + Sticky-Section Scrollable Body */}
+          <div className="min-h-0 max-h-[48vh] md:max-h-none flex flex-col bg-surface-subtle/40">
+            {/* Pinned Top Dock */}
+            <div className="shrink-0 border-b border-border-subtle bg-surface-subtle/90 p-3.5 space-y-2.5">
+              {/* Mode Switcher */}
+              <div
+                role="tablist"
+                aria-label={labels.modeGroupAria}
+                className={`${UI_TOKENS.button.segmentedGroup} w-full grid grid-cols-2`}
               >
-                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
-                <span>{labels.tabDeterministic}</span>
-                <span className="text-[9px] font-mono uppercase tracking-wider text-emerald-500">
-                  {labels.tabDeterministicBadge}
-                </span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={prefs.activeTab === 'ai'}
-                onClick={() => setActiveTab('ai')}
-                className={`${
-                  prefs.activeTab === 'ai'
-                    ? UI_TOKENS.button.segmentedItemActive
-                    : UI_TOKENS.button.segmentedItem
-                } justify-center`}
-              >
-                <Sparkles className="h-3.5 w-3.5 text-violet-500 shrink-0" />
-                <span>{labels.tabAi}</span>
-                <span className="text-[9px] font-mono uppercase tracking-wider text-violet-500">
-                  {labels.tabAiBadge}
-                </span>
-              </button>
-            </div>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={prefs.activeTab === 'deterministic'}
+                  onClick={() => setActiveTab('deterministic')}
+                  className={`${
+                    prefs.activeTab === 'deterministic'
+                      ? UI_TOKENS.button.segmentedItemActive
+                      : UI_TOKENS.button.segmentedItem
+                  } justify-center`}
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+                  <span>{labels.tabDeterministic}</span>
+                  <span className="text-[9px] font-mono uppercase tracking-wider text-emerald-500">
+                    {labels.tabDeterministicBadge}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={prefs.activeTab === 'ai'}
+                  onClick={() => setActiveTab('ai')}
+                  className={`${
+                    prefs.activeTab === 'ai'
+                      ? UI_TOKENS.button.segmentedItemActive
+                      : UI_TOKENS.button.segmentedItem
+                  } justify-center`}
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-violet-500 shrink-0" />
+                  <span>{labels.tabAi}</span>
+                  <span className="text-[9px] font-mono uppercase tracking-wider text-violet-500">
+                    {labels.tabAiBadge}
+                  </span>
+                </button>
+              </div>
 
-            {prefs.activeTab === 'deterministic' ? (
-              <div className="space-y-3">
-                {/* 1. Structure Presets & Saved Recipes */}
+              {prefs.activeTab === 'deterministic' && (
                 <div className="space-y-2">
+                  {/* Structure Presets Header */}
                   <div className="flex items-center justify-between gap-2">
-                    <span className={UI_TOKENS.input.labelMini}>{labels.presetsHeading}</span>
-                    <div className="flex items-center gap-2">
-                      {isPresetModified && (
-                        <button
-                          type="button"
-                          onClick={handleResetPreset}
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-text-muted hover:text-text-main cursor-pointer"
-                        >
-                          <RotateCcw className="h-3 w-3" />
-                          <span>{labels.resetPresetButton}</span>
-                        </button>
-                      )}
-                      {activeRecipe && isPresetModified && (
-                        <button
-                          type="button"
-                          onClick={handleUpdateActiveRecipe}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
-                        >
-                          <span>{labels.updateRecipeButton}</span>
-                        </button>
-                      )}
-                      {!isSavingRecipe && (
-                        <button
-                          type="button"
-                          onClick={() => setIsSavingRecipe(true)}
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-text-body hover:text-text-main cursor-pointer"
-                        >
-                          <BookmarkPlus className="h-3 w-3 text-emerald-500" />
-                          <span>{labels.saveRecipeButton}</span>
-                        </button>
-                      )}
-                    </div>
+                    <span className={`${UI_TOKENS.input.labelMini} whitespace-nowrap`}>
+                      {labels.presetsHeading}
+                    </span>
+                    {isPresetModified && (
+                      <button
+                        type="button"
+                        onClick={handleResetPreset}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-text-muted hover:text-text-main whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <RotateCcw className="h-3 w-3 shrink-0" />
+                        <span>{labels.resetPresetButton}</span>
+                      </button>
+                    )}
                   </div>
-
-                  {isSavingRecipe && (
-                    <div className="rounded-xl border border-border-main bg-surface p-2 space-y-2">
-                      <input
-                        type="text"
-                        data-native-undo="true"
-                        value={recipeNameDraft}
-                        onChange={(e) => setRecipeNameDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') handleSaveNewRecipe();
-                          if (e.key === 'Escape') {
-                            e.stopPropagation();
-                            setIsSavingRecipe(false);
-                          }
-                        }}
-                        placeholder={labels.saveRecipePlaceholder}
-                        className={UI_TOKENS.input.field}
-                      />
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsSavingRecipe(false);
-                            setRecipeNameDraft('');
-                          }}
-                          className="px-2.5 py-1 rounded-lg text-[11px] font-medium text-text-muted hover:text-text-main hover:bg-surface-subtle cursor-pointer"
-                        >
-                          {labels.saveRecipeCancel}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={!recipeNameDraft.trim()}
-                          onClick={handleSaveNewRecipe}
-                          className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-btn-primary-bg text-btn-primary-text disabled:opacity-45 cursor-pointer"
-                        >
-                          {labels.saveRecipeConfirm}
-                        </button>
-                      </div>
-                    </div>
-                  )}
 
                   {/* 3 Structural Preset Pills */}
                   <div className="grid grid-cols-3 gap-1.5">
@@ -547,7 +502,7 @@ function ScriptExportModalContent({
                           type="button"
                           title={preset.description}
                           onClick={() => selectDeterministicPreset(preset.id)}
-                          className={`px-2 py-2 rounded-xl border text-center transition-colors cursor-pointer ${
+                          className={`px-2 py-1.5 rounded-xl border text-center transition-colors cursor-pointer ${
                             isActive
                               ? 'bg-surface border-emerald-500/50 shadow-2xs text-text-main'
                               : 'bg-surface/60 border-border-subtle text-text-body hover:bg-surface hover:border-border-main'
@@ -561,37 +516,98 @@ function ScriptExportModalContent({
                     })}
                   </div>
 
-                  {/* Saved Recipes List */}
-                  {prefs.savedRecipes.length > 0 && (
-                    <div className="space-y-1.5 pt-1">
-                      <span className={`block ${UI_TOKENS.input.labelMini}`}>
+                  {/* Saved Recipes Header + Compact Pills */}
+                  <div className="pt-0.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`${UI_TOKENS.input.labelMini} whitespace-nowrap`}>
                         {labels.savedRecipesHeading}
                       </span>
-                      <div className="space-y-1">
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        {activeRecipe && isPresetModified && (
+                          <button
+                            type="button"
+                            onClick={handleUpdateActiveRecipe}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                          >
+                            <span>{labels.updateRecipeButton}</span>
+                          </button>
+                        )}
+                        {!isSavingRecipe && (
+                          <button
+                            type="button"
+                            onClick={() => setIsSavingRecipe(true)}
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-text-body hover:text-text-main whitespace-nowrap shrink-0 cursor-pointer"
+                          >
+                            <BookmarkPlus className="h-3 w-3 text-emerald-500 shrink-0" />
+                            <span>{labels.saveRecipeButton}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {isSavingRecipe && (
+                      <div className="rounded-xl border border-border-main bg-surface p-2 space-y-2">
+                        <input
+                          type="text"
+                          data-native-undo="true"
+                          value={recipeNameDraft}
+                          onChange={(e) => setRecipeNameDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') handleSaveNewRecipe();
+                            if (e.key === 'Escape') {
+                              e.stopPropagation();
+                              setIsSavingRecipe(false);
+                            }
+                          }}
+                          placeholder={labels.saveRecipePlaceholder}
+                          className={UI_TOKENS.input.field}
+                        />
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsSavingRecipe(false);
+                              setRecipeNameDraft('');
+                            }}
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-medium text-text-muted hover:text-text-main hover:bg-surface-subtle cursor-pointer"
+                          >
+                            {labels.saveRecipeCancel}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!recipeNameDraft.trim()}
+                            onClick={handleSaveNewRecipe}
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-btn-primary-bg text-btn-primary-text disabled:opacity-45 cursor-pointer"
+                          >
+                            {labels.saveRecipeConfirm}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {prefs.savedRecipes.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto auteur-pane-scroll pr-0.5">
                         {prefs.savedRecipes.map((recipe) => {
                           const isActive = activeRecipe?.id === recipe.id;
                           const isConfirming = confirmDeleteRecipeId === recipe.id;
                           return (
                             <div
                               key={recipe.id}
-                              className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border transition-colors ${
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-xs transition-colors max-w-full ${
                                 isActive
-                                  ? 'bg-surface border-emerald-500/45 shadow-2xs'
-                                  : 'bg-surface/60 border-border-subtle hover:bg-surface'
+                                  ? 'bg-surface border-emerald-500/45 shadow-2xs text-text-main font-semibold'
+                                  : 'bg-surface/60 border-border-subtle hover:bg-surface text-text-body font-medium'
                               }`}
                             >
                               <button
                                 type="button"
                                 onClick={() => selectSavedRecipe(recipe.id)}
-                                className="flex-1 min-w-0 text-left text-xs font-medium text-text-main truncate cursor-pointer"
+                                className="truncate max-w-[170px] text-left cursor-pointer"
                               >
                                 {recipe.name}
                               </button>
                               {isConfirming ? (
                                 <div className="flex items-center gap-1 shrink-0 text-[10px]">
-                                  <span className="text-red-500 font-semibold">
-                                    {labels.deleteRecipeConfirm}
-                                  </span>
                                   <button
                                     type="button"
                                     onClick={() => handleConfirmDeleteRecipe(recipe.id)}
@@ -612,7 +628,7 @@ function ScriptExportModalContent({
                                   type="button"
                                   aria-label={labels.deleteRecipeAria(recipe.name)}
                                   onClick={() => setConfirmDeleteRecipeId(recipe.id)}
-                                  className="p-1 text-text-faint hover:text-red-500 rounded-md cursor-pointer shrink-0"
+                                  className="p-0.5 text-text-faint hover:text-red-500 rounded cursor-pointer shrink-0"
                                 >
                                   <Trash2 className="h-3 w-3" />
                                 </button>
@@ -621,11 +637,16 @@ function ScriptExportModalContent({
                           );
                         })}
                       </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
+              )}
+            </div>
 
-                {/* 2. Macro-Block Pipeline */}
+            {/* Scrollable Body */}
+            <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable] auteur-pane-scroll px-3.5 py-2.5 space-y-2.5">
+            {prefs.activeTab === 'deterministic' ? (
+              <div className="space-y-2.5">
                 <CollapsibleGroup
                   title={labels.pipelineSectionHeading}
                   isOpen={openSection === 'pipeline'}
@@ -845,6 +866,40 @@ function ScriptExportModalContent({
                     />
                   </div>
 
+                  {/* Dynamic [TAG] Dimension Filter (adapts to tags present in [EXECUTION]) */}
+                  {executionTags.length > 0 && (
+                    <div className="space-y-1.5 pt-1 border-t border-border-subtle">
+                      <span className={`block ${UI_TOKENS.input.labelMini}`}>
+                        {labels.includedTagsLabel}
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {executionTags.map(({tag, count}) => {
+                          const isExcluded = opts.excludedSubStateTags.some(
+                            (t) => t.trim().toUpperCase() === tag
+                          );
+                          const isIncluded = !isExcluded;
+                          return (
+                            <button
+                              key={tag}
+                              type="button"
+                              aria-pressed={isIncluded}
+                              aria-label={labels.includedTagAria(tag)}
+                              onClick={() => toggleExecutionTag(tag)}
+                              className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] font-mono transition-colors cursor-pointer ${
+                                isIncluded
+                                  ? 'bg-emerald-500/12 border-emerald-500/40 text-text-main font-semibold'
+                                  : 'bg-surface/40 border-border-subtle text-text-muted opacity-60 line-through'
+                              }`}
+                            >
+                              <span>[{tag}]</span>
+                              <span className="text-[10px] text-text-faint">{count}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   <div className="space-y-2 pt-1 border-t border-border-subtle">
                     <CheckboxToggle
                       label={labels.toggleExpandTokens}
@@ -858,20 +913,6 @@ function ScriptExportModalContent({
                       checked={opts.includeTimestamps}
                       onChange={(checked) =>
                         updateDeterministicOption('includeTimestamps', checked)
-                      }
-                    />
-                    <CheckboxToggle
-                      label={labels.toggleIncludeBlocking}
-                      checked={opts.includeBlocking}
-                      onChange={(checked) =>
-                        updateDeterministicOption('includeBlocking', checked)
-                      }
-                    />
-                    <CheckboxToggle
-                      label={labels.toggleIncludeLighting}
-                      checked={opts.includeLighting}
-                      onChange={(checked) =>
-                        updateDeterministicOption('includeLighting', checked)
                       }
                     />
                     <CheckboxToggle
@@ -1075,6 +1116,7 @@ function ScriptExportModalContent({
                 </div>
               </div>
             )}
+            </div>
           </div>
 
           {/* Right Pane: Live Preview & Actions */}
@@ -1240,8 +1282,12 @@ function CollapsibleGroup({
   children,
 }: CollapsibleGroupProps) {
   return (
-    <div className="rounded-2xl border border-border-subtle bg-surface/50 overflow-hidden">
-      <div className="w-full flex items-center justify-between gap-2 px-3 py-2 bg-surface-subtle/60 hover:bg-surface-subtle">
+    <div className="rounded-2xl border border-border-subtle bg-surface/50">
+      <div
+        className={`sticky -top-2.5 z-10 w-full flex items-center justify-between gap-2 px-3 py-2 bg-surface-subtle/95 backdrop-blur-sm hover:bg-surface-subtle transition-colors ${
+          isOpen ? 'rounded-t-[15px]' : 'rounded-[15px]'
+        }`}
+      >
         <button
           type="button"
           aria-expanded={isOpen}
@@ -1253,7 +1299,9 @@ function CollapsibleGroup({
               isOpen ? '' : '-rotate-90'
             }`}
           />
-          <span className={UI_TOKENS.input.labelMini}>{title}</span>
+          <span className={`${UI_TOKENS.input.labelMini} whitespace-nowrap truncate`}>
+            {title}
+          </span>
         </button>
         {trailingAction}
       </div>

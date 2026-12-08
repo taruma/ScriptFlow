@@ -250,6 +250,15 @@ export function normalizeDeterministicOptions(
     blockRules.INTENT = {...blockRules.INTENT, included: obj.includeIntent};
   }
 
+  const excludedSubStateTags = Array.isArray(obj.excludedSubStateTags)
+    ? sanitizeBlockOrder(obj.excludedSubStateTags, fallback.excludedSubStateTags)
+    : (() => {
+        const migrated = new Set(fallback.excludedSubStateTags);
+        if (obj.includeBlocking === false) migrated.add('BLOCK');
+        if (obj.includeLighting === false) migrated.add('LIGHT');
+        return Array.from(migrated);
+      })();
+
   return {
     headerStyle,
     blockOrder: sanitizeBlockOrder(obj.blockOrder, fallback.blockOrder),
@@ -267,10 +276,7 @@ export function normalizeDeterministicOptions(
       typeof obj.repeatCharacterDescriptors === 'boolean'
         ? obj.repeatCharacterDescriptors
         : fallback.repeatCharacterDescriptors,
-    includeBlocking:
-      typeof obj.includeBlocking === 'boolean' ? obj.includeBlocking : fallback.includeBlocking,
-    includeLighting:
-      typeof obj.includeLighting === 'boolean' ? obj.includeLighting : fallback.includeLighting,
+    excludedSubStateTags,
     dialogueFormat: pickValid(obj.dialogueFormat, VALID_DIALOGUE_FORMATS, fallback.dialogueFormat),
     noSubtitlesGuard:
       typeof obj.noSubtitlesGuard === 'boolean'
@@ -342,8 +348,6 @@ export function deterministicOptionsEqual(
     a.splitMode !== b.splitMode ||
     a.repeatStagingPerClip !== b.repeatStagingPerClip ||
     a.repeatCharacterDescriptors !== b.repeatCharacterDescriptors ||
-    a.includeBlocking !== b.includeBlocking ||
-    a.includeLighting !== b.includeLighting ||
     a.dialogueFormat !== b.dialogueFormat ||
     a.noSubtitlesGuard !== b.noSubtitlesGuard ||
     a.cameraFormat !== b.cameraFormat ||
@@ -384,6 +388,13 @@ export function deterministicOptionsEqual(
     ) {
       return false;
     }
+  }
+
+  const tagsA = [...new Set(a.excludedSubStateTags.map((t) => t.toUpperCase()))].sort();
+  const tagsB = [...new Set(b.excludedSubStateTags.map((t) => t.toUpperCase()))].sort();
+  if (tagsA.length !== tagsB.length) return false;
+  for (let i = 0; i < tagsA.length; i += 1) {
+    if (tagsA[i] !== tagsB[i]) return false;
   }
 
   return true;

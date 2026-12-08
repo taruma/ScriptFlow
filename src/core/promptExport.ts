@@ -17,6 +17,7 @@ import type {
   ExecutionBeat,
   MacroBlockKind,
   StagingBlock,
+  SubStateKind,
   SubStateNode,
 } from './types.ts';
 
@@ -52,8 +53,7 @@ export interface DeterministicExportOptions {
   splitMode: PromptClipSplitMode;
   repeatStagingPerClip: boolean;
   repeatCharacterDescriptors: boolean;
-  includeBlocking: boolean;
-  includeLighting: boolean;
+  excludedSubStateTags: string[];
   dialogueFormat: PromptDialogueFormat;
   noSubtitlesGuard: boolean;
   cameraFormat: PromptCameraFormat;
@@ -95,6 +95,12 @@ export interface DeterministicExportResult {
   clips: PromptExportClip[];
 }
 
+export interface ExecutionTagInfo {
+  tag: string;
+  count: number;
+  kind: SubStateKind;
+}
+
 export interface ResolvedExportBlock {
   sourceName: string;
   outputHeader: string;
@@ -109,8 +115,9 @@ const BASE_DEFAULT_OPTIONS: DeterministicExportOptions = {
   headerStyle: 'none',
   blockOrder: [],
   blockRules: {
-    INTENT: {included: false},
-    OPENING: {mergeIntoExecution: true},
+    INTENT: {included: true},
+    LOGIC: {included: false},
+    OPENING: {included: true, mergeIntoExecution: true},
   },
   aestheticStyle: 'values_only',
   layout: 'prose_paragraph',
@@ -119,8 +126,7 @@ const BASE_DEFAULT_OPTIONS: DeterministicExportOptions = {
   splitMode: 'single_document',
   repeatStagingPerClip: true,
   repeatCharacterDescriptors: false,
-  includeBlocking: true,
-  includeLighting: true,
+  excludedSubStateTags: [],
   dialogueFormat: 'quoted_prose',
   noSubtitlesGuard: false,
   cameraFormat: 'expanded_prose',
@@ -141,8 +147,9 @@ export const DETERMINISTIC_EXPORT_PRESETS: readonly PromptExportPreset[] = [
     options: {
       ...BASE_DEFAULT_OPTIONS,
       blockRules: {
-        INTENT: {included: false},
-        OPENING: {mergeIntoExecution: true},
+        INTENT: {included: true},
+        LOGIC: {included: false},
+        OPENING: {included: true, mergeIntoExecution: true},
       },
     },
   },
@@ -154,8 +161,9 @@ export const DETERMINISTIC_EXPORT_PRESETS: readonly PromptExportPreset[] = [
       ...BASE_DEFAULT_OPTIONS,
       headerStyle: 'markdown',
       blockRules: {
-        INTENT: {included: false},
-        OPENING: {mergeIntoExecution: false},
+        INTENT: {included: true},
+        LOGIC: {included: false},
+        OPENING: {included: true, mergeIntoExecution: true},
       },
       aestheticStyle: 'markdown_bullets',
       layout: 'shot_list',
@@ -173,6 +181,8 @@ export const DETERMINISTIC_EXPORT_PRESETS: readonly PromptExportPreset[] = [
       headerStyle: 'brackets',
       blockRules: {
         INTENT: {included: true},
+        LOGIC: {included: false},
+        OPENING: {included: true, mergeIntoExecution: true},
       },
       aestheticStyle: 'key_value',
       layout: 'tagless',
@@ -194,6 +204,7 @@ export const DEFAULT_DETERMINISTIC_EXPORT_OPTIONS: DeterministicExportOptions = 
   blockOrder: [...DETERMINISTIC_EXPORT_PRESETS[0].options.blockOrder],
   blockRules: {
     INTENT: {...DETERMINISTIC_EXPORT_PRESETS[0].options.blockRules.INTENT},
+    LOGIC: {...DETERMINISTIC_EXPORT_PRESETS[0].options.blockRules.LOGIC},
     OPENING: {...DETERMINISTIC_EXPORT_PRESETS[0].options.blockRules.OPENING},
   },
 };
@@ -211,6 +222,7 @@ export function cloneDeterministicExportOptions(
     ...options,
     blockOrder: [...options.blockOrder],
     blockRules: clonedRules,
+    excludedSubStateTags: [...options.excludedSubStateTags],
   };
 }
 
@@ -315,6 +327,35 @@ export function formatSectionHeader(
   }
 }
 
+/**
+ * Extracts all distinct non-camera bracketed Sub-State tags (e.g. `ACT`, `BLOCK`, `LIGHT`,
+ * `STATE IN`, `VFX`) present in `[EXECUTION]` along with their occurrence count.
+ */
+export function extractExecutionSubStateTags(doc: AuteurDocument): ExecutionTagInfo[] {
+  const beats = doc.execution?.beats ?? [];
+  if (beats.length === 0) return [];
+
+  const counts = new Map<string, ExecutionTagInfo>();
+  for (const beat of beats) {
+    for (const node of beat.subStates) {
+      if (!node.tag || node.kind === 'camera') continue;
+      const upper = node.tag.trim().toUpperCase();
+      if (!upper) continue;
+      const existing = counts.get(upper);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        counts.set(upper, {
+          tag: upper,
+          count: 1,
+          kind: node.kind,
+        });
+      }
+    }
+  }
+  return Array.from(counts.values());
+}
+
 export function resolveDocumentBlockPipeline(
   doc: AuteurDocument,
   options: Pick<DeterministicExportOptions, 'blockOrder' | 'blockRules'>
@@ -369,7 +410,7 @@ export function resolveDocumentBlockPipeline(
   return orderedNames.map((sourceName) => {
     const entry = bySourceName.get(sourceName)!;
     const rule = options.blockRules[sourceName];
-    const defaultIncluded = sourceName === 'INTENT' ? false : true;
+    const defaultIncluded = sourceName === 'LOGIC' ? false : true;
     const included = typeof rule?.included === 'boolean' ? rule.included : defaultIncluded;
     const rawRename = rule?.renameTo?.trim();
     const outputHeader =
@@ -404,6 +445,7 @@ interface TransformContext {
   tokenRegex: RegExp | null;
   refNameMap: Map<string, string>;
   characterDescriptors: CharacterDescriptorEntry[];
+  excludedTagSet: Set<string>;
 }
 
 function extractCharacterDescriptors(
@@ -528,6 +570,9 @@ function buildTransformContext(
   }
 
   const characterDescriptors = extractCharacterDescriptors(doc, characters, refNameMap);
+  const excludedTagSet = new Set(
+    options.excludedSubStateTags.map((tag) => tag.trim().toUpperCase()).filter(Boolean)
+  );
 
   return {
     options,
@@ -535,6 +580,7 @@ function buildTransformContext(
     tokenRegex,
     refNameMap,
     characterDescriptors,
+    excludedTagSet,
   };
 }
 
@@ -814,12 +860,6 @@ function renderSubStateForExport(
     case 'camera':
       rendered = renderCameraSubState(node, link, ctx);
       break;
-    case 'block':
-      rendered = ctx.options.includeBlocking ? applyTextTransforms(node.body, ctx) : '';
-      break;
-    case 'light':
-      rendered = ctx.options.includeLighting ? applyTextTransforms(node.body, ctx) : '';
-      break;
     case 'dialogue':
       rendered = renderDialogueSubState(node, ctx);
       break;
@@ -835,9 +875,15 @@ function renderSubStateForExport(
     case 'timestamp':
       rendered = ctx.options.includeTimestamps ? `[${node.body.trim()}]` : '';
       break;
-    default:
-      rendered = applyTextTransforms(node.body, ctx);
+    default: {
+      const upperTag = node.tag?.trim().toUpperCase();
+      if (upperTag && ctx.excludedTagSet.has(upperTag)) {
+        rendered = '';
+      } else {
+        rendered = applyTextTransforms(node.body, ctx);
+      }
       break;
+    }
   }
 
   if (!rendered) return '';
@@ -1228,6 +1274,9 @@ export function exportPromptDeterministic(
     blockRules: partialOptions?.blockRules
       ? {...partialOptions.blockRules}
       : {...DEFAULT_DETERMINISTIC_EXPORT_OPTIONS.blockRules},
+    excludedSubStateTags: partialOptions?.excludedSubStateTags
+      ? [...partialOptions.excludedSubStateTags]
+      : [...DEFAULT_DETERMINISTIC_EXPORT_OPTIONS.excludedSubStateTags],
   };
 
   const doc = parseAuteurScript(rawText);

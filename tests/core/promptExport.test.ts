@@ -3,6 +3,7 @@ import {
   DETERMINISTIC_EXPORT_PRESETS,
   computePromptExportStats,
   exportPromptDeterministic,
+  extractExecutionSubStateTags,
   getDeterministicExportPreset,
   parseAuteurScript,
   resolveDocumentBlockPipeline,
@@ -40,16 +41,18 @@ describe('Deterministic Blueprint Transformer', () => {
     expect(empty.stats.shotCount).toBe(0);
   });
 
-  it('produces a continuous single paragraph for single_paragraph preset with OPENING merged', () => {
+  it('produces a continuous single paragraph for single_paragraph preset with INTENT -> AESTHETIC -> EXECUTION (OPENING merged)', () => {
     const preset = getDeterministicExportPreset('single_paragraph');
     const result = exportPromptDeterministic(RICH_SCENE, preset.options);
 
     expect(result.text).not.toContain('[INTENT]');
+    expect(result.text).not.toContain('Keep Maya frame-left');
     expect(result.text).not.toContain('[CAM 01]');
     expect(result.text).not.toContain('NEON_ROOF');
     expect(result.text).not.toContain('@hero');
     expect(result.text).not.toContain('->');
     expect(result.text).not.toContain('Location:');
+    expect(result.text).toContain('Create a tense rooftop handoff scene featuring Maya and Eli.');
     expect(result.text).toContain('Rain-slicked neon rooftop at night');
     expect(result.text).toContain('Cold cyan rim light with sodium street glow');
     expect(result.text).toContain('Maya holds a silver briefcase.');
@@ -63,14 +66,17 @@ describe('Deterministic Blueprint Transformer', () => {
     expect(result.stats.shotCount).toBe(3);
   });
 
-  it('formats shot_by_shot preset with ## Markdown headers, grouped HOLDs, and merged shot time ranges', () => {
+  it('formats shot_by_shot preset with ## Markdown headers (INTENT -> AESTHETIC -> EXECUTION with OPENING merged), grouped HOLDs, and merged shot time ranges', () => {
     const preset = getDeterministicExportPreset('shot_by_shot');
     const result = exportPromptDeterministic(RICH_SCENE, preset.options);
 
+    expect(result.text).toContain('## INTENT');
+    expect(result.text).not.toContain('## LOGIC');
     expect(result.text).toContain('## AESTHETIC');
     expect(result.text).toContain('- Location: Rain-slicked neon rooftop at night');
-    expect(result.text).toContain('## OPENING');
+    expect(result.text).not.toContain('## OPENING');
     expect(result.text).toContain('## EXECUTION');
+    expect(result.text).toContain('Opening: Medium shot eye level');
     expect(result.text).toContain('Shot 1 (00:00.0 - 00:05.0):');
     expect(result.text).toContain('Shot 2 (00:05.0 - 00:07.5):');
     expect(result.text).toContain('Shot 3 (00:07.5 - 00:10.0):');
@@ -207,7 +213,14 @@ describe('Deterministic Blueprint Transformer', () => {
     expect(result.text).toContain('\n\n---\n\n');
   });
 
-  it('Case 5, 6 & 7: filters [BLOCK]/[LIGHT], applies Prefix/Suffix, and carries over character look descriptors', () => {
+  it('Case 5, 6 & 7: dynamically extracts & filters [TAG]s, applies Prefix/Suffix, and carries over character look descriptors', () => {
+    const doc = parseAuteurScript(RICH_SCENE);
+    expect(extractExecutionSubStateTags(doc)).toEqual([
+      {tag: 'BLOCK', count: 1, kind: 'block'},
+      {tag: 'ACT', count: 4, kind: 'action'},
+      {tag: 'LIGHT', count: 1, kind: 'light'},
+    ]);
+
     const result = exportPromptDeterministic(RICH_SCENE, {
       headerStyle: 'none',
       blockRules: {
@@ -218,8 +231,7 @@ describe('Deterministic Blueprint Transformer', () => {
       },
       layout: 'shot_list',
       numberingStyle: 'shot',
-      includeBlocking: false,
-      includeLighting: false,
+      excludedSubStateTags: ['BLOCK', 'LIGHT'],
       repeatCharacterDescriptors: true,
       prefixText: 'Style: 35mm moody thriller.',
       suffixText: 'No subtitles or watermarks.',
@@ -231,6 +243,17 @@ describe('Deterministic Blueprint Transformer', () => {
     expect(result.text).not.toContain('Cyan lightning flashes');
     expect(result.text).toContain('Cast look: Maya in a navy trench coat and silver scarf');
     expect(result.text).toContain('Eli in a charcoal parka');
+
+    const withCustomTag = `[EXECUTION]\n[CAM 01] MS -> [VFX] Neon sparks -> [ACT] Maya steps back`;
+    expect(extractExecutionSubStateTags(parseAuteurScript(withCustomTag))).toEqual([
+      {tag: 'VFX', count: 1, kind: 'tier2'},
+      {tag: 'ACT', count: 1, kind: 'action'},
+    ]);
+    const filteredVfx = exportPromptDeterministic(withCustomTag, {
+      excludedSubStateTags: ['VFX'],
+    });
+    expect(filteredVfx.text).not.toContain('Neon sparks');
+    expect(filteredVfx.text).toContain('Maya steps back');
   });
 
   it('computes accurate stats and handles all bundled examples safely across all 3 structural presets', () => {

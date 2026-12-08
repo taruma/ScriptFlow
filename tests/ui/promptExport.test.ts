@@ -103,6 +103,8 @@ describe('promptExportPrefs, recipe CRUD & legacy v1 migration', () => {
           referenceMode: 'keep',
           expandAestheticTokens: true,
           includeTimestamps: true,
+          includeBlocking: false,
+          includeLighting: false,
         },
         aiPresetId: 'visual_only',
         aiCustomInstructions: 'Keep under 350 chars.',
@@ -116,6 +118,7 @@ describe('promptExportPrefs, recipe CRUD & legacy v1 migration', () => {
     expect(migrated.deterministicOptions.aestheticStyle).toBe('key_value');
     expect(migrated.deterministicOptions.dialogueFormat).toBe('colon_quoted');
     expect(migrated.deterministicOptions.noSubtitlesGuard).toBe(true);
+    expect(migrated.deterministicOptions.excludedSubStateTags).toEqual(['BLOCK', 'LIGHT']);
     expect(migrated.deterministicOptions.blockRules.INTENT?.included).toBe(false);
     expect(migrated.savedRecipes).toEqual([]);
   });
