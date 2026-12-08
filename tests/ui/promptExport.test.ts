@@ -493,12 +493,21 @@ describe('geminiPromptExport AI rewrite service', () => {
   it('streams text deltas from step.delta, captures usage telemetry, and falls back to interaction.completed steps', async () => {
     const capturedParams: Array<Record<string, unknown>> = [];
     const streamedChunks: string[] = [];
+    const thoughtChunks: string[] = [];
 
     const mockClient: InteractionsClientLike = {
       interactions: {
         create: async (params) => {
           capturedParams.push(params);
           const events: InteractionStreamEventLike[] = [
+            {
+              event_type: 'step.delta',
+              delta: {type: 'thought_summary', content: {type: 'text', text: 'Mapping lighting '}},
+            },
+            {
+              event_type: 'content.delta',
+              delta: {type: 'thought_summary', text: 'and pacing.'},
+            },
             {
               event_type: 'step.delta',
               delta: {type: 'text', text: 'A rain-slicked alley. '},
@@ -528,6 +537,7 @@ describe('geminiPromptExport AI rewrite service', () => {
       sourceText: SAMPLE_SCRIPT,
       sourceMode: 'full_script',
       presetId: 'shot_by_shot',
+      onThoughtSummaryDelta: (delta) => thoughtChunks.push(delta),
       onTextDelta: (delta) => streamedChunks.push(delta),
       createClient: () => mockClient,
     });
@@ -535,6 +545,8 @@ describe('geminiPromptExport AI rewrite service', () => {
     expect(capturedParams).toHaveLength(1);
     expect(capturedParams[0].model).toBe('gemini-4-neon');
     expect(capturedParams[0].stream).toBe(true);
+    expect(thoughtChunks).toEqual(['Mapping lighting ', 'and pacing.']);
+    expect(result.thoughtSummary).toBe('Mapping lighting and pacing.');
     expect(streamedChunks).toEqual(['A rain-slicked alley. ', 'Maya turns toward the door.']);
     expect(result.text).toBe('A rain-slicked alley. Maya turns toward the door.');
     expect(result.model).toBe('gemini-4-neon');

@@ -6,6 +6,7 @@ import {
   ArrowRight,
   ArrowUp,
   BookmarkPlus,
+  Brain,
   Check,
   ChevronDown,
   Copy,
@@ -57,6 +58,9 @@ import {
   type AiExportStylePresetId,
 } from '../services/geminiPromptExport.ts';
 import {
+  isNearScrollBottom,
+} from '../ui/aiAssistant.ts';
+import {
   estimateTurnCost,
   formatEstimatedUsd,
   getGeminiModelPricing,
@@ -92,6 +96,7 @@ import {
 import {triggerTextFileDownload} from '../ui/scriptFileIO.ts';
 import {UI_TOKENS} from '../ui/tokens/ui.ts';
 import {ConfirmDialog, type ConfirmDialogRequest} from './ConfirmDialog.tsx';
+import {MarkdownContent} from './MarkdownContent.tsx';
 import {PromptExportImportModal} from './PromptExportImportModal.tsx';
 
 export interface ScriptExportModalProps {
@@ -121,6 +126,9 @@ function ScriptExportModalContent({
     null
   );
   const [aiOutputText, setAiOutputText] = useState('');
+  const [aiThoughtSummary, setAiThoughtSummary] = useState('');
+  const [aiThoughtOpenOverride, setAiThoughtOpenOverride] = useState<boolean | null>(null);
+  const [aiElapsedMs, setAiElapsedMs] = useState(0);
   const [isStreamingAi, setIsStreamingAi] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -151,6 +159,9 @@ function ScriptExportModalContent({
   >('pipeline');
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  const aiStreamStartRef = useRef<number>(0);
+  const aiThoughtBodyRef = useRef<HTMLDivElement | null>(null);
+  const aiThoughtStickyRef = useRef<boolean>(true);
 
   useEffect(() => {
     savePromptExportPrefs(prefs);
@@ -183,6 +194,24 @@ function ScriptExportModalContent({
     const timer = window.setTimeout(() => setCopied(false), 1800);
     return () => window.clearTimeout(timer);
   }, [copied]);
+
+  useEffect(() => {
+    if (!isStreamingAi) return;
+    const interval = window.setInterval(() => {
+      setAiElapsedMs(Math.max(0, Date.now() - aiStreamStartRef.current));
+    }, 100);
+    return () => window.clearInterval(interval);
+  }, [isStreamingAi]);
+
+  const isAiThoughtOpen = aiThoughtOpenOverride ?? isStreamingAi;
+
+  useEffect(() => {
+    if (!isAiThoughtOpen || !isStreamingAi || !aiThoughtStickyRef.current) return;
+    const el = aiThoughtBodyRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [aiThoughtSummary.length, isAiThoughtOpen, isStreamingAi]);
 
   const parsedDoc = useMemo(() => parseAuteurScript(rawText), [rawText]);
 
@@ -523,6 +552,11 @@ function ScriptExportModalContent({
     setAiError(null);
     setAiLastRunMeta(null);
     setAiOutputText('');
+    setAiThoughtSummary('');
+    setAiThoughtOpenOverride(null);
+    aiThoughtStickyRef.current = true;
+    aiStreamStartRef.current = Date.now();
+    setAiElapsedMs(0);
     setIsStreamingAi(true);
 
     try {
@@ -539,11 +573,17 @@ function ScriptExportModalContent({
         systemContext: prefs.aiSystemContext,
         rewriteInstructions: prefs.aiRewriteInstructions,
         signal: controller.signal,
+        onThoughtSummaryDelta: (delta) => {
+          setAiThoughtSummary((prev) => prev + delta);
+        },
         onTextDelta: (delta) => {
           setAiOutputText((prev) => prev + delta);
         },
       });
       setAiOutputText(result.text);
+      if (result.thoughtSummary.length > 0) {
+        setAiThoughtSummary(result.thoughtSummary);
+      }
       const costEstimate = result.usage ? estimateTurnCost(result.model, result.usage) : null;
       const costText =
         costEstimate && costEstimate.usage.totalTokens > 0
@@ -1817,7 +1857,11 @@ function ScriptExportModalContent({
                 {isStreamingAi && (
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-violet-500">
                     <Loader2 className="h-3 w-3 animate-spin" />
-                    <span>{labels.aiStreamingStatus}</span>
+                    <span>
+                      {aiOutputText.length === 0
+                        ? labels.aiThinkingStatus(`${(aiElapsedMs / 1000).toFixed(1)}s`)
+                        : labels.aiWritingStatus(`${(aiElapsedMs / 1000).toFixed(1)}s`)}
+                    </span>
                   </span>
                 )}
                 {prefs.activeTab === 'ai' && !isStreamingAi && aiLastRunMeta && (
@@ -1858,6 +1902,61 @@ function ScriptExportModalContent({
                 )}
               </div>
             </div>
+
+            {/* Live AI Thinking / Reasoning Disclosure */}
+            {prefs.activeTab === 'ai' && (isStreamingAi || aiThoughtSummary.trim().length > 0) && (
+              <div className="px-4 pt-3 shrink-0">
+                <div className="rounded-xl border border-border-subtle bg-surface-subtle/40 overflow-hidden">
+                  <button
+                    type="button"
+                    aria-expanded={isAiThoughtOpen}
+                    onClick={() => setAiThoughtOpenOverride(!isAiThoughtOpen)}
+                    className="w-full px-3 py-1.5 flex items-center justify-between gap-2 text-left hover:bg-surface-subtle/70 transition-colors cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-1.5 min-w-0 text-[11px] font-medium text-text-body">
+                      {isStreamingAi ? (
+                        <Loader2 className="h-3 w-3 shrink-0 animate-spin text-violet-500" />
+                      ) : (
+                        <Brain className="h-3 w-3 shrink-0 text-violet-500" />
+                      )}
+                      <span className={`truncate ${isStreamingAi ? 'animate-pulse text-text-main' : ''}`}>
+                        {isStreamingAi
+                          ? aiOutputText.length === 0
+                            ? labels.aiThinkingPanelRunning(`${(aiElapsedMs / 1000).toFixed(1)}s`)
+                            : labels.aiThinkingPanelWriting(`${(aiElapsedMs / 1000).toFixed(1)}s`)
+                          : labels.aiThinkingPanelDone(
+                              aiLastRunMeta
+                                ? `${(aiLastRunMeta.durationMs / 1000).toFixed(1)}s`
+                                : undefined
+                            )}
+                      </span>
+                    </span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 text-text-faint shrink-0 transition-transform duration-150 ${
+                        isAiThoughtOpen ? '' : '-rotate-90'
+                      }`}
+                    />
+                  </button>
+                  {isAiThoughtOpen && (
+                    <div
+                      ref={aiThoughtBodyRef}
+                      onScroll={(event) => {
+                        aiThoughtStickyRef.current = isNearScrollBottom(event.currentTarget);
+                      }}
+                      className="px-3 py-2 border-t border-border-subtle max-h-36 overflow-y-auto auteur-pane-scroll text-xs text-text-muted"
+                    >
+                      {aiThoughtSummary.trim().length > 0 ? (
+                        <MarkdownContent content={aiThoughtSummary} compact />
+                      ) : (
+                        <p className="text-[11px] italic text-text-faint animate-pulse">
+                          {labels.aiThinkingWaitingPlaceholder}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Editable Output Textarea */}
             <div className="flex-1 min-h-0 p-4 flex flex-col">

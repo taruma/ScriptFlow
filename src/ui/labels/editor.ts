@@ -1139,6 +1139,12 @@ export const EDITOR_LABELS = {
     aiRegenerateButton: 'Rewrite Again',
     aiStopButton: 'Stop',
     aiStreamingStatus: 'Rewriting prose...',
+    aiThinkingStatus: (seconds: string) => `Thinking (${seconds})...`,
+    aiWritingStatus: (seconds: string) => `Writing prose (${seconds})...`,
+    aiThinkingPanelRunning: (seconds: string) => `Thinking · ${seconds}`,
+    aiThinkingPanelWriting: (seconds: string) => `Writing prose · ${seconds}`,
+    aiThinkingPanelDone: (seconds?: string) => (seconds ? `Thought for ${seconds}` : 'Reasoning'),
+    aiThinkingWaitingPlaceholder: 'Waiting for model reasoning or output...',
     aiMissingKeyTitle: 'Gemini API key required for AI rewriting',
     aiMissingKeyBody:
       'Rule-based recipes work offline without a key. Add your BYOK Gemini API key in the AI Assistant to enable AI prose rewriting.',

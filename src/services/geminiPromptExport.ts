@@ -2,7 +2,10 @@ import {GoogleGenAI} from '@google/genai';
 import type {GeminiModelId, ReasoningLevel} from '../ui/aiSettings.ts';
 import {classifyGeminiError, GeminiServiceError} from './gemini/errors.ts';
 import type {InteractionsClientLike} from './gemini/interactionTypes.ts';
-import {extractModelOutputTextFromSteps} from './gemini/traceUtils.ts';
+import {
+  extractModelOutputTextFromSteps,
+  extractThoughtSummaryText,
+} from './gemini/traceUtils.ts';
 
 export type AiExportSourceMode = 'rule_based' | 'full_script';
 
@@ -153,12 +156,14 @@ export interface RunPromptExportRewriteOptions {
   systemInstruction?: string;
   signal?: AbortSignal;
   onTextDelta?: (delta: string) => void;
+  onThoughtSummaryDelta?: (delta: string) => void;
   createClient?: (apiKey: string) => InteractionsClientLike;
   now?: () => number;
 }
 
 export interface RunPromptExportRewriteResult {
   text: string;
+  thoughtSummary: string;
   durationMs: number;
   model: GeminiModelId;
   usage?: Record<string, unknown>;
@@ -201,6 +206,7 @@ export async function runGeminiPromptExportRewrite(
   if (trimmedSource.length === 0) {
     return {
       text: '',
+      thoughtSummary: '',
       durationMs: Math.max(0, getNow() - startMs),
       model: options.model,
       systemInstruction,
@@ -227,6 +233,7 @@ export async function runGeminiPromptExportRewrite(
     );
 
     let streamedText = '';
+    let streamedThought = '';
     let completedSteps: Array<Record<string, unknown>> | undefined;
     let completedUsage: Record<string, unknown> | undefined;
 
@@ -240,6 +247,12 @@ export async function runGeminiPromptExportRewrite(
         if (delta?.type === 'text' && typeof delta.text === 'string' && delta.text.length > 0) {
           streamedText += delta.text;
           options.onTextDelta?.(delta.text);
+        } else if (delta && (delta.type === 'thought_summary' || delta.type === 'thought')) {
+          const thoughtChunk = extractThoughtSummaryText(delta);
+          if (thoughtChunk.length > 0) {
+            streamedThought += thoughtChunk;
+            options.onThoughtSummaryDelta?.(thoughtChunk);
+          }
         }
       } else if (
         event.event_type === 'interaction.completed' ||
@@ -266,6 +279,7 @@ export async function runGeminiPromptExportRewrite(
 
     return {
       text: streamedText.trim(),
+      thoughtSummary: streamedThought.trim(),
       durationMs: Math.max(0, getNow() - startMs),
       model: options.model,
       ...(completedUsage ? {usage: completedUsage} : {}),
