@@ -162,6 +162,7 @@ function ScriptExportModalContent({
   const [showPackImportModal, setShowPackImportModal] = useState(false);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [historyCount, setHistoryCount] = useState(0);
+  const [historyRefreshNonce, setHistoryRefreshNonce] = useState(0);
   const [packExported, setPackExported] = useState(false);
   const [confirmResetSavedRequest, setConfirmResetSavedRequest] =
     useState<ConfirmDialogRequest | null>(null);
@@ -633,8 +634,8 @@ function ScriptExportModalContent({
       });
 
       if (result.text.trim().length > 0) {
-        void scriptLibraryDb
-          .savePromptExportHistoryRun(
+        try {
+          await scriptLibraryDb.savePromptExportHistoryRun(
             {
               id: createPromptExportHistoryId(),
               schemaVersion: 1,
@@ -658,12 +659,15 @@ function ScriptExportModalContent({
                 : {}),
             },
             {maxAuto: MAX_AUTO_PROMPT_EXPORT_HISTORY}
-          )
-          .then(() => scriptLibraryDb.listPromptExportHistory())
-          .then((list) => setHistoryCount(list.length))
-          .catch(() => {
-            // Non-blocking history persistence failure
-          });
+          );
+          const updatedList = await scriptLibraryDb.listPromptExportHistory();
+          setHistoryCount(updatedList.length);
+          setHistoryRefreshNonce((n) => n + 1);
+        } catch (persistError) {
+          if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+            console.warn('[PromptExportHistory] Failed to save rewrite run.', persistError);
+          }
+        }
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to rewrite prompt.';
@@ -2127,6 +2131,7 @@ function ScriptExportModalContent({
         onClose={() => setShowHistoryModal(false)}
         currentScriptSessionKey={scriptSessionKey.trim() || 'standalone'}
         prefs={prefs}
+        refreshNonce={historyRefreshNonce}
         onSaveOrReplacePreset={(options) => {
           const outcome = upsertSavedAiExportPresetFromHistory(prefs, options);
           if (!outcome) return null;

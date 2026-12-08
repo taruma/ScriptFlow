@@ -49,6 +49,7 @@ export interface PromptExportHistoryModalProps {
   onClose: () => void;
   currentScriptSessionKey: string;
   prefs: PromptExportPrefs;
+  refreshNonce?: number;
   onSaveOrReplacePreset: (options: {
     name: string;
     config: AiRewriteConfig;
@@ -66,6 +67,7 @@ function PromptExportHistoryModalContent({
   onClose,
   currentScriptSessionKey,
   prefs,
+  refreshNonce = 0,
   onSaveOrReplacePreset,
   onHistoryCountChange,
 }: Omit<PromptExportHistoryModalProps, 'isOpen'>) {
@@ -107,7 +109,7 @@ function PromptExportHistoryModalContent({
     return () => {
       cancelled = true;
     };
-  }, [onHistoryCountChange]);
+  }, [onHistoryCountChange, refreshNonce]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {

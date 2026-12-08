@@ -168,9 +168,40 @@ export function openIndexedDb(factory: IDBFactory, dbName: string): Promise<IDBD
       }
     };
 
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error('Failed to open IndexedDB.'));
-    request.onblocked = () => reject(new Error('IndexedDB open request was blocked.'));
+    let settled = false;
+    let blockedTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearBlockedTimer = () => {
+      if (blockedTimer !== null) {
+        clearTimeout(blockedTimer);
+        blockedTimer = null;
+      }
+    };
+
+    request.onsuccess = () => {
+      if (settled) {
+        request.result.close();
+        return;
+      }
+      settled = true;
+      clearBlockedTimer();
+      resolve(request.result);
+    };
+    request.onerror = () => {
+      if (settled) return;
+      settled = true;
+      clearBlockedTimer();
+      reject(request.error ?? new Error('Failed to open IndexedDB.'));
+    };
+    request.onblocked = () => {
+      if (settled || blockedTimer !== null) return;
+      // Give existing connections (e.g. Vite HMR / sibling tab onversionchange) a short window to close before falling back.
+      blockedTimer = setTimeout(() => {
+        blockedTimer = null;
+        if (settled) return;
+        settled = true;
+        reject(new Error('IndexedDB open request was blocked.'));
+      }, 300);
+    };
   });
 }
 
@@ -799,7 +830,7 @@ export function idbListPromptExportHistory(
   db: IDBDatabase
 ): Promise<PromptExportHistoryRecord[]> {
   if (!db.objectStoreNames.contains(PROMPT_EXPORT_HISTORY_STORE_NAME)) {
-    return Promise.resolve([]);
+    return Promise.reject(new Error('Missing promptExportHistory object store.'));
   }
   return new Promise((resolve, reject) => {
     const tx = db.transaction(PROMPT_EXPORT_HISTORY_STORE_NAME, 'readonly');
@@ -829,7 +860,7 @@ export function idbPutPromptExportHistoryAndPrune(
   pruneIds: readonly string[]
 ): Promise<PromptExportHistoryRecord> {
   if (!db.objectStoreNames.contains(PROMPT_EXPORT_HISTORY_STORE_NAME)) {
-    return Promise.resolve(sanitizePromptExportHistoryRecord(record));
+    return Promise.reject(new Error('Missing promptExportHistory object store.'));
   }
   const clean = sanitizePromptExportHistoryRecord(record);
   return new Promise((resolve, reject) => {
@@ -852,8 +883,11 @@ export function idbBulkPutPromptExportHistory(
   db: IDBDatabase,
   records: readonly PromptExportHistoryRecord[]
 ): Promise<PromptExportHistoryRecord[]> {
-  if (records.length === 0 || !db.objectStoreNames.contains(PROMPT_EXPORT_HISTORY_STORE_NAME)) {
+  if (records.length === 0) {
     return Promise.resolve([]);
+  }
+  if (!db.objectStoreNames.contains(PROMPT_EXPORT_HISTORY_STORE_NAME)) {
+    return Promise.reject(new Error('Missing promptExportHistory object store.'));
   }
   const cleanList = records.map(sanitizePromptExportHistoryRecord);
   return new Promise((resolve, reject) => {
@@ -875,7 +909,7 @@ export function idbUpdatePromptExportHistoryMeta(
   patch: {pinned?: boolean}
 ): Promise<PromptExportHistoryRecord | null> {
   if (!db.objectStoreNames.contains(PROMPT_EXPORT_HISTORY_STORE_NAME)) {
-    return Promise.resolve(null);
+    return Promise.reject(new Error('Missing promptExportHistory object store.'));
   }
   return new Promise((resolve, reject) => {
     const tx = db.transaction(PROMPT_EXPORT_HISTORY_STORE_NAME, 'readwrite');
@@ -908,7 +942,7 @@ export function idbUpdatePromptExportHistoryMeta(
 
 export function idbDeletePromptExportHistoryRun(db: IDBDatabase, id: string): Promise<void> {
   if (!db.objectStoreNames.contains(PROMPT_EXPORT_HISTORY_STORE_NAME)) {
-    return Promise.resolve();
+    return Promise.reject(new Error('Missing promptExportHistory object store.'));
   }
   return new Promise((resolve, reject) => {
     const tx = db.transaction(PROMPT_EXPORT_HISTORY_STORE_NAME, 'readwrite');
@@ -922,7 +956,7 @@ export function idbDeletePromptExportHistoryRun(db: IDBDatabase, id: string): Pr
 
 export function idbClearUnpinnedPromptExportHistory(db: IDBDatabase): Promise<number> {
   if (!db.objectStoreNames.contains(PROMPT_EXPORT_HISTORY_STORE_NAME)) {
-    return Promise.resolve(0);
+    return Promise.reject(new Error('Missing promptExportHistory object store.'));
   }
   return new Promise((resolve, reject) => {
     const tx = db.transaction(PROMPT_EXPORT_HISTORY_STORE_NAME, 'readwrite');

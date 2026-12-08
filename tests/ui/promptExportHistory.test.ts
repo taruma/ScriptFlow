@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {buildDefaultAiSystemContext} from '../../src/services/geminiPromptExport.ts';
+import {openIndexedDb} from '../../src/ui/library/idbTransactions.ts';
 import {
   PROMPT_EXPORT_HISTORY_BACKUP_FORMAT,
   PROMPT_EXPORT_HISTORY_BACKUP_VERSION,
@@ -381,5 +382,80 @@ describe('scriptLibraryDb promptExportHistory store (DB v5 + fallback clear unpi
         (globalThis as {window?: unknown}).window = prevWindow;
       }
     }
+  });
+
+  it('falls back cleanly instead of dropping runs when an older IDB handle lacks promptExportHistory', async () => {
+    const prevWindow = globalThis.window;
+    const storage = createMemoryStorage();
+    (globalThis as {window?: {localStorage: Storage}}).window = {localStorage: storage};
+    try {
+      const staleV4Db = {
+        objectStoreNames: {contains: (name: string) => name !== PROMPT_EXPORT_HISTORY_STORE_NAME},
+        onversionchange: null,
+        onclose: null,
+        close: () => undefined,
+      } as unknown as IDBDatabase;
+      const staleFactory = {
+        open: () => {
+          const req = {
+            result: staleV4Db,
+            onupgradeneeded: null as (() => void) | null,
+            onsuccess: null as (() => void) | null,
+            onerror: null as (() => void) | null,
+            onblocked: null as (() => void) | null,
+          };
+          queueMicrotask(() => req.onsuccess?.());
+          return req;
+        },
+      } as unknown as IDBFactory;
+
+      const store = createScriptLibraryStore({
+        indexedDB: staleFactory,
+        fallbackStorageKey: 'stale-v4-regression',
+      });
+
+      await store.savePromptExportHistoryRun(
+        makeRun({id: 'recovered-run', createdAt: 5000, outputText: 'Recovered run output'})
+      );
+
+      const list = await store.listPromptExportHistory();
+      expect(list.map((r) => r.id)).toEqual(['recovered-run']);
+      expect(list[0]?.outputText).toBe('Recovered run output');
+    } finally {
+      if (prevWindow === undefined) {
+        delete (globalThis as {window?: unknown}).window;
+      } else {
+        (globalThis as {window?: unknown}).window = prevWindow;
+      }
+    }
+  });
+
+  it('survives a transient onblocked event during DB v4-to-v5 upgrade before onsuccess completes', async () => {
+    const fakeDb = {
+      objectStoreNames: {contains: () => true},
+      close: () => undefined,
+    } as unknown as IDBDatabase;
+
+    const factory = {
+      open: () => {
+        const req = {
+          result: fakeDb,
+          onupgradeneeded: null as (() => void) | null,
+          onsuccess: null as (() => void) | null,
+          onerror: null as (() => void) | null,
+          onblocked: null as (() => void) | null,
+        };
+        queueMicrotask(() => {
+          req.onblocked?.();
+          setTimeout(() => {
+            req.onsuccess?.();
+          }, 15);
+        });
+        return req;
+      },
+    } as unknown as IDBFactory;
+
+    const db = await openIndexedDb(factory, 'auteur-script-library-v1');
+    expect(db).toBe(fakeDb);
   });
 });
