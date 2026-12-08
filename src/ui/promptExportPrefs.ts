@@ -1,8 +1,6 @@
 import {
   DEFAULT_DETERMINISTIC_EXPORT_OPTIONS,
-  DETERMINISTIC_EXPORT_PRESETS,
   cloneDeterministicExportOptions,
-  getDeterministicExportPreset,
   type DeterministicExportOptions,
   type MacroBlockExportRule,
   type PromptAestheticStyle,
@@ -12,7 +10,6 @@ import {
   type PromptDialogueFormat,
   type PromptExecutionDimensionMode,
   type PromptExportLayout,
-  type PromptExportPresetId,
   type PromptNumberingStyle,
   type PromptOnScreenTextFormat,
   type PromptReferenceMode,
@@ -39,7 +36,6 @@ export interface SavedExportRecipe {
 
 export interface PromptExportPrefs {
   activeTab: PromptExportModeTab;
-  deterministicPresetId: PromptExportPresetId;
   activeRecipeId: string | null;
   deterministicOptions: DeterministicExportOptions;
   savedRecipes: SavedExportRecipe[];
@@ -49,7 +45,6 @@ export interface PromptExportPrefs {
 
 export const DEFAULT_PROMPT_EXPORT_PREFS: PromptExportPrefs = {
   activeTab: 'deterministic',
-  deterministicPresetId: 'single_paragraph',
   activeRecipeId: null,
   deterministicOptions: cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),
   savedRecipes: [],
@@ -58,9 +53,6 @@ export const DEFAULT_PROMPT_EXPORT_PREFS: PromptExportPrefs = {
 };
 
 const VALID_TABS = new Set<PromptExportModeTab>(['deterministic', 'ai']);
-const VALID_PRESETS = new Set<PromptExportPresetId>(
-  DETERMINISTIC_EXPORT_PRESETS.map((p) => p.id)
-);
 const VALID_HEADER_STYLES = new Set<PromptSectionHeaderStyle>([
   'markdown',
   'brackets',
@@ -129,34 +121,52 @@ function pickValid<T extends string>(value: unknown, valid: ReadonlySet<T>, fall
   return typeof value === 'string' && valid.has(value as T) ? (value as T) : fallback;
 }
 
-function migrateLegacyPresetId(raw: unknown): {
-  presetId: PromptExportPresetId;
-  wasVisualOnly: boolean;
-  wasTimecodedAv: boolean;
-} {
-  if (typeof raw === 'string' && VALID_PRESETS.has(raw as PromptExportPresetId)) {
-    return {
-      presetId: raw as PromptExportPresetId,
-      wasVisualOnly: false,
-      wasTimecodedAv: false,
-    };
-  }
-  switch (raw) {
-    case 'multi_shot':
-      return {presetId: 'shot_by_shot', wasVisualOnly: false, wasTimecodedAv: false};
-    case 'timecoded_av':
-      return {presetId: 'shot_by_shot', wasVisualOnly: false, wasTimecodedAv: true};
+function buildLegacyPresetFallback(rawPresetId: unknown): DeterministicExportOptions {
+  const base = cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS);
+  if (typeof rawPresetId !== 'string') return base;
+
+  switch (rawPresetId) {
     case 'visual_only':
-      return {presetId: 'single_paragraph', wasVisualOnly: true, wasTimecodedAv: false};
+      base.headerStyle = 'none';
+      base.aestheticStyle = 'values_only';
+      base.layout = 'prose_paragraph';
+      base.numberingStyle = 'none';
+      base.includeTimestamps = false;
+      base.dialogueFormat = 'omit';
+      base.audioFormat = 'omit';
+      base.onScreenTextFormat = 'omit';
+      return base;
+    case 'timecoded_av':
+      base.layout = 'prose_beats';
+      base.dialogueFormat = 'colon_quoted';
+      base.cameraFormat = 'compact_label';
+      base.referenceMode = 'keep';
+      base.includeTimestamps = true;
+      return base;
     case 'compact_tagless':
-      return {presetId: 'tagless_flow', wasVisualOnly: false, wasTimecodedAv: false};
+    case 'tagless_flow':
+      base.headerStyle = 'brackets';
+      base.aestheticStyle = 'key_value';
+      base.layout = 'tagless';
+      base.numberingStyle = 'none';
+      base.dialogueFormat = 'curly_canonical';
+      base.cameraFormat = 'compact_label';
+      base.audioFormat = 'canonical_symbols';
+      base.onScreenTextFormat = 'canonical';
+      base.referenceMode = 'keep';
+      base.expandAestheticTokens = false;
+      base.includeTimestamps = true;
+      return base;
     case 'narrative_prose':
+    case 'single_paragraph':
+      base.headerStyle = 'none';
+      base.aestheticStyle = 'values_only';
+      base.layout = 'prose_paragraph';
+      base.numberingStyle = 'none';
+      base.includeTimestamps = false;
+      return base;
     default:
-      return {
-        presetId: DEFAULT_PROMPT_EXPORT_PREFS.deterministicPresetId,
-        wasVisualOnly: false,
-        wasTimecodedAv: false,
-      };
+      return base;
   }
 }
 
@@ -512,21 +522,7 @@ export function loadPromptExportPrefs(
       };
     }
 
-    const migrated = migrateLegacyPresetId(parsed.deterministicPresetId);
-    const presetDefaults = cloneDeterministicExportOptions(
-      getDeterministicExportPreset(migrated.presetId).options
-    );
-    if (migrated.wasVisualOnly) {
-      presetDefaults.dialogueFormat = 'omit';
-      presetDefaults.audioFormat = 'omit';
-      presetDefaults.onScreenTextFormat = 'omit';
-    } else if (migrated.wasTimecodedAv) {
-      presetDefaults.layout = 'prose_beats';
-      presetDefaults.dialogueFormat = 'colon_quoted';
-      presetDefaults.cameraFormat = 'compact_label';
-      presetDefaults.referenceMode = 'keep';
-      presetDefaults.includeTimestamps = true;
-    }
+    const legacyDefaults = buildLegacyPresetFallback(parsed.deterministicPresetId);
 
     const savedRecipes = sanitizeSavedRecipes(parsed.savedRecipes);
     const rawActiveRecipeId =
@@ -538,11 +534,10 @@ export function loadPromptExportPrefs(
 
     return {
       activeTab: pickValid(parsed.activeTab, VALID_TABS, DEFAULT_PROMPT_EXPORT_PREFS.activeTab),
-      deterministicPresetId: migrated.presetId,
       activeRecipeId,
       deterministicOptions: normalizeDeterministicOptions(
         parsed.deterministicOptions,
-        presetDefaults
+        legacyDefaults
       ),
       savedRecipes,
       aiPresetId: pickValid(

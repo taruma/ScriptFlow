@@ -1,10 +1,9 @@
 import {describe, expect, it} from 'vitest';
 import {
-  DETERMINISTIC_EXPORT_PRESETS,
+  DEFAULT_DETERMINISTIC_EXPORT_OPTIONS,
   computePromptExportStats,
   exportPromptDeterministic,
   extractExecutionSubStateTags,
-  getDeterministicExportPreset,
   parseAuteurScript,
   resolveDocumentBlockPipeline,
 } from '../../src/core/index.ts';
@@ -41,9 +40,34 @@ describe('Deterministic Blueprint Transformer', () => {
     expect(empty.stats.shotCount).toBe(0);
   });
 
-  it('produces a continuous single paragraph for single_paragraph preset with INTENT -> AESTHETIC -> EXECUTION (OPENING merged)', () => {
-    const preset = getDeterministicExportPreset('single_paragraph');
-    const result = exportPromptDeterministic(RICH_SCENE, preset.options);
+  it('formats Default recipe with ## Markdown headers (INTENT -> AESTHETIC -> EXECUTION with OPENING merged), grouped HOLDs, and merged shot time ranges', () => {
+    const result = exportPromptDeterministic(RICH_SCENE, DEFAULT_DETERMINISTIC_EXPORT_OPTIONS);
+
+    expect(result.text).toContain('## INTENT');
+    expect(result.text).not.toContain('## LOGIC');
+    expect(result.text).toContain('## AESTHETIC');
+    expect(result.text).toContain('- Location: Rain-slicked neon rooftop at night');
+    expect(result.text).not.toContain('## OPENING');
+    expect(result.text).toContain('## EXECUTION');
+    expect(result.text).toContain('Opening: Medium shot eye level');
+    expect(result.text).toContain('Shot 1 (00:00.0 - 00:05.0):');
+    expect(result.text).toContain('Shot 2 (00:05.0 - 00:07.5):');
+    expect(result.text).toContain('Shot 3 (00:07.5 - 00:10.0):');
+    expect(result.text).not.toContain('Shot 4');
+    const shot1Line = result.text.split('\n').find((line) => line.startsWith('Shot 1'));
+    expect(shot1Line).toContain('Eli steps from the stairwell.');
+    expect(result.clips).toHaveLength(1);
+    expect(result.stats.shotCount).toBe(3);
+  });
+
+  it('supports continuous inline prose when headerStyle is none and layout is prose_paragraph', () => {
+    const result = exportPromptDeterministic(RICH_SCENE, {
+      headerStyle: 'none',
+      aestheticStyle: 'values_only',
+      layout: 'prose_paragraph',
+      numberingStyle: 'none',
+      includeTimestamps: false,
+    });
 
     expect(result.text).not.toContain('[INTENT]');
     expect(result.text).not.toContain('Keep Maya frame-left');
@@ -62,32 +86,22 @@ describe('Deterministic Blueprint Transformer', () => {
     expect(result.text).toContain('Music: low pulsing synth.');
     expect(result.text).toContain('On-screen text: "DAY 14".');
     expect(result.text).toContain('Cut back to previous framing.');
-    expect(result.clips).toHaveLength(1);
-    expect(result.stats.shotCount).toBe(3);
   });
 
-  it('formats shot_by_shot preset with ## Markdown headers (INTENT -> AESTHETIC -> EXECUTION with OPENING merged), grouped HOLDs, and merged shot time ranges', () => {
-    const preset = getDeterministicExportPreset('shot_by_shot');
-    const result = exportPromptDeterministic(RICH_SCENE, preset.options);
-
-    expect(result.text).toContain('## INTENT');
-    expect(result.text).not.toContain('## LOGIC');
-    expect(result.text).toContain('## AESTHETIC');
-    expect(result.text).toContain('- Location: Rain-slicked neon rooftop at night');
-    expect(result.text).not.toContain('## OPENING');
-    expect(result.text).toContain('## EXECUTION');
-    expect(result.text).toContain('Opening: Medium shot eye level');
-    expect(result.text).toContain('Shot 1 (00:00.0 - 00:05.0):');
-    expect(result.text).toContain('Shot 2 (00:05.0 - 00:07.5):');
-    expect(result.text).toContain('Shot 3 (00:07.5 - 00:10.0):');
-    expect(result.text).not.toContain('Shot 4');
-    const shot1Line = result.text.split('\n').find((line) => line.startsWith('Shot 1'));
-    expect(shot1Line).toContain('Eli steps from the stairwell.');
-  });
-
-  it('preserves canonical -> flow and symbols while stripping [TAG] brackets in tagless_flow preset', () => {
-    const preset = getDeterministicExportPreset('tagless_flow');
-    const result = exportPromptDeterministic(RICH_SCENE, preset.options);
+  it('supports tagless layout preserving -> flow and canonical symbols without [TAG] brackets', () => {
+    const result = exportPromptDeterministic(RICH_SCENE, {
+      headerStyle: 'brackets',
+      aestheticStyle: 'key_value',
+      layout: 'tagless',
+      numberingStyle: 'none',
+      dialogueFormat: 'curly_canonical',
+      cameraFormat: 'compact_label',
+      audioFormat: 'canonical_symbols',
+      onScreenTextFormat: 'canonical',
+      referenceMode: 'keep',
+      expandAestheticTokens: false,
+      includeTimestamps: true,
+    });
 
     expect(result.text).toContain('[INTENT]');
     expect(result.text).toContain('NEON_ROOF');
@@ -256,16 +270,22 @@ describe('Deterministic Blueprint Transformer', () => {
     expect(filteredVfx.text).toContain('Maya steps back');
   });
 
-  it('computes accurate stats and handles all bundled examples safely across all 3 structural presets', () => {
+  it('computes accurate stats and handles all bundled examples safely across key configurations', () => {
     const stats = computePromptExportStats('One two three four.', 2, true, false);
     expect(stats.chars).toBe(19);
     expect(stats.words).toBe(4);
     expect(stats.approxTokens).toBe(5);
     expect(stats.shotCount).toBe(2);
 
+    const configs = [
+      DEFAULT_DETERMINISTIC_EXPORT_OPTIONS,
+      {headerStyle: 'none' as const, layout: 'prose_paragraph' as const, aestheticStyle: 'values_only' as const},
+      {layout: 'tagless' as const, dimensionMode: 'separated_subsections' as const},
+    ];
+
     for (const example of BUNDLED_EXAMPLES) {
-      for (const preset of DETERMINISTIC_EXPORT_PRESETS) {
-        const exported = exportPromptDeterministic(example.content, preset.options);
+      for (const config of configs) {
+        const exported = exportPromptDeterministic(example.content, config);
         expect(exported.text.length).toBeGreaterThan(0);
         expect(exported.stats.words).toBeGreaterThan(0);
         expect(exported.clips.length).toBeGreaterThan(0);

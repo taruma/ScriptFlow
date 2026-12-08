@@ -941,8 +941,10 @@ export const EDITOR_LABELS = {
     tabDeterministicBadge: 'Structure',
     tabAi: 'AI Rewrite',
     tabAiBadge: 'Prose',
-    presetsHeading: 'Structure Presets',
-    savedRecipesHeading: 'Saved Recipes',
+    recipesHeading: 'Recipes',
+    defaultRecipeButton: 'Default',
+    defaultRecipeTitle:
+      'INTENT → AESTHETIC → EXECUTION (OPENING merged) with Markdown headers & Shot-by-Shot grouping',
     saveRecipeButton: '+ Save',
     saveRecipePlaceholder: 'Recipe name (e.g. Shotlist + Split Dialogue)',
     saveRecipeConfirm: 'Save',

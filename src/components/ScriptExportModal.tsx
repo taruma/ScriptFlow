@@ -17,12 +17,11 @@ import {
   X,
 } from 'lucide-react';
 import {
-  DETERMINISTIC_EXPORT_PRESETS,
+  DEFAULT_DETERMINISTIC_EXPORT_OPTIONS,
   cloneDeterministicExportOptions,
   computePromptExportStats,
   exportPromptDeterministic,
   extractExecutionSubStateTags,
-  getDeterministicExportPreset,
   parseAuteurScript,
   resolveDocumentBlockPipeline,
   type DeterministicExportOptions,
@@ -34,7 +33,6 @@ import {
   type PromptDialogueFormat,
   type PromptExecutionDimensionMode,
   type PromptExportLayout,
-  type PromptExportPresetId,
   type PromptNumberingStyle,
   type PromptOnScreenTextFormat,
   type PromptReferenceMode,
@@ -150,22 +148,20 @@ function ScriptExportModalContent({
     [rawText, prefs.deterministicOptions]
   );
 
-  const activePreset = useMemo(
-    () => getDeterministicExportPreset(prefs.deterministicPresetId),
-    [prefs.deterministicPresetId]
-  );
-
   const activeRecipe = useMemo(
     () => prefs.savedRecipes.find((r) => r.id === prefs.activeRecipeId) ?? null,
     [prefs.savedRecipes, prefs.activeRecipeId]
   );
 
-  const isPresetModified = useMemo(
+  const isRecipeModified = useMemo(
     () =>
       activeRecipe
         ? !deterministicOptionsEqual(prefs.deterministicOptions, activeRecipe.options)
-        : !deterministicOptionsEqual(prefs.deterministicOptions, activePreset.options),
-    [prefs.deterministicOptions, activePreset, activeRecipe]
+        : !deterministicOptionsEqual(
+            prefs.deterministicOptions,
+            DEFAULT_DETERMINISTIC_EXPORT_OPTIONS
+          ),
+    [prefs.deterministicOptions, activeRecipe]
   );
 
   const isScriptEmpty = rawText.trim().length === 0;
@@ -190,15 +186,13 @@ function ScriptExportModalContent({
     setPrefs((prev) => ({...prev, activeTab: tab}));
   };
 
-  const selectDeterministicPreset = (presetId: PromptExportPresetId) => {
-    const preset = getDeterministicExportPreset(presetId);
+  const selectDefaultRecipe = () => {
     setManualDeterministicOverride(null);
     setConfirmDeleteRecipeId(null);
     setPrefs((prev) => ({
       ...prev,
-      deterministicPresetId: presetId,
       activeRecipeId: null,
-      deterministicOptions: cloneDeterministicExportOptions(preset.options),
+      deterministicOptions: cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),
     }));
   };
 
@@ -266,20 +260,24 @@ function ScriptExportModalContent({
 
   const resetBlockPipeline = () => {
     setManualDeterministicOverride(null);
-    const presetBase = activeRecipe ? activeRecipe.options : activePreset.options;
+    const baseOptions = activeRecipe
+      ? activeRecipe.options
+      : DEFAULT_DETERMINISTIC_EXPORT_OPTIONS;
     setPrefs((prev) => ({
       ...prev,
       deterministicOptions: {
         ...prev.deterministicOptions,
-        blockOrder: [...presetBase.blockOrder],
-        blockRules: cloneDeterministicExportOptions(presetBase).blockRules,
+        blockOrder: [...baseOptions.blockOrder],
+        blockRules: cloneDeterministicExportOptions(baseOptions).blockRules,
       },
     }));
   };
 
-  const handleResetPreset = () => {
+  const handleResetRecipe = () => {
     setManualDeterministicOverride(null);
-    const targetOptions = activeRecipe ? activeRecipe.options : activePreset.options;
+    const targetOptions = activeRecipe
+      ? activeRecipe.options
+      : DEFAULT_DETERMINISTIC_EXPORT_OPTIONS;
     setPrefs((prev) => ({
       ...prev,
       deterministicOptions: cloneDeterministicExportOptions(targetOptions),
@@ -371,7 +369,7 @@ function ScriptExportModalContent({
     if (!previewText.trim()) return;
     const suffix =
       prefs.activeTab === 'deterministic'
-        ? (activeRecipe?.name ?? prefs.deterministicPresetId)
+        ? (activeRecipe?.name ?? opts.layout)
         : `ai-${prefs.aiPresetId}`;
     const file = buildPromptExportFile(sceneTitle, previewText, suffix);
     triggerTextFileDownload(file.filename, file.content, file.mimeType);
@@ -474,170 +472,148 @@ function ScriptExportModalContent({
 
               {prefs.activeTab === 'deterministic' && (
                 <div className="space-y-2">
-                  {/* Structure Presets Header */}
+                  {/* Unified Recipes Header + Actions */}
                   <div className="flex items-center justify-between gap-2">
                     <span className={`${UI_TOKENS.input.labelMini} whitespace-nowrap`}>
-                      {labels.presetsHeading}
+                      {labels.recipesHeading}
                     </span>
-                    {isPresetModified && (
-                      <button
-                        type="button"
-                        onClick={handleResetPreset}
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-text-muted hover:text-text-main whitespace-nowrap shrink-0 cursor-pointer"
-                      >
-                        <RotateCcw className="h-3 w-3 shrink-0" />
-                        <span>{labels.resetPresetButton}</span>
-                      </button>
-                    )}
-                  </div>
-
-                  {/* 3 Structural Preset Pills */}
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {DETERMINISTIC_EXPORT_PRESETS.map((preset) => {
-                      const isActive =
-                        !activeRecipe && prefs.deterministicPresetId === preset.id;
-                      return (
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      {isRecipeModified && (
                         <button
-                          key={preset.id}
                           type="button"
-                          title={preset.description}
-                          onClick={() => selectDeterministicPreset(preset.id)}
-                          className={`px-2 py-1.5 rounded-xl border text-center transition-colors cursor-pointer ${
-                            isActive
-                              ? 'bg-surface border-emerald-500/50 shadow-2xs text-text-main'
-                              : 'bg-surface/60 border-border-subtle text-text-body hover:bg-surface hover:border-border-main'
-                          }`}
+                          onClick={handleResetRecipe}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-text-muted hover:text-text-main whitespace-nowrap shrink-0 cursor-pointer"
                         >
-                          <span className="block text-[11px] font-semibold leading-tight">
-                            {preset.label}
-                          </span>
+                          <RotateCcw className="h-3 w-3 shrink-0" />
+                          <span>{labels.resetPresetButton}</span>
                         </button>
-                      );
-                    })}
+                      )}
+                      {activeRecipe && isRecipeModified && (
+                        <button
+                          type="button"
+                          onClick={handleUpdateActiveRecipe}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          <span>{labels.updateRecipeButton}</span>
+                        </button>
+                      )}
+                      {!isSavingRecipe && (
+                        <button
+                          type="button"
+                          onClick={() => setIsSavingRecipe(true)}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-text-body hover:text-text-main whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          <BookmarkPlus className="h-3 w-3 text-emerald-500 shrink-0" />
+                          <span>{labels.saveRecipeButton}</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
 
-                  {/* Saved Recipes Header + Compact Pills */}
-                  <div className="pt-0.5 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className={`${UI_TOKENS.input.labelMini} whitespace-nowrap`}>
-                        {labels.savedRecipesHeading}
-                      </span>
-                      <div className="flex items-center gap-2.5 shrink-0">
-                        {activeRecipe && isPresetModified && (
-                          <button
-                            type="button"
-                            onClick={handleUpdateActiveRecipe}
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
-                          >
-                            <span>{labels.updateRecipeButton}</span>
-                          </button>
-                        )}
-                        {!isSavingRecipe && (
-                          <button
-                            type="button"
-                            onClick={() => setIsSavingRecipe(true)}
-                            className="inline-flex items-center gap-1 text-[11px] font-medium text-text-body hover:text-text-main whitespace-nowrap shrink-0 cursor-pointer"
-                          >
-                            <BookmarkPlus className="h-3 w-3 text-emerald-500 shrink-0" />
-                            <span>{labels.saveRecipeButton}</span>
-                          </button>
-                        )}
+                  {isSavingRecipe && (
+                    <div className="rounded-xl border border-border-main bg-surface p-2 space-y-2">
+                      <input
+                        type="text"
+                        data-native-undo="true"
+                        value={recipeNameDraft}
+                        onChange={(e) => setRecipeNameDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') handleSaveNewRecipe();
+                          if (e.key === 'Escape') {
+                            e.stopPropagation();
+                            setIsSavingRecipe(false);
+                          }
+                        }}
+                        placeholder={labels.saveRecipePlaceholder}
+                        className={UI_TOKENS.input.field}
+                      />
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsSavingRecipe(false);
+                            setRecipeNameDraft('');
+                          }}
+                          className="px-2.5 py-1 rounded-lg text-[11px] font-medium text-text-muted hover:text-text-main hover:bg-surface-subtle cursor-pointer"
+                        >
+                          {labels.saveRecipeCancel}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!recipeNameDraft.trim()}
+                          onClick={handleSaveNewRecipe}
+                          className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-btn-primary-bg text-btn-primary-text disabled:opacity-45 cursor-pointer"
+                        >
+                          {labels.saveRecipeConfirm}
+                        </button>
                       </div>
                     </div>
+                  )}
 
-                    {isSavingRecipe && (
-                      <div className="rounded-xl border border-border-main bg-surface p-2 space-y-2">
-                        <input
-                          type="text"
-                          data-native-undo="true"
-                          value={recipeNameDraft}
-                          onChange={(e) => setRecipeNameDraft(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') handleSaveNewRecipe();
-                            if (e.key === 'Escape') {
-                              e.stopPropagation();
-                              setIsSavingRecipe(false);
-                            }
-                          }}
-                          placeholder={labels.saveRecipePlaceholder}
-                          className={UI_TOKENS.input.field}
-                        />
-                        <div className="flex items-center justify-end gap-1.5">
+                  {/* Built-in Default + Saved Recipe Chips */}
+                  <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto auteur-pane-scroll pr-0.5">
+                    <button
+                      type="button"
+                      title={labels.defaultRecipeTitle}
+                      onClick={selectDefaultRecipe}
+                      className={`px-2.5 py-1 rounded-xl border text-xs transition-colors cursor-pointer ${
+                        !activeRecipe
+                          ? 'bg-surface border-emerald-500/45 shadow-2xs text-text-main font-semibold'
+                          : 'bg-surface/60 border-border-subtle hover:bg-surface text-text-body font-medium'
+                      }`}
+                    >
+                      {labels.defaultRecipeButton}
+                    </button>
+
+                    {prefs.savedRecipes.map((recipe) => {
+                      const isActive = activeRecipe?.id === recipe.id;
+                      const isConfirming = confirmDeleteRecipeId === recipe.id;
+                      return (
+                        <div
+                          key={recipe.id}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-xs transition-colors max-w-full ${
+                            isActive
+                              ? 'bg-surface border-emerald-500/45 shadow-2xs text-text-main font-semibold'
+                              : 'bg-surface/60 border-border-subtle hover:bg-surface text-text-body font-medium'
+                          }`}
+                        >
                           <button
                             type="button"
-                            onClick={() => {
-                              setIsSavingRecipe(false);
-                              setRecipeNameDraft('');
-                            }}
-                            className="px-2.5 py-1 rounded-lg text-[11px] font-medium text-text-muted hover:text-text-main hover:bg-surface-subtle cursor-pointer"
+                            onClick={() => selectSavedRecipe(recipe.id)}
+                            className="truncate max-w-[170px] text-left cursor-pointer"
                           >
-                            {labels.saveRecipeCancel}
+                            {recipe.name}
                           </button>
-                          <button
-                            type="button"
-                            disabled={!recipeNameDraft.trim()}
-                            onClick={handleSaveNewRecipe}
-                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-btn-primary-bg text-btn-primary-text disabled:opacity-45 cursor-pointer"
-                          >
-                            {labels.saveRecipeConfirm}
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {prefs.savedRecipes.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto auteur-pane-scroll pr-0.5">
-                        {prefs.savedRecipes.map((recipe) => {
-                          const isActive = activeRecipe?.id === recipe.id;
-                          const isConfirming = confirmDeleteRecipeId === recipe.id;
-                          return (
-                            <div
-                              key={recipe.id}
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-xs transition-colors max-w-full ${
-                                isActive
-                                  ? 'bg-surface border-emerald-500/45 shadow-2xs text-text-main font-semibold'
-                                  : 'bg-surface/60 border-border-subtle hover:bg-surface text-text-body font-medium'
-                              }`}
-                            >
+                          {isConfirming ? (
+                            <div className="flex items-center gap-1 shrink-0 text-[10px]">
                               <button
                                 type="button"
-                                onClick={() => selectSavedRecipe(recipe.id)}
-                                className="truncate max-w-[170px] text-left cursor-pointer"
+                                onClick={() => handleConfirmDeleteRecipe(recipe.id)}
+                                className="px-1.5 py-0.5 rounded bg-red-500 text-white font-semibold cursor-pointer"
                               >
-                                {recipe.name}
+                                {labels.deleteRecipeYes}
                               </button>
-                              {isConfirming ? (
-                                <div className="flex items-center gap-1 shrink-0 text-[10px]">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleConfirmDeleteRecipe(recipe.id)}
-                                    className="px-1.5 py-0.5 rounded bg-red-500 text-white font-semibold cursor-pointer"
-                                  >
-                                    {labels.deleteRecipeYes}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setConfirmDeleteRecipeId(null)}
-                                    className="px-1.5 py-0.5 rounded bg-surface-muted text-text-body cursor-pointer"
-                                  >
-                                    {labels.deleteRecipeNo}
-                                  </button>
-                                </div>
-                              ) : (
-                                <button
-                                  type="button"
-                                  aria-label={labels.deleteRecipeAria(recipe.name)}
-                                  onClick={() => setConfirmDeleteRecipeId(recipe.id)}
-                                  className="p-0.5 text-text-faint hover:text-red-500 rounded cursor-pointer shrink-0"
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                </button>
-                              )}
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteRecipeId(null)}
+                                className="px-1.5 py-0.5 rounded bg-surface-muted text-text-body cursor-pointer"
+                              >
+                                {labels.deleteRecipeNo}
+                              </button>
                             </div>
-                          );
-                        })}
-                      </div>
-                    )}
+                          ) : (
+                            <button
+                              type="button"
+                              aria-label={labels.deleteRecipeAria(recipe.name)}
+                              onClick={() => setConfirmDeleteRecipeId(recipe.id)}
+                              className="p-0.5 text-text-faint hover:text-red-500 rounded cursor-pointer shrink-0"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}

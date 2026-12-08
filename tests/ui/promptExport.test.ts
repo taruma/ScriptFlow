@@ -112,7 +112,7 @@ describe('promptExportPrefs, recipe CRUD & legacy v1 migration', () => {
     );
 
     const migrated = loadPromptExportPrefs(storage);
-    expect(migrated.deterministicPresetId).toBe('shot_by_shot');
+    expect(migrated.activeRecipeId).toBeNull();
     expect(migrated.deterministicOptions.layout).toBe('prose_beats');
     expect(migrated.deterministicOptions.headerStyle).toBe('brackets');
     expect(migrated.deterministicOptions.aestheticStyle).toBe('key_value');

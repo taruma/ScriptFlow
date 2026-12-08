@@ -21,8 +21,6 @@ import type {
   SubStateNode,
 } from './types.ts';
 
-export type PromptExportPresetId = 'single_paragraph' | 'shot_by_shot' | 'tagless_flow';
-
 export type PromptSectionHeaderStyle = 'markdown' | 'brackets' | 'plain_colon' | 'none';
 export type PromptExportLayout = 'prose_paragraph' | 'prose_beats' | 'shot_list' | 'tagless';
 export type PromptExecutionDimensionMode = 'combined' | 'separated_subsections';
@@ -66,13 +64,6 @@ export interface DeterministicExportOptions {
   suffixText: string;
 }
 
-export interface PromptExportPreset {
-  id: PromptExportPresetId;
-  label: string;
-  description: string;
-  options: DeterministicExportOptions;
-}
-
 export interface PromptExportStats {
   chars: number;
   words: number;
@@ -111,18 +102,18 @@ export interface ResolvedExportBlock {
   stagingBlock: StagingBlock | null;
 }
 
-const BASE_DEFAULT_OPTIONS: DeterministicExportOptions = {
-  headerStyle: 'none',
+export const DEFAULT_DETERMINISTIC_EXPORT_OPTIONS: DeterministicExportOptions = {
+  headerStyle: 'markdown',
   blockOrder: [],
   blockRules: {
     INTENT: {included: true},
     LOGIC: {included: false},
     OPENING: {included: true, mergeIntoExecution: true},
   },
-  aestheticStyle: 'values_only',
-  layout: 'prose_paragraph',
+  aestheticStyle: 'markdown_bullets',
+  layout: 'shot_list',
   dimensionMode: 'combined',
-  numberingStyle: 'none',
+  numberingStyle: 'shot',
   splitMode: 'single_document',
   repeatStagingPerClip: true,
   repeatCharacterDescriptors: false,
@@ -134,79 +125,9 @@ const BASE_DEFAULT_OPTIONS: DeterministicExportOptions = {
   onScreenTextFormat: 'labeled',
   referenceMode: 'resolve_names',
   expandAestheticTokens: true,
-  includeTimestamps: false,
+  includeTimestamps: true,
   prefixText: '',
   suffixText: '',
-};
-
-export const DETERMINISTIC_EXPORT_PRESETS: readonly PromptExportPreset[] = [
-  {
-    id: 'single_paragraph',
-    label: 'Single Paragraph',
-    description: 'Continuous prompt block merging Staging lookbook and Execution flow',
-    options: {
-      ...BASE_DEFAULT_OPTIONS,
-      blockRules: {
-        INTENT: {included: true},
-        LOGIC: {included: false},
-        OPENING: {included: true, mergeIntoExecution: true},
-      },
-    },
-  },
-  {
-    id: 'shot_by_shot',
-    label: 'Shot-by-Shot',
-    description: 'Markdown section headers with grouped Shot cuts and timestamps',
-    options: {
-      ...BASE_DEFAULT_OPTIONS,
-      headerStyle: 'markdown',
-      blockRules: {
-        INTENT: {included: true},
-        LOGIC: {included: false},
-        OPENING: {included: true, mergeIntoExecution: true},
-      },
-      aestheticStyle: 'markdown_bullets',
-      layout: 'shot_list',
-      dimensionMode: 'combined',
-      numberingStyle: 'shot',
-      includeTimestamps: true,
-    },
-  },
-  {
-    id: 'tagless_flow',
-    label: 'Tagless Flow',
-    description: 'Preserves -> chains, tokens, and canonical symbols without [TAG] brackets',
-    options: {
-      ...BASE_DEFAULT_OPTIONS,
-      headerStyle: 'brackets',
-      blockRules: {
-        INTENT: {included: true},
-        LOGIC: {included: false},
-        OPENING: {included: true, mergeIntoExecution: true},
-      },
-      aestheticStyle: 'key_value',
-      layout: 'tagless',
-      dimensionMode: 'combined',
-      numberingStyle: 'none',
-      dialogueFormat: 'curly_canonical',
-      cameraFormat: 'compact_label',
-      audioFormat: 'canonical_symbols',
-      onScreenTextFormat: 'canonical',
-      referenceMode: 'keep',
-      expandAestheticTokens: false,
-      includeTimestamps: true,
-    },
-  },
-] as const;
-
-export const DEFAULT_DETERMINISTIC_EXPORT_OPTIONS: DeterministicExportOptions = {
-  ...DETERMINISTIC_EXPORT_PRESETS[0].options,
-  blockOrder: [...DETERMINISTIC_EXPORT_PRESETS[0].options.blockOrder],
-  blockRules: {
-    INTENT: {...DETERMINISTIC_EXPORT_PRESETS[0].options.blockRules.INTENT},
-    LOGIC: {...DETERMINISTIC_EXPORT_PRESETS[0].options.blockRules.LOGIC},
-    OPENING: {...DETERMINISTIC_EXPORT_PRESETS[0].options.blockRules.OPENING},
-  },
 };
 
 export function cloneDeterministicExportOptions(
@@ -224,13 +145,6 @@ export function cloneDeterministicExportOptions(
     blockRules: clonedRules,
     excludedSubStateTags: [...options.excludedSubStateTags],
   };
-}
-
-export function getDeterministicExportPreset(id: PromptExportPresetId): PromptExportPreset {
-  return (
-    DETERMINISTIC_EXPORT_PRESETS.find((preset) => preset.id === id) ??
-    DETERMINISTIC_EXPORT_PRESETS[0]
-  );
 }
 
 const CAMERA_ABBREVIATION_MAP: Record<string, string> = {
