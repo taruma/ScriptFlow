@@ -31,6 +31,7 @@ import {
   extractLibraryScriptPreview,
   formatRelativeUpdatedTime,
   getScriptFamilyTree,
+  resolveTopologyTone,
   type ActiveScriptRef,
   type LibraryRowItem,
 } from '../ui/scriptLibraryView.ts';
@@ -170,6 +171,12 @@ export const LibraryPreviewPane = memo(function LibraryPreviewPane({
 
   const isCustom = row.kind === 'custom';
   const currentTags = isCustom ? (row.tags ?? []) : [];
+  const topologyLabel = isCustom
+    ? UI_LABELS.graph.topologyLabels[preview.sceneTopology]
+    : row.topology;
+  const topologyStyle = UI_TOKENS.topology[
+    resolveTopologyTone(isCustom ? preview.sceneTopology : row.topology)
+  ];
 
   const commitRename = () => {
     if (!isCustom) return;
@@ -304,7 +311,16 @@ export const LibraryPreviewPane = memo(function LibraryPreviewPane({
                   <span className="auteur-phase-logic inline-flex items-center rounded border px-1.5 py-px text-[9.5px] font-semibold">
                     {UI_LABELS.library.exampleBadge}
                   </span>
-                  <span>{row.topology}</span>
+                  <span
+                    className={`${topologyStyle.badge} inline-flex items-center gap-1 rounded border px-1.5 py-px text-[9.5px] font-semibold`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-1.5 rounded-full shrink-0"
+                      style={{backgroundColor: topologyStyle.textVar}}
+                    />
+                    <span>{topologyLabel}</span>
+                  </span>
                   <span aria-hidden="true">·</span>
                   <span>
                     {preview.beatCount} {UI_LABELS.topBar.beatUnit(preview.beatCount)}
@@ -343,6 +359,17 @@ export const LibraryPreviewPane = memo(function LibraryPreviewPane({
                       {UI_LABELS.library.archivedBadge}
                     </span>
                   )}
+                  <span
+                    className={`${topologyStyle.badge} inline-flex items-center gap-1 rounded border px-1.5 py-px text-[9.5px] font-semibold`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-1.5 rounded-full shrink-0"
+                      style={{backgroundColor: topologyStyle.textVar}}
+                    />
+                    <span>{topologyLabel}</span>
+                  </span>
+                  <span aria-hidden="true">·</span>
                   <span>
                     {preview.beatCount} {UI_LABELS.topBar.beatUnit(preview.beatCount)}
                   </span>

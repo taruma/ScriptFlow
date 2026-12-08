@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import {AlertTriangle, Check, FolderArchive, X} from 'lucide-react';
+import {AlertTriangle, Archive, Check, FolderArchive, X} from 'lucide-react';
 import {UI_LABELS} from '../ui/labels.ts';
 import {UI_TOKENS} from '../ui/tokens/ui.ts';
 
@@ -9,6 +9,11 @@ export interface ConfirmDialogAuxiliaryAction {
   onAction: () => void | Promise<void>;
 }
 
+export interface ConfirmDialogSecondaryAction {
+  label: string;
+  onConfirm: () => void;
+}
+
 export interface ConfirmDialogRequest {
   title: string;
   description: string;
@@ -16,7 +21,9 @@ export interface ConfirmDialogRequest {
   confirmLabel?: string;
   cancelLabel?: string;
   tone?: 'danger' | 'primary';
+  icon?: 'warning' | 'archive';
   auxiliaryAction?: ConfirmDialogAuxiliaryAction;
+  secondaryAction?: ConfirmDialogSecondaryAction;
   onConfirm: () => void;
 }
 
@@ -73,7 +80,11 @@ export function ConfirmDialog({request, onClose}: ConfirmDialogProps) {
       }}
       className={UI_TOKENS.modal.overlay}
     >
-      <div className="bg-surface w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden border border-border-main text-text-main">
+      <div
+        className={`bg-surface w-full ${
+          request.secondaryAction ? 'max-w-md' : 'max-w-sm'
+        } rounded-2xl shadow-2xl overflow-hidden border border-border-main text-text-main`}
+      >
         {/* Header */}
         <div className="flex items-start justify-between gap-3 px-4 pt-4 pb-2">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -85,7 +96,11 @@ export function ConfirmDialog({request, onClose}: ConfirmDialogProps) {
                   : 'border-border-main bg-surface-muted text-text-main'
               }`}
             >
-              <AlertTriangle className="h-3.5 w-3.5" />
+              {request.icon === 'archive' ? (
+                <Archive className="h-3.5 w-3.5" />
+              ) : (
+                <AlertTriangle className="h-3.5 w-3.5" />
+              )}
             </span>
             <h3 className="font-serif text-[14px] font-bold tracking-tight text-text-main">
               {request.title}
@@ -144,7 +159,7 @@ export function ConfirmDialog({request, onClose}: ConfirmDialogProps) {
         </div>
 
         {/* Actions */}
-        <div className="flex items-center justify-end gap-2 border-t border-border-subtle bg-surface-subtle px-4 py-2.5">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border-subtle bg-surface-subtle px-4 py-2.5">
           <button
             ref={cancelButtonRef}
             type="button"
@@ -153,6 +168,18 @@ export function ConfirmDialog({request, onClose}: ConfirmDialogProps) {
           >
             {cancelLabel}
           </button>
+          {request.secondaryAction && (
+            <button
+              type="button"
+              onClick={() => {
+                request.secondaryAction?.onConfirm();
+                onClose();
+              }}
+              className={UI_TOKENS.button.secondary}
+            >
+              {request.secondaryAction.label}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {

@@ -387,6 +387,16 @@ export const EDITOR_LABELS = {
     mergeFolderDesc: (sourceCount: number, target: string, targetCount: number) =>
       `Move ${sourceCount} ${sourceCount === 1 ? 'script' : 'scripts'} into existing folder "${target}" (currently ${targetCount} ${targetCount === 1 ? 'script' : 'scripts'}). No scripts will be deleted.`,
     mergeFolderConfirm: 'Merge Folders',
+    archiveFamilyTitle: 'Archive script or family?',
+    archiveFamilyDesc: (title: string, otherActiveCount: number) =>
+      `"${title}" is part of a branch family with ${otherActiveCount} other active ${otherActiveCount === 1 ? 'script' : 'scripts'}. Archive only this script, or archive the entire connected family?`,
+    archiveScriptOnly: 'Script Only',
+    archiveEntireFamily: (count: number) => `Entire Family (${count})`,
+    unarchiveFamilyTitle: 'Unarchive script or family?',
+    unarchiveFamilyDesc: (title: string, otherArchivedCount: number) =>
+      `"${title}" is part of a branch family with ${otherArchivedCount} other archived ${otherArchivedCount === 1 ? 'script' : 'scripts'}. Unarchive only this script, or restore the entire connected family?`,
+    unarchiveScriptOnly: 'Script Only',
+    unarchiveEntireFamily: (count: number) => `Entire Family (${count})`,
   },
 
   toasts: {

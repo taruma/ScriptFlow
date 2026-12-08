@@ -15,7 +15,7 @@ export const DEFAULT_LIBRARY_PREFERENCES: LibraryViewPreferences = {
 };
 
 const STATIC_SCOPES = new Set(['all-active', 'pinned', 'unfiled', 'archived', 'examples']);
-const VALID_SORTS = new Set<LibrarySortBy>(['recent', 'title', 'beats']);
+const VALID_SORTS = new Set<LibrarySortBy>(['recent', 'created', 'title', 'beats']);
 const VALID_DENSITIES = new Set<LibraryListDensity>(['compact', 'comfortable']);
 
 export function isSameLibraryRailScope(a: LibraryRailScope, b: LibraryRailScope): boolean {

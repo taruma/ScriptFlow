@@ -20,7 +20,7 @@ import {
 } from '../../ui/scriptLibraryView.ts';
 import {UI_TOKENS} from '../../ui/tokens/ui.ts';
 
-const SORT_OPTIONS: readonly LibrarySortBy[] = ['recent', 'title', 'beats'];
+const SORT_OPTIONS: readonly LibrarySortBy[] = ['recent', 'created', 'title', 'beats'];
 const TAG_SEARCH_THRESHOLD = 6;
 
 export interface LibraryFilterBarProps {

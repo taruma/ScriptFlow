@@ -318,7 +318,7 @@ function ScriptLibraryModalContent({
 
               <LibraryRowList
                 paginated={nav.paginated}
-                visibleBeatCounts={nav.visibleBeatCounts}
+                visibleMetrics={nav.visibleMetrics}
                 selectedIndex={nav.selectedIndex}
                 activeScript={activeScript}
                 openedAt={nav.openedAt}

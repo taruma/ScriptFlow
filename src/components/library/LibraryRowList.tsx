@@ -11,7 +11,9 @@ import {
 import {UI_LABELS} from '../../ui/labels.ts';
 import {
   formatRelativeUpdatedTime,
+  resolveTopologyTone,
   type ActiveScriptRef,
+  type FastExecutionMetrics,
   type LibraryListDensity,
   type LibraryRailScope,
   type LibraryRowItem,
@@ -22,7 +24,7 @@ import {getLibraryRowKey} from './useLibraryModalNavigation.ts';
 
 export interface LibraryRowListProps {
   paginated: PaginatedLibraryRows;
-  visibleBeatCounts: readonly number[];
+  visibleMetrics: readonly FastExecutionMetrics[];
   selectedIndex: number;
   activeScript: ActiveScriptRef;
   openedAt: number;
@@ -80,7 +82,7 @@ function resolveEmptyStateMessage(
  */
 export function LibraryRowList({
   paginated,
-  visibleBeatCounts,
+  visibleMetrics,
   selectedIndex,
   activeScript,
   openedAt,
@@ -116,7 +118,15 @@ export function LibraryRowList({
             const rowKey = getLibraryRowKey(row);
             const isSelected = index === selectedIndex;
             const isActive = activeScript.kind === row.kind && activeScript.id === row.id;
-            const beatCount = visibleBeatCounts[index] ?? 0;
+            const metrics = visibleMetrics[index];
+            const beatCount = metrics?.beatCount ?? 0;
+            const topologyLabel =
+              row.kind === 'example'
+                ? row.topology
+                : UI_LABELS.graph.topologyLabels[metrics?.topology ?? 'empty'];
+            const topologyStyle = UI_TOKENS.topology[resolveTopologyTone(
+              row.kind === 'example' ? row.topology : (metrics?.topology ?? 'empty')
+            )];
             const isChecked = row.kind === 'custom' && checkedIds.has(row.id);
             const depth = row.depth ?? 0;
             const isChildBranch = depth >= 1;
@@ -332,10 +342,20 @@ export function LibraryRowList({
 
                     {/* Zero-pill inline metadata line */}
                     <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-text-faint tabular-nums">
+                      <span
+                        className="inline-flex items-center gap-1 font-medium truncate"
+                        style={{color: topologyStyle.textVar}}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="h-1.5 w-1.5 rounded-full shrink-0"
+                          style={{backgroundColor: topologyStyle.textVar}}
+                        />
+                        <span className="truncate">{topologyLabel}</span>
+                      </span>
+                      <span aria-hidden="true">·</span>
                       {row.kind === 'example' ? (
                         <>
-                          <span className="truncate">{row.topology}</span>
-                          <span aria-hidden="true">·</span>
                           <span>
                             {beatCount} {UI_LABELS.topBar.beatUnit(beatCount)}
                           </span>

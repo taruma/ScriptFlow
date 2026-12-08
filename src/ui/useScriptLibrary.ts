@@ -34,8 +34,10 @@ import {
   applyBulkTagUpdate,
   applyFolderRename,
   buildDuplicatedScriptRecord,
+  collectConnectedFamilyIds,
   createCopyTitle,
   planFolderRename,
+  planSingleArchiveAction,
   repairLineageOnDelete,
   type ActiveScriptRef,
   type ReadOnlyReason,
@@ -710,26 +712,74 @@ export function useScriptLibrary({
     [persistCurrentCustomIfDirty, commitBulkRecordUpdates]
   );
 
+  const executeArchiveIds = useCallback(
+    async (ids: readonly string[], nextArchived: boolean, singleTitle?: string) => {
+      if (ids.length === 0) return;
+      await persistCurrentCustomIfDirty();
+      const changed = applyBulkArchiveUpdate(
+        customScriptsRef.current,
+        new Set(ids),
+        nextArchived
+      );
+      if (changed.length === 0) return;
+      const saved = await commitBulkRecordUpdates(changed);
+      if (saved.length === 0) return;
+      if (saved.length === 1 && singleTitle) {
+        onToast(
+          nextArchived
+            ? UI_LABELS.toasts.archivedScript(singleTitle)
+            : UI_LABELS.toasts.unarchivedScript(singleTitle)
+        );
+      } else {
+        onToast(
+          nextArchived
+            ? UI_LABELS.toasts.bulkArchivedScripts(saved.length)
+            : UI_LABELS.toasts.bulkUnarchivedScripts(saved.length)
+        );
+      }
+    },
+    [persistCurrentCustomIfDirty, commitBulkRecordUpdates, onToast]
+  );
+
   const handleToggleArchiveScript = useCallback(
     async (record: ScriptRecord) => {
       await persistCurrentCustomIfDirty();
       const latest = customScriptsRef.current.find((item) => item.id === record.id) ?? record;
       const nextArchived = latest.archived !== true;
-      const changed = applyBulkArchiveUpdate(
-        customScriptsRef.current,
-        new Set([latest.id]),
-        nextArchived
-      );
-      const saved = await commitBulkRecordUpdates(changed);
-      if (saved.length > 0) {
-        onToast(
-          nextArchived
-            ? UI_LABELS.toasts.archivedScript(latest.title)
-            : UI_LABELS.toasts.unarchivedScript(latest.title)
-        );
+      const plan = planSingleArchiveAction(customScriptsRef.current, latest.id, nextArchived);
+
+      if (plan.otherAffectedCount === 0) {
+        await executeArchiveIds([latest.id], nextArchived, latest.title);
+        return;
       }
+
+      onRequestConfirm({
+        title: nextArchived
+          ? UI_LABELS.confirm.archiveFamilyTitle
+          : UI_LABELS.confirm.unarchiveFamilyTitle,
+        description: nextArchived
+          ? UI_LABELS.confirm.archiveFamilyDesc(latest.title, plan.otherAffectedCount)
+          : UI_LABELS.confirm.unarchiveFamilyDesc(latest.title, plan.otherAffectedCount),
+        cancelLabel: UI_LABELS.confirm.cancel,
+        tone: 'primary',
+        icon: 'archive',
+        secondaryAction: {
+          label: nextArchived
+            ? UI_LABELS.confirm.archiveScriptOnly
+            : UI_LABELS.confirm.unarchiveScriptOnly,
+          onConfirm: () => {
+            void executeArchiveIds([latest.id], nextArchived, latest.title);
+          },
+        },
+        confirmLabel: nextArchived
+          ? UI_LABELS.confirm.archiveEntireFamily(plan.familyAffectedIds.length)
+          : UI_LABELS.confirm.unarchiveEntireFamily(plan.familyAffectedIds.length),
+        onConfirm: () => {
+          void executeArchiveIds(plan.familyAffectedIds, nextArchived);
+        },
+      });
     },
-    [persistCurrentCustomIfDirty, commitBulkRecordUpdates, onToast]
+    [persistCurrentCustomIfDirty, executeArchiveIds, onRequestConfirm]
   );
 
   const handleUnarchiveActiveScript = useCallback(async () => {
@@ -789,7 +839,10 @@ export function useScriptLibrary({
     async (records: readonly ScriptRecord[], archived: boolean) => {
       if (records.length === 0) return;
       await persistCurrentCustomIfDirty();
-      const targetIds = new Set(records.map((r) => r.id));
+      const targetIds = collectConnectedFamilyIds(
+        customScriptsRef.current,
+        new Set(records.map((r) => r.id))
+      );
       const changed = applyBulkArchiveUpdate(customScriptsRef.current, targetIds, archived);
       if (changed.length === 0) return;
       await commitBulkRecordUpdates(changed);

@@ -116,4 +116,27 @@ export const UI_TOKENS = {
     diffContainer:
       'rounded-lg border border-border-subtle bg-app font-mono text-[11px] leading-relaxed overflow-x-auto max-h-60 overflow-y-auto auteur-pane-scroll',
   },
+
+  topology: {
+    oner: {
+      badge: 'auteur-phase-aesthetic',
+      textVar: 'var(--phase-aesthetic-text)',
+    },
+    multicam: {
+      badge: 'auteur-phase-logic',
+      textVar: 'var(--phase-logic-text)',
+    },
+    montage: {
+      badge: 'auteur-phase-intent',
+      textVar: 'var(--phase-intent-text)',
+    },
+    mixed: {
+      badge: 'auteur-phase-continuity',
+      textVar: 'var(--phase-continuity-text)',
+    },
+    empty: {
+      badge: 'auteur-phase-slate',
+      textVar: 'var(--phase-slate-text)',
+    },
+  },
 } as const;

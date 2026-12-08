@@ -19,6 +19,7 @@ export const LIBRARY_LABELS = {
     sortAria: 'Sort scripts',
     sortOptions: {
       recent: 'Recent',
+      created: 'Created',
       title: 'A–Z',
       beats: 'Macro-States',
     },

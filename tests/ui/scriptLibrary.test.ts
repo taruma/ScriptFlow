@@ -5,6 +5,7 @@ import {
   exportPlainText,
   exportTagless,
   extractMetadata,
+  inferSceneTopologyFromDocument,
   lintDocument,
   parseAuteurScript,
   toAuteurEnvelope,
@@ -77,6 +78,7 @@ import {
   buildLibraryRows,
   buildQuickSwitcherItems,
   buildTagPickerOptions,
+  collectConnectedFamilyIds,
   collectLibraryFacets,
   collectLibraryRailCounts,
   compareNaturalText,
@@ -91,11 +93,14 @@ import {
   loadLibraryPreferences,
   paginateLibraryRows,
   planFolderRename,
+  planSingleArchiveAction,
   repairLineageOnDelete,
   resolveExampleLineage,
   resolveScriptLineage,
+  resolveTopologyTone,
   resolveValidLibraryScope,
   saveLibraryPreferences,
+  scanExecutionMetricsFast,
   stepLibrarySelectionIndex,
 } from '../../src/ui/scriptLibraryView.ts';
 import {createMemoryStorage} from './aiTestFixtures.ts';
@@ -2566,6 +2571,139 @@ describe('Library Scale Upgrade: Archive Lifecycle, Slim Rail, Bulk Organization
     expect(bodyMatch).toHaveLength(1);
     expect(bodyMatch[0].id).toBe('active-new');
     expect(bodyMatch[0].matchSnippet).toContain('neon tunnel');
+  });
+
+  it('R9: sorts custom families and flat rows by createdAt descending and persists created sort preference', () => {
+    const storage = createMemoryStorage();
+    saveLibraryPreferences(
+      {railScope: 'all-active', sortBy: 'created', density: 'compact'},
+      storage
+    );
+    expect(loadLibraryPreferences(storage).sortBy).toBe('created');
+
+    const scripts: ScriptRecord[] = [
+      makeRecord('old-root', 'Oldest Created, Recently Edited', 9000, {createdAt: 1000}),
+      makeRecord('mid-root', 'Middle Created', 2000, {createdAt: 3000}),
+      makeRecord('new-root', 'Newest Created', 1500, {createdAt: 5000}),
+      makeRecord('old-child', 'Branch of Oldest', 9500, {
+        createdAt: 6000,
+        forkedFromId: 'old-root',
+      }),
+      makeRecord('pinned-oldest', 'Pinned Oldest', 100, {createdAt: 500, pinned: true}),
+    ];
+
+    // Unfiltered All Active: pinned floats first, then families sorted by root createdAt desc
+    const activeFamilies = buildLibraryRows(scripts, [], 'custom', '', {
+      railScope: 'all-active',
+      sortBy: 'created',
+    });
+    expect(activeFamilies.map((r) => r.id)).toEqual([
+      'pinned-oldest',
+      'new-root',
+      'mid-root',
+      'old-root',
+    ]);
+
+    // Flat scoped view (e.g. search or unfiled) sorts individual rows by createdAt desc
+    const flatMatched = buildLibraryRows(scripts, [], 'custom', 'Created', {
+      railScope: 'all-active',
+      sortBy: 'created',
+    });
+    expect(flatMatched.map((r) => r.id)).toEqual(['new-root', 'mid-root', 'old-root']);
+  });
+
+  it('R10: fast scanner and preview extractor infer accurate SceneTopology and semantic tone across scripts', () => {
+    for (const example of BUNDLED_EXAMPLES) {
+      const parsed = parseAuteurScript(example.content);
+      const expectedTopology = inferSceneTopologyFromDocument(parsed);
+      const expectedCount = parsed.execution?.beats.length ?? 0;
+
+      expect(scanExecutionMetricsFast(example.content)).toEqual({
+        beatCount: expectedCount,
+        topology: expectedTopology,
+      });
+      expect(extractLibraryScriptPreview(example.content).sceneTopology).toBe(expectedTopology);
+    }
+
+    expect(
+      scanExecutionMetricsFast(
+        '[INTENT]\nTimed oner\n\n[EXECUTION]\n[00:00 - 00:03] [CAM 01] WS -> [ACT] Enters.\n[00:03 - 00:06] [ACT] Sits.'
+      )
+    ).toEqual({beatCount: 2, topology: 'continuous_oner'});
+
+    expect(
+      scanExecutionMetricsFast(
+        '[EXECUTION]\n[CAM 01] WS -> [ACT] Looks.\n[CAM 02] CU -> [ACT] Nods.'
+      )
+    ).toEqual({beatCount: 2, topology: 'multi_camera_coverage'});
+
+    expect(
+      scanExecutionMetricsFast('[EXECUTION]\n[CAM] Cut A\n[CAM] Cut B')
+    ).toEqual({beatCount: 2, topology: 'discontinuous_montage'});
+
+    expect(
+      scanExecutionMetricsFast('[EXECUTION]\n[CAM 01] Master\n[CAM] Insert cut')
+    ).toEqual({beatCount: 2, topology: 'mixed'});
+
+    expect(scanExecutionMetricsFast('[INTENT]\nStaging only')).toEqual({
+      beatCount: 0,
+      topology: 'empty',
+    });
+
+    expect(resolveTopologyTone('continuous_oner')).toBe('oner');
+    expect(resolveTopologyTone('Continuous Moving Oner')).toBe('oner');
+    expect(resolveTopologyTone('Handheld Vlog Oner')).toBe('oner');
+    expect(resolveTopologyTone('multi_camera_coverage')).toBe('multicam');
+    expect(resolveTopologyTone('Multi-Cam Coverage')).toBe('multicam');
+    expect(resolveTopologyTone('discontinuous_montage')).toBe('montage');
+    expect(resolveTopologyTone('Discontinuous Montage')).toBe('montage');
+    expect(resolveTopologyTone('mixed')).toBe('mixed');
+    expect(resolveTopologyTone('empty')).toBe('empty');
+  });
+
+  it('R11: plans single-script archive/unarchive family choices and expands bulk archive to connected families while preserving lineage', () => {
+    const scripts: ScriptRecord[] = [
+      makeRecord('root', 'Heist Root', 1000),
+      makeRecord('branch-a', 'Heist Branch A', 2000, {forkedFromId: 'root'}),
+      makeRecord('branch-b', 'Heist Branch B', 3000, {forkedFromId: 'branch-a', archived: true}),
+      makeRecord('standalone', 'Standalone Scene', 4000),
+    ];
+
+    // Standalone script has no other affected family members -> no choice prompt needed
+    expect(planSingleArchiveAction(scripts, 'standalone', true)).toEqual({
+      targetId: 'standalone',
+      nextArchived: true,
+      familyAffectedIds: ['standalone'],
+      otherAffectedCount: 0,
+    });
+
+    // Archiving active root sees active branch-a (ignores already-archived branch-b)
+    const archivePlan = planSingleArchiveAction(scripts, 'root', true);
+    expect(archivePlan.otherAffectedCount).toBe(1);
+    expect(new Set(archivePlan.familyAffectedIds)).toEqual(new Set(['root', 'branch-a']));
+
+    // Unarchiving branch-b when root & branch-a are already active needs no prompt
+    expect(planSingleArchiveAction(scripts, 'branch-b', false).otherAffectedCount).toBe(0);
+
+    // Bulk archive starting from just branch-a expands to the whole connected family
+    const expanded = collectConnectedFamilyIds(scripts, new Set(['branch-a']));
+    expect(expanded).toEqual(new Set(['root', 'branch-a', 'branch-b']));
+
+    const archivedFamily = applyBulkArchiveUpdate(scripts, expanded, true);
+    expect(archivedFamily.map((r) => r.id)).toEqual(['root', 'branch-a']);
+    expect(archivedFamily.every((r) => r.archived === true)).toBe(true);
+    expect(archivedFamily.find((r) => r.id === 'branch-a')?.forkedFromId).toBe('root');
+    expect(archivedFamily.find((r) => r.id === 'branch-a')?.updatedAt).toBe(2000);
+
+    // Symmetric unarchive across the archived family
+    const allArchivedScripts = scripts.map((r) =>
+      expanded.has(r.id) ? {...r, archived: true} : r
+    );
+    const unarchivePlan = planSingleArchiveAction(allArchivedScripts, 'root', false);
+    expect(unarchivePlan.otherAffectedCount).toBe(2);
+    expect(new Set(unarchivePlan.familyAffectedIds)).toEqual(
+      new Set(['root', 'branch-a', 'branch-b'])
+    );
   });
 });
 

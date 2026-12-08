@@ -12,7 +12,6 @@ import {
   buildLibraryRows,
   collectLibraryFacets,
   collectLibraryRailCounts,
-  countExecutionBeatsFast,
   LIBRARY_PAGE_SIZE,
   loadLibraryPreferences,
   paginateLibraryRows,
@@ -20,8 +19,10 @@ import {
   resolveScriptLineage,
   resolveValidLibraryScope,
   saveLibraryPreferences,
+  scanExecutionMetricsFast,
   stepLibrarySelectionIndex,
   type ActiveScriptRef,
+  type FastExecutionMetrics,
   type LibraryFacets,
   type LibraryListDensity,
   type LibraryRailCounts,
@@ -86,7 +87,7 @@ export interface UseLibraryModalNavigationResult {
   existingTagCounts: Readonly<Record<string, number>>;
   filteredRows: LibraryRowItem[];
   paginated: PaginatedLibraryRows;
-  visibleBeatCounts: number[];
+  visibleMetrics: FastExecutionMetrics[];
   selectedIndex: number;
   selectedRow: LibraryRowItem | null;
   visibleCustomRecords: ScriptRecord[];
@@ -286,8 +287,8 @@ export function useLibraryModalNavigation({
     [filteredRows, visibleLimit]
   );
 
-  const visibleBeatCounts = useMemo(
-    () => paginated.visible.map((row) => countExecutionBeatsFast(row.rawText)),
+  const visibleMetrics = useMemo(
+    () => paginated.visible.map((row) => scanExecutionMetricsFast(row.rawText)),
     [paginated.visible]
   );
 
@@ -635,7 +636,7 @@ export function useLibraryModalNavigation({
     existingTagCounts: allCustomFacets.tagCounts,
     filteredRows,
     paginated,
-    visibleBeatCounts,
+    visibleMetrics,
     selectedIndex,
     selectedRow,
     visibleCustomRecords,

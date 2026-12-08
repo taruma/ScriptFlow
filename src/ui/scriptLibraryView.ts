@@ -1,4 +1,13 @@
-import {parseAuteurScript, type MacroBlockKind} from '../core/index.ts';
+import {
+  CHAIN_SPLIT_REGEX,
+  extractLeadingTimestamp,
+  inferSceneTopologyFromDocument,
+  parseAuteurScript,
+  parseCameraTag,
+  SUBSTATE_TAG_REGEX,
+  type MacroBlockKind,
+  type SceneTopology,
+} from '../core/index.ts';
 import type {BundledExample} from '../data/examples/index.ts';
 import {
   normalizeScriptTags,
@@ -65,7 +74,9 @@ export type LibraryRailScope =
 
 export type LibraryListDensity = 'compact' | 'comfortable';
 
-export type LibrarySortBy = 'recent' | 'title' | 'beats';
+export type LibrarySortBy = 'recent' | 'created' | 'title' | 'beats';
+
+export type TopologyTone = 'oner' | 'multicam' | 'montage' | 'mixed' | 'empty';
 
 export interface LibraryQueryOptions {
   sortBy?: LibrarySortBy;
@@ -162,8 +173,14 @@ export interface LibraryScriptPreview {
   stagingBlocks: LibraryPreviewStagingBlock[];
   leadSummary: string;
   beatCount: number;
+  sceneTopology: SceneTopology;
   previewBeats: LibraryPreviewBeat[];
   remainingBeatCount: number;
+}
+
+export interface FastExecutionMetrics {
+  beatCount: number;
+  topology: SceneTopology;
 }
 
 export const LIBRARY_PAGE_SIZE = 50;
@@ -183,14 +200,68 @@ export function compareNaturalText(a: string, b: string): number {
 }
 
 /**
- * Lightweight O(n) execution beat counter that avoids full AST construction.
- * Scans directly for the Phase 2 Execution header and counts non-empty beat lines beneath it.
+ * Maps either a canonical SceneTopology or a bundled example topology label
+ * to a normalized semantic tone for consistent 4-theme color coding.
  */
-export function countExecutionBeatsFast(rawText: string): number {
-  if (!rawText) return 0;
+export function resolveTopologyTone(topology: SceneTopology | string): TopologyTone {
+  switch (topology) {
+    case 'continuous_oner':
+      return 'oner';
+    case 'multi_camera_coverage':
+      return 'multicam';
+    case 'discontinuous_montage':
+      return 'montage';
+    case 'mixed':
+      return 'mixed';
+    case 'empty':
+      return 'empty';
+    default: {
+      const lower = topology.trim().toLowerCase();
+      if (lower.includes('oner')) return 'oner';
+      if (lower.includes('multi')) return 'multicam';
+      if (lower.includes('montage')) return 'montage';
+      if (lower.includes('mixed')) return 'mixed';
+      return 'empty';
+    }
+  }
+}
+
+function extractFirstCameraFromExecutionLine(line: string) {
+  const segments = line.split(CHAIN_SPLIT_REGEX);
+  for (const rawSeg of segments) {
+    const seg = rawSeg.trim();
+    if (!seg) continue;
+
+    let candidate = seg;
+    const leadingTs = extractLeadingTimestamp(seg);
+    if (leadingTs) {
+      if (leadingTs.rest.length === 0) continue;
+      candidate = leadingTs.rest;
+    }
+
+    const tagMatch = SUBSTATE_TAG_REGEX.exec(candidate);
+    const tag = tagMatch ? tagMatch[1].trim() : '';
+    if (!tag) continue;
+
+    const camera = parseCameraTag(tag, (tagMatch?.[2] ?? '').trim());
+    if (camera) return camera;
+  }
+  return null;
+}
+
+/**
+ * Lightweight single-pass O(n) execution scanner that avoids full AST construction.
+ * Computes both non-empty Macro-State count and inferred SceneTopology.
+ */
+export function scanExecutionMetricsFast(rawText: string): FastExecutionMetrics {
+  if (!rawText) {
+    return {beatCount: 0, topology: 'empty'};
+  }
 
   let inExecution = false;
-  let count = 0;
+  let beatCount = 0;
+  let hasMontage = false;
+  const numberedSlots = new Set<string>();
   let start = 0;
   const len = rawText.length;
 
@@ -204,14 +275,40 @@ export function countExecutionBeatsFast(rawText: string): number {
         inExecution = true;
       }
     } else if (line.trim().length > 0) {
-      count += 1;
+      beatCount += 1;
+      const camera = extractFirstCameraFromExecutionLine(line);
+      if (camera) {
+        if (!camera.isNumbered || !camera.slot) {
+          hasMontage = true;
+        } else {
+          numberedSlots.add(camera.slot.toUpperCase());
+        }
+      }
     }
 
     if (end === len) break;
     start = end + 1;
   }
 
-  return count;
+  if (beatCount === 0) {
+    return {beatCount: 0, topology: 'empty'};
+  }
+
+  let topology: SceneTopology = 'mixed';
+  if (hasMontage && numberedSlots.size > 0) topology = 'mixed';
+  else if (hasMontage) topology = 'discontinuous_montage';
+  else if (numberedSlots.size === 1) topology = 'continuous_oner';
+  else if (numberedSlots.size > 1) topology = 'multi_camera_coverage';
+
+  return {beatCount, topology};
+}
+
+/**
+ * Lightweight O(n) execution beat counter that avoids full AST construction.
+ * Scans directly for the Phase 2 Execution header and counts non-empty beat lines beneath it.
+ */
+export function countExecutionBeatsFast(rawText: string): number {
+  return scanExecutionMetricsFast(rawText).beatCount;
 }
 
 /**
@@ -701,6 +798,14 @@ export function buildLibraryRows(
         const pinDiff = (b.rootNode.record.pinned ? 1 : 0) - (a.rootNode.record.pinned ? 1 : 0);
         if (pinDiff !== 0) return pinDiff;
 
+        if (sortBy === 'created') {
+          return (
+            b.rootNode.record.createdAt - a.rootNode.record.createdAt ||
+            b.familyMaxUpdatedAt - a.familyMaxUpdatedAt ||
+            b.rootNode.record.updatedAt - a.rootNode.record.updatedAt ||
+            a.rootId.localeCompare(b.rootId)
+          );
+        }
         if (sortBy === 'title') {
           return (
             compareNaturalText(a.rootNode.record.title, b.rootNode.record.title) ||
@@ -822,6 +927,9 @@ export function buildLibraryRows(
         const pinDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
         if (pinDiff !== 0) return pinDiff;
 
+        if (sortBy === 'created') {
+          return b.createdAt - a.createdAt || b.updatedAt - a.updatedAt || a.id.localeCompare(b.id);
+        }
         if (sortBy === 'title') {
           return compareNaturalText(a.title, b.title) || b.updatedAt - a.updatedAt;
         }
@@ -850,6 +958,12 @@ export function buildLibraryRows(
         sortBy === 'recent'
           ? exampleLineage.families
           : [...exampleLineage.families].sort((a, b) => {
+              if (sortBy === 'created') {
+                return (
+                  b.rootRecord.createdAt - a.rootRecord.createdAt ||
+                  compareNaturalText(a.rootRecord.title, b.rootRecord.title)
+                );
+              }
               if (sortBy === 'title') {
                 return compareNaturalText(a.rootRecord.title, b.rootRecord.title);
               }
@@ -928,7 +1042,12 @@ export function buildLibraryRows(
         );
       }
 
-      if (sortBy === 'title') {
+      if (sortBy === 'created') {
+        exampleRows.sort(
+          (a, b) =>
+            b.example.createdAt - a.example.createdAt || compareNaturalText(a.title, b.title)
+        );
+      } else if (sortBy === 'title') {
         exampleRows.sort((a, b) => compareNaturalText(a.title, b.title));
       } else if (sortBy === 'beats') {
         exampleRows.sort(
@@ -949,6 +1068,7 @@ export function buildLibraryRows(
  */
 export function extractLibraryScriptPreview(rawText: string, maxBeats = 6): LibraryScriptPreview {
   const doc = parseAuteurScript(rawText);
+  const sceneTopology = inferSceneTopologyFromDocument(doc);
 
   const stagingBlocks: LibraryPreviewStagingBlock[] = doc.stagingBlocks.map((block) => {
     const nonEmptyLines = block.lines.map((line) => line.trim()).filter((line) => line.length > 0);
@@ -978,6 +1098,7 @@ export function extractLibraryScriptPreview(rawText: string, maxBeats = 6): Libr
     stagingBlocks,
     leadSummary: leadBlock?.excerpt ?? '',
     beatCount: allBeats.length,
+    sceneTopology,
     previewBeats,
     remainingBeatCount: Math.max(0, allBeats.length - previewBeats.length),
   };
@@ -1364,6 +1485,74 @@ export function applyBulkTagUpdate(
   }
 
   return changed;
+}
+
+/**
+ * Expands a set of custom script IDs to include every connected member of their
+ * `forkedFromId` family trees while preserving all lineage relationships.
+ */
+export function collectConnectedFamilyIds(
+  records: readonly ScriptRecord[],
+  seedIds: ReadonlySet<string>
+): Set<string> {
+  const expanded = new Set<string>();
+  if (seedIds.size === 0) return expanded;
+
+  const lineage = resolveScriptLineage(records);
+  for (const id of seedIds) {
+    const node = lineage.nodeById.get(id);
+    if (!node) {
+      expanded.add(id);
+      continue;
+    }
+    const family = lineage.familyByRootId.get(node.rootId);
+    if (!family) {
+      expanded.add(id);
+      continue;
+    }
+    for (const member of family.nodes) {
+      expanded.add(member.id);
+    }
+  }
+  return expanded;
+}
+
+export interface SingleArchiveActionPlan {
+  targetId: string;
+  nextArchived: boolean;
+  familyAffectedIds: string[];
+  otherAffectedCount: number;
+}
+
+/**
+ * Inspects whether archiving/unarchiving a single script affects other members of
+ * its connected branch family so the UI can offer a Script Only vs. Entire Family choice.
+ */
+export function planSingleArchiveAction(
+  records: readonly ScriptRecord[],
+  targetId: string,
+  nextArchived: boolean
+): SingleArchiveActionPlan {
+  const familyIds = collectConnectedFamilyIds(records, new Set([targetId]));
+  const familyAffectedIds: string[] = [];
+  let otherAffectedCount = 0;
+
+  for (const record of records) {
+    if (!familyIds.has(record.id)) continue;
+    const isArchived = record.archived === true;
+    if (isArchived === nextArchived) continue;
+    familyAffectedIds.push(record.id);
+    if (record.id !== targetId) {
+      otherAffectedCount += 1;
+    }
+  }
+
+  return {
+    targetId,
+    nextArchived,
+    familyAffectedIds,
+    otherAffectedCount,
+  };
 }
 
 export function applyBulkArchiveUpdate(
