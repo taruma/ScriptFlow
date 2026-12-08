@@ -504,7 +504,7 @@ export function normalizeDeterministicOptions(
   };
 }
 
-function sanitizeSavedRecipes(raw: unknown): SavedExportRecipe[] {
+export function sanitizeSavedRecipes(raw: unknown): SavedExportRecipe[] {
   if (!Array.isArray(raw)) return [];
   const recipes: SavedExportRecipe[] = [];
   const seenIds = new Set<string>();
@@ -663,7 +663,7 @@ export function deterministicOptionsEqual(
   return true;
 }
 
-function generateUniqueExportSlugId(
+export function generateUniqueExportSlugId(
   existingIds: ReadonlySet<string>,
   prefix: string,
   rawName: string,
@@ -756,7 +756,7 @@ function sanitizeAiRewriteConfig(raw: unknown): AiRewriteConfig {
   };
 }
 
-function sanitizeSavedAiPresets(raw: unknown): SavedAiExportPreset[] {
+export function sanitizeSavedAiPresets(raw: unknown): SavedAiExportPreset[] {
   if (!Array.isArray(raw)) return [];
   const presets: SavedAiExportPreset[] = [];
   const seenIds = new Set<string>();
@@ -920,6 +920,17 @@ export function deleteSavedExportRecipe(
     ...prefs,
     activeRecipeId: prefs.activeRecipeId === recipeId ? null : prefs.activeRecipeId,
     savedRecipes: nextRecipes,
+  };
+}
+
+/** Clears all saved Rule-Based Recipes and Saved AI Presets, restoring built-in defaults. */
+export function clearAllSavedExportPresets(prefs: PromptExportPrefs): PromptExportPrefs {
+  return {
+    ...DEFAULT_PROMPT_EXPORT_PREFS,
+    activeTab: prefs.activeTab,
+    deterministicOptions: cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),
+    savedRecipes: [],
+    savedAiPresets: [],
   };
 }
 

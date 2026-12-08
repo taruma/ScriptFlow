@@ -10,12 +10,14 @@ import {
   ChevronDown,
   Copy,
   Download,
+  FolderArchive,
   Loader2,
   RotateCcw,
   SlidersHorizontal,
   Sparkles,
   Square,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import {
@@ -67,12 +69,14 @@ import {
 } from '../ui/aiSettings.ts';
 import {copyTextToClipboard} from '../ui/clipboard.ts';
 import {UI_LABELS} from '../ui/labels.ts';
+import {buildPromptExportPackExport} from '../ui/promptExportPack.ts';
 import {
   DEFAULT_AI_REWRITE_CONFIG,
   GEMINI_4_EXPORT_MODEL_OPTIONS,
   aiConfigsEqual,
   applyAiRewriteConfigToPrefs,
   buildPromptExportFile,
+  clearAllSavedExportPresets,
   createSavedAiExportPreset,
   createSavedExportRecipe,
   deleteSavedAiExportPreset,
@@ -87,6 +91,8 @@ import {
 } from '../ui/promptExportPrefs.ts';
 import {triggerTextFileDownload} from '../ui/scriptFileIO.ts';
 import {UI_TOKENS} from '../ui/tokens/ui.ts';
+import {ConfirmDialog, type ConfirmDialogRequest} from './ConfirmDialog.tsx';
+import {PromptExportImportModal} from './PromptExportImportModal.tsx';
 
 export interface ScriptExportModalProps {
   isOpen: boolean;
@@ -134,6 +140,10 @@ function ScriptExportModalContent({
   const [isSavingAiPreset, setIsSavingAiPreset] = useState(false);
   const [aiPresetNameDraft, setAiPresetNameDraft] = useState('');
   const [confirmDeleteAiPresetId, setConfirmDeleteAiPresetId] = useState<string | null>(null);
+  const [showPackImportModal, setShowPackImportModal] = useState(false);
+  const [packExported, setPackExported] = useState(false);
+  const [confirmResetSavedRequest, setConfirmResetSavedRequest] =
+    useState<ConfirmDialogRequest | null>(null);
 
   // Collapsible left-pane sections
   const [openSection, setOpenSection] = useState<
@@ -149,6 +159,7 @@ function ScriptExportModalContent({
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        if (showPackImportModal || confirmResetSavedRequest) return;
         event.preventDefault();
         abortControllerRef.current?.abort();
         onClose();
@@ -159,7 +170,13 @@ function ScriptExportModalContent({
       window.removeEventListener('keydown', handleKeyDown);
       abortControllerRef.current?.abort();
     };
-  }, [onClose]);
+  }, [onClose, showPackImportModal, confirmResetSavedRequest]);
+
+  useEffect(() => {
+    if (!packExported) return;
+    const timer = window.setTimeout(() => setPackExported(false), 1800);
+    return () => window.clearTimeout(timer);
+  }, [packExported]);
 
   useEffect(() => {
     if (!copied) return;
@@ -575,6 +592,44 @@ function ScriptExportModalContent({
     triggerTextFileDownload(file.filename, file.content, file.mimeType);
   };
 
+  const totalSavedCount = prefs.savedRecipes.length + prefs.savedAiPresets.length;
+
+  const handleExportPack = (): boolean => {
+    if (totalSavedCount === 0) return false;
+    const built = buildPromptExportPackExport(prefs);
+    const ok = triggerTextFileDownload(built.filename, built.content, built.mimeType);
+    if (ok) {
+      setPackExported(true);
+    }
+    return ok;
+  };
+
+  const handleRequestResetSaved = () => {
+    if (totalSavedCount === 0) return;
+    setConfirmResetSavedRequest({
+      title: labels.confirmResetSavedTitle,
+      description: labels.confirmResetSavedDesc(
+        prefs.savedRecipes.length,
+        prefs.savedAiPresets.length
+      ),
+      confirmLabel: labels.confirmResetSavedConfirm,
+      tone: 'danger',
+      auxiliaryAction: {
+        label: labels.packImport.backupFirstButton,
+        completedLabel: labels.packImport.backupDoneButton,
+        onAction: () => {
+          handleExportPack();
+        },
+      },
+      onConfirm: () => {
+        setManualDeterministicOverride(null);
+        setConfirmDeleteRecipeId(null);
+        setConfirmDeleteAiPresetId(null);
+        setPrefs((prev) => clearAllSavedExportPresets(prev));
+      },
+    });
+  };
+
   const opts = prefs.deterministicOptions;
 
   return (
@@ -604,17 +659,60 @@ function ScriptExportModalContent({
               <p className="text-xs text-text-muted truncate">{labels.subtitle}</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              handleStopAiRewrite();
-              onClose();
-            }}
-            aria-label={labels.closeAria}
-            className={UI_TOKENS.button.iconClose}
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              title={labels.importPackTitle}
+              onClick={() => setShowPackImportModal(true)}
+              className={`${UI_TOKENS.button.secondary} text-[11px] py-1 px-2.5 inline-flex items-center gap-1.5`}
+            >
+              <Upload className="h-3 w-3 text-violet-500" />
+              <span className="hidden sm:inline">{labels.importPackButton}</span>
+            </button>
+            <button
+              type="button"
+              disabled={totalSavedCount === 0}
+              title={
+                totalSavedCount === 0 ? labels.exportPackEmptyTitle : labels.exportPackTitle
+              }
+              onClick={() => handleExportPack()}
+              className={`${UI_TOKENS.button.secondary} text-[11px] py-1 px-2.5 inline-flex items-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed`}
+            >
+              {packExported ? (
+                <>
+                  <Check className="h-3 w-3 text-emerald-500" />
+                  <span className="hidden sm:inline">{labels.exportedPackBadge}</span>
+                </>
+              ) : (
+                <>
+                  <FolderArchive className="h-3 w-3 text-emerald-500" />
+                  <span className="hidden sm:inline">{labels.exportPackButton}</span>
+                </>
+              )}
+            </button>
+            {totalSavedCount > 0 && (
+              <button
+                type="button"
+                title={labels.resetSavedTitle}
+                onClick={handleRequestResetSaved}
+                className={`${UI_TOKENS.button.secondary} text-[11px] py-1 px-2.5 inline-flex items-center gap-1 text-text-muted hover:text-red-500`}
+              >
+                <Trash2 className="h-3 w-3" />
+                <span className="hidden sm:inline">{labels.resetSavedButton}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                handleStopAiRewrite();
+                onClose();
+              }}
+              aria-label={labels.closeAria}
+              className={UI_TOKENS.button.iconClose}
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         {/* Body */}
@@ -1825,6 +1923,24 @@ function ScriptExportModalContent({
           </div>
         </div>
       </div>
+
+      <PromptExportImportModal
+        isOpen={showPackImportModal}
+        currentPrefs={prefs}
+        onExportCurrentBackup={handleExportPack}
+        onApplyImport={(nextPrefs) => {
+          setManualDeterministicOverride(null);
+          setConfirmDeleteRecipeId(null);
+          setConfirmDeleteAiPresetId(null);
+          setPrefs(nextPrefs);
+        }}
+        onClose={() => setShowPackImportModal(false)}
+      />
+
+      <ConfirmDialog
+        request={confirmResetSavedRequest}
+        onClose={() => setConfirmResetSavedRequest(null)}
+      />
     </div>
   );
 }

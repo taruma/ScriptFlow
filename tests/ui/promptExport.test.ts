@@ -10,12 +10,23 @@ import type {
   InteractionsClientLike,
 } from '../../src/services/geminiInteractions.ts';
 import {
+  AUTEUR_PROMPT_EXPORT_PACK_FORMAT,
+  analyzePromptExportPackImport,
+  applyPromptExportPackImport,
+  buildPromptExportPackExport,
+  createDefaultPromptExportPackSelection,
+  inspectRecipeDetails,
+  parsePromptExportPack,
+  summarizePromptExportPackImportImpact,
+} from '../../src/ui/promptExportPack.ts';
+import {
   DEFAULT_AI_REWRITE_CONFIG,
   DEFAULT_PROMPT_EXPORT_PREFS,
   GEMINI_4_EXPORT_MODEL_OPTIONS,
   PROMPT_EXPORT_PREFS_STORAGE_KEY,
   aiConfigsEqual,
   buildPromptExportFile,
+  clearAllSavedExportPresets,
   createSavedAiExportPreset,
   createSavedExportRecipe,
   deleteSavedAiExportPreset,
@@ -253,6 +264,174 @@ describe('promptExportPrefs, recipe CRUD & legacy v1 migration', () => {
     const afterDelete = deleteSavedAiExportPreset(reloaded, reloaded.savedAiPresets[0].id);
     expect(afterDelete.savedAiPresets).toHaveLength(0);
     expect(afterDelete.activeAiPresetId).toBeNull();
+  });
+
+  it('exports unified Prompt Export Packs, inspects contents, selectively imports with Merge/Replace, and clears saved presets', () => {
+    // 1. Seed current library with 1 Recipe + 1 AI Preset
+    let current = createSavedExportRecipe(
+      DEFAULT_PROMPT_EXPORT_PREFS,
+      'Base Shotlist',
+      {
+        ...DEFAULT_PROMPT_EXPORT_PREFS.deterministicOptions,
+        headerStyle: 'brackets',
+        prefixText: '35mm Kodak.',
+        inlineTagRules: {LIGHT: {included: true, tagStyle: 'colon_label', customLabel: 'Rim'}},
+      },
+      () => 1_700_000_030_000
+    );
+    current = createSavedAiExportPreset(
+      current,
+      'Neon Prose',
+      {
+        ...DEFAULT_AI_REWRITE_CONFIG,
+        sourceMode: 'full_script',
+        templateId: 'cinematic_prose',
+        model: 'gemini-4-neon',
+        reasoningLevel: 'medium',
+      },
+      () => 1_700_000_031_000
+    );
+
+    const exported = buildPromptExportPackExport(current, {
+      exportedAt: '2026-12-08T14:30:00Z',
+    });
+    expect(exported.pack.format).toBe(AUTEUR_PROMPT_EXPORT_PACK_FORMAT);
+    expect(exported.filename).toMatch(/^auteur-prompt-export-pack-20261208-143000-[a-f0-9]{8}\.json$/);
+    expect(exported.pack.recipes).toHaveLength(1);
+    expect(exported.pack.aiPresets).toHaveLength(1);
+
+    // 2. Inspect Recipe details for UI preview
+    const details = inspectRecipeDetails(current.savedRecipes[0].options);
+    expect(details.headerStyle).toContain('Brackets');
+    expect(details.inlineTagRulesSummary).toEqual(['[LIGHT]: Label: "Rim:"']);
+    expect(details.prefixText).toBe('35mm Kodak.');
+
+    // 3. Reject invalid JSON & malformed pack gracefully
+    expect(parsePromptExportPack('{bad').ok).toBe(false);
+    expect(parsePromptExportPack('{"format":"wrong","packVersion":1}').ok).toBe(false);
+
+    // 4. Construct an incoming pack with: 1 duplicate, 1 conflict, 1 brand new item
+    const incomingRaw = JSON.stringify({
+      format: AUTEUR_PROMPT_EXPORT_PACK_FORMAT,
+      packVersion: 1,
+      exportedAt: '2026-12-08T14:40:00Z',
+      recipes: [
+        current.savedRecipes[0], // exact duplicate
+        {
+          id: 'recipe-base-shotlist-v2', // conflict: same name with different options
+          name: 'Base Shotlist',
+          options: {
+            ...DEFAULT_PROMPT_EXPORT_PREFS.deterministicOptions,
+            headerStyle: 'plain_colon',
+            suffixText: 'No subtitles.',
+          },
+          createdAt: 10,
+          updatedAt: 20,
+        },
+        {
+          id: 'recipe-fresh-cut',
+          name: 'Fresh Cut',
+          options: {
+            ...DEFAULT_PROMPT_EXPORT_PREFS.deterministicOptions,
+            dimensionMode: 'separated_subsections',
+          },
+          createdAt: 30,
+          updatedAt: 30,
+        },
+      ],
+      aiPresets: [
+        {
+          id: 'ai-preset-tight-carbon',
+          name: 'Tight Carbon',
+          config: {
+            ...DEFAULT_AI_REWRITE_CONFIG,
+            model: 'gemini-4-carbon',
+            reasoningLevel: 'high',
+            rewriteInstructions: 'Compress into 2 punchy lines.',
+          },
+          createdAt: 40,
+          updatedAt: 40,
+        },
+      ],
+    });
+
+    const parsed = parsePromptExportPack(incomingRaw);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    const analysis = analyzePromptExportPackImport(parsed.pack, current);
+    expect(analysis.counts).toEqual({
+      newRecipes: 1,
+      conflictRecipes: 1,
+      duplicateRecipes: 1,
+      newAiPresets: 1,
+      conflictAiPresets: 0,
+      duplicateAiPresets: 0,
+    });
+
+    const defaultSelection = createDefaultPromptExportPackSelection(analysis);
+    expect(defaultSelection.recipeIds).toEqual(['recipe-base-shotlist-v2', 'recipe-fresh-cut']);
+    expect(defaultSelection.aiPresetIds).toEqual(['ai-preset-tight-carbon']);
+
+    // 5. Merge with rename conflict strategy + selective subset (skip Fresh Cut, import conflict as copy)
+    const selectiveIds = {
+      recipeIds: ['recipe-base-shotlist-v2'],
+      aiPresetIds: ['ai-preset-tight-carbon'],
+    };
+    const mergeImpact = summarizePromptExportPackImportImpact(
+      analysis,
+      selectiveIds,
+      current,
+      'merge',
+      'rename'
+    );
+    expect(mergeImpact).toEqual({
+      addedRecipes: 1,
+      updatedRecipes: 0,
+      removedRecipes: 0,
+      addedAiPresets: 1,
+      updatedAiPresets: 0,
+      removedAiPresets: 0,
+    });
+
+    const afterMergeCopy = applyPromptExportPackImport(current, analysis, selectiveIds, {
+      mode: 'merge',
+      conflictStrategy: 'rename',
+      now: () => 1_700_000_050_000,
+    });
+    expect(afterMergeCopy.savedRecipes.map((r) => r.name)).toEqual([
+      'Base Shotlist',
+      'Base Shotlist (Imported)',
+    ]);
+    expect(afterMergeCopy.savedAiPresets.map((p) => p.name)).toEqual([
+      'Neon Prose',
+      'Tight Carbon',
+    ]);
+
+    // 6. Replace mode wipes old saved items cleanly and activates imported selection
+    const afterReplace = applyPromptExportPackImport(
+      current,
+      analysis,
+      {recipeIds: ['recipe-fresh-cut'], aiPresetIds: []},
+      {mode: 'replace', now: () => 1_700_000_060_000}
+    );
+    expect(afterReplace.savedRecipes.map((r) => r.name)).toEqual(['Fresh Cut']);
+    expect(afterReplace.activeRecipeId).toBe('recipe-fresh-cut');
+    expect(afterReplace.savedAiPresets).toEqual([]);
+    expect(afterReplace.activeAiPresetId).toBeNull();
+
+    // 7. Reset all saved wipes both Recipes & AI Presets and restores built-in defaults
+    const cleared = clearAllSavedExportPresets(afterMergeCopy);
+    expect(cleared.savedRecipes).toEqual([]);
+    expect(cleared.savedAiPresets).toEqual([]);
+    expect(cleared.activeRecipeId).toBeNull();
+    expect(cleared.activeAiPresetId).toBeNull();
+    expect(
+      deterministicOptionsEqual(
+        cleared.deterministicOptions,
+        DEFAULT_PROMPT_EXPORT_PREFS.deterministicOptions
+      )
+    ).toBe(true);
   });
 
   it('builds deterministic export filenames with slug, timestamp, and style suffix', () => {
