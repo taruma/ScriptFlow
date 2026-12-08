@@ -1085,11 +1085,34 @@ export const EDITOR_LABELS = {
     prefixPlaceholder: 'e.g. Style: 35mm documentary, steady camera.',
     suffixLabel: 'Bottom suffix / negative prompt (optional)',
     suffixPlaceholder: 'e.g. Avoid subtitles, watermarks, or extra characters.',
-    aiStyleHeading: 'Target Prose Style',
-    aiCustomLabel: 'Custom style rules (optional)',
-    aiCustomPlaceholder:
-      'e.g., Keep under 400 characters, avoid camera jargon, use present-continuous verbs...',
-    aiModelLabel: 'Model',
+    aiSourceHeading: 'Input Source',
+    aiSourceOptions: {
+      rule_based: 'From Rules',
+      full_script: 'Full Script',
+    } as const,
+    aiSourceStatusRuleBased: (chars: number, isEdited: boolean) =>
+      isEdited
+        ? `Edited Rule-Based preview · ${chars.toLocaleString()} chars`
+        : `Rule-Based output · ${chars.toLocaleString()} chars`,
+    aiSourceStatusFullScript: (chars: number) =>
+      `Raw Auteur Script · ${chars.toLocaleString()} chars`,
+    aiViewInputButton: 'View input',
+    aiHideInputButton: 'Hide input',
+    aiRuleBasedEmptyHint:
+      'Rule-Based output is empty. Enable sections in Rule-Based or switch to Full Script.',
+    aiStyleHeading: 'Templates',
+    aiSystemInstructionLabel: 'System Instruction',
+    aiSystemEditedBadge: 'Edited',
+    aiSystemResetButton: 'Reset',
+    aiSystemChars: (count: number) => `${count.toLocaleString()} chars`,
+    aiSystemPlaceholder:
+      'Define the exact role, style rules, and output contract sent as Gemini system_instruction...',
+    aiModelLabel: 'Model (Gemini 4)',
+    aiReasoningLabel: 'Thinking',
+    aiRunTelemetry: (modelLabel: string, thinkingLabel: string, seconds: string, costText: string | null) =>
+      costText
+        ? `${modelLabel} · ${thinkingLabel} · ${seconds} · ${costText}`
+        : `${modelLabel} · ${thinkingLabel} · ${seconds}`,
     aiRewriteButton: 'Rewrite Prompt',
     aiRegenerateButton: 'Rewrite Again',
     aiStopButton: 'Stop',
@@ -1099,7 +1122,7 @@ export const EDITOR_LABELS = {
       'Rule-based recipes work offline without a key. Add your BYOK Gemini API key in the AI Assistant to enable AI prose rewriting.',
     aiOpenSettingsButton: 'Open AI Assistant',
     aiEmptyPreviewHint:
-      'Choose a target prose style, add optional rules, and click Rewrite Prompt to generate a natural-language prompt.',
+      'Choose From Rules or Full Script, edit System Instruction freely if needed, and click Rewrite Prompt.',
     emptyScriptHint: 'Your script is currently empty. Add Staging or Execution lines to export.',
     previewHeading: 'Export Preview',
     previewAria: 'Exported prompt preview',

@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {
   AI_EXPORT_STYLE_PRESETS,
+  buildDefaultAiSystemInstruction,
   buildPromptExportRewritePrompt,
   runGeminiPromptExportRewrite,
 } from '../../src/services/geminiPromptExport.ts';
@@ -10,6 +11,7 @@ import type {
 } from '../../src/services/geminiInteractions.ts';
 import {
   DEFAULT_PROMPT_EXPORT_PREFS,
+  GEMINI_4_EXPORT_MODEL_OPTIONS,
   PROMPT_EXPORT_PREFS_STORAGE_KEY,
   buildPromptExportFile,
   createSavedExportRecipe,
@@ -183,6 +185,7 @@ describe('promptExportPrefs, recipe CRUD & legacy v1 migration', () => {
         },
         aiPresetId: 'visual_only',
         aiCustomInstructions: 'Keep under 350 chars.',
+        aiModel: 'gemini-3.8-flash',
       })
     );
 
@@ -196,6 +199,17 @@ describe('promptExportPrefs, recipe CRUD & legacy v1 migration', () => {
     expect(migrated.deterministicOptions.excludedSubStateTags).toEqual(['BLOCK', 'LIGHT']);
     expect(migrated.deterministicOptions.blockRules.INTENT?.included).toBe(false);
     expect(migrated.savedRecipes).toEqual([]);
+    expect(migrated.aiSourceMode).toBe('rule_based');
+    expect(migrated.aiPresetId).toBe('cinematic_prose');
+    expect(migrated.aiModel).toBe('gemini-4-hydrogen');
+    expect(migrated.aiReasoningLevel).toBe('low');
+    expect(migrated.aiSystemInstruction).toContain('Keep under 350 chars.');
+    expect(GEMINI_4_EXPORT_MODEL_OPTIONS.every((m) => m.family === 'gemini-4')).toBe(true);
+    expect(GEMINI_4_EXPORT_MODEL_OPTIONS.map((m) => m.id)).toEqual([
+      'gemini-4-hydrogen',
+      'gemini-4-neon',
+      'gemini-4-carbon',
+    ]);
   });
 
   it('builds deterministic export filenames with slug, timestamp, and style suffix', () => {
@@ -210,19 +224,32 @@ describe('promptExportPrefs, recipe CRUD & legacy v1 migration', () => {
 });
 
 describe('geminiPromptExport AI rewrite service', () => {
-  it('builds a platform-agnostic rewrite prompt incorporating preset and custom rules', () => {
-    const {systemInstruction, input} = buildPromptExportRewritePrompt(SAMPLE_SCRIPT, {
+  it('builds default templates and respects custom edited System Instruction verbatim', () => {
+    const defaultFull = buildDefaultAiSystemInstruction('full_script', 'cinematic_prose');
+    expect(defaultFull).toContain('Source Format (Auteur Script v0.4.0)');
+
+    const customSystem = 'You are my custom film prompt writer. Output 1 punchy sentence.';
+    const customPrompt = buildPromptExportRewritePrompt(SAMPLE_SCRIPT, {
+      sourceMode: 'full_script',
       presetId: 'cinematic_prose',
-      customInstructions: 'Keep sentences punchy and under 500 chars.',
+      systemInstruction: customSystem,
       sceneTitle: 'Rainy Alley',
     });
 
-    expect(systemInstruction).toContain('Target Style: Cinematic Prose');
-    expect(systemInstruction).toContain('Keep sentences punchy and under 500 chars.');
-    expect(systemInstruction).toContain('Output ONLY the final ready-to-paste prompt text.');
-    expect(input).toContain('Scene Title: Rainy Alley');
-    expect(input).toContain('[EXECUTION]');
-    expect(AI_EXPORT_STYLE_PRESETS.length).toBe(5);
+    expect(customPrompt.systemInstruction).toBe(customSystem);
+    expect(customPrompt.input).toContain('Scene Title: Rainy Alley');
+    expect(customPrompt.input).toContain('[EXECUTION]');
+
+    const ruleBasedPrompt = buildPromptExportRewritePrompt('## EXECUTION\nShot 1: Close-up.', {
+      sourceMode: 'rule_based',
+      presetId: 'smooth_polish',
+    });
+    expect(ruleBasedPrompt.systemInstruction).toContain(
+      'Source Format (Pre-Formatted Rule-Based Draft)'
+    );
+    expect(ruleBasedPrompt.systemInstruction).not.toContain('Auteur Script v0.4.0');
+    expect(ruleBasedPrompt.input).toContain('Refine this curated prompt draft');
+    expect(AI_EXPORT_STYLE_PRESETS.length).toBe(4);
   });
 
   it('fails fast with missing_api_key when no API key is configured', async () => {
@@ -230,7 +257,7 @@ describe('geminiPromptExport AI rewrite service', () => {
       runGeminiPromptExportRewrite({
         apiKey: '  ',
         model: 'gemini-4-hydrogen',
-        rawText: SAMPLE_SCRIPT,
+        sourceText: SAMPLE_SCRIPT,
         presetId: 'cinematic_prose',
       })
     ).rejects.toMatchObject({
@@ -239,7 +266,7 @@ describe('geminiPromptExport AI rewrite service', () => {
     });
   });
 
-  it('streams text deltas from step.delta and falls back to interaction.completed steps', async () => {
+  it('streams text deltas from step.delta, captures usage telemetry, and falls back to interaction.completed steps', async () => {
     const capturedParams: Array<Record<string, unknown>> = [];
     const streamedChunks: string[] = [];
 
@@ -258,7 +285,11 @@ describe('geminiPromptExport AI rewrite service', () => {
             },
             {
               event_type: 'interaction.completed',
-              interaction: {id: 'int-export-1', status: 'completed'},
+              interaction: {
+                id: 'int-export-1',
+                status: 'completed',
+                usage: {total_input_tokens: 150, total_output_tokens: 40, total_tokens: 190},
+              },
             },
           ];
           return asAsyncStream(events);
@@ -270,8 +301,9 @@ describe('geminiPromptExport AI rewrite service', () => {
       apiKey: 'test-key-123',
       model: 'gemini-4-neon',
       reasoningLevel: 'medium',
-      rawText: SAMPLE_SCRIPT,
-      presetId: 'multi_shot_director',
+      sourceText: SAMPLE_SCRIPT,
+      sourceMode: 'full_script',
+      presetId: 'shot_by_shot',
       onTextDelta: (delta) => streamedChunks.push(delta),
       createClient: () => mockClient,
     });
@@ -282,6 +314,12 @@ describe('geminiPromptExport AI rewrite service', () => {
     expect(streamedChunks).toEqual(['A rain-slicked alley. ', 'Maya turns toward the door.']);
     expect(result.text).toBe('A rain-slicked alley. Maya turns toward the door.');
     expect(result.model).toBe('gemini-4-neon');
+    expect(result.usage).toEqual({
+      total_input_tokens: 150,
+      total_output_tokens: 40,
+      total_tokens: 190,
+    });
+    expect(result.systemInstruction).toContain('Source Format (Auteur Script v0.4.0)');
 
     const fallbackChunks: string[] = [];
     const fallbackClient: InteractionsClientLike = {
@@ -308,7 +346,7 @@ describe('geminiPromptExport AI rewrite service', () => {
     const fallbackResult = await runGeminiPromptExportRewrite({
       apiKey: 'test-key-123',
       model: 'gemini-4-hydrogen',
-      rawText: SAMPLE_SCRIPT,
+      sourceText: SAMPLE_SCRIPT,
       presetId: 'ultra_compact',
       onTextDelta: (delta) => fallbackChunks.push(delta),
       createClient: () => fallbackClient,
@@ -326,7 +364,7 @@ describe('geminiPromptExport AI rewrite service', () => {
       runGeminiPromptExportRewrite({
         apiKey: 'test-key-123',
         model: 'gemini-4-hydrogen',
-        rawText: SAMPLE_SCRIPT,
+        sourceText: SAMPLE_SCRIPT,
         presetId: 'cinematic_prose',
         signal: controller.signal,
       })

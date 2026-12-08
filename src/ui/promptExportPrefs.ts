@@ -18,7 +18,19 @@ import {
   type PromptReferenceMode,
   type PromptSectionHeaderStyle,
 } from '../core/index.ts';
-import type {AiExportStylePresetId} from '../services/geminiPromptExport.ts';
+import {
+  buildDefaultAiSystemInstruction,
+  type AiExportSourceMode,
+  type AiExportStylePresetId,
+} from '../services/geminiPromptExport.ts';
+import {
+  DEFAULT_GEMINI_MODEL,
+  DEFAULT_REASONING_LEVEL,
+  GEMINI_MODEL_OPTIONS,
+  REASONING_LEVEL_OPTIONS,
+  type GeminiModelId,
+  type ReasoningLevel,
+} from './aiSettings.ts';
 import {
   formatExportTimestamp,
   slugifyFilename,
@@ -42,20 +54,37 @@ export interface PromptExportPrefs {
   activeRecipeId: string | null;
   deterministicOptions: DeterministicExportOptions;
   savedRecipes: SavedExportRecipe[];
+  aiSourceMode: AiExportSourceMode;
   aiPresetId: AiExportStylePresetId;
-  aiCustomInstructions: string;
+  aiSystemInstruction: string;
+  aiModel: GeminiModelId;
+  aiReasoningLevel: ReasoningLevel;
 }
+
+export const GEMINI_4_EXPORT_MODEL_OPTIONS = GEMINI_MODEL_OPTIONS.filter(
+  (model) => model.family === 'gemini-4'
+);
 
 export const DEFAULT_PROMPT_EXPORT_PREFS: PromptExportPrefs = {
   activeTab: 'deterministic',
   activeRecipeId: null,
   deterministicOptions: cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),
   savedRecipes: [],
-  aiPresetId: 'cinematic_prose',
-  aiCustomInstructions: '',
+  aiSourceMode: 'rule_based',
+  aiPresetId: 'smooth_polish',
+  aiSystemInstruction: buildDefaultAiSystemInstruction('rule_based', 'smooth_polish'),
+  aiModel: DEFAULT_GEMINI_MODEL,
+  aiReasoningLevel: DEFAULT_REASONING_LEVEL,
 };
 
 const VALID_TABS = new Set<PromptExportModeTab>(['deterministic', 'ai']);
+const VALID_AI_SOURCE_MODES = new Set<AiExportSourceMode>(['rule_based', 'full_script']);
+const VALID_GEMINI_4_MODELS = new Set<GeminiModelId>(
+  GEMINI_4_EXPORT_MODEL_OPTIONS.map((model) => model.id)
+);
+const VALID_REASONING_LEVELS = new Set<ReasoningLevel>(
+  REASONING_LEVEL_OPTIONS.map((level) => level.id)
+);
 const VALID_HEADER_STYLES = new Set<PromptSectionHeaderStyle>([
   'markdown',
   'brackets',
@@ -120,12 +149,20 @@ const VALID_ONSCREEN_FORMATS = new Set<PromptOnScreenTextFormat>([
 ]);
 const VALID_REFERENCE_MODES = new Set<PromptReferenceMode>(['resolve_names', 'keep']);
 const VALID_AI_PRESETS = new Set<AiExportStylePresetId>([
+  'smooth_polish',
   'cinematic_prose',
-  'multi_shot_director',
-  'timecoded_av',
-  'visual_only',
+  'shot_by_shot',
   'ultra_compact',
 ]);
+
+function normalizeAiPresetId(value: unknown, fallback: AiExportStylePresetId): AiExportStylePresetId {
+  if (typeof value !== 'string') return fallback;
+  if (value === 'multi_shot_director') return 'shot_by_shot';
+  if (value === 'timecoded_av' || value === 'visual_only') return 'cinematic_prose';
+  return VALID_AI_PRESETS.has(value as AiExportStylePresetId)
+    ? (value as AiExportStylePresetId)
+    : fallback;
+}
 
 function pickValid<T extends string>(value: unknown, valid: ReadonlySet<T>, fallback: T): T {
   return typeof value === 'string' && valid.has(value as T) ? (value as T) : fallback;
@@ -715,6 +752,39 @@ export function loadPromptExportPrefs(
         ? rawActiveRecipeId
         : null;
 
+    const aiSourceMode = pickValid(
+      parsed.aiSourceMode,
+      VALID_AI_SOURCE_MODES,
+      DEFAULT_PROMPT_EXPORT_PREFS.aiSourceMode
+    );
+    const aiPresetId = normalizeAiPresetId(
+      parsed.aiPresetId,
+      DEFAULT_PROMPT_EXPORT_PREFS.aiPresetId
+    );
+    const defaultSystem = buildDefaultAiSystemInstruction(aiSourceMode, aiPresetId);
+    const rawSystemInstruction =
+      typeof parsed.aiSystemInstruction === 'string' ? parsed.aiSystemInstruction : '';
+    const legacyCustomInstructions =
+      typeof parsed.aiCustomInstructions === 'string'
+        ? parsed.aiCustomInstructions.trim()
+        : '';
+    const aiSystemInstruction =
+      rawSystemInstruction.trim().length > 0
+        ? rawSystemInstruction
+        : legacyCustomInstructions.length > 0
+          ? `${defaultSystem}\n\nAdditional Notes:\n${legacyCustomInstructions}`
+          : defaultSystem;
+    const aiModel = pickValid(
+      parsed.aiModel,
+      VALID_GEMINI_4_MODELS,
+      DEFAULT_PROMPT_EXPORT_PREFS.aiModel
+    );
+    const aiReasoningLevel = pickValid(
+      parsed.aiReasoningLevel,
+      VALID_REASONING_LEVELS,
+      DEFAULT_PROMPT_EXPORT_PREFS.aiReasoningLevel
+    );
+
     return {
       activeTab: pickValid(parsed.activeTab, VALID_TABS, DEFAULT_PROMPT_EXPORT_PREFS.activeTab),
       activeRecipeId,
@@ -723,15 +793,11 @@ export function loadPromptExportPrefs(
         legacyDefaults
       ),
       savedRecipes,
-      aiPresetId: pickValid(
-        parsed.aiPresetId,
-        VALID_AI_PRESETS,
-        DEFAULT_PROMPT_EXPORT_PREFS.aiPresetId
-      ),
-      aiCustomInstructions:
-        typeof parsed.aiCustomInstructions === 'string'
-          ? parsed.aiCustomInstructions
-          : DEFAULT_PROMPT_EXPORT_PREFS.aiCustomInstructions,
+      aiSourceMode,
+      aiPresetId,
+      aiSystemInstruction,
+      aiModel,
+      aiReasoningLevel,
     };
   } catch {
     return {

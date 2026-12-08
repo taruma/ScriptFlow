@@ -4,55 +4,47 @@ import {classifyGeminiError, GeminiServiceError} from './gemini/errors.ts';
 import type {InteractionsClientLike} from './gemini/interactionTypes.ts';
 import {extractModelOutputTextFromSteps} from './gemini/traceUtils.ts';
 
+export type AiExportSourceMode = 'rule_based' | 'full_script';
+
 export type AiExportStylePresetId =
+  | 'smooth_polish'
   | 'cinematic_prose'
-  | 'multi_shot_director'
-  | 'timecoded_av'
-  | 'visual_only'
+  | 'shot_by_shot'
   | 'ultra_compact';
 
 export interface AiExportStylePreset {
   id: AiExportStylePresetId;
   label: string;
-  description: string;
+  recommendedFor?: AiExportSourceMode;
   instruction: string;
 }
 
 export const AI_EXPORT_STYLE_PRESETS: readonly AiExportStylePreset[] = [
   {
+    id: 'smooth_polish',
+    label: 'Polish',
+    recommendedFor: 'rule_based',
+    instruction:
+      'Smooth awkward phrasing, stiff transitions, and repetition into crisp, natural English while preserving the existing sections, chronological flow, and every included or omitted detail from the draft.',
+  },
+  {
     id: 'cinematic_prose',
-    label: 'Cinematic Prose',
-    description: 'Smooth present-tense narrative paragraphs without brackets or syntax tags',
+    label: 'Prose',
     instruction:
-      'Rewrite the script into 1-2 cohesive present-tense narrative paragraphs. Lead with camera framing and movement, weave in the visual look, lighting, and character appearance naturally, describe physical actions in chronological cause-and-effect order, format spoken dialogue with double quotes and clear speaker/delivery attribution, and fold sound effects or score cues into natural sentences.',
+      'Rewrite the scene into 1-2 cohesive present-tense narrative paragraphs. Lead with camera framing and movement, weave lookbook lighting and character appearance naturally, attribute spoken dialogue with double quotes, and fold sound/score cues into smooth sentences without raw tags or brackets.',
   },
   {
-    id: 'multi_shot_director',
-    label: 'Multi-Shot Director',
-    description: 'Chronological Shot 1 / Shot 2 prose cuts preserving framing and identity anchors',
+    id: 'shot_by_shot',
+    label: 'Shot-by-Shot',
+    recommendedFor: 'full_script',
     instruction:
-      'Format the output as a numbered multi-shot sequence ("Shot 1:", "Shot 2:", etc.), grouping continuous camera holds into a single shot and starting a new shot at each camera cut or recall. Include a brief global visual look line at the top if Staging defines lookbook details, repeat key subject/wardrobe identifiers across cuts for continuity, and write each shot in vivid present-tense prose.',
-  },
-  {
-    id: 'timecoded_av',
-    label: 'Timecoded A/V',
-    description: 'Strict [00:00 - 00:02] beat lines with synchronized dialogue and SFX labels',
-    instruction:
-      'Format the output as chronological timecoded beat lines (preserving existing timestamps or inferring natural short intervals if omitted). Keep each line concrete and visual, attribute spoken dialogue cleanly with double quotes (e.g., Speaker (delivery): "line"), and mark sound effects with "SFX:" and ambient/score audio clearly.',
-  },
-  {
-    id: 'visual_only',
-    label: 'Visual-Only Prose',
-    description: 'Pure silent visual choreography with all dialogue, SFX, and score omitted',
-    instruction:
-      'Rewrite the scene into pure silent visual prose. Remove all spoken dialogue, voiceover, sound effects, musical score, and on-screen text overlays. Translate character emotion and beats into observable physical posture, facial expression, lighting, and camera movement only.',
+      'Format as a numbered multi-shot sequence ("Shot 1:", "Shot 2:", etc.), grouping continuous camera holds into one shot and starting a new shot at each camera cut or recall. Include global lookbook details at the top and carry key character/wardrobe anchors into each shot in vivid present tense.',
   },
   {
     id: 'ultra_compact',
-    label: 'Ultra-Compact',
-    description: 'Single dense paragraph tuned for strict prompt character limits',
+    label: 'Compact',
     instruction:
-      'Compress the entire scene into a single tight paragraph (under 650 characters when possible) without losing the core framing, camera motion, key lighting/palette, subject action, or essential audio cue. Eliminate filler words and redundant setup.',
+      'Compress the scene into a single tight paragraph (under 650 characters when possible) without losing core camera framing/motion, lighting/palette, key subject action, or essential audio cues.',
   },
 ] as const;
 
@@ -62,41 +54,71 @@ export function getAiExportStylePreset(id: AiExportStylePresetId): AiExportStyle
   );
 }
 
-export interface BuildPromptExportRewriteOptions {
-  presetId: AiExportStylePresetId;
-  customInstructions?: string;
-  sceneTitle?: string;
-}
-
-export function buildPromptExportRewritePrompt(
-  rawText: string,
-  options: BuildPromptExportRewriteOptions
-): {systemInstruction: string; input: string} {
-  const preset = getAiExportStylePreset(options.presetId);
-  const custom = options.customInstructions?.trim() ?? '';
-  const titleLine = options.sceneTitle?.trim() ? `Scene Title: ${options.sceneTitle.trim()}\n` : '';
-
-  const systemInstruction = [
-    'You are an expert cinematography & video-prompt translator converting Auteur Script v0.4.0 blueprints into clean, natural-language video generation prompts.',
+export function buildDefaultAiSystemInstruction(
+  sourceMode: AiExportSourceMode = 'rule_based',
+  presetId: AiExportStylePresetId = 'smooth_polish'
+): string {
+  const preset = getAiExportStylePreset(presetId);
+  const parts: string[] = [
+    'You are an expert cinematography & video-prompt editor producing clean, natural-language generation prompts.',
     '',
-    'Auteur Script v0.4.0 Reference:',
-    '- Phase 1 Staging blocks ([INTENT], [LOGIC], [AESTHETIC], [OPENING], [CHARACTERS], [REFERENCES], [CONTINUITY PROTOCOL], [STAGE]) define lookbook palette, lighting, camera setup, and @ref identity bindings.',
-    '- [AESTHETIC] mappings like "Description -> TOKEN" define shorthand tokens that should be expanded to their visual meaning.',
-    '- Phase 2 [EXECUTION] lines represent sequential Macro-States; "->" chains atomic Sub-States ([CAM 01], [ACT], [BLOCK], [LIGHT], {dialogue}, <foley>, (score), 【on-screen text】).',
-    '- Bare [CAM 01] holds continue the previous shot; switching slots or bare recalls cut to a different camera setup.',
-    '',
-    `Target Style: ${preset.label}`,
-    `Style Rules: ${preset.instruction}`,
-    ...(custom.length > 0 ? [`Additional User Constraints: ${custom}`] : []),
+  ];
+
+  if (sourceMode === 'full_script') {
+    parts.push(
+      'Source Format (Auteur Script v0.4.0):',
+      '- Phase 1 Staging ([INTENT], [LOGIC], [AESTHETIC], [OPENING], etc.) defines visual look, character @ref bindings, and continuity constraints.',
+      '- [AESTHETIC] mappings ("Description -> TOKEN") expand shorthand tokens to their visual descriptions.',
+      '- Phase 2 [EXECUTION] lines represent sequential Macro-States; "->" chains Sub-States ([CAM], [ACT], [BLOCK], [LIGHT], {dialogue}, <foley>, (score), 【text】). Bare [CAM ##] holds continue the current shot.',
+      ''
+    );
+  } else {
+    parts.push(
+      'Source Format (Pre-Formatted Rule-Based Draft):',
+      '- The user has already chosen section order, included/excluded dimensions, formatting, and prefix/suffix wrappers.',
+      '- Honor what was kept or omitted in the draft unless the Rewrite Instructions explicitly ask to change structure.',
+      ''
+    );
+  }
+
+  parts.push(
+    'Rewrite Instructions:',
+    preset.instruction,
     '',
     'Output Contract:',
     '- Output ONLY the final ready-to-paste prompt text.',
     '- Do NOT include markdown code fences, commentary, explanations, or introductory phrases.',
-    '- Do NOT leave raw Auteur Script syntax tags ([ACT], [CAM 01], ->, { }, < >, 【 】) unless the user constraints explicitly request them.',
-    '- Preserve all concrete visual, spatial, continuity, character, and timing details faithfully (unless the target style omits audio/dialogue).',
-  ].join('\n');
+    '- Preserve concrete visual, spatial, continuity, character, and timing details faithfully unless the Rewrite Instructions request omission or compression.'
+  );
 
-  const input = `${titleLine}Convert this Auteur Script into the target prompt style:\n\n${rawText.trim()}`;
+  return parts.join('\n');
+}
+
+export interface BuildPromptExportRewriteOptions {
+  sourceMode?: AiExportSourceMode;
+  presetId?: AiExportStylePresetId;
+  systemInstruction?: string;
+  sceneTitle?: string;
+}
+
+export function buildPromptExportRewritePrompt(
+  sourceText: string,
+  options: BuildPromptExportRewriteOptions = {}
+): {systemInstruction: string; input: string} {
+  const sourceMode: AiExportSourceMode = options.sourceMode ?? 'rule_based';
+  const presetId: AiExportStylePresetId = options.presetId ?? 'smooth_polish';
+  const customSystem = options.systemInstruction?.trim() ?? '';
+  const systemInstruction =
+    customSystem.length > 0
+      ? customSystem
+      : buildDefaultAiSystemInstruction(sourceMode, presetId);
+
+  const titleLine = options.sceneTitle?.trim() ? `Scene Title: ${options.sceneTitle.trim()}\n` : '';
+  const promptLead =
+    sourceMode === 'full_script'
+      ? 'Rewrite this Auteur Script according to the system instructions:'
+      : 'Refine this curated prompt draft according to the system instructions:';
+  const input = `${titleLine}${promptLead}\n\n${sourceText.trim()}`;
 
   return {systemInstruction, input};
 }
@@ -105,10 +127,11 @@ export interface RunPromptExportRewriteOptions {
   apiKey: string;
   model: GeminiModelId;
   reasoningLevel?: ReasoningLevel;
-  rawText: string;
+  sourceText: string;
   sceneTitle?: string;
-  presetId: AiExportStylePresetId;
-  customInstructions?: string;
+  sourceMode?: AiExportSourceMode;
+  presetId?: AiExportStylePresetId;
+  systemInstruction?: string;
   signal?: AbortSignal;
   onTextDelta?: (delta: string) => void;
   createClient?: (apiKey: string) => InteractionsClientLike;
@@ -119,6 +142,9 @@ export interface RunPromptExportRewriteResult {
   text: string;
   durationMs: number;
   model: GeminiModelId;
+  usage?: Record<string, unknown>;
+  systemInstruction: string;
+  input: string;
 }
 
 function defaultCreateClient(apiKey: string): InteractionsClientLike {
@@ -143,20 +169,23 @@ export async function runGeminiPromptExportRewrite(
     throw new GeminiServiceError('aborted', 'Request cancelled.');
   }
 
-  const trimmedScript = options.rawText.trim();
-  if (trimmedScript.length === 0) {
+  const trimmedSource = options.sourceText.trim();
+  const {systemInstruction, input} = buildPromptExportRewritePrompt(trimmedSource, {
+    sourceMode: options.sourceMode,
+    presetId: options.presetId,
+    systemInstruction: options.systemInstruction,
+    sceneTitle: options.sceneTitle,
+  });
+
+  if (trimmedSource.length === 0) {
     return {
       text: '',
       durationMs: Math.max(0, getNow() - startMs),
       model: options.model,
+      systemInstruction,
+      input,
     };
   }
-
-  const {systemInstruction, input} = buildPromptExportRewritePrompt(trimmedScript, {
-    presetId: options.presetId,
-    customInstructions: options.customInstructions,
-    sceneTitle: options.sceneTitle,
-  });
 
   const clientFactory = options.createClient ?? defaultCreateClient;
   const client = clientFactory(apiKey);
@@ -178,6 +207,7 @@ export async function runGeminiPromptExportRewrite(
 
     let streamedText = '';
     let completedSteps: Array<Record<string, unknown>> | undefined;
+    let completedUsage: Record<string, unknown> | undefined;
 
     for await (const event of stream) {
       if (options.signal?.aborted) {
@@ -195,6 +225,9 @@ export async function runGeminiPromptExportRewrite(
         event.event_type === 'interaction.complete'
       ) {
         completedSteps = event.interaction?.steps;
+        if (event.interaction?.usage && typeof event.interaction.usage === 'object') {
+          completedUsage = event.interaction.usage;
+        }
       } else if (event.event_type === 'error') {
         const message = event.error?.message || 'Gemini interaction stream error.';
         const codeText = event.error?.code ? `${event.error.code}: ${message}` : message;
@@ -214,6 +247,9 @@ export async function runGeminiPromptExportRewrite(
       text: streamedText.trim(),
       durationMs: Math.max(0, getNow() - startMs),
       model: options.model,
+      ...(completedUsage ? {usage: completedUsage} : {}),
+      systemInstruction,
+      input,
     };
   } catch (error) {
     throw classifyGeminiError(error, options.signal);

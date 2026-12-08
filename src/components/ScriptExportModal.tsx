@@ -47,13 +47,23 @@ import {
 } from '../core/index.ts';
 import {
   AI_EXPORT_STYLE_PRESETS,
+  buildDefaultAiSystemInstruction,
+  buildPromptExportRewritePrompt,
   runGeminiPromptExportRewrite,
+  type AiExportSourceMode,
   type AiExportStylePresetId,
 } from '../services/geminiPromptExport.ts';
-import {GEMINI_MODEL_OPTIONS, type GeminiModelId, useAiSettings} from '../ui/aiSettings.ts';
+import {estimateTurnCost, formatEstimatedUsd} from '../ui/aiPricing.ts';
+import {
+  REASONING_LEVEL_OPTIONS,
+  type GeminiModelId,
+  type ReasoningLevel,
+  useAiSettings,
+} from '../ui/aiSettings.ts';
 import {copyTextToClipboard} from '../ui/clipboard.ts';
 import {UI_LABELS} from '../ui/labels.ts';
 import {
+  GEMINI_4_EXPORT_MODEL_OPTIONS,
   buildPromptExportFile,
   createSavedExportRecipe,
   deleteSavedExportRecipe,
@@ -86,7 +96,7 @@ function ScriptExportModalContent({
   onOpenAiSidebar,
 }: Omit<ScriptExportModalProps, 'isOpen'>) {
   const labels = UI_LABELS.exportModal;
-  const {settings: aiSettings, hasApiKey, updateSettings: updateAiSettings} = useAiSettings();
+  const {settings: aiSettings, hasApiKey} = useAiSettings();
 
   const [prefs, setPrefs] = useState(() => loadPromptExportPrefs());
   const [manualDeterministicOverride, setManualDeterministicOverride] = useState<string | null>(
@@ -96,6 +106,13 @@ function ScriptExportModalContent({
   const [isStreamingAi, setIsStreamingAi] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [showAiInputPreview, setShowAiInputPreview] = useState(false);
+  const [aiLastRunMeta, setAiLastRunMeta] = useState<{
+    model: GeminiModelId;
+    reasoningLevel: ReasoningLevel;
+    durationMs: number;
+    costText: string | null;
+  } | null>(null);
 
   // Recipe saving / confirmation state
   const [isSavingRecipe, setIsSavingRecipe] = useState(false);
@@ -175,10 +192,29 @@ function ScriptExportModalContent({
   );
 
   const isScriptEmpty = rawText.trim().length === 0;
+  const ruleBasedSourceText = manualDeterministicOverride ?? deterministicResult.text;
+  const aiSourceText =
+    prefs.aiSourceMode === 'rule_based' ? ruleBasedSourceText : rawText;
+  const isAiSourceEmpty = aiSourceText.trim().length === 0;
+  const defaultSystemForCurrentPreset = buildDefaultAiSystemInstruction(
+    prefs.aiSourceMode,
+    prefs.aiPresetId
+  );
+  const isAiSystemCustomized =
+    prefs.aiSystemInstruction.trim() !== defaultSystemForCurrentPreset.trim();
+  const aiPromptPreview = useMemo(
+    () =>
+      buildPromptExportRewritePrompt(aiSourceText, {
+        sourceMode: prefs.aiSourceMode,
+        presetId: prefs.aiPresetId,
+        systemInstruction: prefs.aiSystemInstruction,
+        sceneTitle,
+      }),
+    [aiSourceText, prefs.aiSourceMode, prefs.aiPresetId, prefs.aiSystemInstruction, sceneTitle]
+  );
+
   const previewText =
-    prefs.activeTab === 'deterministic'
-      ? (manualDeterministicOverride ?? deterministicResult.text)
-      : aiOutputText;
+    prefs.activeTab === 'deterministic' ? ruleBasedSourceText : aiOutputText;
 
   const previewStats = useMemo(() => {
     if (prefs.activeTab === 'deterministic' && manualDeterministicOverride === null) {
@@ -387,30 +423,45 @@ function ScriptExportModalContent({
   };
 
   const handleRunAiRewrite = async () => {
-    if (isScriptEmpty || isStreamingAi) return;
+    if (isAiSourceEmpty || isStreamingAi) return;
     abortControllerRef.current?.abort();
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
     setAiError(null);
+    setAiLastRunMeta(null);
     setAiOutputText('');
     setIsStreamingAi(true);
 
     try {
+      const activeModel = prefs.aiModel;
+      const activeReasoning = prefs.aiReasoningLevel;
       const result = await runGeminiPromptExportRewrite({
         apiKey: aiSettings.apiKey,
-        model: aiSettings.model,
-        reasoningLevel: aiSettings.reasoningLevel,
-        rawText,
+        model: activeModel,
+        reasoningLevel: activeReasoning,
+        sourceText: aiSourceText,
         sceneTitle,
+        sourceMode: prefs.aiSourceMode,
         presetId: prefs.aiPresetId,
-        customInstructions: prefs.aiCustomInstructions,
+        systemInstruction: prefs.aiSystemInstruction,
         signal: controller.signal,
         onTextDelta: (delta) => {
           setAiOutputText((prev) => prev + delta);
         },
       });
       setAiOutputText(result.text);
+      const costEstimate = result.usage ? estimateTurnCost(result.model, result.usage) : null;
+      const costText =
+        costEstimate && costEstimate.usage.totalTokens > 0
+          ? formatEstimatedUsd(costEstimate.totalCostUsd)
+          : null;
+      setAiLastRunMeta({
+        model: result.model,
+        reasoningLevel: activeReasoning,
+        durationMs: result.durationMs,
+        costText,
+      });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to rewrite prompt.';
       if (!controller.signal.aborted) {
@@ -1282,16 +1333,16 @@ function ScriptExportModalContent({
               </div>
             ) : (
               /* AI Rewrite Controls */
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {!hasApiKey && (
-                  <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 space-y-2">
+                  <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-2.5 space-y-2">
                     <div className="flex items-start gap-2">
                       <AlertCircle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
-                      <div className="space-y-1 min-w-0">
+                      <div className="space-y-0.5 min-w-0">
                         <p className="text-xs font-semibold text-text-main">
                           {labels.aiMissingKeyTitle}
                         </p>
-                        <p className="text-[11px] text-text-muted leading-relaxed">
+                        <p className="text-[11px] text-text-muted leading-snug">
                           {labels.aiMissingKeyBody}
                         </p>
                       </div>
@@ -1308,11 +1359,92 @@ function ScriptExportModalContent({
                   </div>
                 )}
 
-                <div className="space-y-2">
+                {/* 1. Compact Input Source Switcher + Optional Input Peek */}
+                <div className="space-y-1">
+                  <span className={`block ${UI_TOKENS.input.labelMini}`}>
+                    {labels.aiSourceHeading}
+                  </span>
+                  <div className="grid grid-cols-2 rounded-xl border border-border-main bg-surface p-0.5 gap-0.5">
+                    {(['rule_based', 'full_script'] as AiExportSourceMode[]).map((mode) => {
+                      const active = prefs.aiSourceMode === mode;
+                      return (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() =>
+                            setPrefs((prev) => {
+                              const prevDefault = buildDefaultAiSystemInstruction(
+                                prev.aiSourceMode,
+                                prev.aiPresetId
+                              );
+                              const isCustom =
+                                prev.aiSystemInstruction.trim() !== prevDefault.trim();
+                              const nextPresetId: AiExportStylePresetId =
+                                !isCustom &&
+                                (prev.aiPresetId === 'smooth_polish' ||
+                                  prev.aiPresetId === 'cinematic_prose')
+                                  ? mode === 'rule_based'
+                                    ? 'smooth_polish'
+                                    : 'cinematic_prose'
+                                  : prev.aiPresetId;
+                              return {
+                                ...prev,
+                                aiSourceMode: mode,
+                                aiPresetId: nextPresetId,
+                                ...(!isCustom
+                                  ? {
+                                      aiSystemInstruction: buildDefaultAiSystemInstruction(
+                                        mode,
+                                        nextPresetId
+                                      ),
+                                    }
+                                  : {}),
+                              };
+                            })
+                          }
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-violet-500/15 text-text-main font-semibold border border-violet-500/35'
+                              : 'text-text-muted hover:text-text-main border border-transparent'
+                          }`}
+                        >
+                          {labels.aiSourceOptions[mode]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <span className="text-[11px] text-text-muted truncate">
+                      {prefs.aiSourceMode === 'rule_based'
+                        ? isAiSourceEmpty && !isScriptEmpty
+                          ? labels.aiRuleBasedEmptyHint
+                          : labels.aiSourceStatusRuleBased(
+                              ruleBasedSourceText.trim().length,
+                              manualDeterministicOverride !== null
+                            )
+                        : labels.aiSourceStatusFullScript(rawText.trim().length)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowAiInputPreview((prev) => !prev)}
+                      className="text-[11px] font-medium text-violet-600 dark:text-violet-400 hover:underline shrink-0 cursor-pointer"
+                    >
+                      {showAiInputPreview ? labels.aiHideInputButton : labels.aiViewInputButton}
+                    </button>
+                  </div>
+                  {showAiInputPreview && (
+                    <pre className="mt-1 max-h-28 overflow-y-auto whitespace-pre-wrap break-words rounded-xl bg-surface p-2 text-[10px] font-mono text-text-muted border border-border-subtle">
+                      {aiPromptPreview.input}
+                    </pre>
+                  )}
+                </div>
+
+                {/* 2. Compact 4-Template Strip */}
+                <div className="space-y-1">
                   <span className={`block ${UI_TOKENS.input.labelMini}`}>
                     {labels.aiStyleHeading}
                   </span>
-                  <div className="grid grid-cols-1 gap-1.5">
+                  <div className="grid grid-cols-2 gap-1.5">
                     {AI_EXPORT_STYLE_PRESETS.map((preset) => {
                       const isActive = prefs.aiPresetId === preset.id;
                       return (
@@ -1322,103 +1454,162 @@ function ScriptExportModalContent({
                           onClick={() =>
                             setPrefs((prev) => ({
                               ...prev,
-                              aiPresetId: preset.id as AiExportStylePresetId,
+                              aiPresetId: preset.id,
+                              aiSystemInstruction: buildDefaultAiSystemInstruction(
+                                prev.aiSourceMode,
+                                preset.id
+                              ),
                             }))
                           }
-                          className={`text-left px-3 py-2 rounded-xl border transition-colors cursor-pointer ${
+                          className={`px-2.5 py-1.5 rounded-xl border text-left transition-colors cursor-pointer flex items-center justify-between gap-1.5 ${
                             isActive
-                              ? 'bg-surface border-violet-500/45 shadow-2xs'
-                              : 'bg-surface/60 border-border-subtle hover:bg-surface hover:border-border-main'
+                              ? 'bg-surface border-violet-500/45 shadow-2xs text-text-main font-semibold'
+                              : 'bg-surface/60 border-border-subtle text-text-body hover:bg-surface hover:border-border-main'
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-text-main">
-                              {preset.label}
-                            </span>
-                            {isActive && (
-                              <span className="h-2 w-2 rounded-full bg-violet-500 shrink-0" />
-                            )}
-                          </div>
-                          <p className="text-[11px] text-text-muted mt-0.5 leading-snug">
-                            {preset.description}
-                          </p>
+                          <span className="text-[11px] truncate">{preset.label}</span>
+                          {isActive && (
+                            <span className="h-1.5 w-1.5 rounded-full bg-violet-500 shrink-0" />
+                          )}
                         </button>
                       );
                     })}
                   </div>
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className={`block ${UI_TOKENS.input.labelMini}`}>
-                    {labels.aiCustomLabel}
-                  </label>
-                  <textarea
-                    rows={3}
-                    data-native-undo="true"
-                    value={prefs.aiCustomInstructions}
-                    onChange={(e) =>
-                      setPrefs((prev) => ({...prev, aiCustomInstructions: e.target.value}))
-                    }
-                    placeholder={labels.aiCustomPlaceholder}
-                    className={`${UI_TOKENS.input.field} resize-none`}
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className={`block ${UI_TOKENS.input.labelMini}`}>
-                    {labels.aiModelLabel}
-                  </label>
-                  <select
-                    value={aiSettings.model}
-                    onChange={(e) =>
-                      updateAiSettings({model: e.target.value as GeminiModelId})
-                    }
-                    className={UI_TOKENS.input.field}
-                  >
-                    {GEMINI_MODEL_OPTIONS.map((modelOpt) => (
-                      <option key={modelOpt.id} value={modelOpt.id}>
-                        {modelOpt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {aiError && (
-                  <div className="rounded-xl border border-red-500/35 bg-red-500/10 p-2.5 text-xs text-red-600 dark:text-red-400 flex items-start gap-2">
-                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                    <span>{aiError}</span>
-                  </div>
-                )}
-
-                <div className="pt-1">
-                  {isStreamingAi ? (
-                    <button
-                      type="button"
-                      onClick={handleStopAiRewrite}
-                      className={`${UI_TOKENS.button.secondary} w-full inline-flex items-center justify-center gap-2`}
-                    >
-                      <Square className="h-3.5 w-3.5 fill-current" />
-                      <span>{labels.aiStopButton}</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={!hasApiKey || isScriptEmpty}
-                      onClick={() => void handleRunAiRewrite()}
-                      className={`${UI_TOKENS.button.primary} w-full inline-flex items-center justify-center gap-2 disabled:opacity-45 disabled:cursor-not-allowed`}
-                    >
-                      <Sparkles className="h-3.5 w-3.5" />
-                      <span>
-                        {aiOutputText.length > 0
-                          ? labels.aiRegenerateButton
-                          : labels.aiRewriteButton}
+                {/* 3. Fully Editable System Instruction */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <label className={`block ${UI_TOKENS.input.labelMini}`}>
+                        {labels.aiSystemInstructionLabel}
+                      </label>
+                      {isAiSystemCustomized && (
+                        <span className="rounded-md bg-violet-500/12 border border-violet-500/30 px-1.5 py-0.2 text-[10px] font-medium text-violet-600 dark:text-violet-400">
+                          {labels.aiSystemEditedBadge}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-[10px] font-mono text-text-faint">
+                        {labels.aiSystemChars(prefs.aiSystemInstruction.length)}
                       </span>
-                    </button>
-                  )}
+                      {isAiSystemCustomized && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPrefs((prev) => ({
+                              ...prev,
+                              aiSystemInstruction: buildDefaultAiSystemInstruction(
+                                prev.aiSourceMode,
+                                prev.aiPresetId
+                              ),
+                            }))
+                          }
+                          className="text-[11px] font-medium text-text-muted hover:text-text-main cursor-pointer"
+                        >
+                          {labels.aiSystemResetButton}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <textarea
+                    rows={8}
+                    data-native-undo="true"
+                    value={prefs.aiSystemInstruction}
+                    onChange={(e) =>
+                      setPrefs((prev) => ({...prev, aiSystemInstruction: e.target.value}))
+                    }
+                    placeholder={labels.aiSystemPlaceholder}
+                    className={`${UI_TOKENS.input.field} font-mono text-[11px] leading-relaxed resize-y min-h-[140px]`}
+                  />
                 </div>
               </div>
             )}
             </div>
+
+            {/* Pinned AI Model + Thinking + Action Dock */}
+            {prefs.activeTab === 'ai' && (
+              <div className="px-3.5 py-2.5 border-t border-border-subtle bg-surface-subtle/80 shrink-0 space-y-2">
+                {aiError && (
+                  <div className="rounded-xl border border-red-500/35 bg-red-500/10 p-2 text-[11px] text-red-600 dark:text-red-400 flex items-start gap-2">
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                    <span>{aiError}</span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-[1.45fr_1fr] gap-2">
+                  <label className="block space-y-1">
+                    <span className={`block ${UI_TOKENS.input.labelMini}`}>
+                      {labels.aiModelLabel}
+                    </span>
+                    <select
+                      value={prefs.aiModel}
+                      onChange={(e) =>
+                        setPrefs((prev) => ({
+                          ...prev,
+                          aiModel: e.target.value as GeminiModelId,
+                        }))
+                      }
+                      className={`${UI_TOKENS.input.field} py-1.5 text-[11px]`}
+                    >
+                      {GEMINI_4_EXPORT_MODEL_OPTIONS.map((modelOpt) => (
+                        <option key={modelOpt.id} value={modelOpt.id}>
+                          {modelOpt.shortLabel}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className={`block ${UI_TOKENS.input.labelMini}`}>
+                      {labels.aiReasoningLabel}
+                    </span>
+                    <select
+                      value={prefs.aiReasoningLevel}
+                      onChange={(e) =>
+                        setPrefs((prev) => ({
+                          ...prev,
+                          aiReasoningLevel: e.target.value as ReasoningLevel,
+                        }))
+                      }
+                      className={`${UI_TOKENS.input.field} py-1.5 text-[11px]`}
+                    >
+                      {REASONING_LEVEL_OPTIONS.map((lvl) => (
+                        <option key={lvl.id} value={lvl.id}>
+                          {lvl.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                {isStreamingAi ? (
+                  <button
+                    type="button"
+                    onClick={handleStopAiRewrite}
+                    className={`${UI_TOKENS.button.secondary} w-full inline-flex items-center justify-center gap-2`}
+                  >
+                    <Square className="h-3.5 w-3.5 fill-current" />
+                    <span>{labels.aiStopButton}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={!hasApiKey || isAiSourceEmpty}
+                    onClick={() => void handleRunAiRewrite()}
+                    className={`${UI_TOKENS.button.primary} w-full inline-flex items-center justify-center gap-2 disabled:opacity-45 disabled:cursor-not-allowed`}
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>
+                      {aiOutputText.length > 0
+                        ? labels.aiRegenerateButton
+                        : labels.aiRewriteButton}
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Right Pane: Live Preview & Actions */}
@@ -1436,6 +1627,18 @@ function ScriptExportModalContent({
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-violet-500">
                     <Loader2 className="h-3 w-3 animate-spin" />
                     <span>{labels.aiStreamingStatus}</span>
+                  </span>
+                )}
+                {prefs.activeTab === 'ai' && !isStreamingAi && aiLastRunMeta && (
+                  <span className="text-[10px] font-mono text-text-muted">
+                    {labels.aiRunTelemetry(
+                      GEMINI_4_EXPORT_MODEL_OPTIONS.find((m) => m.id === aiLastRunMeta.model)
+                        ?.shortLabel ?? aiLastRunMeta.model,
+                      REASONING_LEVEL_OPTIONS.find((r) => r.id === aiLastRunMeta.reasoningLevel)
+                        ?.label ?? aiLastRunMeta.reasoningLevel,
+                      `${(aiLastRunMeta.durationMs / 1000).toFixed(1)}s`,
+                      aiLastRunMeta.costText
+                    )}
                   </span>
                 )}
               </div>
