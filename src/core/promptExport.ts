@@ -25,7 +25,7 @@ export type PromptSectionHeaderStyle = 'markdown' | 'brackets' | 'plain_colon' |
 export type PromptExecutionSubHeaderStyle = 'inherit' | PromptSectionHeaderStyle;
 export type PromptExportLayout = 'prose_paragraph' | 'prose_beats' | 'shot_list' | 'tagless';
 export type PromptExecutionDimensionMode = 'combined' | 'separated_subsections';
-export type PromptNumberingStyle = 'none' | 'decimal' | 'state_id' | 'shot';
+export type PromptNumberingStyle = 'none' | 'decimal' | 'state_id' | 'shot' | 'custom';
 export type PromptAestheticStyle = 'key_value' | 'markdown_bullets' | 'values_only';
 export type PromptInlineTagStyle = 'strip' | 'colon_label' | 'keep_brackets';
 
@@ -62,10 +62,12 @@ export interface DeterministicExportOptions {
   executionSectionRules: Record<string, Partial<ExecutionSubsectionRule>>;
   subStateOrder: string[];
   inlineTagRules: Record<string, Partial<InlineTagExportRule>>;
+  defaultInlineTagTarget: 'visuals' | 'own_section';
   aestheticStyle: PromptAestheticStyle;
   layout: PromptExportLayout;
   dimensionMode: PromptExecutionDimensionMode;
   numberingStyle: PromptNumberingStyle;
+  customNumberingPrefix: string;
   repeatCharacterDescriptors: boolean;
   excludedSubStateTags: string[];
   dialogueFormat: PromptDialogueFormat;
@@ -117,35 +119,45 @@ export interface ResolvedExportBlock {
   stagingBlock: StagingBlock | null;
 }
 
+export const DEFAULT_EXPORT_ADDITIONAL_NOTES_SUFFIX = [
+  '## ADDITIONAL NOTES',
+  '- Keep hands natural and bare—avoid adding rings, watches, or unrequested jewelry (especially on older characters) unless explicitly specified in Wardrobe.',
+  '- No music or background music; keep audio strictly limited to natural ambient sound, diegetic foley, and spoken dialogue unless a score cue is explicitly specified.',
+  '- Do not render unrequested on-screen text, subtitles, or watermarks.',
+].join('\n');
+
 export const DEFAULT_DETERMINISTIC_EXPORT_OPTIONS: DeterministicExportOptions = {
   headerStyle: 'markdown',
   executionSubHeaderStyle: 'inherit',
   blockOrder: [],
   blockRules: {
-    INTENT: {included: true},
+    INTENT: {included: true, renameTo: 'GOAL'},
     LOGIC: {included: false},
-    OPENING: {included: true, mergeIntoExecution: true},
+    OPENING: {included: true, mergeIntoExecution: true, renameTo: 'First Frame'},
+    EXECUTION: {included: true, renameTo: 'SEQUENCE'},
   },
   executionSectionOrder: [],
   executionSectionRules: {},
   subStateOrder: [],
   inlineTagRules: {},
+  defaultInlineTagTarget: 'own_section',
   aestheticStyle: 'markdown_bullets',
-  layout: 'shot_list',
-  dimensionMode: 'combined',
-  numberingStyle: 'shot',
+  layout: 'prose_beats',
+  dimensionMode: 'separated_subsections',
+  numberingStyle: 'custom',
+  customNumberingPrefix: 'Seq',
   repeatCharacterDescriptors: false,
   excludedSubStateTags: [],
-  dialogueFormat: 'quoted_prose',
+  dialogueFormat: 'colon_quoted',
   noSubtitlesGuard: false,
-  cameraFormat: 'expanded_prose',
+  cameraFormat: 'keep_slot',
   audioFormat: 'labeled_sfx',
   onScreenTextFormat: 'labeled',
   referenceMode: 'resolve_names',
   expandAestheticTokens: true,
   includeTimestamps: true,
   prefixText: '',
-  suffixText: '',
+  suffixText: DEFAULT_EXPORT_ADDITIONAL_NOTES_SUFFIX,
 };
 
 export function cloneDeterministicExportOptions(
@@ -323,7 +335,11 @@ export function resolveExecutionSubsections(
   options: Partial<
     Pick<
       DeterministicExportOptions,
-      'executionSectionOrder' | 'executionSectionRules' | 'inlineTagRules' | 'excludedSubStateTags'
+      | 'executionSectionOrder'
+      | 'executionSectionRules'
+      | 'inlineTagRules'
+      | 'defaultInlineTagTarget'
+      | 'excludedSubStateTags'
     >
   > = {}
 ): ResolvedExecutionSubsection[] {
@@ -331,6 +347,7 @@ export function resolveExecutionSubsections(
     (options.excludedSubStateTags ?? []).map((t) => t.trim().toUpperCase()).filter(Boolean)
   );
   const inlineTagRules = options.inlineTagRules ?? {};
+  const defaultTarget = options.defaultInlineTagTarget ?? 'visuals';
   const executionSectionOrder = options.executionSectionOrder ?? [];
   const executionSectionRules = options.executionSectionRules ?? {};
   const detectedTags = extractExecutionSubStateTags(doc);
@@ -339,8 +356,9 @@ export function resolveExecutionSubsections(
   for (const info of detectedTags) {
     const rule = inlineTagRules[info.tag];
     const isExcluded = excludedSet.has(info.tag) || rule?.included === false;
-    if (!isExcluded && rule?.subsectionTarget === 'own_section') {
-      const label = rule.customLabel?.trim() || titleCaseTag(info.tag);
+    const effectiveTarget = rule?.subsectionTarget ?? defaultTarget;
+    if (!isExcluded && effectiveTarget === 'own_section') {
+      const label = rule?.customLabel?.trim() || titleCaseTag(info.tag);
       customTagEntries.push({
         id: `tag:${info.tag}`,
         defaultTitle: label,
@@ -813,6 +831,8 @@ function renderMergedStagingProse(
   ctx: TransformContext
 ): string {
   const parts: string[] = [];
+  const omitLabels = ctx.options.headerStyle === 'none' || ctx.options.layout === 'tagless';
+
   for (const item of mergedBlocks) {
     if (!item.stagingBlock) continue;
     const raw = renderStagingBlockBody(item.stagingBlock, ctx);
@@ -822,9 +842,17 @@ function renderMergedStagingProse(
       .map((line) => ensureSentenceEnding(line.replace(/^- /, '')))
       .filter(Boolean)
       .join(' ');
-    if (inline) parts.push(inline);
+    if (!inline) continue;
+    if (omitLabels) {
+      parts.push(inline);
+    } else {
+      const hasCustomRename = Boolean(ctx.options.blockRules[item.sourceName]?.renameTo?.trim());
+      const label =
+        hasCustomRename || item.sourceName !== 'OPENING' ? item.outputHeader : 'Opening';
+      parts.push(`${label}: ${inline}`);
+    }
   }
-  return parts.join(' ');
+  return parts.join(omitLabels ? ' ' : '\n');
 }
 
 function renderCameraSubState(
@@ -988,6 +1016,9 @@ function renderSubStateForExport(
 
 function classifyDimensionBucket(node: SubStateNode, ctx: TransformContext): string {
   switch (node.kind) {
+    case 'camera':
+    case 'timestamp':
+      return 'visuals';
     case 'dialogue':
       return 'dialogue';
     case 'foley':
@@ -997,7 +1028,10 @@ function classifyDimensionBucket(node: SubStateNode, ctx: TransformContext): str
       return 'text';
     default: {
       const upperTag = node.tag?.trim().toUpperCase();
-      if (upperTag && ctx.options.inlineTagRules[upperTag]?.subsectionTarget === 'own_section') {
+      const target =
+        (upperTag ? ctx.options.inlineTagRules[upperTag]?.subsectionTarget : undefined) ??
+        ctx.options.defaultInlineTagTarget;
+      if (upperTag && target === 'own_section') {
         return `tag:${upperTag}`;
       }
       return 'visuals';
@@ -1170,6 +1204,11 @@ function formatNumberingPrefix(
     case 'shot':
       num = `Shot ${item.itemNumber}`;
       break;
+    case 'custom': {
+      const customPrefix = ctx.options.customNumberingPrefix.trim();
+      num = customPrefix ? `${customPrefix} ${item.itemNumber}` : `${item.itemNumber}`;
+      break;
+    }
     case 'none':
       num = '';
       break;
@@ -1280,11 +1319,7 @@ function renderExecutionItemsBody(
 
     const parts: string[] = [];
     if (mergedStagingProse) {
-      parts.push(
-        ctx.options.headerStyle === 'none'
-          ? mergedStagingProse
-          : `Opening: ${mergedStagingProse}`
-      );
+      parts.push(mergedStagingProse);
     }
     if (renderedSubSections.length > 0) {
       parts.push(renderedSubSections.join('\n\n'));
@@ -1324,11 +1359,7 @@ function renderExecutionItemsBody(
     .filter(Boolean);
 
   if (mergedStagingProse) {
-    const openingPrefix =
-      layout === 'tagless' || ctx.options.headerStyle === 'none'
-        ? mergedStagingProse
-        : `Opening: ${mergedStagingProse}`;
-    return [openingPrefix, ...lines].join('\n');
+    return [mergedStagingProse, ...lines].join('\n');
   }
 
   return lines.join('\n');

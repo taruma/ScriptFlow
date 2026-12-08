@@ -144,6 +144,11 @@ const VALID_NUMBERING_STYLES = new Set<PromptNumberingStyle>([
   'decimal',
   'state_id',
   'shot',
+  'custom',
+]);
+const VALID_INLINE_TAG_TARGETS = new Set<'visuals' | 'own_section'>([
+  'visuals',
+  'own_section',
 ]);
 const VALID_DIALOGUE_FORMATS = new Set<PromptDialogueFormat>([
   'quoted_prose',
@@ -472,7 +477,16 @@ export function normalizeDeterministicOptions(
     ),
     subStateOrder: sanitizeSubStateOrder(obj.subStateOrder, fallback.subStateOrder),
     inlineTagRules: sanitizeInlineTagRules(obj.inlineTagRules, fallback.inlineTagRules),
+    defaultInlineTagTarget: pickValid(
+      obj.defaultInlineTagTarget,
+      VALID_INLINE_TAG_TARGETS,
+      fallback.defaultInlineTagTarget
+    ),
     numberingStyle: pickValid(obj.numberingStyle, VALID_NUMBERING_STYLES, fallback.numberingStyle),
+    customNumberingPrefix:
+      typeof obj.customNumberingPrefix === 'string'
+        ? obj.customNumberingPrefix
+        : fallback.customNumberingPrefix,
     repeatCharacterDescriptors:
       typeof obj.repeatCharacterDescriptors === 'boolean'
         ? obj.repeatCharacterDescriptors
@@ -546,7 +560,9 @@ export function deterministicOptionsEqual(
     a.layout !== b.layout ||
     a.dimensionMode !== b.dimensionMode ||
     a.executionSubHeaderStyle !== b.executionSubHeaderStyle ||
+    a.defaultInlineTagTarget !== b.defaultInlineTagTarget ||
     a.numberingStyle !== b.numberingStyle ||
+    a.customNumberingPrefix !== b.customNumberingPrefix ||
     a.repeatCharacterDescriptors !== b.repeatCharacterDescriptors ||
     a.dialogueFormat !== b.dialogueFormat ||
     a.noSubtitlesGuard !== b.noSubtitlesGuard ||
@@ -625,36 +641,19 @@ export function deterministicOptionsEqual(
     if (a.subStateOrder[i] !== b.subStateOrder[i]) return false;
   }
 
-  const inlineKeysA = Object.keys(a.inlineTagRules).filter((k) => {
-    const r = a.inlineTagRules[k];
-    return (
-      r &&
-      (r.included === false ||
-        (r.tagStyle !== undefined && r.tagStyle !== 'strip') ||
-        (r.customLabel ?? '') !== '' ||
-        (r.subsectionTarget !== undefined && r.subsectionTarget !== 'visuals'))
-    );
-  });
-  const inlineKeysB = Object.keys(b.inlineTagRules).filter((k) => {
-    const r = b.inlineTagRules[k];
-    return (
-      r &&
-      (r.included === false ||
-        (r.tagStyle !== undefined && r.tagStyle !== 'strip') ||
-        (r.customLabel ?? '') !== '' ||
-        (r.subsectionTarget !== undefined && r.subsectionTarget !== 'visuals'))
-    );
-  });
-  if (inlineKeysA.length !== inlineKeysB.length) return false;
-  for (const key of inlineKeysA) {
+  const allInlineKeys = new Set([
+    ...Object.keys(a.inlineTagRules),
+    ...Object.keys(b.inlineTagRules),
+  ]);
+  for (const key of allInlineKeys) {
     const ra = a.inlineTagRules[key];
     const rb = b.inlineTagRules[key];
-    if (!ra || !rb) return false;
     if (
-      (ra.included ?? true) !== (rb.included ?? true) ||
-      (ra.tagStyle ?? 'strip') !== (rb.tagStyle ?? 'strip') ||
-      (ra.customLabel ?? '') !== (rb.customLabel ?? '') ||
-      (ra.subsectionTarget ?? 'visuals') !== (rb.subsectionTarget ?? 'visuals')
+      (ra?.included ?? true) !== (rb?.included ?? true) ||
+      (ra?.tagStyle ?? 'strip') !== (rb?.tagStyle ?? 'strip') ||
+      (ra?.customLabel ?? '') !== (rb?.customLabel ?? '') ||
+      (ra?.subsectionTarget ?? a.defaultInlineTagTarget) !==
+        (rb?.subsectionTarget ?? b.defaultInlineTagTarget)
     ) {
       return false;
     }

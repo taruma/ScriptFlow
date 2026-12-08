@@ -534,7 +534,10 @@ export function inspectRecipeDetails(options: DeterministicExportOptions): Recip
   const headerStyle = labels.headerStyleOptions[options.headerStyle];
   const flowLabel = labels.layoutOptions[options.layout];
   const dimLabel = labels.dimensionModeOptions[options.dimensionMode];
-  const prefixLabel = labels.numberingOptions[options.numberingStyle];
+  const prefixLabel =
+    options.numberingStyle === 'custom'
+      ? `Custom (${options.customNumberingPrefix.trim() ? `${options.customNumberingPrefix.trim()} 1:` : '1:'})`
+      : labels.numberingOptions[options.numberingStyle];
 
   const executionParts = [flowLabel, dimLabel, `Prefix: ${prefixLabel}`];
   if (
@@ -572,6 +575,9 @@ export function inspectRecipeDetails(options: DeterministicExportOptions): Recip
   }
 
   const inlineTagRulesSummary: string[] = [];
+  if (options.defaultInlineTagTarget === 'own_section') {
+    inlineTagRulesSummary.push('Default: Own subsection');
+  }
   for (const tag of options.excludedSubStateTags) {
     if (!options.inlineTagRules[tag]) {
       inlineTagRulesSummary.push(`[${tag}]: Excluded`);
@@ -590,8 +596,8 @@ export function inspectRecipeDetails(options: DeterministicExportOptions): Recip
             : labels.inlineTagStyleOptions[rule.tagStyle]
         );
       }
-      if (rule.subsectionTarget === 'own_section') {
-        parts.push('Own subsection');
+      if (rule.subsectionTarget && rule.subsectionTarget !== options.defaultInlineTagTarget) {
+        parts.push(labels.inlineTagTargetOptions[rule.subsectionTarget]);
       }
     }
     if (parts.length > 0) {

@@ -150,6 +150,9 @@ describe('promptExportPrefs, recipe CRUD & legacy v1 migration', () => {
     const normalizedDefault = normalizeDeterministicOptions(
       {
         executionSubHeaderStyle: 'bogus',
+        defaultInlineTagTarget: 'bogus',
+        numberingStyle: 'bogus',
+        customNumberingPrefix: 123,
         executionSectionOrder: ['TAG:vfx', 'Dialogue', 'dialogue'],
         inlineTagRules: {
           light: {included: true, tagStyle: 'strip', customLabel: '', subsectionTarget: 'visuals'},
@@ -160,20 +163,53 @@ describe('promptExportPrefs, recipe CRUD & legacy v1 migration', () => {
     expect(normalizedDefault.executionSubHeaderStyle).toBe(
       DEFAULT_PROMPT_EXPORT_PREFS.deterministicOptions.executionSubHeaderStyle
     );
+    expect(normalizedDefault.defaultInlineTagTarget).toBe('own_section');
+    expect(normalizedDefault.numberingStyle).toBe('custom');
+    expect(normalizedDefault.customNumberingPrefix).toBe('Seq');
     expect(normalizedDefault.executionSectionOrder).toEqual(['tag:VFX', 'dialogue']);
     expect(
       deterministicOptionsEqual(
         {
           ...DEFAULT_PROMPT_EXPORT_PREFS.deterministicOptions,
           inlineTagRules: {
-            LIGHT: {included: true, tagStyle: 'strip', customLabel: '', subsectionTarget: 'visuals'},
+            LIGHT: {
+              included: true,
+              tagStyle: 'strip',
+              customLabel: '',
+              subsectionTarget: 'own_section',
+            },
           },
         },
         DEFAULT_PROMPT_EXPORT_PREFS.deterministicOptions
       )
     ).toBe(true);
     expect(
+      deterministicOptionsEqual(
+        {
+          ...DEFAULT_PROMPT_EXPORT_PREFS.deterministicOptions,
+          inlineTagRules: {
+            LIGHT: {
+              included: true,
+              tagStyle: 'strip',
+              customLabel: '',
+              subsectionTarget: 'visuals',
+            },
+          },
+        },
+        DEFAULT_PROMPT_EXPORT_PREFS.deterministicOptions
+      )
+    ).toBe(false);
+    expect(
       deterministicOptionsEqual(saved, DEFAULT_PROMPT_EXPORT_PREFS.deterministicOptions)
+    ).toBe(false);
+    expect(
+      deterministicOptionsEqual(
+        {
+          ...DEFAULT_PROMPT_EXPORT_PREFS.deterministicOptions,
+          customNumberingPrefix: 'Beat',
+        },
+        DEFAULT_PROMPT_EXPORT_PREFS.deterministicOptions
+      )
     ).toBe(false);
   });
 
@@ -303,7 +339,11 @@ describe('promptExportPrefs, recipe CRUD & legacy v1 migration', () => {
     // 2. Inspect Recipe details for UI preview
     const details = inspectRecipeDetails(current.savedRecipes[0].options);
     expect(details.headerStyle).toContain('Brackets');
-    expect(details.inlineTagRulesSummary).toEqual(['[LIGHT]: Label: "Rim:"']);
+    expect(details.executionSummary).toContain('Custom (Seq 1:)');
+    expect(details.inlineTagRulesSummary).toEqual([
+      'Default: Own subsection',
+      '[LIGHT]: Label: "Rim:"',
+    ]);
     expect(details.prefixText).toBe('35mm Kodak.');
 
     // 3. Reject invalid JSON & malformed pack gracefully

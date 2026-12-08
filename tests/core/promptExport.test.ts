@@ -41,32 +41,57 @@ describe('Deterministic Blueprint Transformer', () => {
     expect(empty.stats.shotCount).toBe(0);
   });
 
-  it('formats Default recipe with ## Markdown headers (INTENT -> AESTHETIC -> EXECUTION with OPENING merged), grouped HOLDs, and merged shot time ranges', () => {
+  it('formats Default recipe with GOAL, AESTHETIC, SEQUENCE (First Frame merged), split subsections, Seq prefix, CAM slots, and Additional Notes', () => {
     const result = exportPromptDeterministic(RICH_SCENE, DEFAULT_DETERMINISTIC_EXPORT_OPTIONS);
 
-    expect(result.text).toContain('## INTENT');
+    expect(result.text).toContain('## GOAL');
+    expect(result.text).not.toContain('## INTENT');
     expect(result.text).not.toContain('## LOGIC');
     expect(result.text).toContain('## AESTHETIC');
     expect(result.text).toContain('- Location: Rain-slicked neon rooftop at night');
     expect(result.text).not.toContain('## OPENING');
-    expect(result.text).toContain('## EXECUTION');
-    expect(result.text).toContain('Opening: Medium shot eye level');
-    expect(result.text).toContain('Shot 1 (00:00.0 - 00:05.0):');
-    expect(result.text).toContain('Shot 2 (00:05.0 - 00:07.5):');
-    expect(result.text).toContain('Shot 3 (00:07.5 - 00:10.0):');
-    expect(result.text).not.toContain('Shot 4');
-    const shot1Line = result.text.split('\n').find((line) => line.startsWith('Shot 1'));
-    expect(shot1Line).toContain('Eli steps from the stairwell.');
+    expect(result.text).toContain('## SEQUENCE');
+    expect(result.text).toContain('First Frame: CAM 01: MS eye level');
+    expect(result.text).toContain('### Action & Camera');
+    expect(result.text).toContain('Seq 1 [00:00.0 - 00:02.5] CAM 01: MS steady.');
+    expect(result.text).toContain('Seq 4 [00:07.5 - 00:10.0] Cut back to CAM 01.');
+    expect(result.text).toContain('### Dialogue');
+    expect(result.text).toContain('Seq 2 [00:02.5 - 00:05.0] Eli (low, guarded): "You\'re late."');
+    expect(result.text).toContain('### Audio & SFX');
+    expect(result.text).toContain('### On-Screen Text');
+    expect(result.text).toContain('### Block');
+    expect(result.text).toContain('### Act');
+    expect(result.text).toContain('### Light');
+    expect(result.text).toContain('## ADDITIONAL NOTES');
+    expect(result.text).toContain('Keep hands natural and bare');
+    expect(result.text).toContain('No music or background music');
     expect(result.stats.shotCount).toBe(3);
+
+    // Without timestamps, custom Seq prefix includes trailing colon (`Seq 1:`)
+    const noTimestamps = exportPromptDeterministic(RICH_SCENE, {
+      includeTimestamps: false,
+    });
+    expect(noTimestamps.text).toContain('Seq 1: CAM 01: MS steady.');
+    expect(noTimestamps.text).toContain('Seq 2: Eli (low, guarded): "You\'re late."');
   });
 
   it('supports continuous inline prose when headerStyle is none and layout is prose_paragraph', () => {
     const result = exportPromptDeterministic(RICH_SCENE, {
       headerStyle: 'none',
+      blockRules: {
+        INTENT: {included: true},
+        LOGIC: {included: false},
+        OPENING: {included: true, mergeIntoExecution: false},
+        EXECUTION: {included: true},
+      },
       aestheticStyle: 'values_only',
       layout: 'prose_paragraph',
+      dimensionMode: 'combined',
       numberingStyle: 'none',
+      dialogueFormat: 'quoted_prose',
+      cameraFormat: 'expanded_prose',
       includeTimestamps: false,
+      suffixText: '',
     });
 
     expect(result.text).not.toContain('[INTENT]');
@@ -91,8 +116,15 @@ describe('Deterministic Blueprint Transformer', () => {
   it('supports tagless layout preserving -> flow and canonical symbols without [TAG] brackets', () => {
     const result = exportPromptDeterministic(RICH_SCENE, {
       headerStyle: 'brackets',
+      blockRules: {
+        INTENT: {included: true},
+        LOGIC: {included: false},
+        OPENING: {included: true, mergeIntoExecution: false},
+        EXECUTION: {included: true},
+      },
       aestheticStyle: 'key_value',
       layout: 'tagless',
+      dimensionMode: 'combined',
       numberingStyle: 'none',
       dialogueFormat: 'curly_canonical',
       cameraFormat: 'compact_label',
@@ -101,6 +133,7 @@ describe('Deterministic Blueprint Transformer', () => {
       referenceMode: 'keep',
       expandAestheticTokens: false,
       includeTimestamps: true,
+      suffixText: '',
     });
 
     expect(result.text).toContain('[INTENT]');
@@ -148,7 +181,7 @@ describe('Deterministic Blueprint Transformer', () => {
     expect(aestheticPos).toBeGreaterThan(execPos);
   });
 
-  it('Case 2: merges OPENING into EXECUTION, renames EXECUTION -> SHOTLIST, and supports all header styles', () => {
+  it('Case 2: merges OPENING into EXECUTION with custom or default label, renames EXECUTION -> SHOTLIST, and supports all header styles', () => {
     const result = exportPromptDeterministic(RICH_SCENE, {
       headerStyle: 'markdown',
       blockRules: {
@@ -158,14 +191,29 @@ describe('Deterministic Blueprint Transformer', () => {
         EXECUTION: {included: true, renameTo: 'SHOTLIST'},
       },
       layout: 'shot_list',
+      dimensionMode: 'combined',
+      cameraFormat: 'expanded_prose',
       numberingStyle: 'shot',
       includeTimestamps: true,
+      suffixText: '',
     });
 
     expect(result.text).toContain('## SHOTLIST');
     expect(result.text).not.toContain('## OPENING');
     expect(result.text).not.toContain('## EXECUTION');
     expect(result.text).toContain('Opening: Medium shot eye level');
+
+    const customMergedLabel = exportPromptDeterministic(RICH_SCENE, {
+      headerStyle: 'markdown',
+      blockRules: {
+        INTENT: {included: false},
+        LOGIC: {included: false},
+        OPENING: {included: true, mergeIntoExecution: true, renameTo: 'Initial Frame'},
+        EXECUTION: {included: true, renameTo: 'SHOTLIST'},
+      },
+      suffixText: '',
+    });
+    expect(customMergedLabel.text).toContain('Initial Frame: CAM 01: MS eye level');
 
     const plainColon = exportPromptDeterministic(RICH_SCENE, {
       headerStyle: 'plain_colon',
@@ -186,9 +234,12 @@ describe('Deterministic Blueprint Transformer', () => {
       },
       layout: 'prose_beats',
       dimensionMode: 'separated_subsections',
+      defaultInlineTagTarget: 'visuals',
+      cameraFormat: 'expanded_prose',
       numberingStyle: 'decimal',
       dialogueFormat: 'colon_quoted',
       includeTimestamps: true,
+      suffixText: '',
     });
 
     expect(result.text).toContain('## SHOTLIST');
@@ -218,6 +269,7 @@ describe('Deterministic Blueprint Transformer', () => {
         OPENING: {included: false},
       },
       layout: 'shot_list',
+      dimensionMode: 'combined',
       numberingStyle: 'shot',
       excludedSubStateTags: ['BLOCK', 'LIGHT'],
       repeatCharacterDescriptors: true,
@@ -268,6 +320,7 @@ describe('Deterministic Blueprint Transformer', () => {
         OPENING: {included: false},
       },
       dimensionMode: 'separated_subsections' as const,
+      defaultInlineTagTarget: 'visuals' as const,
       executionSubHeaderStyle: 'brackets' as const,
       executionSectionOrder: ['dialogue', 'tag:LIGHT', 'visuals', 'audio', 'text'],
       executionSectionRules: {
@@ -284,6 +337,7 @@ describe('Deterministic Blueprint Transformer', () => {
         },
         BLOCK: {included: true, tagStyle: 'keep_brackets' as const},
       },
+      suffixText: '',
     };
 
     const resolvedSubs = resolveExecutionSubsections(doc, splitOptions);
@@ -329,11 +383,13 @@ describe('Deterministic Blueprint Transformer', () => {
       },
       dimensionMode: 'combined',
       layout: 'prose_beats',
+      dialogueFormat: 'quoted_prose',
       subStateOrder: ['DIALOGUE', 'ACT', 'CAM', 'AUDIO'],
       inlineTagRules: {
         LIGHT: {included: false},
         BLOCK: {included: true, tagStyle: 'colon_label', customLabel: 'Blocking'},
       },
+      suffixText: '',
     });
     expect(combinedResult.text).not.toContain('Cyan lightning flashes');
     expect(combinedResult.text).toContain('Blocking: Maya frame-left facing screen-right');

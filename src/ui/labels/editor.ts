@@ -954,7 +954,7 @@ export const EDITOR_LABELS = {
     recipesHeading: 'Recipes',
     defaultRecipeButton: 'Default',
     defaultRecipeTitle:
-      'INTENT → AESTHETIC → EXECUTION (OPENING merged) with Markdown headers & grouped shots',
+      'GOAL → AESTHETIC → SEQUENCE (First Frame merged), split by type with Seq 1: prefixes, CAM slots, and Additional Notes',
     saveRecipeButton: '+ Save',
     saveRecipePlaceholder: 'Recipe name (e.g. Shotlist + Split Dialogue)',
     saveRecipeConfirm: 'Save',
@@ -1025,7 +1025,11 @@ export const EDITOR_LABELS = {
       decimal: '1. 2. 3.',
       state_id: 'S1, S2, S3',
       shot: 'Shot 1, Shot 2',
+      custom: 'Custom prefix (e.g. Seq 1:)',
     } as const,
+    customNumberingPrefixLabel: 'Custom prefix',
+    customNumberingPrefixPlaceholder: 'e.g. Seq, Beat, Clip',
+    customNumberingPrefixAria: 'Custom line prefix label',
     aestheticStyleLabel: 'Lookbook ([AESTHETIC])',
     aestheticStyleOptions: {
       key_value: 'Key: Value',
@@ -1041,6 +1045,7 @@ export const EDITOR_LABELS = {
       omit: 'Hide camera',
     } as const,
     inlineTagsGroupLabel: 'Inline [TAG]s',
+    inlineTagDefaultTargetLabel: 'Default section',
     inlineTagsEmptyHint: 'No inline [TAG] Sub-States found in [EXECUTION].',
     inlineTagStyleOptions: {
       strip: 'Strip [TAG]',

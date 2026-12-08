@@ -1055,7 +1055,7 @@ function ScriptExportModalContent({
                               </div>
                             </div>
 
-                            {block.included && !block.mergeIntoExecution && (
+                            {block.included && (
                               <input
                                 type="text"
                                 data-native-undo="true"
@@ -1254,6 +1254,24 @@ function ScriptExportModalContent({
                     }
                     options={labels.numberingOptions}
                   />
+                  {opts.numberingStyle === 'custom' && (
+                    <label className="block space-y-1">
+                      <span className="block text-[11px] font-medium text-text-body">
+                        {labels.customNumberingPrefixLabel}
+                      </span>
+                      <input
+                        type="text"
+                        data-native-undo="true"
+                        aria-label={labels.customNumberingPrefixAria}
+                        value={opts.customNumberingPrefix}
+                        onChange={(e) =>
+                          updateDeterministicOption('customNumberingPrefix', e.target.value)
+                        }
+                        placeholder={labels.customNumberingPrefixPlaceholder}
+                        className={`${UI_TOKENS.input.field} py-1 text-[11px] font-mono`}
+                      />
+                    </label>
+                  )}
                 </CollapsibleGroup>
 
                 {/* 3. Sub-State Groups */}
@@ -1284,6 +1302,19 @@ function ScriptExportModalContent({
                     <span className="block text-[11px] font-mono font-semibold text-text-main">
                       {labels.inlineTagsGroupLabel}
                     </span>
+                    {opts.dimensionMode === 'separated_subsections' && (
+                      <SelectField
+                        label={labels.inlineTagDefaultTargetLabel}
+                        value={opts.defaultInlineTagTarget}
+                        onChange={(v) =>
+                          updateDeterministicOption(
+                            'defaultInlineTagTarget',
+                            v as 'visuals' | 'own_section'
+                          )
+                        }
+                        options={labels.inlineTagTargetOptions}
+                      />
+                    )}
                     {executionTags.length === 0 ? (
                       <p className="text-[11px] text-text-muted">{labels.inlineTagsEmptyHint}</p>
                     ) : (
@@ -1297,7 +1328,8 @@ function ScriptExportModalContent({
                             rule?.included !== undefined ? rule.included : !isExcludedByLegacy;
                           const tagStyle = rule?.tagStyle ?? 'strip';
                           const customLabel = rule?.customLabel ?? '';
-                          const subsectionTarget = rule?.subsectionTarget ?? 'visuals';
+                          const subsectionTarget =
+                            rule?.subsectionTarget ?? opts.defaultInlineTagTarget;
 
                           return (
                             <div
@@ -1520,12 +1552,12 @@ function ScriptExportModalContent({
                       {labels.prefixLabel}
                     </span>
                     <textarea
-                      rows={2}
+                      rows={4}
                       data-native-undo="true"
                       value={opts.prefixText}
                       onChange={(e) => updateDeterministicOption('prefixText', e.target.value)}
                       placeholder={labels.prefixPlaceholder}
-                      className={`${UI_TOKENS.input.field} resize-none`}
+                      className={`${UI_TOKENS.input.field} py-1.5 text-xs leading-relaxed resize-y min-h-[96px] auteur-pane-scroll`}
                     />
                   </label>
                   <label className="block space-y-1">
@@ -1533,12 +1565,12 @@ function ScriptExportModalContent({
                       {labels.suffixLabel}
                     </span>
                     <textarea
-                      rows={2}
+                      rows={7}
                       data-native-undo="true"
                       value={opts.suffixText}
                       onChange={(e) => updateDeterministicOption('suffixText', e.target.value)}
                       placeholder={labels.suffixPlaceholder}
-                      className={`${UI_TOKENS.input.field} resize-none`}
+                      className={`${UI_TOKENS.input.field} py-1.5 text-xs leading-relaxed resize-y min-h-[140px] auteur-pane-scroll`}
                     />
                   </label>
                 </CollapsibleGroup>
