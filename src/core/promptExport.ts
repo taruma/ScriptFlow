@@ -15,35 +15,45 @@ import type {
   BeatCameraLink,
   CharacterBinding,
   ExecutionBeat,
+  MacroBlockKind,
   StagingBlock,
   SubStateNode,
 } from './types.ts';
 
-export type PromptExportPresetId =
-  | 'narrative_prose'
-  | 'multi_shot'
-  | 'timecoded_av'
-  | 'visual_only'
-  | 'compact_tagless';
+export type PromptExportPresetId = 'single_paragraph' | 'shot_by_shot' | 'tagless_flow';
 
-export type PromptExportLayout =
-  | 'prose_paragraph'
-  | 'prose_beats'
-  | 'shot_list'
-  | 'timecoded'
-  | 'tagless';
+export type PromptSectionHeaderStyle = 'markdown' | 'brackets' | 'plain_colon' | 'none';
+export type PromptExportLayout = 'prose_paragraph' | 'prose_beats' | 'shot_list' | 'tagless';
+export type PromptExecutionDimensionMode = 'combined' | 'separated_subsections';
+export type PromptNumberingStyle = 'none' | 'decimal' | 'state_id' | 'shot';
+export type PromptAestheticStyle = 'key_value' | 'markdown_bullets' | 'values_only';
+export type PromptClipSplitMode = 'single_document' | 'per_shot' | 'per_beat';
 
-export type PromptStagingMode = 'inline_prose' | 'labeled_header' | 'execution_only';
 export type PromptDialogueFormat = 'quoted_prose' | 'colon_quoted' | 'curly_canonical' | 'omit';
 export type PromptCameraFormat = 'expanded_prose' | 'compact_label' | 'keep_slot' | 'omit';
 export type PromptAudioFormat = 'labeled_sfx' | 'natural_prose' | 'canonical_symbols' | 'omit';
 export type PromptOnScreenTextFormat = 'labeled' | 'canonical' | 'omit';
 export type PromptReferenceMode = 'resolve_names' | 'keep';
 
+export interface MacroBlockExportRule {
+  included: boolean;
+  renameTo: string;
+  mergeIntoExecution: boolean;
+}
+
 export interface DeterministicExportOptions {
+  headerStyle: PromptSectionHeaderStyle;
+  blockOrder: string[];
+  blockRules: Record<string, Partial<MacroBlockExportRule>>;
+  aestheticStyle: PromptAestheticStyle;
   layout: PromptExportLayout;
-  stagingMode: PromptStagingMode;
-  includeIntent: boolean;
+  dimensionMode: PromptExecutionDimensionMode;
+  numberingStyle: PromptNumberingStyle;
+  splitMode: PromptClipSplitMode;
+  repeatStagingPerClip: boolean;
+  repeatCharacterDescriptors: boolean;
+  includeBlocking: boolean;
+  includeLighting: boolean;
   dialogueFormat: PromptDialogueFormat;
   noSubtitlesGuard: boolean;
   cameraFormat: PromptCameraFormat;
@@ -52,6 +62,8 @@ export interface DeterministicExportOptions {
   referenceMode: PromptReferenceMode;
   expandAestheticTokens: boolean;
   includeTimestamps: boolean;
+  prefixText: string;
+  suffixText: string;
 }
 
 export interface PromptExportPreset {
@@ -70,94 +82,103 @@ export interface PromptExportStats {
   hasTimestamps: boolean;
 }
 
+export interface PromptExportClip {
+  index: number;
+  label: string;
+  timestamp?: string;
+  text: string;
+}
+
 export interface DeterministicExportResult {
   text: string;
   stats: PromptExportStats;
+  clips: PromptExportClip[];
 }
+
+export interface ResolvedExportBlock {
+  sourceName: string;
+  outputHeader: string;
+  kind: MacroBlockKind;
+  included: boolean;
+  mergeIntoExecution: boolean;
+  isExecution: boolean;
+  stagingBlock: StagingBlock | null;
+}
+
+const BASE_DEFAULT_OPTIONS: DeterministicExportOptions = {
+  headerStyle: 'none',
+  blockOrder: [],
+  blockRules: {
+    INTENT: {included: false},
+    OPENING: {mergeIntoExecution: true},
+  },
+  aestheticStyle: 'values_only',
+  layout: 'prose_paragraph',
+  dimensionMode: 'combined',
+  numberingStyle: 'none',
+  splitMode: 'single_document',
+  repeatStagingPerClip: true,
+  repeatCharacterDescriptors: false,
+  includeBlocking: true,
+  includeLighting: true,
+  dialogueFormat: 'quoted_prose',
+  noSubtitlesGuard: false,
+  cameraFormat: 'expanded_prose',
+  audioFormat: 'labeled_sfx',
+  onScreenTextFormat: 'labeled',
+  referenceMode: 'resolve_names',
+  expandAestheticTokens: true,
+  includeTimestamps: false,
+  prefixText: '',
+  suffixText: '',
+};
 
 export const DETERMINISTIC_EXPORT_PRESETS: readonly PromptExportPreset[] = [
   {
-    id: 'narrative_prose',
-    label: 'Narrative Prose',
-    description: 'Flowing paragraph prose with expanded shot terms and quoted dialogue',
+    id: 'single_paragraph',
+    label: 'Single Paragraph',
+    description: 'Continuous prompt block merging Staging lookbook and Execution flow',
     options: {
-      layout: 'prose_paragraph',
-      stagingMode: 'inline_prose',
-      includeIntent: false,
-      dialogueFormat: 'quoted_prose',
-      noSubtitlesGuard: false,
-      cameraFormat: 'expanded_prose',
-      audioFormat: 'labeled_sfx',
-      onScreenTextFormat: 'labeled',
-      referenceMode: 'resolve_names',
-      expandAestheticTokens: true,
-      includeTimestamps: false,
+      ...BASE_DEFAULT_OPTIONS,
+      blockRules: {
+        INTENT: {included: false},
+        OPENING: {mergeIntoExecution: true},
+      },
     },
   },
   {
-    id: 'multi_shot',
-    label: 'Multi-Shot List',
-    description: 'Grouped Shot 1 / Shot 2 cuts with camera and staging context',
+    id: 'shot_by_shot',
+    label: 'Shot-by-Shot',
+    description: 'Markdown section headers with grouped Shot cuts and timestamps',
     options: {
+      ...BASE_DEFAULT_OPTIONS,
+      headerStyle: 'markdown',
+      blockRules: {
+        INTENT: {included: false},
+        OPENING: {mergeIntoExecution: false},
+      },
+      aestheticStyle: 'markdown_bullets',
       layout: 'shot_list',
-      stagingMode: 'labeled_header',
-      includeIntent: false,
-      dialogueFormat: 'quoted_prose',
-      noSubtitlesGuard: false,
-      cameraFormat: 'expanded_prose',
-      audioFormat: 'labeled_sfx',
-      onScreenTextFormat: 'labeled',
-      referenceMode: 'resolve_names',
-      expandAestheticTokens: true,
+      dimensionMode: 'combined',
+      numberingStyle: 'shot',
       includeTimestamps: true,
     },
   },
   {
-    id: 'timecoded_av',
-    label: 'Timecoded A/V',
-    description: 'Timestamp-anchored lines with speaker-colon dialogue and SFX labels',
+    id: 'tagless_flow',
+    label: 'Tagless Flow',
+    description: 'Preserves -> chains, tokens, and canonical symbols without [TAG] brackets',
     options: {
-      layout: 'timecoded',
-      stagingMode: 'labeled_header',
-      includeIntent: false,
-      dialogueFormat: 'colon_quoted',
-      noSubtitlesGuard: false,
-      cameraFormat: 'compact_label',
-      audioFormat: 'labeled_sfx',
-      onScreenTextFormat: 'labeled',
-      referenceMode: 'keep',
-      expandAestheticTokens: true,
-      includeTimestamps: true,
-    },
-  },
-  {
-    id: 'visual_only',
-    label: 'Visual-Only Prose',
-    description: 'Pure silent visual prose with dialogue, SFX, and on-screen text removed',
-    options: {
-      layout: 'prose_paragraph',
-      stagingMode: 'inline_prose',
-      includeIntent: false,
-      dialogueFormat: 'omit',
-      noSubtitlesGuard: false,
-      cameraFormat: 'expanded_prose',
-      audioFormat: 'omit',
-      onScreenTextFormat: 'omit',
-      referenceMode: 'resolve_names',
-      expandAestheticTokens: true,
-      includeTimestamps: false,
-    },
-  },
-  {
-    id: 'compact_tagless',
-    label: 'Compact Tagless',
-    description: 'Strips [TAG] brackets while keeping canonical -> flow and symbols',
-    options: {
+      ...BASE_DEFAULT_OPTIONS,
+      headerStyle: 'brackets',
+      blockRules: {
+        INTENT: {included: true},
+      },
+      aestheticStyle: 'key_value',
       layout: 'tagless',
-      stagingMode: 'labeled_header',
-      includeIntent: true,
+      dimensionMode: 'combined',
+      numberingStyle: 'none',
       dialogueFormat: 'curly_canonical',
-      noSubtitlesGuard: false,
       cameraFormat: 'compact_label',
       audioFormat: 'canonical_symbols',
       onScreenTextFormat: 'canonical',
@@ -170,7 +191,28 @@ export const DETERMINISTIC_EXPORT_PRESETS: readonly PromptExportPreset[] = [
 
 export const DEFAULT_DETERMINISTIC_EXPORT_OPTIONS: DeterministicExportOptions = {
   ...DETERMINISTIC_EXPORT_PRESETS[0].options,
+  blockOrder: [...DETERMINISTIC_EXPORT_PRESETS[0].options.blockOrder],
+  blockRules: {
+    INTENT: {...DETERMINISTIC_EXPORT_PRESETS[0].options.blockRules.INTENT},
+    OPENING: {...DETERMINISTIC_EXPORT_PRESETS[0].options.blockRules.OPENING},
+  },
 };
+
+export function cloneDeterministicExportOptions(
+  options: DeterministicExportOptions
+): DeterministicExportOptions {
+  const clonedRules: Record<string, Partial<MacroBlockExportRule>> = {};
+  for (const [key, rule] of Object.entries(options.blockRules)) {
+    if (rule) {
+      clonedRules[key] = {...rule};
+    }
+  }
+  return {
+    ...options,
+    blockOrder: [...options.blockOrder],
+    blockRules: clonedRules,
+  };
+}
 
 export function getDeterministicExportPreset(id: PromptExportPresetId): PromptExportPreset {
   return (
@@ -202,6 +244,8 @@ const CHARACTER_AS_DECLARATION_REGEX =
 const REFERENCE_ANNOTATION_REGEX = /\s*\(\s*(?:reference|ref)\s*:\s*@[A-Za-z0-9_-]+\s*\)/gi;
 const VOICE_ANNOTATION_REGEX = /\s*\(\s*voice\s*:\s*@[A-Za-z0-9_-]+\s*\)/gi;
 const ANY_AT_REF_REGEX = /(?<![A-Za-z0-9._%+-])@([A-Za-z0-9_-]+)/g;
+const TIMESTAMP_RANGE_SPLIT_REGEX = /^(.+?)\s*(?:-|–|—)\s*(.+)$/;
+const CHARACTER_AESTHETIC_KEYS = /^(?:wardrobe|characters?|appearance|cast|costume)$/i;
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -243,7 +287,6 @@ function expandCameraAbbreviations(text: string): string {
       if (prevChar && /[A-Za-z0-9]/.test(prevChar)) {
         return match;
       }
-      // Mid-sentence expansions stay lowercase unless preceded by sentence boundary
       const before = full.slice(0, offset).trimEnd();
       if (before.length > 0 && !/[.:;!?]$/.test(before)) {
         return expanded.charAt(0).toLowerCase() + expanded.slice(1);
@@ -253,11 +296,207 @@ function expandCameraAbbreviations(text: string): string {
   });
 }
 
+export function formatSectionHeader(
+  title: string,
+  style: PromptSectionHeaderStyle,
+  level: 2 | 3 = 2
+): string {
+  const clean = title.trim();
+  if (!clean) return '';
+  switch (style) {
+    case 'markdown':
+      return `${'#'.repeat(level)} ${clean}`;
+    case 'brackets':
+      return `[${clean}]`;
+    case 'plain_colon':
+      return `${clean}:`;
+    case 'none':
+      return level === 3 ? `${clean}:` : '';
+  }
+}
+
+export function resolveDocumentBlockPipeline(
+  doc: AuteurDocument,
+  options: Pick<DeterministicExportOptions, 'blockOrder' | 'blockRules'>
+): ResolvedExportBlock[] {
+  const bySourceName = new Map<
+    string,
+    {kind: MacroBlockKind; isExecution: boolean; stagingBlock: StagingBlock | null}
+  >();
+  const docOrder: string[] = [];
+
+  for (const block of doc.stagingBlocks) {
+    const key = block.name.trim().toUpperCase();
+    if (!key || bySourceName.has(key)) continue;
+    bySourceName.set(key, {
+      kind: block.kind,
+      isExecution: false,
+      stagingBlock: block,
+    });
+    docOrder.push(key);
+  }
+
+  if (doc.execution) {
+    const execKey = 'EXECUTION';
+    bySourceName.set(execKey, {
+      kind: 'EXECUTION',
+      isExecution: true,
+      stagingBlock: null,
+    });
+    docOrder.push(execKey);
+  }
+
+  const orderedNames: string[] = [];
+  const seen = new Set<string>();
+
+  for (const rawName of options.blockOrder) {
+    const key = rawName.trim().toUpperCase();
+    if (!key || seen.has(key) || !bySourceName.has(key)) continue;
+    seen.add(key);
+    orderedNames.push(key);
+  }
+
+  for (const key of docOrder) {
+    if (!seen.has(key)) {
+      seen.add(key);
+      orderedNames.push(key);
+    }
+  }
+
+  const execRule = options.blockRules['EXECUTION'];
+  const executionIncluded = execRule?.included ?? true;
+
+  return orderedNames.map((sourceName) => {
+    const entry = bySourceName.get(sourceName)!;
+    const rule = options.blockRules[sourceName];
+    const defaultIncluded = sourceName === 'INTENT' ? false : true;
+    const included = typeof rule?.included === 'boolean' ? rule.included : defaultIncluded;
+    const rawRename = rule?.renameTo?.trim();
+    const outputHeader =
+      rawRename && rawRename.length > 0
+        ? rawRename
+        : entry.isExecution && doc.execution
+          ? doc.execution.headerName
+          : entry.stagingBlock?.name ?? sourceName;
+    const mergeIntoExecution =
+      !entry.isExecution && executionIncluded && Boolean(rule?.mergeIntoExecution);
+
+    return {
+      sourceName,
+      outputHeader,
+      kind: entry.kind,
+      included,
+      mergeIntoExecution,
+      isExecution: entry.isExecution,
+      stagingBlock: entry.stagingBlock,
+    };
+  });
+}
+
+interface CharacterDescriptorEntry {
+  name: string;
+  descriptor: string;
+}
+
 interface TransformContext {
   options: DeterministicExportOptions;
   tokenMap: Map<string, string>;
   tokenRegex: RegExp | null;
   refNameMap: Map<string, string>;
+  characterDescriptors: CharacterDescriptorEntry[];
+}
+
+function extractCharacterDescriptors(
+  doc: AuteurDocument,
+  characters: readonly CharacterBinding[],
+  refNameMap: ReadonlyMap<string, string>
+): CharacterDescriptorEntry[] {
+  const byNameLower = new Map<string, CharacterDescriptorEntry>();
+
+  const registerDescriptor = (rawName: string, rawDesc: string) => {
+    const name = rawName.trim();
+    const desc = normalizeWhitespace(rawDesc);
+    if (!name || !desc) return;
+    const key = name.toLowerCase();
+    if (!byNameLower.has(key)) {
+      byNameLower.set(key, {name, descriptor: desc});
+    }
+  };
+
+  const resolveRefsInDesc = (text: string): string => {
+    let out = text.replace(REFERENCE_ANNOTATION_REGEX, '').replace(VOICE_ANNOTATION_REGEX, '');
+    out = out.replace(ANY_AT_REF_REGEX, (_full, handle: string) => {
+      const bound = refNameMap.get(`@${handle.toLowerCase()}`);
+      return bound ?? handle.replace(/[_-]+/g, ' ');
+    });
+    return normalizeWhitespace(out);
+  };
+
+  // 1. Check [CHARACTERS] blocks for `@ref as Name: description` or `Name — description`
+  for (const block of doc.stagingBlocks) {
+    if (block.kind !== 'CHARACTERS') continue;
+    for (const rawLine of block.lines) {
+      const trimmed = rawLine.trim();
+      if (!trimmed) continue;
+      const resolved = resolveRefsInDesc(
+        trimmed.replace(CHARACTER_AS_DECLARATION_REGEX, (_full, _ref, name: string) => name.trim())
+      );
+      const splitMatch = /^([A-Za-z0-9 _-]+?)(?:\s*[:—–-]\s+|\s+(?:in|wearing)\s+)(.+)$/i.exec(
+        resolved
+      );
+      if (splitMatch) {
+        const candidateName = splitMatch[1].trim();
+        const isBound =
+          characters.some((c) => c.name.toLowerCase() === candidateName.toLowerCase()) ||
+          /^[A-Z]/.test(candidateName);
+        if (isBound) {
+          registerDescriptor(candidateName, resolved);
+        }
+      }
+    }
+  }
+
+  // 2. Check [AESTHETIC] Wardrobe / Characters / Appearance rows (`Name in ...` / `Name: ...`)
+  const knownNames = characters.map((c) => c.name).sort((a, b) => b.length - a.length);
+  for (const block of doc.stagingBlocks) {
+    if (block.kind !== 'AESTHETIC') continue;
+    for (const rawLine of block.lines) {
+      const parsed = parseAestheticLine(rawLine.trim());
+      if (parsed.type !== 'kv' || !CHARACTER_AESTHETIC_KEYS.test(parsed.key)) continue;
+
+      const segments = parsed.value
+        .split(';')
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      for (const seg of segments) {
+        const tokenSegs = extractAestheticTokenSegments(seg);
+        const rawDesc = tokenSegs.length > 0 ? tokenSegs[0].description : seg;
+        const cleanSeg = resolveRefsInDesc(rawDesc);
+        if (!cleanSeg) continue;
+
+        let matchedName: string | null = null;
+        for (const name of knownNames) {
+          const nameRegex = new RegExp(`^${escapeRegex(name)}\\b`, 'i');
+          if (nameRegex.test(cleanSeg)) {
+            matchedName = name;
+            break;
+          }
+        }
+        if (!matchedName) {
+          const leadIn = /^([A-Z][A-Za-z0-9_-]+)\s+(?:in|wearing|with)\s+/i.exec(cleanSeg);
+          if (leadIn) {
+            matchedName = leadIn[1];
+          }
+        }
+        if (matchedName) {
+          registerDescriptor(matchedName, cleanSeg);
+        }
+      }
+    }
+  }
+
+  return Array.from(byNameLower.values());
 }
 
 function buildTransformContext(
@@ -288,11 +527,14 @@ function buildTransformContext(
     refNameMap.set(ch.ref.toLowerCase(), ch.name);
   }
 
+  const characterDescriptors = extractCharacterDescriptors(doc, characters, refNameMap);
+
   return {
     options,
     tokenMap,
     tokenRegex,
     refNameMap,
+    characterDescriptors,
   };
 }
 
@@ -386,7 +628,7 @@ function formatStagingCameraPrefix(line: string, ctx: TransformContext): string 
   return rest;
 }
 
-function renderStagingBlockText(block: StagingBlock, ctx: TransformContext): string {
+function renderStagingBlockBody(block: StagingBlock, ctx: TransformContext): string {
   const lines: string[] = [];
 
   for (const rawLine of block.lines) {
@@ -397,14 +639,21 @@ function renderStagingBlockText(block: StagingBlock, ctx: TransformContext): str
       const parsed = parseAestheticLine(trimmed);
       if (parsed.type === 'kv') {
         const cleanValue = transformAestheticRowValue(parsed.value, ctx);
-        if (cleanValue.length > 0) {
-          lines.push(`${parsed.key}: ${cleanValue}`);
+        if (!cleanValue) continue;
+        if (ctx.options.aestheticStyle === 'values_only') {
+          lines.push(cleanValue);
+        } else if (ctx.options.aestheticStyle === 'markdown_bullets') {
+          lines.push(`- ${parsed.key}: ${cleanValue}`);
         } else {
-          lines.push(`${parsed.key}:`);
+          lines.push(`${parsed.key}: ${cleanValue}`);
         }
       } else {
         const cleanFree = applyReferenceResolution(parsed.raw, ctx);
-        if (cleanFree.length > 0) lines.push(cleanFree);
+        if (cleanFree.length > 0) {
+          lines.push(
+            ctx.options.aestheticStyle === 'markdown_bullets' ? `- ${cleanFree}` : cleanFree
+          );
+        }
       }
       continue;
     }
@@ -415,62 +664,40 @@ function renderStagingBlockText(block: StagingBlock, ctx: TransformContext): str
     }
   }
 
+  if (ctx.options.headerStyle === 'none') {
+    return lines.map((line) => ensureSentenceEnding(line)).join(' ');
+  }
+
   return lines.join('\n');
 }
 
-function buildStagingOutput(doc: AuteurDocument, ctx: TransformContext): string {
-  if (ctx.options.stagingMode === 'execution_only') {
-    return '';
+function renderStagingSection(resolved: ResolvedExportBlock, ctx: TransformContext): string {
+  if (!resolved.stagingBlock) return '';
+  const body = renderStagingBlockBody(resolved.stagingBlock, ctx);
+  if (!body) return '';
+
+  const header = formatSectionHeader(resolved.outputHeader, ctx.options.headerStyle, 2);
+  if (!header) return body;
+  return `${header}\n${body}`;
+}
+
+function renderMergedStagingProse(
+  mergedBlocks: readonly ResolvedExportBlock[],
+  ctx: TransformContext
+): string {
+  const parts: string[] = [];
+  for (const item of mergedBlocks) {
+    if (!item.stagingBlock) continue;
+    const raw = renderStagingBlockBody(item.stagingBlock, ctx);
+    if (!raw) continue;
+    const inline = raw
+      .split('\n')
+      .map((line) => ensureSentenceEnding(line.replace(/^- /, '')))
+      .filter(Boolean)
+      .join(' ');
+    if (inline) parts.push(inline);
   }
-
-  const includedBlocks = doc.stagingBlocks.filter((block) => {
-    if (block.kind === 'INTENT' && !ctx.options.includeIntent) {
-      return false;
-    }
-    return true;
-  });
-
-  if (includedBlocks.length === 0) {
-    return '';
-  }
-
-  if (ctx.options.stagingMode === 'labeled_header') {
-    const renderedBlocks = includedBlocks
-      .map((block) => {
-        const body = renderStagingBlockText(block, ctx);
-        if (!body) return '';
-        return `[${block.name}]\n${body}`;
-      })
-      .filter((entry) => entry.length > 0);
-    return renderedBlocks.join('\n\n');
-  }
-
-  // inline_prose: collapse Staging into concise natural sentences
-  const proseParts: string[] = [];
-  for (const block of includedBlocks) {
-    const body = renderStagingBlockText(block, ctx);
-    if (!body) continue;
-
-    if (block.kind === 'AESTHETIC') {
-      const clauses = body
-        .split('\n')
-        .map((line) => line.trim())
-        .filter((line) => line.length > 0);
-      if (clauses.length > 0) {
-        proseParts.push(ensureSentenceEnding(clauses.join('. ')));
-      }
-    } else {
-      const sentences = body
-        .split('\n')
-        .map((line) => ensureSentenceEnding(line))
-        .filter((line) => line.length > 0);
-      if (sentences.length > 0) {
-        proseParts.push(sentences.join(' '));
-      }
-    }
-  }
-
-  return proseParts.join(' ');
+  return parts.join(' ');
 }
 
 function renderCameraSubState(
@@ -492,7 +719,6 @@ function renderCameraSubState(
       }
       return 'Cut back to previous framing';
     }
-    // Bare HOLD or empty [CAM] is omitted so prose doesn't repeat stale tags
     return '';
   }
 
@@ -588,6 +814,12 @@ function renderSubStateForExport(
     case 'camera':
       rendered = renderCameraSubState(node, link, ctx);
       break;
+    case 'block':
+      rendered = ctx.options.includeBlocking ? applyTextTransforms(node.body, ctx) : '';
+      break;
+    case 'light':
+      rendered = ctx.options.includeLighting ? applyTextTransforms(node.body, ctx) : '';
+      break;
     case 'dialogue':
       rendered = renderDialogueSubState(node, ctx);
       break;
@@ -617,135 +849,338 @@ function renderSubStateForExport(
   return rendered;
 }
 
-function renderBeatSegments(
-  beat: ExecutionBeat,
-  link: BeatCameraLink | undefined,
-  ctx: TransformContext
-): string[] {
-  return beat.subStates
-    .map((node) => renderSubStateForExport(node, link, ctx))
-    .filter((segment) => segment.length > 0);
+type ExecutionDimensionBucket = 'action' | 'dialogue' | 'audio' | 'text';
+
+function classifyDimensionBucket(kind: SubStateNode['kind']): ExecutionDimensionBucket {
+  switch (kind) {
+    case 'dialogue':
+      return 'dialogue';
+    case 'foley':
+    case 'score':
+      return 'audio';
+    case 'onscreen_text':
+      return 'text';
+    default:
+      return 'action';
+  }
 }
 
-function joinBeatAsProse(segments: readonly string[]): string {
+interface ExportExecutionItem {
+  itemNumber: number;
+  beatIndex: number;
+  timestamp?: string;
+  combinedSegments: string[];
+  actionSegments: string[];
+  dialogueSegments: string[];
+  audioSegments: string[];
+  textSegments: string[];
+}
+
+function mergeTimestampRange(timestamps: readonly string[]): string | undefined {
+  const nonEmpty = timestamps.map((t) => t.trim()).filter(Boolean);
+  if (nonEmpty.length === 0) return undefined;
+  if (nonEmpty.length === 1) return nonEmpty[0];
+
+  const first = nonEmpty[0];
+  const last = nonEmpty[nonEmpty.length - 1];
+  const firstMatch = TIMESTAMP_RANGE_SPLIT_REGEX.exec(first);
+  const lastMatch = TIMESTAMP_RANGE_SPLIT_REGEX.exec(last);
+  if (firstMatch && lastMatch) {
+    return `${firstMatch[1].trim()} - ${lastMatch[2].trim()}`;
+  }
+  return first;
+}
+
+function buildExecutionItems(
+  beats: readonly ExecutionBeat[],
+  beatLinks: readonly BeatCameraLink[],
+  ctx: TransformContext,
+  forceBeatGrouping = false
+): ExportExecutionItem[] {
+  if (beats.length === 0) return [];
+
+  const useShotGrouping = !forceBeatGrouping && ctx.options.layout === 'shot_list';
+
+  if (!useShotGrouping) {
+    return beats
+      .map((beat, idx) => {
+        const link = beatLinks[idx];
+        const combinedSegments: string[] = [];
+        const actionSegments: string[] = [];
+        const dialogueSegments: string[] = [];
+        const audioSegments: string[] = [];
+        const textSegments: string[] = [];
+
+        for (const node of beat.subStates) {
+          const rendered = renderSubStateForExport(node, link, ctx);
+          if (!rendered) continue;
+          combinedSegments.push(rendered);
+          const bucket = classifyDimensionBucket(node.kind);
+          if (bucket === 'action') actionSegments.push(rendered);
+          else if (bucket === 'dialogue') dialogueSegments.push(rendered);
+          else if (bucket === 'audio') audioSegments.push(rendered);
+          else textSegments.push(rendered);
+        }
+
+        return {
+          itemNumber: idx + 1,
+          beatIndex: beat.index,
+          timestamp: beat.timestamp,
+          combinedSegments,
+          actionSegments,
+          dialogueSegments,
+          audioSegments,
+          textSegments,
+        };
+      })
+      .filter((item) => item.combinedSegments.length > 0);
+  }
+
+  interface ShotAccumulator {
+    shotNumber: number;
+    firstBeatIndex: number;
+    timestamps: string[];
+    combinedSegments: string[];
+    actionSegments: string[];
+    dialogueSegments: string[];
+    audioSegments: string[];
+    textSegments: string[];
+  }
+
+  const groups: ShotAccumulator[] = [];
+  let current: ShotAccumulator | null = null;
+
+  beats.forEach((beat, idx) => {
+    const link = beatLinks[idx];
+    if (!current || link?.isCutFromPrevious) {
+      current = {
+        shotNumber: groups.length + 1,
+        firstBeatIndex: beat.index,
+        timestamps: [],
+        combinedSegments: [],
+        actionSegments: [],
+        dialogueSegments: [],
+        audioSegments: [],
+        textSegments: [],
+      };
+      groups.push(current);
+    }
+
+    if (beat.timestamp) {
+      current.timestamps.push(beat.timestamp);
+    }
+
+    for (const node of beat.subStates) {
+      const rendered = renderSubStateForExport(node, link, ctx);
+      if (!rendered) continue;
+      current.combinedSegments.push(rendered);
+      const bucket = classifyDimensionBucket(node.kind);
+      if (bucket === 'action') current.actionSegments.push(rendered);
+      else if (bucket === 'dialogue') current.dialogueSegments.push(rendered);
+      else if (bucket === 'audio') current.audioSegments.push(rendered);
+      else current.textSegments.push(rendered);
+    }
+  });
+
+  return groups
+    .filter((group) => group.combinedSegments.length > 0)
+    .map((group, idx) => ({
+      itemNumber: idx + 1,
+      beatIndex: group.firstBeatIndex,
+      timestamp: mergeTimestampRange(group.timestamps),
+      combinedSegments: group.combinedSegments,
+      actionSegments: group.actionSegments,
+      dialogueSegments: group.dialogueSegments,
+      audioSegments: group.audioSegments,
+      textSegments: group.textSegments,
+    }));
+}
+
+function formatNumberingPrefix(
+  item: Pick<ExportExecutionItem, 'itemNumber' | 'beatIndex' | 'timestamp'>,
+  ctx: TransformContext,
+  forSubsection = false
+): string {
+  const {numberingStyle, includeTimestamps, layout} = ctx.options;
+  const ts = includeTimestamps && item.timestamp ? `[${item.timestamp}]` : '';
+
+  let num = '';
+  switch (numberingStyle) {
+    case 'decimal':
+      num = `${item.itemNumber}.`;
+      break;
+    case 'state_id':
+      num = `S${item.beatIndex}`;
+      break;
+    case 'shot':
+      num = `Shot ${item.itemNumber}`;
+      break;
+    case 'none':
+      num = '';
+      break;
+  }
+
+  if (num && ts) {
+    if (numberingStyle === 'shot' && !forSubsection) {
+      return `${num} (${item.timestamp}):`;
+    }
+    return `${num} ${ts}`;
+  }
+  if (num) {
+    if (numberingStyle === 'shot' && !forSubsection && layout === 'shot_list') {
+      return `${num}:`;
+    }
+    return numberingStyle === 'decimal' ? num : `${num}:`;
+  }
+  if (ts) {
+    return ts;
+  }
+  return '';
+}
+
+function joinSegments(segments: readonly string[], layout: PromptExportLayout): string {
   if (segments.length === 0) return '';
+  if (layout === 'tagless') {
+    return segments.join(' -> ');
+  }
   return segments.map((seg) => ensureSentenceEnding(seg)).join(' ');
 }
 
-function buildExecutionOutput(
-  doc: AuteurDocument,
-  beatLinks: readonly BeatCameraLink[],
+function computeCharacterCarryoverNote(text: string, ctx: TransformContext): string {
+  if (!ctx.options.repeatCharacterDescriptors || ctx.characterDescriptors.length === 0) {
+    return '';
+  }
+
+  const missingDescriptors: string[] = [];
+  for (const entry of ctx.characterDescriptors) {
+    const nameRegex = new RegExp(`\\b${escapeRegex(entry.name)}\\b`, 'i');
+    if (!nameRegex.test(text)) continue;
+
+    // Skip if full descriptor is already present in this shot/clip text
+    if (text.toLowerCase().includes(entry.descriptor.toLowerCase())) continue;
+    missingDescriptors.push(entry.descriptor);
+  }
+
+  if (missingDescriptors.length === 0) return '';
+  return `Cast look: ${missingDescriptors.join('; ')}.`;
+}
+
+function renderExecutionItemsBody(
+  items: readonly ExportExecutionItem[],
+  mergedStagingProse: string,
   ctx: TransformContext
 ): string {
-  const beats = doc.execution?.beats ?? [];
-  if (beats.length === 0) return '';
+  if (items.length === 0 && !mergedStagingProse) return '';
 
-  const {layout, includeTimestamps} = ctx.options;
+  const {layout, dimensionMode} = ctx.options;
 
-  if (layout === 'tagless') {
-    const lines = beats
-      .map((beat, idx) => {
-        const segments = renderBeatSegments(beat, beatLinks[idx], ctx);
-        if (segments.length === 0) return '';
-        const body = segments.join(' -> ');
-        if (includeTimestamps && beat.timestamp) {
-          return `[${beat.timestamp}] ${body}`;
-        }
-        return body;
-      })
-      .filter((line) => line.length > 0);
-    return lines.join('\n');
-  }
+  if (dimensionMode === 'separated_subsections') {
+    const subSections: Array<{title: string; lines: string[]}> = [
+      {title: 'Action & Camera', lines: []},
+      {title: 'Dialogue', lines: []},
+      {title: 'Audio & SFX', lines: []},
+      {title: 'On-Screen Text', lines: []},
+    ];
 
-  if (layout === 'timecoded') {
-    const lines = beats
-      .map((beat, idx) => {
-        const segments = renderBeatSegments(beat, beatLinks[idx], ctx);
-        if (segments.length === 0) return '';
-        const prose = joinBeatAsProse(segments);
-        if (includeTimestamps && beat.timestamp) {
-          return `[${beat.timestamp}] ${prose}`;
-        }
-        return prose;
-      })
-      .filter((line) => line.length > 0);
-    return lines.join('\n');
-  }
+    for (const item of items) {
+      const prefix = formatNumberingPrefix(item, ctx, true);
+      const formatLine = (segs: readonly string[]): string => {
+        const body = joinSegments(segs, layout);
+        if (!body) return '';
+        return prefix ? `${prefix} ${body}` : body;
+      };
 
-  if (layout === 'prose_beats') {
-    const lines = beats
-      .map((beat, idx) => {
-        const segments = renderBeatSegments(beat, beatLinks[idx], ctx);
-        if (segments.length === 0) return '';
-        const prose = joinBeatAsProse(segments);
-        if (includeTimestamps && beat.timestamp) {
-          return `[${beat.timestamp}] ${prose}`;
-        }
-        return prose;
-      })
-      .filter((line) => line.length > 0);
-    return lines.join('\n');
-  }
+      const actionLine = formatLine(item.actionSegments);
+      if (actionLine) {
+        const castLook = computeCharacterCarryoverNote(
+          [...item.actionSegments, ...item.dialogueSegments].join(' '),
+          ctx
+        );
+        subSections[0].lines.push(castLook ? `${actionLine} (${castLook})` : actionLine);
+      }
 
-  if (layout === 'shot_list') {
-    interface ShotGroup {
-      shotNumber: number;
-      timestamps: string[];
-      proseParts: string[];
+      const dialLine = formatLine(item.dialogueSegments);
+      if (dialLine) subSections[1].lines.push(dialLine);
+
+      const audioLine = formatLine(item.audioSegments);
+      if (audioLine) subSections[2].lines.push(audioLine);
+
+      const textLine = formatLine(item.textSegments);
+      if (textLine) subSections[3].lines.push(textLine);
     }
 
-    const groups: ShotGroup[] = [];
-    let currentGroup: ShotGroup | null = null;
-
-    beats.forEach((beat, idx) => {
-      const link = beatLinks[idx];
-      const segments = renderBeatSegments(beat, link, ctx);
-      const prose = joinBeatAsProse(segments);
-
-      if (!currentGroup || link?.isCutFromPrevious) {
-        currentGroup = {
-          shotNumber: groups.length + 1,
-          timestamps: [],
-          proseParts: [],
-        };
-        groups.push(currentGroup);
-      }
-
-      if (includeTimestamps && beat.timestamp) {
-        currentGroup.timestamps.push(beat.timestamp);
-      }
-      if (prose.length > 0) {
-        currentGroup.proseParts.push(prose);
-      }
-    });
-
-    const lines = groups
-      .filter((group) => group.proseParts.length > 0)
-      .map((group) => {
-        const tsLabel =
-          includeTimestamps && group.timestamps.length > 0
-            ? ` (${group.timestamps[0]})`
-            : '';
-        return `Shot ${group.shotNumber}${tsLabel}: ${group.proseParts.join(' ')}`;
+    const renderedSubSections = subSections
+      .filter((sec) => sec.lines.length > 0)
+      .map((sec) => {
+        const subHeader = formatSectionHeader(sec.title, ctx.options.headerStyle, 3);
+        return `${subHeader}\n${sec.lines.join('\n')}`;
       });
 
-    return lines.join('\n');
+    const parts: string[] = [];
+    if (mergedStagingProse) {
+      parts.push(
+        ctx.options.headerStyle === 'none'
+          ? mergedStagingProse
+          : `Opening: ${mergedStagingProse}`
+      );
+    }
+    if (renderedSubSections.length > 0) {
+      parts.push(renderedSubSections.join('\n\n'));
+    }
+    return parts.join('\n\n');
   }
 
-  // prose_paragraph
-  const sentences = beats
-    .map((beat, idx) => {
-      const segments = renderBeatSegments(beat, beatLinks[idx], ctx);
-      if (segments.length === 0) return '';
-      const prose = joinBeatAsProse(segments);
-      if (includeTimestamps && beat.timestamp) {
-        return `[${beat.timestamp}] ${prose}`;
-      }
-      return prose;
-    })
-    .filter((line) => line.length > 0);
+  // Combined dimension mode
+  if (layout === 'prose_paragraph') {
+    const sentences = items
+      .map((item) => {
+        const body = joinSegments(item.combinedSegments, layout);
+        if (!body) return '';
+        const prefix = formatNumberingPrefix(item, ctx, false);
+        const castLook = computeCharacterCarryoverNote(body, ctx);
+        const combinedLine = prefix ? `${prefix} ${body}` : body;
+        return castLook ? `${combinedLine} ${castLook}` : combinedLine;
+      })
+      .filter(Boolean);
 
-  return sentences.join(' ');
+    const execParagraph = sentences.join(' ');
+    if (mergedStagingProse && execParagraph) {
+      return `${mergedStagingProse} ${execParagraph}`;
+    }
+    return mergedStagingProse || execParagraph;
+  }
+
+  const lines = items
+    .map((item) => {
+      const body = joinSegments(item.combinedSegments, layout);
+      if (!body) return '';
+      const prefix = formatNumberingPrefix(item, ctx, false);
+      const castLook = computeCharacterCarryoverNote(body, ctx);
+      const line = prefix ? `${prefix} ${body}` : body;
+      return castLook ? `${line} ${castLook}` : line;
+    })
+    .filter(Boolean);
+
+  if (mergedStagingProse) {
+    const openingPrefix =
+      layout === 'tagless' || ctx.options.headerStyle === 'none'
+        ? mergedStagingProse
+        : `Opening: ${mergedStagingProse}`;
+    return [openingPrefix, ...lines].join('\n');
+  }
+
+  return lines.join('\n');
+}
+
+function wrapWithPrefixSuffix(body: string, prefixText: string, suffixText: string): string {
+  const parts: string[] = [];
+  const cleanPrefix = prefixText.trim();
+  const cleanBody = body.trim();
+  const cleanSuffix = suffixText.trim();
+  if (cleanPrefix) parts.push(cleanPrefix);
+  if (cleanBody) parts.push(cleanBody);
+  if (cleanSuffix) parts.push(cleanSuffix);
+  return parts.join('\n\n');
 }
 
 export function computePromptExportStats(
@@ -787,6 +1222,12 @@ export function exportPromptDeterministic(
   const options: DeterministicExportOptions = {
     ...DEFAULT_DETERMINISTIC_EXPORT_OPTIONS,
     ...partialOptions,
+    blockOrder: partialOptions?.blockOrder
+      ? [...partialOptions.blockOrder]
+      : [...DEFAULT_DETERMINISTIC_EXPORT_OPTIONS.blockOrder],
+    blockRules: partialOptions?.blockRules
+      ? {...partialOptions.blockRules}
+      : {...DEFAULT_DETERMINISTIC_EXPORT_OPTIONS.blockRules},
   };
 
   const doc = parseAuteurScript(rawText);
@@ -800,33 +1241,155 @@ export function exportPromptDeterministic(
     doc.execution?.beats.some(
       (beat) =>
         Boolean(beat.timestamp) ||
-        beat.subStates.some((subState) => Boolean(subState.timestamp) || subState.kind === 'timestamp')
+        beat.subStates.some(
+          (subState) => Boolean(subState.timestamp) || subState.kind === 'timestamp'
+        )
     ) ?? false;
 
   if (doc.raw.trim().length === 0) {
     return {
       text: '',
       stats: computePromptExportStats('', shotCount, hasDialogue, hasTimestamps),
+      clips: [],
     };
   }
 
   const ctx = buildTransformContext(doc, options);
-  const stagingText = buildStagingOutput(doc, ctx);
-  const executionText = buildExecutionOutput(doc, beatLinks, ctx);
+  const pipeline = resolveDocumentBlockPipeline(doc, options);
+  const includedPipeline = pipeline.filter((b) => b.included);
+  const mergedStagingBlocks = includedPipeline.filter((b) => b.mergeIntoExecution);
+  const mergedStagingProse = renderMergedStagingProse(mergedStagingBlocks, ctx);
 
-  let combined = '';
-  if (stagingText.length > 0 && executionText.length > 0) {
-    combined =
-      options.layout === 'prose_paragraph' && options.stagingMode === 'inline_prose'
-        ? `${stagingText} ${executionText}`
-        : `${stagingText}\n\n${executionText}`;
-  } else {
-    combined = stagingText || executionText;
+  const beats = doc.execution?.beats ?? [];
+
+  // Single-document mode (Case 1, 2, 3, 5, 6, 7)
+  if (options.splitMode === 'single_document' || beats.length === 0) {
+    const items = buildExecutionItems(beats, beatLinks, ctx);
+    const renderedSections: Array<{isParagraph: boolean; text: string}> = [];
+
+    for (const block of includedPipeline) {
+      if (block.mergeIntoExecution) continue;
+
+      if (block.isExecution) {
+        const execBody = renderExecutionItemsBody(items, mergedStagingProse, ctx);
+        if (!execBody) continue;
+        const header = formatSectionHeader(block.outputHeader, options.headerStyle, 2);
+        renderedSections.push({
+          isParagraph: !header && options.layout === 'prose_paragraph',
+          text: header ? `${header}\n${execBody}` : execBody,
+        });
+      } else {
+        const sectionText = renderStagingSection(block, ctx);
+        if (!sectionText) continue;
+        renderedSections.push({
+          isParagraph: options.headerStyle === 'none',
+          text: sectionText,
+        });
+      }
+    }
+
+    let assembled = '';
+    if (
+      options.headerStyle === 'none' &&
+      options.layout === 'prose_paragraph' &&
+      options.dimensionMode === 'combined'
+    ) {
+      assembled = renderedSections.map((s) => s.text).join(' ');
+    } else {
+      assembled = renderedSections.map((s) => s.text).join('\n\n');
+    }
+
+    const finalBody = wrapWithPrefixSuffix(assembled, options.prefixText, options.suffixText);
+    const clips: PromptExportClip[] = finalBody
+      ? [
+          {
+            index: 1,
+            label: 'Prompt',
+            text: finalBody,
+          },
+        ]
+      : [];
+
+    return {
+      text: finalBody,
+      stats: computePromptExportStats(finalBody, shotCount, hasDialogue, hasTimestamps),
+      clips,
+    };
   }
 
-  const trimmed = combined.trim();
+  // Per-clip split mode (Case 4: per_shot or per_beat)
+  const groupedItems =
+    options.splitMode === 'per_shot'
+      ? buildExecutionItems(
+          beats,
+          beatLinks,
+          {...ctx, options: {...options, layout: 'shot_list'}},
+          false
+        )
+      : buildExecutionItems(beats, beatLinks, ctx, true);
+
+  const execBlock = includedPipeline.find((b) => b.isExecution);
+  const clipSections: PromptExportClip[] = groupedItems.map((item, idx) => {
+    const parts: string[] = [];
+    const leadMerged = idx === 0 ? mergedStagingProse : '';
+
+    for (const block of includedPipeline) {
+      if (block.mergeIntoExecution) continue;
+
+      if (block.isExecution) {
+        const singleExecBody = renderExecutionItemsBody([item], leadMerged, ctx);
+        if (!singleExecBody) continue;
+        const header = formatSectionHeader(block.outputHeader, options.headerStyle, 2);
+        parts.push(header ? `${header}\n${singleExecBody}` : singleExecBody);
+      } else if (options.repeatStagingPerClip || idx === 0) {
+        const sectionText = renderStagingSection(block, ctx);
+        if (sectionText) parts.push(sectionText);
+      }
+    }
+
+    const joinedBody =
+      options.headerStyle === 'none' &&
+      options.layout === 'prose_paragraph' &&
+      options.dimensionMode === 'combined'
+        ? parts.join(' ')
+        : parts.join('\n\n');
+
+    const wrappedClip = wrapWithPrefixSuffix(joinedBody, options.prefixText, options.suffixText);
+    const clipLabel =
+      options.splitMode === 'per_shot'
+        ? `Clip ${idx + 1}`
+        : `Clip ${idx + 1} (S${item.beatIndex})`;
+
+    return {
+      index: idx + 1,
+      label: clipLabel,
+      ...(item.timestamp ? {timestamp: item.timestamp} : {}),
+      text: wrappedClip,
+    };
+  });
+
+  // Handle edge case where EXECUTION was excluded in per_shot/per_beat mode
+  const nonEmptyClips = execBlock
+    ? clipSections.filter((c) => c.text.length > 0)
+    : [];
+
+  const fullText =
+    nonEmptyClips.length <= 1
+      ? (nonEmptyClips[0]?.text ?? '')
+      : nonEmptyClips
+          .map((clip) => {
+            const ts = options.includeTimestamps && clip.timestamp ? ` (${clip.timestamp})` : '';
+            const clipBanner =
+              options.headerStyle === 'markdown'
+                ? `### ${clip.label}${ts}`
+                : `[${clip.label}${ts}]`;
+            return `${clipBanner}\n${clip.text}`;
+          })
+          .join('\n\n---\n\n');
+
   return {
-    text: trimmed,
-    stats: computePromptExportStats(trimmed, shotCount, hasDialogue, hasTimestamps),
+    text: fullText,
+    stats: computePromptExportStats(fullText, shotCount, hasDialogue, hasTimestamps),
+    clips: nonEmptyClips,
   };
 }

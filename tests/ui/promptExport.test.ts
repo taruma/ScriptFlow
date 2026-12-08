@@ -12,8 +12,11 @@ import {
   DEFAULT_PROMPT_EXPORT_PREFS,
   PROMPT_EXPORT_PREFS_STORAGE_KEY,
   buildPromptExportFile,
+  createSavedExportRecipe,
+  deleteSavedExportRecipe,
   loadPromptExportPrefs,
   savePromptExportPrefs,
+  updateSavedExportRecipe,
 } from '../../src/ui/promptExportPrefs.ts';
 import {asAsyncStream, SAMPLE_SCRIPT} from './aiTestFixtures.ts';
 
@@ -27,44 +30,102 @@ function createMemoryStorage(): Pick<Storage, 'getItem' | 'setItem'> {
   };
 }
 
-describe('promptExportPrefs & file export naming', () => {
-  it('round-trips preferences and falls back safely on corrupt storage', () => {
+describe('promptExportPrefs, recipe CRUD & legacy v1 migration', () => {
+  it('round-trips preferences and saved recipes and falls back safely on corrupt storage', () => {
     const storage = createMemoryStorage();
     expect(loadPromptExportPrefs(storage)).toEqual(DEFAULT_PROMPT_EXPORT_PREFS);
 
-    savePromptExportPrefs(
+    let prefs = createSavedExportRecipe(
+      DEFAULT_PROMPT_EXPORT_PREFS,
+      'Shotlist + Split Dialogue',
       {
-        activeTab: 'ai',
-        deterministicPresetId: 'multi_shot',
-        deterministicOptions: {
-          ...DEFAULT_PROMPT_EXPORT_PREFS.deterministicOptions,
-          layout: 'shot_list',
-          noSubtitlesGuard: true,
+        ...DEFAULT_PROMPT_EXPORT_PREFS.deterministicOptions,
+        headerStyle: 'markdown',
+        layout: 'shot_list',
+        dimensionMode: 'separated_subsections',
+        numberingStyle: 'decimal',
+        blockOrder: ['OPENING', 'EXECUTION', 'AESTHETIC'],
+        blockRules: {
+          LOGIC: {included: false},
+          EXECUTION: {renameTo: 'SHOTLIST'},
         },
-        aiPresetId: 'visual_only',
-        aiCustomInstructions: 'Keep under 350 chars.',
+        prefixText: 'Style: 35mm film.',
       },
-      storage
+      () => 1_700_000_000_000
     );
 
+    expect(prefs.savedRecipes).toHaveLength(1);
+    expect(prefs.activeRecipeId).toBe('recipe-shotlist-split-dialogue');
+
+    prefs = updateSavedExportRecipe(
+      prefs,
+      prefs.savedRecipes[0].id,
+      {
+        ...prefs.savedRecipes[0].options,
+        suffixText: 'No subtitles.',
+      },
+      () => 1_700_000_005_000
+    );
+
+    savePromptExportPrefs(prefs, storage);
     const loaded = loadPromptExportPrefs(storage);
-    expect(loaded.activeTab).toBe('ai');
-    expect(loaded.deterministicPresetId).toBe('multi_shot');
-    expect(loaded.deterministicOptions.layout).toBe('shot_list');
-    expect(loaded.deterministicOptions.noSubtitlesGuard).toBe(true);
-    expect(loaded.aiPresetId).toBe('visual_only');
-    expect(loaded.aiCustomInstructions).toBe('Keep under 350 chars.');
+    expect(loaded.savedRecipes).toHaveLength(1);
+    expect(loaded.savedRecipes[0].name).toBe('Shotlist + Split Dialogue');
+    expect(loaded.savedRecipes[0].options.blockOrder).toEqual(['OPENING', 'EXECUTION', 'AESTHETIC']);
+    expect(loaded.savedRecipes[0].options.blockRules.EXECUTION?.renameTo).toBe('SHOTLIST');
+    expect(loaded.savedRecipes[0].options.suffixText).toBe('No subtitles.');
+    expect(loaded.savedRecipes[0].updatedAt).toBe(1_700_000_005_000);
+
+    const afterDelete = deleteSavedExportRecipe(loaded, loaded.savedRecipes[0].id);
+    expect(afterDelete.savedRecipes).toHaveLength(0);
+    expect(afterDelete.activeRecipeId).toBeNull();
 
     storage.setItem(PROMPT_EXPORT_PREFS_STORAGE_KEY, '{not-valid-json');
     expect(loadPromptExportPrefs(storage)).toEqual(DEFAULT_PROMPT_EXPORT_PREFS);
   });
 
+  it('migrates legacy v1 preset IDs and fields cleanly without losing user choices', () => {
+    const storage = createMemoryStorage();
+    storage.setItem(
+      PROMPT_EXPORT_PREFS_STORAGE_KEY,
+      JSON.stringify({
+        activeTab: 'deterministic',
+        deterministicPresetId: 'timecoded_av',
+        deterministicOptions: {
+          layout: 'timecoded',
+          stagingMode: 'labeled_header',
+          includeIntent: false,
+          dialogueFormat: 'colon_quoted',
+          noSubtitlesGuard: true,
+          cameraFormat: 'compact_label',
+          audioFormat: 'labeled_sfx',
+          onScreenTextFormat: 'labeled',
+          referenceMode: 'keep',
+          expandAestheticTokens: true,
+          includeTimestamps: true,
+        },
+        aiPresetId: 'visual_only',
+        aiCustomInstructions: 'Keep under 350 chars.',
+      })
+    );
+
+    const migrated = loadPromptExportPrefs(storage);
+    expect(migrated.deterministicPresetId).toBe('shot_by_shot');
+    expect(migrated.deterministicOptions.layout).toBe('prose_beats');
+    expect(migrated.deterministicOptions.headerStyle).toBe('brackets');
+    expect(migrated.deterministicOptions.aestheticStyle).toBe('key_value');
+    expect(migrated.deterministicOptions.dialogueFormat).toBe('colon_quoted');
+    expect(migrated.deterministicOptions.noSubtitlesGuard).toBe(true);
+    expect(migrated.deterministicOptions.blockRules.INTENT?.included).toBe(false);
+    expect(migrated.savedRecipes).toEqual([]);
+  });
+
   it('builds deterministic export filenames with slug, timestamp, and style suffix', () => {
-    const file = buildPromptExportFile('Rainy Rooftop Handoff', 'Prompt body', 'narrative_prose', {
+    const file = buildPromptExportFile('Rainy Rooftop Handoff', 'Prompt body', 'shot_by_shot', {
       exportedAt: '2026-12-07T09:15:30',
     });
 
-    expect(file.filename).toBe('rainy-rooftop-handoff-20261207-091530-narrative-prose.txt');
+    expect(file.filename).toBe('rainy-rooftop-handoff-20261207-091530-shot-by-shot.txt');
     expect(file.mimeType).toBe('text/plain;charset=utf-8');
     expect(file.content).toBe('Prompt body');
   });
@@ -144,7 +205,6 @@ describe('geminiPromptExport AI rewrite service', () => {
     expect(result.text).toBe('A rain-slicked alley. Maya turns toward the door.');
     expect(result.model).toBe('gemini-4-neon');
 
-    // Fallback when text arrives only in interaction.completed.steps
     const fallbackChunks: string[] = [];
     const fallbackClient: InteractionsClientLike = {
       interactions: {

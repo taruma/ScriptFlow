@@ -1,15 +1,22 @@
 import {
   DEFAULT_DETERMINISTIC_EXPORT_OPTIONS,
   DETERMINISTIC_EXPORT_PRESETS,
+  cloneDeterministicExportOptions,
+  getDeterministicExportPreset,
   type DeterministicExportOptions,
+  type MacroBlockExportRule,
+  type PromptAestheticStyle,
   type PromptAudioFormat,
   type PromptCameraFormat,
+  type PromptClipSplitMode,
   type PromptDialogueFormat,
+  type PromptExecutionDimensionMode,
   type PromptExportLayout,
   type PromptExportPresetId,
+  type PromptNumberingStyle,
   type PromptOnScreenTextFormat,
   type PromptReferenceMode,
-  type PromptStagingMode,
+  type PromptSectionHeaderStyle,
 } from '../core/index.ts';
 import type {AiExportStylePresetId} from '../services/geminiPromptExport.ts';
 import {
@@ -22,18 +29,30 @@ export const PROMPT_EXPORT_PREFS_STORAGE_KEY = 'auteur-editor-prompt-export-pref
 
 export type PromptExportModeTab = 'deterministic' | 'ai';
 
+export interface SavedExportRecipe {
+  id: string;
+  name: string;
+  options: DeterministicExportOptions;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface PromptExportPrefs {
   activeTab: PromptExportModeTab;
   deterministicPresetId: PromptExportPresetId;
+  activeRecipeId: string | null;
   deterministicOptions: DeterministicExportOptions;
+  savedRecipes: SavedExportRecipe[];
   aiPresetId: AiExportStylePresetId;
   aiCustomInstructions: string;
 }
 
 export const DEFAULT_PROMPT_EXPORT_PREFS: PromptExportPrefs = {
   activeTab: 'deterministic',
-  deterministicPresetId: 'narrative_prose',
-  deterministicOptions: {...DEFAULT_DETERMINISTIC_EXPORT_OPTIONS},
+  deterministicPresetId: 'single_paragraph',
+  activeRecipeId: null,
+  deterministicOptions: cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),
+  savedRecipes: [],
   aiPresetId: 'cinematic_prose',
   aiCustomInstructions: '',
 };
@@ -42,17 +61,37 @@ const VALID_TABS = new Set<PromptExportModeTab>(['deterministic', 'ai']);
 const VALID_PRESETS = new Set<PromptExportPresetId>(
   DETERMINISTIC_EXPORT_PRESETS.map((p) => p.id)
 );
+const VALID_HEADER_STYLES = new Set<PromptSectionHeaderStyle>([
+  'markdown',
+  'brackets',
+  'plain_colon',
+  'none',
+]);
+const VALID_AESTHETIC_STYLES = new Set<PromptAestheticStyle>([
+  'key_value',
+  'markdown_bullets',
+  'values_only',
+]);
 const VALID_LAYOUTS = new Set<PromptExportLayout>([
   'prose_paragraph',
   'prose_beats',
   'shot_list',
-  'timecoded',
   'tagless',
 ]);
-const VALID_STAGING_MODES = new Set<PromptStagingMode>([
-  'inline_prose',
-  'labeled_header',
-  'execution_only',
+const VALID_DIMENSION_MODES = new Set<PromptExecutionDimensionMode>([
+  'combined',
+  'separated_subsections',
+]);
+const VALID_NUMBERING_STYLES = new Set<PromptNumberingStyle>([
+  'none',
+  'decimal',
+  'state_id',
+  'shot',
+]);
+const VALID_SPLIT_MODES = new Set<PromptClipSplitMode>([
+  'single_document',
+  'per_shot',
+  'per_beat',
 ]);
 const VALID_DIALOGUE_FORMATS = new Set<PromptDialogueFormat>([
   'quoted_prose',
@@ -90,19 +129,148 @@ function pickValid<T extends string>(value: unknown, valid: ReadonlySet<T>, fall
   return typeof value === 'string' && valid.has(value as T) ? (value as T) : fallback;
 }
 
-function normalizeDeterministicOptions(
+function migrateLegacyPresetId(raw: unknown): {
+  presetId: PromptExportPresetId;
+  wasVisualOnly: boolean;
+  wasTimecodedAv: boolean;
+} {
+  if (typeof raw === 'string' && VALID_PRESETS.has(raw as PromptExportPresetId)) {
+    return {
+      presetId: raw as PromptExportPresetId,
+      wasVisualOnly: false,
+      wasTimecodedAv: false,
+    };
+  }
+  switch (raw) {
+    case 'multi_shot':
+      return {presetId: 'shot_by_shot', wasVisualOnly: false, wasTimecodedAv: false};
+    case 'timecoded_av':
+      return {presetId: 'shot_by_shot', wasVisualOnly: false, wasTimecodedAv: true};
+    case 'visual_only':
+      return {presetId: 'single_paragraph', wasVisualOnly: true, wasTimecodedAv: false};
+    case 'compact_tagless':
+      return {presetId: 'tagless_flow', wasVisualOnly: false, wasTimecodedAv: false};
+    case 'narrative_prose':
+    default:
+      return {
+        presetId: DEFAULT_PROMPT_EXPORT_PREFS.deterministicPresetId,
+        wasVisualOnly: false,
+        wasTimecodedAv: false,
+      };
+  }
+}
+
+function sanitizeBlockOrder(raw: unknown, fallback: readonly string[]): string[] {
+  if (!Array.isArray(raw)) return [...fallback];
+  const result: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const upper = item.trim().toUpperCase();
+    if (!upper || seen.has(upper)) continue;
+    seen.add(upper);
+    result.push(upper);
+  }
+  return result;
+}
+
+function sanitizeBlockRules(
+  raw: unknown,
+  fallback: Record<string, Partial<MacroBlockExportRule>>
+): Record<string, Partial<MacroBlockExportRule>> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    const copy: Record<string, Partial<MacroBlockExportRule>> = {};
+    for (const [k, v] of Object.entries(fallback)) {
+      if (v) copy[k] = {...v};
+    }
+    return copy;
+  }
+
+  const out: Record<string, Partial<MacroBlockExportRule>> = {};
+  for (const [rawKey, rawVal] of Object.entries(raw as Record<string, unknown>)) {
+    const key = rawKey.trim().toUpperCase();
+    if (!key || !rawVal || typeof rawVal !== 'object' || Array.isArray(rawVal)) continue;
+    const rec = rawVal as Record<string, unknown>;
+    const rule: Partial<MacroBlockExportRule> = {};
+    if (typeof rec.included === 'boolean') rule.included = rec.included;
+    if (typeof rec.renameTo === 'string') rule.renameTo = rec.renameTo;
+    if (typeof rec.mergeIntoExecution === 'boolean') {
+      rule.mergeIntoExecution = rec.mergeIntoExecution;
+    }
+    if (Object.keys(rule).length > 0) {
+      out[key] = rule;
+    }
+  }
+  return out;
+}
+
+export function normalizeDeterministicOptions(
   input: unknown,
   fallback: DeterministicExportOptions
 ): DeterministicExportOptions {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    return {...fallback};
+    return cloneDeterministicExportOptions(fallback);
   }
   const obj = input as Record<string, unknown>;
+
+  // Migrate legacy v1 stagingMode / includeIntent / timecoded fields if new fields absent
+  let headerStyle = pickValid(obj.headerStyle, VALID_HEADER_STYLES, fallback.headerStyle);
+  let aestheticStyle = pickValid(
+    obj.aestheticStyle,
+    VALID_AESTHETIC_STYLES,
+    fallback.aestheticStyle
+  );
+  if (obj.headerStyle === undefined && typeof obj.stagingMode === 'string') {
+    if (obj.stagingMode === 'labeled_header') {
+      headerStyle = 'brackets';
+      aestheticStyle = 'key_value';
+    } else if (obj.stagingMode === 'inline_prose') {
+      headerStyle = 'none';
+      aestheticStyle = 'values_only';
+    }
+  }
+
+  let layout = fallback.layout;
+  if (obj.layout === 'timecoded') {
+    layout = 'prose_beats';
+  } else {
+    layout = pickValid(obj.layout, VALID_LAYOUTS, fallback.layout);
+  }
+
+  const blockRules = sanitizeBlockRules(obj.blockRules, fallback.blockRules);
+  if (
+    obj.blockRules === undefined &&
+    obj.stagingMode === 'execution_only'
+  ) {
+    blockRules.INTENT = {...blockRules.INTENT, included: false};
+    blockRules.LOGIC = {...blockRules.LOGIC, included: false};
+    blockRules.AESTHETIC = {...blockRules.AESTHETIC, included: false};
+    blockRules.OPENING = {...blockRules.OPENING, included: false, mergeIntoExecution: false};
+  } else if (obj.blockRules === undefined && typeof obj.includeIntent === 'boolean') {
+    blockRules.INTENT = {...blockRules.INTENT, included: obj.includeIntent};
+  }
+
   return {
-    layout: pickValid(obj.layout, VALID_LAYOUTS, fallback.layout),
-    stagingMode: pickValid(obj.stagingMode, VALID_STAGING_MODES, fallback.stagingMode),
-    includeIntent:
-      typeof obj.includeIntent === 'boolean' ? obj.includeIntent : fallback.includeIntent,
+    headerStyle,
+    blockOrder: sanitizeBlockOrder(obj.blockOrder, fallback.blockOrder),
+    blockRules,
+    aestheticStyle,
+    layout,
+    dimensionMode: pickValid(obj.dimensionMode, VALID_DIMENSION_MODES, fallback.dimensionMode),
+    numberingStyle: pickValid(obj.numberingStyle, VALID_NUMBERING_STYLES, fallback.numberingStyle),
+    splitMode: pickValid(obj.splitMode, VALID_SPLIT_MODES, fallback.splitMode),
+    repeatStagingPerClip:
+      typeof obj.repeatStagingPerClip === 'boolean'
+        ? obj.repeatStagingPerClip
+        : fallback.repeatStagingPerClip,
+    repeatCharacterDescriptors:
+      typeof obj.repeatCharacterDescriptors === 'boolean'
+        ? obj.repeatCharacterDescriptors
+        : fallback.repeatCharacterDescriptors,
+    includeBlocking:
+      typeof obj.includeBlocking === 'boolean' ? obj.includeBlocking : fallback.includeBlocking,
+    includeLighting:
+      typeof obj.includeLighting === 'boolean' ? obj.includeLighting : fallback.includeLighting,
     dialogueFormat: pickValid(obj.dialogueFormat, VALID_DIALOGUE_FORMATS, fallback.dialogueFormat),
     noSubtitlesGuard:
       typeof obj.noSubtitlesGuard === 'boolean'
@@ -124,10 +292,176 @@ function normalizeDeterministicOptions(
       typeof obj.includeTimestamps === 'boolean'
         ? obj.includeTimestamps
         : fallback.includeTimestamps,
+    prefixText: typeof obj.prefixText === 'string' ? obj.prefixText : fallback.prefixText,
+    suffixText: typeof obj.suffixText === 'string' ? obj.suffixText : fallback.suffixText,
   };
 }
 
-function getStorage(storage?: Pick<Storage, 'getItem' | 'setItem'>): Pick<Storage, 'getItem' | 'setItem'> | null {
+function sanitizeSavedRecipes(raw: unknown): SavedExportRecipe[] {
+  if (!Array.isArray(raw)) return [];
+  const recipes: SavedExportRecipe[] = [];
+  const seenIds = new Set<string>();
+
+  for (const item of raw) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const rec = item as Record<string, unknown>;
+    const id = typeof rec.id === 'string' ? rec.id.trim() : '';
+    const name = typeof rec.name === 'string' ? rec.name.trim() : '';
+    if (!id || !name || seenIds.has(id)) continue;
+    seenIds.add(id);
+
+    const createdAt =
+      typeof rec.createdAt === 'number' && Number.isFinite(rec.createdAt) ? rec.createdAt : 0;
+    const updatedAt =
+      typeof rec.updatedAt === 'number' && Number.isFinite(rec.updatedAt)
+        ? rec.updatedAt
+        : createdAt;
+
+    recipes.push({
+      id,
+      name,
+      options: normalizeDeterministicOptions(rec.options, DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),
+      createdAt,
+      updatedAt,
+    });
+  }
+
+  return recipes;
+}
+
+export function deterministicOptionsEqual(
+  a: DeterministicExportOptions,
+  b: DeterministicExportOptions
+): boolean {
+  if (
+    a.headerStyle !== b.headerStyle ||
+    a.aestheticStyle !== b.aestheticStyle ||
+    a.layout !== b.layout ||
+    a.dimensionMode !== b.dimensionMode ||
+    a.numberingStyle !== b.numberingStyle ||
+    a.splitMode !== b.splitMode ||
+    a.repeatStagingPerClip !== b.repeatStagingPerClip ||
+    a.repeatCharacterDescriptors !== b.repeatCharacterDescriptors ||
+    a.includeBlocking !== b.includeBlocking ||
+    a.includeLighting !== b.includeLighting ||
+    a.dialogueFormat !== b.dialogueFormat ||
+    a.noSubtitlesGuard !== b.noSubtitlesGuard ||
+    a.cameraFormat !== b.cameraFormat ||
+    a.audioFormat !== b.audioFormat ||
+    a.onScreenTextFormat !== b.onScreenTextFormat ||
+    a.referenceMode !== b.referenceMode ||
+    a.expandAestheticTokens !== b.expandAestheticTokens ||
+    a.includeTimestamps !== b.includeTimestamps ||
+    a.prefixText !== b.prefixText ||
+    a.suffixText !== b.suffixText
+  ) {
+    return false;
+  }
+
+  if (a.blockOrder.length !== b.blockOrder.length) return false;
+  for (let i = 0; i < a.blockOrder.length; i += 1) {
+    if (a.blockOrder[i] !== b.blockOrder[i]) return false;
+  }
+
+  const keysA = Object.keys(a.blockRules).filter((k) => {
+    const r = a.blockRules[k];
+    return r && (r.included !== undefined || (r.renameTo ?? '') !== '' || r.mergeIntoExecution);
+  });
+  const keysB = Object.keys(b.blockRules).filter((k) => {
+    const r = b.blockRules[k];
+    return r && (r.included !== undefined || (r.renameTo ?? '') !== '' || r.mergeIntoExecution);
+  });
+  if (keysA.length !== keysB.length) return false;
+
+  for (const key of keysA) {
+    const ra = a.blockRules[key];
+    const rb = b.blockRules[key];
+    if (!ra || !rb) return false;
+    if (
+      ra.included !== rb.included ||
+      (ra.renameTo ?? '') !== (rb.renameTo ?? '') ||
+      Boolean(ra.mergeIntoExecution) !== Boolean(rb.mergeIntoExecution)
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+export function createSavedExportRecipe(
+  prefs: PromptExportPrefs,
+  rawName: string,
+  options: DeterministicExportOptions,
+  now: () => number = Date.now
+): PromptExportPrefs {
+  const name = rawName.trim().slice(0, 48);
+  if (!name) return prefs;
+
+  const timestamp = now();
+  const baseSlug = slugifyFilename(name, 'recipe');
+  const existingIds = new Set(prefs.savedRecipes.map((r) => r.id));
+  let id = `recipe-${baseSlug}`;
+  let suffix = 2;
+  while (existingIds.has(id)) {
+    id = `recipe-${baseSlug}-${suffix}`;
+    suffix += 1;
+  }
+
+  const recipe: SavedExportRecipe = {
+    id,
+    name,
+    options: cloneDeterministicExportOptions(options),
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  };
+
+  return {
+    ...prefs,
+    activeRecipeId: id,
+    deterministicOptions: cloneDeterministicExportOptions(options),
+    savedRecipes: [...prefs.savedRecipes, recipe],
+  };
+}
+
+export function updateSavedExportRecipe(
+  prefs: PromptExportPrefs,
+  recipeId: string,
+  options: DeterministicExportOptions,
+  now: () => number = Date.now
+): PromptExportPrefs {
+  const timestamp = now();
+  const nextRecipes = prefs.savedRecipes.map((recipe) =>
+    recipe.id === recipeId
+      ? {
+          ...recipe,
+          options: cloneDeterministicExportOptions(options),
+          updatedAt: timestamp,
+        }
+      : recipe
+  );
+
+  return {
+    ...prefs,
+    savedRecipes: nextRecipes,
+  };
+}
+
+export function deleteSavedExportRecipe(
+  prefs: PromptExportPrefs,
+  recipeId: string
+): PromptExportPrefs {
+  const nextRecipes = prefs.savedRecipes.filter((recipe) => recipe.id !== recipeId);
+  return {
+    ...prefs,
+    activeRecipeId: prefs.activeRecipeId === recipeId ? null : prefs.activeRecipeId,
+    savedRecipes: nextRecipes,
+  };
+}
+
+function getStorage(
+  storage?: Pick<Storage, 'getItem' | 'setItem'>
+): Pick<Storage, 'getItem' | 'setItem'> | null {
   if (storage) return storage;
   if (typeof window === 'undefined') return null;
   try {
@@ -144,7 +478,8 @@ export function loadPromptExportPrefs(
   if (!store) {
     return {
       ...DEFAULT_PROMPT_EXPORT_PREFS,
-      deterministicOptions: {...DEFAULT_DETERMINISTIC_EXPORT_OPTIONS},
+      deterministicOptions: cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),
+      savedRecipes: [],
     };
   }
 
@@ -153,31 +488,57 @@ export function loadPromptExportPrefs(
     if (!raw) {
       return {
         ...DEFAULT_PROMPT_EXPORT_PREFS,
-        deterministicOptions: {...DEFAULT_DETERMINISTIC_EXPORT_OPTIONS},
+        deterministicOptions: cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),
+        savedRecipes: [],
       };
     }
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return {
         ...DEFAULT_PROMPT_EXPORT_PREFS,
-        deterministicOptions: {...DEFAULT_DETERMINISTIC_EXPORT_OPTIONS},
+        deterministicOptions: cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),
+        savedRecipes: [],
       };
     }
 
-    const deterministicPresetId = pickValid(
-      parsed.deterministicPresetId,
-      VALID_PRESETS,
-      DEFAULT_PROMPT_EXPORT_PREFS.deterministicPresetId
+    const migrated = migrateLegacyPresetId(parsed.deterministicPresetId);
+    const presetDefaults = cloneDeterministicExportOptions(
+      getDeterministicExportPreset(migrated.presetId).options
     );
-    const presetDefaults =
-      DETERMINISTIC_EXPORT_PRESETS.find((p) => p.id === deterministicPresetId)?.options ??
-      DEFAULT_DETERMINISTIC_EXPORT_OPTIONS;
+    if (migrated.wasVisualOnly) {
+      presetDefaults.dialogueFormat = 'omit';
+      presetDefaults.audioFormat = 'omit';
+      presetDefaults.onScreenTextFormat = 'omit';
+    } else if (migrated.wasTimecodedAv) {
+      presetDefaults.layout = 'prose_beats';
+      presetDefaults.dialogueFormat = 'colon_quoted';
+      presetDefaults.cameraFormat = 'compact_label';
+      presetDefaults.referenceMode = 'keep';
+      presetDefaults.includeTimestamps = true;
+    }
+
+    const savedRecipes = sanitizeSavedRecipes(parsed.savedRecipes);
+    const rawActiveRecipeId =
+      typeof parsed.activeRecipeId === 'string' ? parsed.activeRecipeId : null;
+    const activeRecipeId =
+      rawActiveRecipeId && savedRecipes.some((r) => r.id === rawActiveRecipeId)
+        ? rawActiveRecipeId
+        : null;
 
     return {
       activeTab: pickValid(parsed.activeTab, VALID_TABS, DEFAULT_PROMPT_EXPORT_PREFS.activeTab),
-      deterministicPresetId,
-      deterministicOptions: normalizeDeterministicOptions(parsed.deterministicOptions, presetDefaults),
-      aiPresetId: pickValid(parsed.aiPresetId, VALID_AI_PRESETS, DEFAULT_PROMPT_EXPORT_PREFS.aiPresetId),
+      deterministicPresetId: migrated.presetId,
+      activeRecipeId,
+      deterministicOptions: normalizeDeterministicOptions(
+        parsed.deterministicOptions,
+        presetDefaults
+      ),
+      savedRecipes,
+      aiPresetId: pickValid(
+        parsed.aiPresetId,
+        VALID_AI_PRESETS,
+        DEFAULT_PROMPT_EXPORT_PREFS.aiPresetId
+      ),
       aiCustomInstructions:
         typeof parsed.aiCustomInstructions === 'string'
           ? parsed.aiCustomInstructions
@@ -186,7 +547,8 @@ export function loadPromptExportPrefs(
   } catch {
     return {
       ...DEFAULT_PROMPT_EXPORT_PREFS,
-      deterministicOptions: {...DEFAULT_DETERMINISTIC_EXPORT_OPTIONS},
+      deterministicOptions: cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),
+      savedRecipes: [],
     };
   }
 }

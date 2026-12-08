@@ -1,7 +1,11 @@
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import {
   AlertCircle,
+  ArrowDown,
+  ArrowUp,
+  BookmarkPlus,
   Check,
+  ChevronDown,
   Copy,
   Download,
   Loader2,
@@ -9,22 +13,31 @@ import {
   SlidersHorizontal,
   Sparkles,
   Square,
+  Trash2,
   X,
 } from 'lucide-react';
 import {
   DETERMINISTIC_EXPORT_PRESETS,
+  cloneDeterministicExportOptions,
   computePromptExportStats,
   exportPromptDeterministic,
   getDeterministicExportPreset,
+  parseAuteurScript,
+  resolveDocumentBlockPipeline,
   type DeterministicExportOptions,
+  type MacroBlockExportRule,
+  type PromptAestheticStyle,
   type PromptAudioFormat,
   type PromptCameraFormat,
+  type PromptClipSplitMode,
   type PromptDialogueFormat,
+  type PromptExecutionDimensionMode,
   type PromptExportLayout,
   type PromptExportPresetId,
+  type PromptNumberingStyle,
   type PromptOnScreenTextFormat,
   type PromptReferenceMode,
-  type PromptStagingMode,
+  type PromptSectionHeaderStyle,
 } from '../core/index.ts';
 import {
   AI_EXPORT_STYLE_PRESETS,
@@ -36,8 +49,12 @@ import {copyTextToClipboard} from '../ui/clipboard.ts';
 import {UI_LABELS} from '../ui/labels.ts';
 import {
   buildPromptExportFile,
+  createSavedExportRecipe,
+  deleteSavedExportRecipe,
+  deterministicOptionsEqual,
   loadPromptExportPrefs,
   savePromptExportPrefs,
+  updateSavedExportRecipe,
   type PromptExportModeTab,
 } from '../ui/promptExportPrefs.ts';
 import {triggerTextFileDownload} from '../ui/scriptFileIO.ts';
@@ -49,22 +66,6 @@ export interface ScriptExportModalProps {
   rawText: string;
   sceneTitle: string;
   onOpenAiSidebar?: () => void;
-}
-
-function optionsEqual(a: DeterministicExportOptions, b: DeterministicExportOptions): boolean {
-  return (
-    a.layout === b.layout &&
-    a.stagingMode === b.stagingMode &&
-    a.includeIntent === b.includeIntent &&
-    a.dialogueFormat === b.dialogueFormat &&
-    a.noSubtitlesGuard === b.noSubtitlesGuard &&
-    a.cameraFormat === b.cameraFormat &&
-    a.audioFormat === b.audioFormat &&
-    a.onScreenTextFormat === b.onScreenTextFormat &&
-    a.referenceMode === b.referenceMode &&
-    a.expandAestheticTokens === b.expandAestheticTokens &&
-    a.includeTimestamps === b.includeTimestamps
-  );
 }
 
 export function ScriptExportModal(props: ScriptExportModalProps) {
@@ -89,6 +90,17 @@ function ScriptExportModalContent({
   const [isStreamingAi, setIsStreamingAi] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copiedClipIndex, setCopiedClipIndex] = useState<number | null>(null);
+
+  // Recipe saving / confirmation state
+  const [isSavingRecipe, setIsSavingRecipe] = useState(false);
+  const [recipeNameDraft, setRecipeNameDraft] = useState('');
+  const [confirmDeleteRecipeId, setConfirmDeleteRecipeId] = useState<string | null>(null);
+
+  // Collapsible left-pane sections
+  const [openSection, setOpenSection] = useState<'pipeline' | 'rules' | 'wrappers' | null>(
+    'pipeline'
+  );
 
   const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -117,6 +129,19 @@ function ScriptExportModalContent({
     return () => window.clearTimeout(timer);
   }, [copied]);
 
+  useEffect(() => {
+    if (copiedClipIndex === null) return;
+    const timer = window.setTimeout(() => setCopiedClipIndex(null), 1800);
+    return () => window.clearTimeout(timer);
+  }, [copiedClipIndex]);
+
+  const parsedDoc = useMemo(() => parseAuteurScript(rawText), [rawText]);
+
+  const resolvedBlocks = useMemo(
+    () => resolveDocumentBlockPipeline(parsedDoc, prefs.deterministicOptions),
+    [parsedDoc, prefs.deterministicOptions]
+  );
+
   const deterministicResult = useMemo(
     () => exportPromptDeterministic(rawText, prefs.deterministicOptions),
     [rawText, prefs.deterministicOptions]
@@ -127,9 +152,17 @@ function ScriptExportModalContent({
     [prefs.deterministicPresetId]
   );
 
+  const activeRecipe = useMemo(
+    () => prefs.savedRecipes.find((r) => r.id === prefs.activeRecipeId) ?? null,
+    [prefs.savedRecipes, prefs.activeRecipeId]
+  );
+
   const isPresetModified = useMemo(
-    () => !optionsEqual(prefs.deterministicOptions, activePreset.options),
-    [prefs.deterministicOptions, activePreset]
+    () =>
+      activeRecipe
+        ? !deterministicOptionsEqual(prefs.deterministicOptions, activeRecipe.options)
+        : !deterministicOptionsEqual(prefs.deterministicOptions, activePreset.options),
+    [prefs.deterministicOptions, activePreset, activeRecipe]
   );
 
   const isScriptEmpty = rawText.trim().length === 0;
@@ -157,10 +190,24 @@ function ScriptExportModalContent({
   const selectDeterministicPreset = (presetId: PromptExportPresetId) => {
     const preset = getDeterministicExportPreset(presetId);
     setManualDeterministicOverride(null);
+    setConfirmDeleteRecipeId(null);
     setPrefs((prev) => ({
       ...prev,
       deterministicPresetId: presetId,
-      deterministicOptions: {...preset.options},
+      activeRecipeId: null,
+      deterministicOptions: cloneDeterministicExportOptions(preset.options),
+    }));
+  };
+
+  const selectSavedRecipe = (recipeId: string) => {
+    const recipe = prefs.savedRecipes.find((r) => r.id === recipeId);
+    if (!recipe) return;
+    setManualDeterministicOverride(null);
+    setConfirmDeleteRecipeId(null);
+    setPrefs((prev) => ({
+      ...prev,
+      activeRecipeId: recipe.id,
+      deterministicOptions: cloneDeterministicExportOptions(recipe.options),
     }));
   };
 
@@ -178,12 +225,73 @@ function ScriptExportModalContent({
     }));
   };
 
-  const handleResetPreset = () => {
+  const updateBlockRule = (sourceName: string, patch: Partial<MacroBlockExportRule>) => {
     setManualDeterministicOverride(null);
     setPrefs((prev) => ({
       ...prev,
-      deterministicOptions: {...activePreset.options},
+      deterministicOptions: {
+        ...prev.deterministicOptions,
+        blockRules: {
+          ...prev.deterministicOptions.blockRules,
+          [sourceName]: {
+            ...prev.deterministicOptions.blockRules[sourceName],
+            ...patch,
+          },
+        },
+      },
     }));
+  };
+
+  const moveBlock = (index: number, delta: -1 | 1) => {
+    const targetIndex = index + delta;
+    if (targetIndex < 0 || targetIndex >= resolvedBlocks.length) return;
+    const nextOrder = resolvedBlocks.map((b) => b.sourceName);
+    const [moved] = nextOrder.splice(index, 1);
+    nextOrder.splice(targetIndex, 0, moved);
+    updateDeterministicOption('blockOrder', nextOrder);
+  };
+
+  const resetBlockPipeline = () => {
+    setManualDeterministicOverride(null);
+    const presetBase = activeRecipe ? activeRecipe.options : activePreset.options;
+    setPrefs((prev) => ({
+      ...prev,
+      deterministicOptions: {
+        ...prev.deterministicOptions,
+        blockOrder: [...presetBase.blockOrder],
+        blockRules: cloneDeterministicExportOptions(presetBase).blockRules,
+      },
+    }));
+  };
+
+  const handleResetPreset = () => {
+    setManualDeterministicOverride(null);
+    const targetOptions = activeRecipe ? activeRecipe.options : activePreset.options;
+    setPrefs((prev) => ({
+      ...prev,
+      deterministicOptions: cloneDeterministicExportOptions(targetOptions),
+    }));
+  };
+
+  const handleSaveNewRecipe = () => {
+    if (!recipeNameDraft.trim()) return;
+    setPrefs((prev) =>
+      createSavedExportRecipe(prev, recipeNameDraft, prev.deterministicOptions)
+    );
+    setRecipeNameDraft('');
+    setIsSavingRecipe(false);
+  };
+
+  const handleUpdateActiveRecipe = () => {
+    if (!activeRecipe) return;
+    setPrefs((prev) =>
+      updateSavedExportRecipe(prev, activeRecipe.id, prev.deterministicOptions)
+    );
+  };
+
+  const handleConfirmDeleteRecipe = (recipeId: string) => {
+    setPrefs((prev) => deleteSavedExportRecipe(prev, recipeId));
+    setConfirmDeleteRecipeId(null);
   };
 
   const handleRunAiRewrite = async () => {
@@ -238,13 +346,30 @@ function ScriptExportModalContent({
     }
   };
 
+  const handleCopyClip = async (clipIndex: number, clipText: string) => {
+    if (!clipText.trim()) return;
+    const ok = await copyTextToClipboard(clipText);
+    if (ok) {
+      setCopiedClipIndex(clipIndex);
+    }
+  };
+
   const handleDownloadPrompt = () => {
     if (!previewText.trim()) return;
     const suffix =
-      prefs.activeTab === 'deterministic' ? prefs.deterministicPresetId : `ai-${prefs.aiPresetId}`;
+      prefs.activeTab === 'deterministic'
+        ? (activeRecipe?.name ?? prefs.deterministicPresetId)
+        : `ai-${prefs.aiPresetId}`;
     const file = buildPromptExportFile(sceneTitle, previewText, suffix);
     triggerTextFileDownload(file.filename, file.content, file.mimeType);
   };
+
+  const opts = prefs.deterministicOptions;
+  const showClipPills =
+    prefs.activeTab === 'deterministic' &&
+    manualDeterministicOverride === null &&
+    opts.splitMode !== 'single_document' &&
+    deterministicResult.clips.length > 1;
 
   return (
     <div
@@ -259,7 +384,7 @@ function ScriptExportModalContent({
         }
       }}
     >
-      <div className="bg-surface w-full max-w-5xl h-[min(86vh,760px)] rounded-[2rem] shadow-2xl overflow-hidden border border-border-main text-text-main flex flex-col">
+      <div className="bg-surface w-full max-w-5xl h-[min(88vh,780px)] rounded-[2rem] shadow-2xl overflow-hidden border border-border-main text-text-main flex flex-col">
         {/* Header */}
         <div className={UI_TOKENS.modal.header}>
           <div className="flex items-center gap-3 min-w-0">
@@ -286,10 +411,10 @@ function ScriptExportModalContent({
           </button>
         </div>
 
-        {/* Body: Left Options / Right Live Preview */}
-        <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-[360px_1fr] divide-y md:divide-y-0 md:divide-x divide-border-subtle">
-          {/* Left Pane: Mode & Controls */}
-          <div className="min-h-0 overflow-y-auto auteur-pane-scroll p-4 space-y-4 bg-surface-subtle/40">
+        {/* Body */}
+        <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-[390px_1fr] divide-y md:divide-y-0 md:divide-x divide-border-subtle">
+          {/* Left Pane */}
+          <div className="min-h-0 overflow-y-auto auteur-pane-scroll p-4 space-y-3 bg-surface-subtle/40">
             {/* Mode Switcher */}
             <div
               role="tablist"
@@ -333,149 +458,485 @@ function ScriptExportModalContent({
             </div>
 
             {prefs.activeTab === 'deterministic' ? (
-              <>
-                {/* Presets */}
+              <div className="space-y-3">
+                {/* 1. Structure Presets & Saved Recipes */}
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className={UI_TOKENS.input.labelMini}>{labels.presetsHeading}</span>
-                    {isPresetModified && (
-                      <button
-                        type="button"
-                        onClick={handleResetPreset}
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-text-muted hover:text-text-main cursor-pointer"
-                      >
-                        <RotateCcw className="h-3 w-3" />
-                        <span>{labels.resetPresetButton}</span>
-                      </button>
-                    )}
+                    <div className="flex items-center gap-2">
+                      {isPresetModified && (
+                        <button
+                          type="button"
+                          onClick={handleResetPreset}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-text-muted hover:text-text-main cursor-pointer"
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                          <span>{labels.resetPresetButton}</span>
+                        </button>
+                      )}
+                      {activeRecipe && isPresetModified && (
+                        <button
+                          type="button"
+                          onClick={handleUpdateActiveRecipe}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                        >
+                          <span>{labels.updateRecipeButton}</span>
+                        </button>
+                      )}
+                      {!isSavingRecipe && (
+                        <button
+                          type="button"
+                          onClick={() => setIsSavingRecipe(true)}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-text-body hover:text-text-main cursor-pointer"
+                        >
+                          <BookmarkPlus className="h-3 w-3 text-emerald-500" />
+                          <span>{labels.saveRecipeButton}</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="grid grid-cols-1 gap-1.5">
+
+                  {isSavingRecipe && (
+                    <div className="rounded-xl border border-border-main bg-surface p-2 space-y-2">
+                      <input
+                        type="text"
+                        data-native-undo="true"
+                        value={recipeNameDraft}
+                        onChange={(e) => setRecipeNameDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') handleSaveNewRecipe();
+                          if (e.key === 'Escape') {
+                            e.stopPropagation();
+                            setIsSavingRecipe(false);
+                          }
+                        }}
+                        placeholder={labels.saveRecipePlaceholder}
+                        className={UI_TOKENS.input.field}
+                      />
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsSavingRecipe(false);
+                            setRecipeNameDraft('');
+                          }}
+                          className="px-2.5 py-1 rounded-lg text-[11px] font-medium text-text-muted hover:text-text-main hover:bg-surface-subtle cursor-pointer"
+                        >
+                          {labels.saveRecipeCancel}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!recipeNameDraft.trim()}
+                          onClick={handleSaveNewRecipe}
+                          className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-btn-primary-bg text-btn-primary-text disabled:opacity-45 cursor-pointer"
+                        >
+                          {labels.saveRecipeConfirm}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 3 Structural Preset Pills */}
+                  <div className="grid grid-cols-3 gap-1.5">
                     {DETERMINISTIC_EXPORT_PRESETS.map((preset) => {
-                      const isActive = prefs.deterministicPresetId === preset.id;
+                      const isActive =
+                        !activeRecipe && prefs.deterministicPresetId === preset.id;
                       return (
                         <button
                           key={preset.id}
                           type="button"
+                          title={preset.description}
                           onClick={() => selectDeterministicPreset(preset.id)}
-                          className={`text-left px-3 py-2 rounded-xl border transition-colors cursor-pointer ${
+                          className={`px-2 py-2 rounded-xl border text-center transition-colors cursor-pointer ${
                             isActive
-                              ? 'bg-surface border-emerald-500/45 shadow-2xs'
-                              : 'bg-surface/60 border-border-subtle hover:bg-surface hover:border-border-main'
+                              ? 'bg-surface border-emerald-500/50 shadow-2xs text-text-main'
+                              : 'bg-surface/60 border-border-subtle text-text-body hover:bg-surface hover:border-border-main'
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-text-main">
-                              {preset.label}
-                            </span>
-                            {isActive && (
-                              <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
-                            )}
-                          </div>
-                          <p className="text-[11px] text-text-muted mt-0.5 leading-snug">
-                            {preset.description}
-                          </p>
+                          <span className="block text-[11px] font-semibold leading-tight">
+                            {preset.label}
+                          </span>
                         </button>
                       );
                     })}
                   </div>
+
+                  {/* Saved Recipes List */}
+                  {prefs.savedRecipes.length > 0 && (
+                    <div className="space-y-1.5 pt-1">
+                      <span className={`block ${UI_TOKENS.input.labelMini}`}>
+                        {labels.savedRecipesHeading}
+                      </span>
+                      <div className="space-y-1">
+                        {prefs.savedRecipes.map((recipe) => {
+                          const isActive = activeRecipe?.id === recipe.id;
+                          const isConfirming = confirmDeleteRecipeId === recipe.id;
+                          return (
+                            <div
+                              key={recipe.id}
+                              className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border transition-colors ${
+                                isActive
+                                  ? 'bg-surface border-emerald-500/45 shadow-2xs'
+                                  : 'bg-surface/60 border-border-subtle hover:bg-surface'
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => selectSavedRecipe(recipe.id)}
+                                className="flex-1 min-w-0 text-left text-xs font-medium text-text-main truncate cursor-pointer"
+                              >
+                                {recipe.name}
+                              </button>
+                              {isConfirming ? (
+                                <div className="flex items-center gap-1 shrink-0 text-[10px]">
+                                  <span className="text-red-500 font-semibold">
+                                    {labels.deleteRecipeConfirm}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleConfirmDeleteRecipe(recipe.id)}
+                                    className="px-1.5 py-0.5 rounded bg-red-500 text-white font-semibold cursor-pointer"
+                                  >
+                                    {labels.deleteRecipeYes}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteRecipeId(null)}
+                                    className="px-1.5 py-0.5 rounded bg-surface-muted text-text-body cursor-pointer"
+                                  >
+                                    {labels.deleteRecipeNo}
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  aria-label={labels.deleteRecipeAria(recipe.name)}
+                                  onClick={() => setConfirmDeleteRecipeId(recipe.id)}
+                                  className="p-1 text-text-faint hover:text-red-500 rounded-md cursor-pointer shrink-0"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
-                {/* Modular Granular Controls */}
-                <div className="space-y-3 pt-1 border-t border-border-subtle">
-                  <span className={`block ${UI_TOKENS.input.labelMini}`}>
-                    {labels.customOptionsHeading}
-                  </span>
+                {/* 2. Macro-Block Pipeline */}
+                <CollapsibleGroup
+                  title={labels.pipelineSectionHeading}
+                  isOpen={openSection === 'pipeline'}
+                  onToggle={() =>
+                    setOpenSection((prev) => (prev === 'pipeline' ? null : 'pipeline'))
+                  }
+                  trailingAction={
+                    <button
+                      type="button"
+                      onClick={resetBlockPipeline}
+                      className="text-[11px] font-medium text-text-muted hover:text-text-main cursor-pointer shrink-0"
+                    >
+                      {labels.pipelineResetButton}
+                    </button>
+                  }
+                >
+                  <SelectField
+                    label={labels.headerStyleLabel}
+                    value={opts.headerStyle}
+                    onChange={(v) =>
+                      updateDeterministicOption('headerStyle', v as PromptSectionHeaderStyle)
+                    }
+                    options={labels.headerStyleOptions}
+                  />
 
+                  {resolvedBlocks.length === 0 ? (
+                    <p className="text-[11px] text-text-muted">{labels.noBlocksHint}</p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {resolvedBlocks.map((block, idx) => {
+                        const renameVal = opts.blockRules[block.sourceName]?.renameTo ?? '';
+                        return (
+                          <div
+                            key={block.sourceName}
+                            className={`rounded-xl border p-2 space-y-1.5 transition-colors ${
+                              block.included
+                                ? 'bg-surface border-border-main'
+                                : 'bg-surface/40 border-border-subtle opacity-65'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1.5">
+                              <label className="flex items-center gap-2 min-w-0 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={block.included}
+                                  aria-label={labels.blockIncludeAria(block.sourceName)}
+                                  onChange={(e) =>
+                                    updateBlockRule(block.sourceName, {
+                                      included: e.target.checked,
+                                    })
+                                  }
+                                  className="h-3.5 w-3.5 rounded accent-emerald-500 cursor-pointer shrink-0"
+                                />
+                                <span className="text-[11px] font-mono font-semibold text-text-main truncate">
+                                  {block.sourceName}
+                                </span>
+                              </label>
+
+                              <div className="flex items-center gap-1 shrink-0">
+                                {!block.isExecution && (
+                                  <button
+                                    type="button"
+                                    title={labels.blockMergeTitle}
+                                    disabled={!block.included}
+                                    onClick={() =>
+                                      updateBlockRule(block.sourceName, {
+                                        mergeIntoExecution: !block.mergeIntoExecution,
+                                      })
+                                    }
+                                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-medium border transition-colors cursor-pointer disabled:opacity-40 ${
+                                      block.mergeIntoExecution
+                                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-600 dark:text-emerald-400'
+                                        : 'bg-surface-subtle border-border-subtle text-text-muted hover:text-text-main'
+                                    }`}
+                                  >
+                                    {block.mergeIntoExecution
+                                      ? labels.blockMergedBadge
+                                      : labels.blockMergeButton}
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  disabled={idx === 0}
+                                  aria-label={labels.blockMoveUpAria(block.sourceName)}
+                                  onClick={() => moveBlock(idx, -1)}
+                                  className="p-1 rounded hover:bg-surface-subtle text-text-muted hover:text-text-main disabled:opacity-30 cursor-pointer"
+                                >
+                                  <ArrowUp className="h-3 w-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={idx === resolvedBlocks.length - 1}
+                                  aria-label={labels.blockMoveDownAria(block.sourceName)}
+                                  onClick={() => moveBlock(idx, 1)}
+                                  className="p-1 rounded hover:bg-surface-subtle text-text-muted hover:text-text-main disabled:opacity-30 cursor-pointer"
+                                >
+                                  <ArrowDown className="h-3 w-3" />
+                                </button>
+                              </div>
+                            </div>
+
+                            {block.included && !block.mergeIntoExecution && (
+                              <input
+                                type="text"
+                                data-native-undo="true"
+                                aria-label={labels.blockRenameAria(block.sourceName)}
+                                value={renameVal}
+                                onChange={(e) =>
+                                  updateBlockRule(block.sourceName, {renameTo: e.target.value})
+                                }
+                                placeholder={`${labels.blockRenamePlaceholder} (${block.sourceName})`}
+                                className="w-full bg-surface-subtle border border-border-subtle rounded-lg px-2 py-1 text-[11px] font-mono text-text-main placeholder-text-placeholder focus:outline-none focus:border-border-main"
+                              />
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </CollapsibleGroup>
+
+                {/* 3. Execution, Clips & Element Rules */}
+                <CollapsibleGroup
+                  title={labels.executionSectionHeading}
+                  isOpen={openSection === 'rules'}
+                  onToggle={() =>
+                    setOpenSection((prev) => (prev === 'rules' ? null : 'rules'))
+                  }
+                >
                   <SelectField
                     label={labels.layoutLabel}
-                    value={prefs.deterministicOptions.layout}
-                    onChange={(v) => updateDeterministicOption('layout', v as PromptExportLayout)}
+                    value={opts.layout}
+                    onChange={(v) =>
+                      updateDeterministicOption('layout', v as PromptExportLayout)
+                    }
                     options={labels.layoutOptions}
                   />
                   <SelectField
-                    label={labels.stagingLabel}
-                    value={prefs.deterministicOptions.stagingMode}
-                    onChange={(v) =>
-                      updateDeterministicOption('stagingMode', v as PromptStagingMode)
-                    }
-                    options={labels.stagingOptions}
-                  />
-                  <SelectField
-                    label={labels.dialogueLabel}
-                    value={prefs.deterministicOptions.dialogueFormat}
-                    onChange={(v) =>
-                      updateDeterministicOption('dialogueFormat', v as PromptDialogueFormat)
-                    }
-                    options={labels.dialogueOptions}
-                  />
-                  <SelectField
-                    label={labels.cameraLabel}
-                    value={prefs.deterministicOptions.cameraFormat}
-                    onChange={(v) =>
-                      updateDeterministicOption('cameraFormat', v as PromptCameraFormat)
-                    }
-                    options={labels.cameraOptions}
-                  />
-                  <SelectField
-                    label={labels.audioLabel}
-                    value={prefs.deterministicOptions.audioFormat}
-                    onChange={(v) =>
-                      updateDeterministicOption('audioFormat', v as PromptAudioFormat)
-                    }
-                    options={labels.audioOptions}
-                  />
-                  <SelectField
-                    label={labels.onScreenTextLabel}
-                    value={prefs.deterministicOptions.onScreenTextFormat}
+                    label={labels.dimensionModeLabel}
+                    value={opts.dimensionMode}
                     onChange={(v) =>
                       updateDeterministicOption(
-                        'onScreenTextFormat',
-                        v as PromptOnScreenTextFormat
+                        'dimensionMode',
+                        v as PromptExecutionDimensionMode
                       )
                     }
-                    options={labels.onScreenTextOptions}
+                    options={labels.dimensionModeOptions}
                   />
                   <SelectField
-                    label={labels.referenceLabel}
-                    value={prefs.deterministicOptions.referenceMode}
+                    label={labels.numberingLabel}
+                    value={opts.numberingStyle}
                     onChange={(v) =>
-                      updateDeterministicOption('referenceMode', v as PromptReferenceMode)
+                      updateDeterministicOption('numberingStyle', v as PromptNumberingStyle)
                     }
-                    options={labels.referenceOptions}
+                    options={labels.numberingOptions}
+                  />
+                  <SelectField
+                    label={labels.splitModeLabel}
+                    value={opts.splitMode}
+                    onChange={(v) =>
+                      updateDeterministicOption('splitMode', v as PromptClipSplitMode)
+                    }
+                    options={labels.splitModeOptions}
+                  />
+                  <SelectField
+                    label={labels.aestheticStyleLabel}
+                    value={opts.aestheticStyle}
+                    onChange={(v) =>
+                      updateDeterministicOption('aestheticStyle', v as PromptAestheticStyle)
+                    }
+                    options={labels.aestheticStyleOptions}
                   />
 
-                  <div className="space-y-2 pt-1">
+                  <div className="pt-1 border-t border-border-subtle space-y-2.5">
+                    <SelectField
+                      label={labels.dialogueLabel}
+                      value={opts.dialogueFormat}
+                      onChange={(v) =>
+                        updateDeterministicOption('dialogueFormat', v as PromptDialogueFormat)
+                      }
+                      options={labels.dialogueOptions}
+                    />
+                    <SelectField
+                      label={labels.cameraLabel}
+                      value={opts.cameraFormat}
+                      onChange={(v) =>
+                        updateDeterministicOption('cameraFormat', v as PromptCameraFormat)
+                      }
+                      options={labels.cameraOptions}
+                    />
+                    <SelectField
+                      label={labels.audioLabel}
+                      value={opts.audioFormat}
+                      onChange={(v) =>
+                        updateDeterministicOption('audioFormat', v as PromptAudioFormat)
+                      }
+                      options={labels.audioOptions}
+                    />
+                    <SelectField
+                      label={labels.onScreenTextLabel}
+                      value={opts.onScreenTextFormat}
+                      onChange={(v) =>
+                        updateDeterministicOption(
+                          'onScreenTextFormat',
+                          v as PromptOnScreenTextFormat
+                        )
+                      }
+                      options={labels.onScreenTextOptions}
+                    />
+                    <SelectField
+                      label={labels.referenceLabel}
+                      value={opts.referenceMode}
+                      onChange={(v) =>
+                        updateDeterministicOption('referenceMode', v as PromptReferenceMode)
+                      }
+                      options={labels.referenceOptions}
+                    />
+                  </div>
+
+                  <div className="space-y-2 pt-1 border-t border-border-subtle">
                     <CheckboxToggle
                       label={labels.toggleExpandTokens}
-                      checked={prefs.deterministicOptions.expandAestheticTokens}
+                      checked={opts.expandAestheticTokens}
                       onChange={(checked) =>
                         updateDeterministicOption('expandAestheticTokens', checked)
                       }
                     />
                     <CheckboxToggle
                       label={labels.toggleIncludeTimestamps}
-                      checked={prefs.deterministicOptions.includeTimestamps}
+                      checked={opts.includeTimestamps}
                       onChange={(checked) =>
                         updateDeterministicOption('includeTimestamps', checked)
                       }
                     />
                     <CheckboxToggle
+                      label={labels.toggleIncludeBlocking}
+                      checked={opts.includeBlocking}
+                      onChange={(checked) =>
+                        updateDeterministicOption('includeBlocking', checked)
+                      }
+                    />
+                    <CheckboxToggle
+                      label={labels.toggleIncludeLighting}
+                      checked={opts.includeLighting}
+                      onChange={(checked) =>
+                        updateDeterministicOption('includeLighting', checked)
+                      }
+                    />
+                    <CheckboxToggle
+                      label={labels.toggleRepeatCharacterDescriptors}
+                      checked={opts.repeatCharacterDescriptors}
+                      onChange={(checked) =>
+                        updateDeterministicOption('repeatCharacterDescriptors', checked)
+                      }
+                    />
+                    {opts.splitMode !== 'single_document' && (
+                      <CheckboxToggle
+                        label={labels.toggleRepeatStagingPerClip}
+                        checked={opts.repeatStagingPerClip}
+                        onChange={(checked) =>
+                          updateDeterministicOption('repeatStagingPerClip', checked)
+                        }
+                      />
+                    )}
+                    <CheckboxToggle
                       label={labels.toggleNoSubtitlesGuard}
-                      checked={prefs.deterministicOptions.noSubtitlesGuard}
-                      disabled={prefs.deterministicOptions.dialogueFormat === 'omit'}
+                      checked={opts.noSubtitlesGuard}
+                      disabled={opts.dialogueFormat === 'omit'}
                       onChange={(checked) =>
                         updateDeterministicOption('noSubtitlesGuard', checked)
                       }
                     />
-                    <CheckboxToggle
-                      label={labels.toggleIncludeIntent}
-                      checked={prefs.deterministicOptions.includeIntent}
-                      disabled={prefs.deterministicOptions.stagingMode === 'execution_only'}
-                      onChange={(checked) => updateDeterministicOption('includeIntent', checked)}
-                    />
                   </div>
-                </div>
-              </>
+                </CollapsibleGroup>
+
+                {/* 4. Prefix & Suffix Wrappers */}
+                <CollapsibleGroup
+                  title={labels.wrappersHeading}
+                  isOpen={openSection === 'wrappers'}
+                  onToggle={() =>
+                    setOpenSection((prev) => (prev === 'wrappers' ? null : 'wrappers'))
+                  }
+                >
+                  <label className="block space-y-1">
+                    <span className="block text-[11px] font-medium text-text-body">
+                      {labels.prefixLabel}
+                    </span>
+                    <textarea
+                      rows={2}
+                      data-native-undo="true"
+                      value={opts.prefixText}
+                      onChange={(e) => updateDeterministicOption('prefixText', e.target.value)}
+                      placeholder={labels.prefixPlaceholder}
+                      className={`${UI_TOKENS.input.field} resize-none`}
+                    />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="block text-[11px] font-medium text-text-body">
+                      {labels.suffixLabel}
+                    </span>
+                    <textarea
+                      rows={2}
+                      data-native-undo="true"
+                      value={opts.suffixText}
+                      onChange={(e) => updateDeterministicOption('suffixText', e.target.value)}
+                      placeholder={labels.suffixPlaceholder}
+                      className={`${UI_TOKENS.input.field} resize-none`}
+                    />
+                  </label>
+                </CollapsibleGroup>
+              </div>
             ) : (
               /* AI Rewrite Controls */
               <div className="space-y-4">
@@ -616,7 +1077,7 @@ function ScriptExportModalContent({
             )}
           </div>
 
-          {/* Right Pane: Live Preview & Export Actions */}
+          {/* Right Pane: Live Preview & Actions */}
           <div className="min-h-0 flex flex-col bg-surface">
             {/* Preview Toolbar */}
             <div className="px-4 py-2.5 border-b border-border-subtle bg-surface-subtle/60 flex flex-wrap items-center justify-between gap-2">
@@ -659,6 +1120,41 @@ function ScriptExportModalContent({
                 )}
               </div>
             </div>
+
+            {/* Per-Clip Quick Copy Bar (Case 4) */}
+            {showClipPills && (
+              <div className="px-4 py-2 border-b border-border-subtle bg-surface-subtle/30 flex items-center gap-1.5 overflow-x-auto">
+                {deterministicResult.clips.map((clip) => {
+                  const isClipCopied = copiedClipIndex === clip.index;
+                  return (
+                    <button
+                      key={clip.index}
+                      type="button"
+                      onClick={() => void handleCopyClip(clip.index, clip.text)}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                        isClipCopied
+                          ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-600 dark:text-emerald-400'
+                          : 'bg-surface border-border-main text-text-body hover:text-text-main hover:bg-surface-subtle'
+                      }`}
+                    >
+                      {isClipCopied ? (
+                        <>
+                          <Check className="h-3 w-3" />
+                          <span>{labels.copiedClipLabel}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3 text-emerald-500" />
+                          <span>
+                            {labels.copyClipPrefix} {clip.label}
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {/* Editable Output Textarea */}
             <div className="flex-1 min-h-0 p-4 flex flex-col">
@@ -724,6 +1220,44 @@ function ScriptExportModalContent({
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+interface CollapsibleGroupProps {
+  title: string;
+  isOpen: boolean;
+  onToggle: () => void;
+  trailingAction?: ReactNode;
+  children: ReactNode;
+}
+
+function CollapsibleGroup({
+  title,
+  isOpen,
+  onToggle,
+  trailingAction,
+  children,
+}: CollapsibleGroupProps) {
+  return (
+    <div className="rounded-2xl border border-border-subtle bg-surface/50 overflow-hidden">
+      <div className="w-full flex items-center justify-between gap-2 px-3 py-2 bg-surface-subtle/60 hover:bg-surface-subtle">
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          onClick={onToggle}
+          className="flex-1 flex items-center gap-1.5 min-w-0 text-left cursor-pointer select-none"
+        >
+          <ChevronDown
+            className={`h-3.5 w-3.5 text-text-faint transition-transform duration-150 shrink-0 ${
+              isOpen ? '' : '-rotate-90'
+            }`}
+          />
+          <span className={UI_TOKENS.input.labelMini}>{title}</span>
+        </button>
+        {trailingAction}
+      </div>
+      {isOpen && <div className="p-3 space-y-2.5 border-t border-border-subtle">{children}</div>}
     </div>
   );
 }
