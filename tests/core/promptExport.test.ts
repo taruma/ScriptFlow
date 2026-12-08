@@ -6,6 +6,8 @@ import {
   extractExecutionSubStateTags,
   parseAuteurScript,
   resolveDocumentBlockPipeline,
+  resolveExecutionSubsections,
+  resolveSubStateOrderKeys,
 } from '../../src/core/index.ts';
 import {BUNDLED_EXAMPLES} from '../../src/data/examples/index.ts';
 
@@ -268,6 +270,106 @@ describe('Deterministic Blueprint Transformer', () => {
     });
     expect(filteredVfx.text).not.toContain('Neon sparks');
     expect(filteredVfx.text).toContain('Maya steps back');
+  });
+
+  it('supports customizable Execution subsections, sub-header styles, inline [TAG] splitting, and Sub-State ordering', () => {
+    const doc = parseAuteurScript(RICH_SCENE);
+
+    // Default script-order Sub-State keys discovery
+    expect(resolveSubStateOrderKeys(doc, {subStateOrder: []})).toEqual([
+      'CAM',
+      'BLOCK',
+      'ACT',
+      'AUDIO',
+      'DIALOGUE',
+      'LIGHT',
+      'TEXT',
+    ]);
+
+    // Split by type: split [LIGHT] to its own subsection, reorder Dialogue -> Lighting -> Visuals, custom titles, brackets headers
+    const splitOptions = {
+      headerStyle: 'markdown' as const,
+      blockRules: {
+        INTENT: {included: false},
+        LOGIC: {included: false},
+        AESTHETIC: {included: false},
+        OPENING: {included: false},
+      },
+      dimensionMode: 'separated_subsections' as const,
+      executionSubHeaderStyle: 'brackets' as const,
+      executionSectionOrder: ['dialogue', 'tag:LIGHT', 'visuals', 'audio', 'text'],
+      executionSectionRules: {
+        dialogue: {included: true, renameTo: 'Spoken Lines'},
+        'tag:LIGHT': {included: true, renameTo: 'Lighting Cues'},
+        audio: {included: false},
+      },
+      inlineTagRules: {
+        LIGHT: {
+          included: true,
+          tagStyle: 'colon_label' as const,
+          customLabel: 'Rim',
+          subsectionTarget: 'own_section' as const,
+        },
+        BLOCK: {included: true, tagStyle: 'keep_brackets' as const},
+      },
+    };
+
+    const resolvedSubs = resolveExecutionSubsections(doc, splitOptions);
+    expect(resolvedSubs.map((s) => `${s.id}:${s.outputTitle}:${s.included}`)).toEqual([
+      'dialogue:Spoken Lines:true',
+      'tag:LIGHT:Lighting Cues:true',
+      'visuals:Action & Camera:true',
+      'audio:Audio & SFX:false',
+      'text:On-Screen Text:true',
+    ]);
+
+    const splitResult = exportPromptDeterministic(RICH_SCENE, splitOptions);
+    expect(splitResult.text).toContain('[Spoken Lines]');
+    expect(splitResult.text).toContain('[Lighting Cues]');
+    expect(splitResult.text).toContain('[Action & Camera]');
+    expect(splitResult.text).not.toContain('[Audio & SFX]');
+    expect(splitResult.text).toContain("Rim: Cyan lightning flashes across Maya's jaw.");
+    expect(splitResult.text).toContain('[BLOCK] Maya frame-left facing screen-right.');
+    // Order verification: Spoken Lines precedes Lighting Cues precedes Action & Camera
+    expect(splitResult.text.indexOf('[Spoken Lines]')).toBeLessThan(
+      splitResult.text.indexOf('[Lighting Cues]')
+    );
+    expect(splitResult.text.indexOf('[Lighting Cues]')).toBeLessThan(
+      splitResult.text.indexOf('[Action & Camera]')
+    );
+
+    // Explicit sub-header style = 'none' omits subsection headings
+    const noSubHeaderResult = exportPromptDeterministic(RICH_SCENE, {
+      ...splitOptions,
+      executionSubHeaderStyle: 'none',
+    });
+    expect(noSubHeaderResult.text).not.toContain('[Spoken Lines]');
+    expect(noSubHeaderResult.text).not.toContain('Spoken Lines:');
+
+    // Combined mode: reorder Sub-States within each beat (DIALOGUE before ACT, LIGHT excluded)
+    const combinedResult = exportPromptDeterministic(RICH_SCENE, {
+      headerStyle: 'none',
+      blockRules: {
+        INTENT: {included: false},
+        LOGIC: {included: false},
+        AESTHETIC: {included: false},
+        OPENING: {included: false},
+      },
+      dimensionMode: 'combined',
+      layout: 'prose_beats',
+      subStateOrder: ['DIALOGUE', 'ACT', 'CAM', 'AUDIO'],
+      inlineTagRules: {
+        LIGHT: {included: false},
+        BLOCK: {included: true, tagStyle: 'colon_label', customLabel: 'Blocking'},
+      },
+    });
+    expect(combinedResult.text).not.toContain('Cyan lightning flashes');
+    expect(combinedResult.text).toContain('Blocking: Maya frame-left facing screen-right');
+    // Line 2 has DIALOGUE ordered before ACT, which precedes CAM
+    const line2 = combinedResult.text.split('\n').find((l) => l.includes("You're late")) ?? '';
+    expect(line2.indexOf('Eli (low, guarded) says')).toBeLessThan(
+      line2.indexOf('Eli steps from the stairwell')
+    );
   });
 
   it('computes accurate stats and handles all bundled examples safely across key configurations', () => {

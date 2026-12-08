@@ -22,11 +22,13 @@ import type {
 } from './types.ts';
 
 export type PromptSectionHeaderStyle = 'markdown' | 'brackets' | 'plain_colon' | 'none';
+export type PromptExecutionSubHeaderStyle = 'inherit' | PromptSectionHeaderStyle;
 export type PromptExportLayout = 'prose_paragraph' | 'prose_beats' | 'shot_list' | 'tagless';
 export type PromptExecutionDimensionMode = 'combined' | 'separated_subsections';
 export type PromptNumberingStyle = 'none' | 'decimal' | 'state_id' | 'shot';
 export type PromptAestheticStyle = 'key_value' | 'markdown_bullets' | 'values_only';
 export type PromptClipSplitMode = 'single_document' | 'per_shot' | 'per_beat';
+export type PromptInlineTagStyle = 'strip' | 'colon_label' | 'keep_brackets';
 
 export type PromptDialogueFormat = 'quoted_prose' | 'colon_quoted' | 'curly_canonical' | 'omit';
 export type PromptCameraFormat = 'expanded_prose' | 'compact_label' | 'keep_slot' | 'omit';
@@ -40,10 +42,27 @@ export interface MacroBlockExportRule {
   mergeIntoExecution: boolean;
 }
 
+export interface ExecutionSubsectionRule {
+  included: boolean;
+  renameTo: string;
+}
+
+export interface InlineTagExportRule {
+  included: boolean;
+  tagStyle: PromptInlineTagStyle;
+  customLabel: string;
+  subsectionTarget: 'visuals' | 'own_section';
+}
+
 export interface DeterministicExportOptions {
   headerStyle: PromptSectionHeaderStyle;
+  executionSubHeaderStyle: PromptExecutionSubHeaderStyle;
   blockOrder: string[];
   blockRules: Record<string, Partial<MacroBlockExportRule>>;
+  executionSectionOrder: string[];
+  executionSectionRules: Record<string, Partial<ExecutionSubsectionRule>>;
+  subStateOrder: string[];
+  inlineTagRules: Record<string, Partial<InlineTagExportRule>>;
   aestheticStyle: PromptAestheticStyle;
   layout: PromptExportLayout;
   dimensionMode: PromptExecutionDimensionMode;
@@ -92,6 +111,13 @@ export interface ExecutionTagInfo {
   kind: SubStateKind;
 }
 
+export interface ResolvedExecutionSubsection {
+  id: string;
+  defaultTitle: string;
+  outputTitle: string;
+  included: boolean;
+}
+
 export interface ResolvedExportBlock {
   sourceName: string;
   outputHeader: string;
@@ -104,12 +130,17 @@ export interface ResolvedExportBlock {
 
 export const DEFAULT_DETERMINISTIC_EXPORT_OPTIONS: DeterministicExportOptions = {
   headerStyle: 'markdown',
+  executionSubHeaderStyle: 'inherit',
   blockOrder: [],
   blockRules: {
     INTENT: {included: true},
     LOGIC: {included: false},
     OPENING: {included: true, mergeIntoExecution: true},
   },
+  executionSectionOrder: [],
+  executionSectionRules: {},
+  subStateOrder: [],
+  inlineTagRules: {},
   aestheticStyle: 'markdown_bullets',
   layout: 'shot_list',
   dimensionMode: 'combined',
@@ -139,10 +170,26 @@ export function cloneDeterministicExportOptions(
       clonedRules[key] = {...rule};
     }
   }
+  const clonedSectionRules: Record<string, Partial<ExecutionSubsectionRule>> = {};
+  for (const [key, rule] of Object.entries(options.executionSectionRules)) {
+    if (rule) {
+      clonedSectionRules[key] = {...rule};
+    }
+  }
+  const clonedInlineTagRules: Record<string, Partial<InlineTagExportRule>> = {};
+  for (const [key, rule] of Object.entries(options.inlineTagRules)) {
+    if (rule) {
+      clonedInlineTagRules[key] = {...rule};
+    }
+  }
   return {
     ...options,
     blockOrder: [...options.blockOrder],
     blockRules: clonedRules,
+    executionSectionOrder: [...options.executionSectionOrder],
+    executionSectionRules: clonedSectionRules,
+    subStateOrder: [...options.subStateOrder],
+    inlineTagRules: clonedInlineTagRules,
     excludedSubStateTags: [...options.excludedSubStateTags],
   };
 }
@@ -270,6 +317,136 @@ export function extractExecutionSubStateTags(doc: AuteurDocument): ExecutionTagI
   return Array.from(counts.values());
 }
 
+const BASE_EXECUTION_SUBSECTIONS: ReadonlyArray<{id: string; defaultTitle: string}> = [
+  {id: 'visuals', defaultTitle: 'Action & Camera'},
+  {id: 'dialogue', defaultTitle: 'Dialogue'},
+  {id: 'audio', defaultTitle: 'Audio & SFX'},
+  {id: 'text', defaultTitle: 'On-Screen Text'},
+];
+
+function titleCaseTag(tag: string): string {
+  return tag
+    .trim()
+    .toLowerCase()
+    .replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
+}
+
+export function resolveExecutionSubsections(
+  doc: AuteurDocument,
+  options: Partial<
+    Pick<
+      DeterministicExportOptions,
+      'executionSectionOrder' | 'executionSectionRules' | 'inlineTagRules' | 'excludedSubStateTags'
+    >
+  > = {}
+): ResolvedExecutionSubsection[] {
+  const excludedSet = new Set(
+    (options.excludedSubStateTags ?? []).map((t) => t.trim().toUpperCase()).filter(Boolean)
+  );
+  const inlineTagRules = options.inlineTagRules ?? {};
+  const executionSectionOrder = options.executionSectionOrder ?? [];
+  const executionSectionRules = options.executionSectionRules ?? {};
+  const detectedTags = extractExecutionSubStateTags(doc);
+  const customTagEntries: Array<{id: string; defaultTitle: string}> = [];
+
+  for (const info of detectedTags) {
+    const rule = inlineTagRules[info.tag];
+    const isExcluded = excludedSet.has(info.tag) || rule?.included === false;
+    if (!isExcluded && rule?.subsectionTarget === 'own_section') {
+      const label = rule.customLabel?.trim() || titleCaseTag(info.tag);
+      customTagEntries.push({
+        id: `tag:${info.tag}`,
+        defaultTitle: label,
+      });
+    }
+  }
+
+  const allEntries = [...BASE_EXECUTION_SUBSECTIONS, ...customTagEntries];
+  const byId = new Map(allEntries.map((entry) => [entry.id, entry]));
+
+  const orderedIds: string[] = [];
+  const seen = new Set<string>();
+  for (const rawId of executionSectionOrder) {
+    const id = rawId.trim();
+    if (!id || seen.has(id) || !byId.has(id)) continue;
+    seen.add(id);
+    orderedIds.push(id);
+  }
+  for (const entry of allEntries) {
+    if (!seen.has(entry.id)) {
+      seen.add(entry.id);
+      orderedIds.push(entry.id);
+    }
+  }
+
+  return orderedIds.map((id) => {
+    const entry = byId.get(id)!;
+    const rule = executionSectionRules[id];
+    const included = typeof rule?.included === 'boolean' ? rule.included : true;
+    const rename = rule?.renameTo?.trim();
+    return {
+      id,
+      defaultTitle: entry.defaultTitle,
+      outputTitle: rename && rename.length > 0 ? rename : entry.defaultTitle,
+      included,
+    };
+  });
+}
+
+export function getSubStateOrderKey(node: SubStateNode): string {
+  switch (node.kind) {
+    case 'camera':
+      return 'CAM';
+    case 'dialogue':
+      return 'DIALOGUE';
+    case 'foley':
+    case 'score':
+      return 'AUDIO';
+    case 'onscreen_text':
+      return 'TEXT';
+    case 'timestamp':
+      return 'TIMESTAMP';
+    default:
+      return node.tag?.trim().toUpperCase() || 'ACT';
+  }
+}
+
+export function resolveSubStateOrderKeys(
+  doc: AuteurDocument,
+  options: Partial<Pick<DeterministicExportOptions, 'subStateOrder'>> = {}
+): string[] {
+  const beats = doc.execution?.beats ?? [];
+  const detected: string[] = [];
+  const detectedSet = new Set<string>();
+
+  for (const beat of beats) {
+    for (const node of beat.subStates) {
+      if (node.kind === 'timestamp') continue;
+      const key = getSubStateOrderKey(node);
+      if (!detectedSet.has(key)) {
+        detectedSet.add(key);
+        detected.push(key);
+      }
+    }
+  }
+
+  const ordered: string[] = [];
+  const seen = new Set<string>();
+  for (const rawKey of options.subStateOrder ?? []) {
+    const key = rawKey.trim().toUpperCase();
+    if (!key || seen.has(key) || !detectedSet.has(key)) continue;
+    seen.add(key);
+    ordered.push(key);
+  }
+  for (const key of detected) {
+    if (!seen.has(key)) {
+      seen.add(key);
+      ordered.push(key);
+    }
+  }
+  return ordered;
+}
+
 export function resolveDocumentBlockPipeline(
   doc: AuteurDocument,
   options: Pick<DeterministicExportOptions, 'blockOrder' | 'blockRules'>
@@ -360,6 +537,7 @@ interface TransformContext {
   refNameMap: Map<string, string>;
   characterDescriptors: CharacterDescriptorEntry[];
   excludedTagSet: Set<string>;
+  resolvedSubsections: ResolvedExecutionSubsection[];
 }
 
 function extractCharacterDescriptors(
@@ -487,6 +665,7 @@ function buildTransformContext(
   const excludedTagSet = new Set(
     options.excludedSubStateTags.map((tag) => tag.trim().toUpperCase()).filter(Boolean)
   );
+  const resolvedSubsections = resolveExecutionSubsections(doc, options);
 
   return {
     options,
@@ -495,6 +674,7 @@ function buildTransformContext(
     refNameMap,
     characterDescriptors,
     excludedTagSet,
+    resolvedSubsections,
   };
 }
 
@@ -791,10 +971,20 @@ function renderSubStateForExport(
       break;
     default: {
       const upperTag = node.tag?.trim().toUpperCase();
-      if (upperTag && ctx.excludedTagSet.has(upperTag)) {
+      const rule = upperTag ? ctx.options.inlineTagRules[upperTag] : undefined;
+      if (upperTag && (ctx.excludedTagSet.has(upperTag) || rule?.included === false)) {
         rendered = '';
       } else {
-        rendered = applyTextTransforms(node.body, ctx);
+        const bodyText = applyTextTransforms(node.body, ctx);
+        const tagStyle = rule?.tagStyle ?? 'strip';
+        if (!upperTag || tagStyle === 'strip') {
+          rendered = bodyText;
+        } else if (tagStyle === 'keep_brackets') {
+          rendered = bodyText ? `[${upperTag}] ${bodyText}` : `[${upperTag}]`;
+        } else {
+          const label = rule?.customLabel?.trim() || titleCaseTag(upperTag);
+          rendered = bodyText ? `${label}: ${bodyText}` : `${label}:`;
+        }
       }
       break;
     }
@@ -809,10 +999,8 @@ function renderSubStateForExport(
   return rendered;
 }
 
-type ExecutionDimensionBucket = 'action' | 'dialogue' | 'audio' | 'text';
-
-function classifyDimensionBucket(kind: SubStateNode['kind']): ExecutionDimensionBucket {
-  switch (kind) {
+function classifyDimensionBucket(node: SubStateNode, ctx: TransformContext): string {
+  switch (node.kind) {
     case 'dialogue':
       return 'dialogue';
     case 'foley':
@@ -820,9 +1008,43 @@ function classifyDimensionBucket(kind: SubStateNode['kind']): ExecutionDimension
       return 'audio';
     case 'onscreen_text':
       return 'text';
-    default:
-      return 'action';
+    default: {
+      const upperTag = node.tag?.trim().toUpperCase();
+      if (upperTag && ctx.options.inlineTagRules[upperTag]?.subsectionTarget === 'own_section') {
+        return `tag:${upperTag}`;
+      }
+      return 'visuals';
+    }
   }
+}
+
+function orderBeatSubStates(
+  subStates: readonly SubStateNode[],
+  subStateOrder: readonly string[]
+): SubStateNode[] {
+  if (subStateOrder.length === 0 || subStates.length <= 1) {
+    return [...subStates];
+  }
+  const rankMap = new Map<string, number>();
+  subStateOrder.forEach((rawKey, idx) => {
+    const key = rawKey.trim().toUpperCase();
+    if (key && !rankMap.has(key)) {
+      rankMap.set(key, idx);
+    }
+  });
+  const fallbackRank = rankMap.size + 1;
+
+  return subStates
+    .map((node, originalIdx) => ({
+      node,
+      originalIdx,
+      rank:
+        node.kind === 'timestamp'
+          ? -1
+          : (rankMap.get(getSubStateOrderKey(node)) ?? fallbackRank),
+    }))
+    .sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : a.originalIdx - b.originalIdx))
+    .map((entry) => entry.node);
 }
 
 interface ExportExecutionItem {
@@ -830,10 +1052,7 @@ interface ExportExecutionItem {
   beatIndex: number;
   timestamp?: string;
   combinedSegments: string[];
-  actionSegments: string[];
-  dialogueSegments: string[];
-  audioSegments: string[];
-  textSegments: string[];
+  bucketSegments: Record<string, string[]>;
 }
 
 function mergeTimestampRange(timestamps: readonly string[]): string | undefined {
@@ -851,6 +1070,17 @@ function mergeTimestampRange(timestamps: readonly string[]): string | undefined 
   return first;
 }
 
+function pushToBucket(
+  buckets: Record<string, string[]>,
+  bucketId: string,
+  value: string
+): void {
+  if (!buckets[bucketId]) {
+    buckets[bucketId] = [];
+  }
+  buckets[bucketId].push(value);
+}
+
 function buildExecutionItems(
   beats: readonly ExecutionBeat[],
   beatLinks: readonly BeatCameraLink[],
@@ -866,20 +1096,14 @@ function buildExecutionItems(
       .map((beat, idx) => {
         const link = beatLinks[idx];
         const combinedSegments: string[] = [];
-        const actionSegments: string[] = [];
-        const dialogueSegments: string[] = [];
-        const audioSegments: string[] = [];
-        const textSegments: string[] = [];
+        const bucketSegments: Record<string, string[]> = {};
+        const orderedNodes = orderBeatSubStates(beat.subStates, ctx.options.subStateOrder);
 
-        for (const node of beat.subStates) {
+        for (const node of orderedNodes) {
           const rendered = renderSubStateForExport(node, link, ctx);
           if (!rendered) continue;
           combinedSegments.push(rendered);
-          const bucket = classifyDimensionBucket(node.kind);
-          if (bucket === 'action') actionSegments.push(rendered);
-          else if (bucket === 'dialogue') dialogueSegments.push(rendered);
-          else if (bucket === 'audio') audioSegments.push(rendered);
-          else textSegments.push(rendered);
+          pushToBucket(bucketSegments, classifyDimensionBucket(node, ctx), rendered);
         }
 
         return {
@@ -887,10 +1111,7 @@ function buildExecutionItems(
           beatIndex: beat.index,
           timestamp: beat.timestamp,
           combinedSegments,
-          actionSegments,
-          dialogueSegments,
-          audioSegments,
-          textSegments,
+          bucketSegments,
         };
       })
       .filter((item) => item.combinedSegments.length > 0);
@@ -901,10 +1122,7 @@ function buildExecutionItems(
     firstBeatIndex: number;
     timestamps: string[];
     combinedSegments: string[];
-    actionSegments: string[];
-    dialogueSegments: string[];
-    audioSegments: string[];
-    textSegments: string[];
+    bucketSegments: Record<string, string[]>;
   }
 
   const groups: ShotAccumulator[] = [];
@@ -918,10 +1136,7 @@ function buildExecutionItems(
         firstBeatIndex: beat.index,
         timestamps: [],
         combinedSegments: [],
-        actionSegments: [],
-        dialogueSegments: [],
-        audioSegments: [],
-        textSegments: [],
+        bucketSegments: {},
       };
       groups.push(current);
     }
@@ -930,15 +1145,12 @@ function buildExecutionItems(
       current.timestamps.push(beat.timestamp);
     }
 
-    for (const node of beat.subStates) {
+    const orderedNodes = orderBeatSubStates(beat.subStates, ctx.options.subStateOrder);
+    for (const node of orderedNodes) {
       const rendered = renderSubStateForExport(node, link, ctx);
       if (!rendered) continue;
       current.combinedSegments.push(rendered);
-      const bucket = classifyDimensionBucket(node.kind);
-      if (bucket === 'action') current.actionSegments.push(rendered);
-      else if (bucket === 'dialogue') current.dialogueSegments.push(rendered);
-      else if (bucket === 'audio') current.audioSegments.push(rendered);
-      else current.textSegments.push(rendered);
+      pushToBucket(current.bucketSegments, classifyDimensionBucket(node, ctx), rendered);
     }
   });
 
@@ -949,10 +1161,7 @@ function buildExecutionItems(
       beatIndex: group.firstBeatIndex,
       timestamp: mergeTimestampRange(group.timestamps),
       combinedSegments: group.combinedSegments,
-      actionSegments: group.actionSegments,
-      dialogueSegments: group.dialogueSegments,
-      audioSegments: group.audioSegments,
-      textSegments: group.textSegments,
+      bucketSegments: group.bucketSegments,
     }));
 }
 
@@ -1035,12 +1244,14 @@ function renderExecutionItemsBody(
   const {layout, dimensionMode} = ctx.options;
 
   if (dimensionMode === 'separated_subsections') {
-    const subSections: Array<{title: string; lines: string[]}> = [
-      {title: 'Action & Camera', lines: []},
-      {title: 'Dialogue', lines: []},
-      {title: 'Audio & SFX', lines: []},
-      {title: 'On-Screen Text', lines: []},
-    ];
+    const subSections = ctx.resolvedSubsections
+      .filter((sec) => sec.included)
+      .map((sec) => ({
+        id: sec.id,
+        title: sec.outputTitle,
+        lines: [] as string[],
+      }));
+    const sectionMap = new Map(subSections.map((sec) => [sec.id, sec]));
 
     for (const item of items) {
       const prefix = formatNumberingPrefix(item, ctx, true);
@@ -1050,31 +1261,36 @@ function renderExecutionItemsBody(
         return prefix ? `${prefix} ${body}` : body;
       };
 
-      const actionLine = formatLine(item.actionSegments);
-      if (actionLine) {
-        const castLook = computeCharacterCarryoverNote(
-          [...item.actionSegments, ...item.dialogueSegments].join(' '),
-          ctx
-        );
-        subSections[0].lines.push(castLook ? `${actionLine} (${castLook})` : actionLine);
+      for (const sec of subSections) {
+        const segs = item.bucketSegments[sec.id] ?? [];
+        const line = formatLine(segs);
+        if (!line) continue;
+
+        if (sec.id === 'visuals') {
+          const castLook = computeCharacterCarryoverNote(item.combinedSegments.join(' '), ctx);
+          sec.lines.push(castLook ? `${line} (${castLook})` : line);
+        } else {
+          sec.lines.push(line);
+        }
       }
-
-      const dialLine = formatLine(item.dialogueSegments);
-      if (dialLine) subSections[1].lines.push(dialLine);
-
-      const audioLine = formatLine(item.audioSegments);
-      if (audioLine) subSections[2].lines.push(audioLine);
-
-      const textLine = formatLine(item.textSegments);
-      if (textLine) subSections[3].lines.push(textLine);
     }
+
+    const effectiveSubHeaderStyle: PromptSectionHeaderStyle =
+      ctx.options.executionSubHeaderStyle === 'inherit'
+        ? ctx.options.headerStyle
+        : ctx.options.executionSubHeaderStyle;
 
     const renderedSubSections = subSections
       .filter((sec) => sec.lines.length > 0)
       .map((sec) => {
-        const subHeader = formatSectionHeader(sec.title, ctx.options.headerStyle, 3);
-        return `${subHeader}\n${sec.lines.join('\n')}`;
+        if (ctx.options.executionSubHeaderStyle === 'none') {
+          return sec.lines.join('\n');
+        }
+        const subHeader = formatSectionHeader(sec.title, effectiveSubHeaderStyle, 3);
+        return subHeader ? `${subHeader}\n${sec.lines.join('\n')}` : sec.lines.join('\n');
       });
+
+    void sectionMap;
 
     const parts: string[] = [];
     if (mergedStagingProse) {
@@ -1188,6 +1404,18 @@ export function exportPromptDeterministic(
     blockRules: partialOptions?.blockRules
       ? {...partialOptions.blockRules}
       : {...DEFAULT_DETERMINISTIC_EXPORT_OPTIONS.blockRules},
+    executionSectionOrder: partialOptions?.executionSectionOrder
+      ? [...partialOptions.executionSectionOrder]
+      : [...DEFAULT_DETERMINISTIC_EXPORT_OPTIONS.executionSectionOrder],
+    executionSectionRules: partialOptions?.executionSectionRules
+      ? {...partialOptions.executionSectionRules}
+      : {...DEFAULT_DETERMINISTIC_EXPORT_OPTIONS.executionSectionRules},
+    subStateOrder: partialOptions?.subStateOrder
+      ? [...partialOptions.subStateOrder]
+      : [...DEFAULT_DETERMINISTIC_EXPORT_OPTIONS.subStateOrder],
+    inlineTagRules: partialOptions?.inlineTagRules
+      ? {...partialOptions.inlineTagRules}
+      : {...DEFAULT_DETERMINISTIC_EXPORT_OPTIONS.inlineTagRules},
     excludedSubStateTags: partialOptions?.excludedSubStateTags
       ? [...partialOptions.excludedSubStateTags]
       : [...DEFAULT_DETERMINISTIC_EXPORT_OPTIONS.excludedSubStateTags],

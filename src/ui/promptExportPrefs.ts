@@ -2,6 +2,8 @@ import {
   DEFAULT_DETERMINISTIC_EXPORT_OPTIONS,
   cloneDeterministicExportOptions,
   type DeterministicExportOptions,
+  type ExecutionSubsectionRule,
+  type InlineTagExportRule,
   type MacroBlockExportRule,
   type PromptAestheticStyle,
   type PromptAudioFormat,
@@ -9,7 +11,9 @@ import {
   type PromptClipSplitMode,
   type PromptDialogueFormat,
   type PromptExecutionDimensionMode,
+  type PromptExecutionSubHeaderStyle,
   type PromptExportLayout,
+  type PromptInlineTagStyle,
   type PromptNumberingStyle,
   type PromptOnScreenTextFormat,
   type PromptReferenceMode,
@@ -102,6 +106,18 @@ const VALID_AUDIO_FORMATS = new Set<PromptAudioFormat>([
   'natural_prose',
   'canonical_symbols',
   'omit',
+]);
+const VALID_EXECUTION_SUB_HEADER_STYLES = new Set<PromptExecutionSubHeaderStyle>([
+  'inherit',
+  'markdown',
+  'brackets',
+  'plain_colon',
+  'none',
+]);
+const VALID_INLINE_TAG_STYLES = new Set<PromptInlineTagStyle>([
+  'strip',
+  'colon_label',
+  'keep_brackets',
 ]);
 const VALID_ONSCREEN_FORMATS = new Set<PromptOnScreenTextFormat>([
   'labeled',
@@ -214,6 +230,107 @@ function sanitizeBlockRules(
   return out;
 }
 
+function normalizeExecutionSectionId(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (trimmed.toLowerCase().startsWith('tag:')) {
+    const tag = trimmed.slice(4).trim().toUpperCase();
+    return tag ? `tag:${tag}` : '';
+  }
+  return trimmed.toLowerCase();
+}
+
+function sanitizeExecutionSectionOrder(raw: unknown, fallback: readonly string[]): string[] {
+  if (!Array.isArray(raw)) return [...fallback];
+  const result: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const normalized = normalizeExecutionSectionId(item);
+    if (!normalized || seen.has(normalized)) continue;
+    seen.add(normalized);
+    result.push(normalized);
+  }
+  return result;
+}
+
+function sanitizeExecutionSectionRules(
+  raw: unknown,
+  fallback: Record<string, Partial<ExecutionSubsectionRule>>
+): Record<string, Partial<ExecutionSubsectionRule>> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    const copy: Record<string, Partial<ExecutionSubsectionRule>> = {};
+    for (const [k, v] of Object.entries(fallback)) {
+      if (v) copy[k] = {...v};
+    }
+    return copy;
+  }
+
+  const out: Record<string, Partial<ExecutionSubsectionRule>> = {};
+  for (const [rawKey, rawVal] of Object.entries(raw as Record<string, unknown>)) {
+    const key = normalizeExecutionSectionId(rawKey);
+    if (!key || !rawVal || typeof rawVal !== 'object' || Array.isArray(rawVal)) continue;
+    const rec = rawVal as Record<string, unknown>;
+    const rule: Partial<ExecutionSubsectionRule> = {};
+    if (typeof rec.included === 'boolean') rule.included = rec.included;
+    if (typeof rec.renameTo === 'string') rule.renameTo = rec.renameTo;
+    if (Object.keys(rule).length > 0) {
+      out[key] = rule;
+    }
+  }
+  return out;
+}
+
+function sanitizeSubStateOrder(raw: unknown, fallback: readonly string[]): string[] {
+  if (!Array.isArray(raw)) return [...fallback];
+  const result: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const upper = item.trim().toUpperCase();
+    if (!upper || seen.has(upper)) continue;
+    seen.add(upper);
+    result.push(upper);
+  }
+  return result;
+}
+
+function sanitizeInlineTagRules(
+  raw: unknown,
+  fallback: Record<string, Partial<InlineTagExportRule>>
+): Record<string, Partial<InlineTagExportRule>> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    const copy: Record<string, Partial<InlineTagExportRule>> = {};
+    for (const [k, v] of Object.entries(fallback)) {
+      if (v) copy[k] = {...v};
+    }
+    return copy;
+  }
+
+  const out: Record<string, Partial<InlineTagExportRule>> = {};
+  for (const [rawKey, rawVal] of Object.entries(raw as Record<string, unknown>)) {
+    const key = rawKey.trim().toUpperCase();
+    if (!key || !rawVal || typeof rawVal !== 'object' || Array.isArray(rawVal)) continue;
+    const rec = rawVal as Record<string, unknown>;
+    const rule: Partial<InlineTagExportRule> = {};
+    if (typeof rec.included === 'boolean') rule.included = rec.included;
+    if (
+      typeof rec.tagStyle === 'string' &&
+      VALID_INLINE_TAG_STYLES.has(rec.tagStyle as PromptInlineTagStyle)
+    ) {
+      rule.tagStyle = rec.tagStyle as PromptInlineTagStyle;
+    }
+    if (typeof rec.customLabel === 'string') rule.customLabel = rec.customLabel;
+    if (rec.subsectionTarget === 'visuals' || rec.subsectionTarget === 'own_section') {
+      rule.subsectionTarget = rec.subsectionTarget;
+    }
+    if (Object.keys(rule).length > 0) {
+      out[key] = rule;
+    }
+  }
+  return out;
+}
+
 export function normalizeDeterministicOptions(
   input: unknown,
   fallback: DeterministicExportOptions
@@ -276,6 +393,21 @@ export function normalizeDeterministicOptions(
     aestheticStyle,
     layout,
     dimensionMode: pickValid(obj.dimensionMode, VALID_DIMENSION_MODES, fallback.dimensionMode),
+    executionSubHeaderStyle: pickValid(
+      obj.executionSubHeaderStyle,
+      VALID_EXECUTION_SUB_HEADER_STYLES,
+      fallback.executionSubHeaderStyle
+    ),
+    executionSectionOrder: sanitizeExecutionSectionOrder(
+      obj.executionSectionOrder,
+      fallback.executionSectionOrder
+    ),
+    executionSectionRules: sanitizeExecutionSectionRules(
+      obj.executionSectionRules,
+      fallback.executionSectionRules
+    ),
+    subStateOrder: sanitizeSubStateOrder(obj.subStateOrder, fallback.subStateOrder),
+    inlineTagRules: sanitizeInlineTagRules(obj.inlineTagRules, fallback.inlineTagRules),
     numberingStyle: pickValid(obj.numberingStyle, VALID_NUMBERING_STYLES, fallback.numberingStyle),
     splitMode: pickValid(obj.splitMode, VALID_SPLIT_MODES, fallback.splitMode),
     repeatStagingPerClip:
@@ -354,6 +486,7 @@ export function deterministicOptionsEqual(
     a.aestheticStyle !== b.aestheticStyle ||
     a.layout !== b.layout ||
     a.dimensionMode !== b.dimensionMode ||
+    a.executionSubHeaderStyle !== b.executionSubHeaderStyle ||
     a.numberingStyle !== b.numberingStyle ||
     a.splitMode !== b.splitMode ||
     a.repeatStagingPerClip !== b.repeatStagingPerClip ||
@@ -405,6 +538,69 @@ export function deterministicOptionsEqual(
   if (tagsA.length !== tagsB.length) return false;
   for (let i = 0; i < tagsA.length; i += 1) {
     if (tagsA[i] !== tagsB[i]) return false;
+  }
+
+  if (a.executionSectionOrder.length !== b.executionSectionOrder.length) return false;
+  for (let i = 0; i < a.executionSectionOrder.length; i += 1) {
+    if (a.executionSectionOrder[i] !== b.executionSectionOrder[i]) return false;
+  }
+
+  const secKeysA = Object.keys(a.executionSectionRules).filter((k) => {
+    const r = a.executionSectionRules[k];
+    return r && (r.included !== undefined || (r.renameTo ?? '') !== '');
+  });
+  const secKeysB = Object.keys(b.executionSectionRules).filter((k) => {
+    const r = b.executionSectionRules[k];
+    return r && (r.included !== undefined || (r.renameTo ?? '') !== '');
+  });
+  if (secKeysA.length !== secKeysB.length) return false;
+  for (const key of secKeysA) {
+    const ra = a.executionSectionRules[key];
+    const rb = b.executionSectionRules[key];
+    if (!ra || !rb) return false;
+    if (ra.included !== rb.included || (ra.renameTo ?? '') !== (rb.renameTo ?? '')) {
+      return false;
+    }
+  }
+
+  if (a.subStateOrder.length !== b.subStateOrder.length) return false;
+  for (let i = 0; i < a.subStateOrder.length; i += 1) {
+    if (a.subStateOrder[i] !== b.subStateOrder[i]) return false;
+  }
+
+  const inlineKeysA = Object.keys(a.inlineTagRules).filter((k) => {
+    const r = a.inlineTagRules[k];
+    return (
+      r &&
+      (r.included === false ||
+        (r.tagStyle !== undefined && r.tagStyle !== 'strip') ||
+        (r.customLabel ?? '') !== '' ||
+        (r.subsectionTarget !== undefined && r.subsectionTarget !== 'visuals'))
+    );
+  });
+  const inlineKeysB = Object.keys(b.inlineTagRules).filter((k) => {
+    const r = b.inlineTagRules[k];
+    return (
+      r &&
+      (r.included === false ||
+        (r.tagStyle !== undefined && r.tagStyle !== 'strip') ||
+        (r.customLabel ?? '') !== '' ||
+        (r.subsectionTarget !== undefined && r.subsectionTarget !== 'visuals'))
+    );
+  });
+  if (inlineKeysA.length !== inlineKeysB.length) return false;
+  for (const key of inlineKeysA) {
+    const ra = a.inlineTagRules[key];
+    const rb = b.inlineTagRules[key];
+    if (!ra || !rb) return false;
+    if (
+      (ra.included ?? true) !== (rb.included ?? true) ||
+      (ra.tagStyle ?? 'strip') !== (rb.tagStyle ?? 'strip') ||
+      (ra.customLabel ?? '') !== (rb.customLabel ?? '') ||
+      (ra.subsectionTarget ?? 'visuals') !== (rb.subsectionTarget ?? 'visuals')
+    ) {
+      return false;
+    }
   }
 
   return true;

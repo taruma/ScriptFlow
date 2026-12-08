@@ -14,7 +14,9 @@ import {
   buildPromptExportFile,
   createSavedExportRecipe,
   deleteSavedExportRecipe,
+  deterministicOptionsEqual,
   loadPromptExportPrefs,
+  normalizeDeterministicOptions,
   savePromptExportPrefs,
   updateSavedExportRecipe,
 } from '../../src/ui/promptExportPrefs.ts';
@@ -82,6 +84,79 @@ describe('promptExportPrefs, recipe CRUD & legacy v1 migration', () => {
 
     storage.setItem(PROMPT_EXPORT_PREFS_STORAGE_KEY, '{not-valid-json');
     expect(loadPromptExportPrefs(storage)).toEqual(DEFAULT_PROMPT_EXPORT_PREFS);
+  });
+
+  it('persists Execution subsection customization, Sub-State ordering, and inline [TAG] rules accurately', () => {
+    const storage = createMemoryStorage();
+    const prefs = createSavedExportRecipe(
+      DEFAULT_PROMPT_EXPORT_PREFS,
+      'Custom Execution Split',
+      {
+        ...DEFAULT_PROMPT_EXPORT_PREFS.deterministicOptions,
+        dimensionMode: 'separated_subsections',
+        executionSubHeaderStyle: 'brackets',
+        executionSectionOrder: ['dialogue', 'tag:LIGHT', 'visuals'],
+        executionSectionRules: {
+          dialogue: {included: true, renameTo: 'Lines'},
+          audio: {included: false},
+        },
+        subStateOrder: ['DIALOGUE', 'CAM', 'ACT'],
+        inlineTagRules: {
+          LIGHT: {
+            included: true,
+            tagStyle: 'colon_label',
+            customLabel: 'Rim Light',
+            subsectionTarget: 'own_section',
+          },
+        },
+      },
+      () => 1_700_000_010_000
+    );
+
+    savePromptExportPrefs(prefs, storage);
+    const reloaded = loadPromptExportPrefs(storage);
+    const saved = reloaded.savedRecipes[0].options;
+    expect(saved.executionSubHeaderStyle).toBe('brackets');
+    expect(saved.executionSectionOrder).toEqual(['dialogue', 'tag:LIGHT', 'visuals']);
+    expect(saved.executionSectionRules.dialogue?.renameTo).toBe('Lines');
+    expect(saved.executionSectionRules.audio?.included).toBe(false);
+    expect(saved.subStateOrder).toEqual(['DIALOGUE', 'CAM', 'ACT']);
+    expect(saved.inlineTagRules.LIGHT).toEqual({
+      included: true,
+      tagStyle: 'colon_label',
+      customLabel: 'Rim Light',
+      subsectionTarget: 'own_section',
+    });
+
+    // Sanitizes corrupt values gracefully and compares equality reliably
+    const normalizedDefault = normalizeDeterministicOptions(
+      {
+        executionSubHeaderStyle: 'bogus',
+        executionSectionOrder: ['TAG:vfx', 'Dialogue', 'dialogue'],
+        inlineTagRules: {
+          light: {included: true, tagStyle: 'strip', customLabel: '', subsectionTarget: 'visuals'},
+        },
+      },
+      DEFAULT_PROMPT_EXPORT_PREFS.deterministicOptions
+    );
+    expect(normalizedDefault.executionSubHeaderStyle).toBe(
+      DEFAULT_PROMPT_EXPORT_PREFS.deterministicOptions.executionSubHeaderStyle
+    );
+    expect(normalizedDefault.executionSectionOrder).toEqual(['tag:VFX', 'dialogue']);
+    expect(
+      deterministicOptionsEqual(
+        {
+          ...DEFAULT_PROMPT_EXPORT_PREFS.deterministicOptions,
+          inlineTagRules: {
+            LIGHT: {included: true, tagStyle: 'strip', customLabel: '', subsectionTarget: 'visuals'},
+          },
+        },
+        DEFAULT_PROMPT_EXPORT_PREFS.deterministicOptions
+      )
+    ).toBe(true);
+    expect(
+      deterministicOptionsEqual(saved, DEFAULT_PROMPT_EXPORT_PREFS.deterministicOptions)
+    ).toBe(false);
   });
 
   it('migrates legacy v1 preset IDs and fields cleanly without losing user choices', () => {
