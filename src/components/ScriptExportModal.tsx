@@ -622,7 +622,7 @@ function ScriptExportModalContent({
           {/* Left Pane: Pinned Top Dock + Sticky-Section Scrollable Body */}
           <div className="min-h-0 max-h-[48vh] md:max-h-none flex flex-col bg-surface-subtle/40">
             {/* Pinned Top Dock */}
-            <div className="shrink-0 border-b border-border-subtle bg-surface-subtle/90 p-3.5 space-y-2.5">
+            <div className="shrink-0 border-b border-border-subtle bg-surface-subtle/90 px-3.5 py-2.5 space-y-2">
               {/* Mode Switcher */}
               <div
                 role="tablist"
@@ -1333,16 +1333,16 @@ function ScriptExportModalContent({
               </div>
             ) : (
               /* AI Rewrite Controls */
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {!hasApiKey && (
-                  <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-2.5 space-y-2">
+                  <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-2 space-y-1.5">
                     <div className="flex items-start gap-2">
-                      <AlertCircle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+                      <AlertCircle className="h-3.5 w-3.5 text-amber-500 shrink-0 mt-0.5" />
                       <div className="space-y-0.5 min-w-0">
-                        <p className="text-xs font-semibold text-text-main">
+                        <p className="text-[11px] font-semibold text-text-main">
                           {labels.aiMissingKeyTitle}
                         </p>
-                        <p className="text-[11px] text-text-muted leading-snug">
+                        <p className="text-[10px] text-text-muted leading-snug">
                           {labels.aiMissingKeyBody}
                         </p>
                       </div>
@@ -1351,7 +1351,7 @@ function ScriptExportModalContent({
                       <button
                         type="button"
                         onClick={onOpenAiSidebar}
-                        className={UI_TOKENS.button.secondary}
+                        className={`${UI_TOKENS.button.secondary} py-1 text-[11px]`}
                       >
                         {labels.aiOpenSettingsButton}
                       </button>
@@ -1359,11 +1359,28 @@ function ScriptExportModalContent({
                   </div>
                 )}
 
-                {/* 1. Compact Input Source Switcher + Optional Input Peek */}
+                {/* 1. Compact Input Source + Inline Char Count & View Input */}
                 <div className="space-y-1">
-                  <span className={`block ${UI_TOKENS.input.labelMini}`}>
-                    {labels.aiSourceHeading}
-                  </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={UI_TOKENS.input.labelMini}>{labels.aiSourceHeading}</span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-[10px] font-mono text-text-muted truncate">
+                        {prefs.aiSourceMode === 'rule_based'
+                          ? labels.aiSourceStatusRuleBased(
+                              ruleBasedSourceText.trim().length,
+                              manualDeterministicOverride !== null
+                            )
+                          : labels.aiSourceStatusFullScript(rawText.trim().length)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowAiInputPreview((prev) => !prev)}
+                        className="text-[10px] font-medium text-violet-600 dark:text-violet-400 hover:underline shrink-0 cursor-pointer"
+                      >
+                        {showAiInputPreview ? labels.aiHideInputButton : labels.aiViewInputButton}
+                      </button>
+                    </div>
+                  </div>
                   <div className="grid grid-cols-2 rounded-xl border border-border-main bg-surface p-0.5 gap-0.5">
                     {(['rule_based', 'full_script'] as AiExportSourceMode[]).map((mode) => {
                       const active = prefs.aiSourceMode === mode;
@@ -1407,7 +1424,7 @@ function ScriptExportModalContent({
                               };
                             })
                           }
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                          className={`px-2 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
                             active
                               ? 'bg-violet-500/15 text-text-main font-semibold border border-violet-500/35'
                               : 'text-text-muted hover:text-text-main border border-transparent'
@@ -1418,40 +1435,27 @@ function ScriptExportModalContent({
                       );
                     })}
                   </div>
-                  <div className="flex items-center justify-between gap-2 pt-0.5">
-                    <span className="text-[11px] text-text-muted truncate">
-                      {prefs.aiSourceMode === 'rule_based'
-                        ? isAiSourceEmpty && !isScriptEmpty
-                          ? labels.aiRuleBasedEmptyHint
-                          : labels.aiSourceStatusRuleBased(
-                              ruleBasedSourceText.trim().length,
-                              manualDeterministicOverride !== null
-                            )
-                        : labels.aiSourceStatusFullScript(rawText.trim().length)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setShowAiInputPreview((prev) => !prev)}
-                      className="text-[11px] font-medium text-violet-600 dark:text-violet-400 hover:underline shrink-0 cursor-pointer"
-                    >
-                      {showAiInputPreview ? labels.aiHideInputButton : labels.aiViewInputButton}
-                    </button>
-                  </div>
+                  {prefs.aiSourceMode === 'rule_based' && isAiSourceEmpty && !isScriptEmpty && (
+                    <p className="text-[10px] text-amber-600 dark:text-amber-400 leading-snug">
+                      {labels.aiRuleBasedEmptyHint}
+                    </p>
+                  )}
                   {showAiInputPreview && (
-                    <pre className="mt-1 max-h-24 overflow-y-auto whitespace-pre-wrap break-words rounded-xl bg-surface p-2 text-[10px] font-mono text-text-muted border border-border-subtle">
+                    <pre className="max-h-24 overflow-y-auto whitespace-pre-wrap break-words rounded-xl bg-surface p-2 text-[10px] font-mono text-text-muted border border-border-subtle">
                       {aiPromptPreview.input}
                     </pre>
                   )}
                 </div>
 
-                {/* 2. Ultra-Compact Single-Row Templates */}
+                {/* 2. Ultra-Compact Single-Row Templates (turns off when edited) */}
                 <div className="space-y-1">
                   <span className={`block ${UI_TOKENS.input.labelMini}`}>
                     {labels.aiStyleHeading}
                   </span>
                   <div className="grid grid-cols-4 rounded-xl border border-border-main bg-surface p-0.5 gap-0.5">
                     {AI_EXPORT_STYLE_PRESETS.map((preset) => {
-                      const isActive = prefs.aiPresetId === preset.id;
+                      const isActive =
+                        prefs.aiRewriteInstructions.trim() === preset.instruction.trim();
                       return (
                         <button
                           key={preset.id}
@@ -1506,20 +1510,20 @@ function ScriptExportModalContent({
                     )}
                   </div>
                   <textarea
-                    rows={4}
+                    rows={3}
                     data-native-undo="true"
                     value={prefs.aiRewriteInstructions}
                     onChange={(e) =>
                       setPrefs((prev) => ({...prev, aiRewriteInstructions: e.target.value}))
                     }
                     placeholder={labels.aiRewritePlaceholder}
-                    className={`${UI_TOKENS.input.field} text-xs leading-relaxed resize-y min-h-[84px]`}
+                    className={`${UI_TOKENS.input.field} py-1.5 text-xs leading-snug resize-y min-h-[70px]`}
                   />
                 </div>
 
                 {/* 4. Separated Collapsible & Editable System Instruction */}
-                <div className="rounded-2xl border border-border-subtle bg-surface/50 overflow-hidden">
-                  <div className="flex items-center justify-between gap-2 px-3 py-2 bg-surface-subtle/90 hover:bg-surface-subtle transition-colors">
+                <div className="rounded-xl border border-border-subtle bg-surface/50 overflow-hidden">
+                  <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-surface-subtle/90 hover:bg-surface-subtle transition-colors">
                     <button
                       type="button"
                       aria-expanded={showAiSystemEditor}
@@ -1553,7 +1557,7 @@ function ScriptExportModalContent({
                               aiSystemContext: buildDefaultAiSystemContext(prev.aiSourceMode),
                             }))
                           }
-                          className="text-[11px] font-medium text-text-muted hover:text-text-main cursor-pointer"
+                          className="text-[10px] font-medium text-text-muted hover:text-text-main cursor-pointer"
                         >
                           {labels.aiSystemResetButton}
                         </button>
@@ -1561,17 +1565,17 @@ function ScriptExportModalContent({
                     </div>
                   </div>
                   {showAiSystemEditor && (
-                    <div className="p-2.5 border-t border-border-subtle space-y-1.5 bg-surface/70">
+                    <div className="p-2 border-t border-border-subtle space-y-1 bg-surface/70">
                       <p className="text-[10px] text-text-muted">{labels.aiSystemCombinedHint}</p>
                       <textarea
-                        rows={6}
+                        rows={5}
                         data-native-undo="true"
                         value={prefs.aiSystemContext}
                         onChange={(e) =>
                           setPrefs((prev) => ({...prev, aiSystemContext: e.target.value}))
                         }
                         placeholder={labels.aiSystemPlaceholder}
-                        className={`${UI_TOKENS.input.field} font-mono text-[10px] leading-relaxed resize-y min-h-[108px]`}
+                        className={`${UI_TOKENS.input.field} font-mono text-[10px] leading-relaxed resize-y min-h-[92px]`}
                       />
                     </div>
                   )}
@@ -1580,9 +1584,9 @@ function ScriptExportModalContent({
             )}
             </div>
 
-            {/* Pinned AI Model + Thinking Pills + Cost Note + Action Dock */}
+            {/* Pinned Compact AI Model + Thinking Pills + Cost Note + Action Dock */}
             {prefs.activeTab === 'ai' && (
-              <div className="px-3.5 py-2.5 border-t border-border-subtle bg-surface-subtle/85 shrink-0 space-y-2">
+              <div className="px-3.5 py-2 border-t border-border-subtle bg-surface-subtle/85 shrink-0 space-y-1.5">
                 {aiError && (
                   <div className="rounded-xl border border-red-500/35 bg-red-500/10 p-2 text-[11px] text-red-600 dark:text-red-400 flex items-start gap-2">
                     <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
@@ -1590,26 +1594,28 @@ function ScriptExportModalContent({
                   </div>
                 )}
 
-                {/* Model Horizontal 3-Pill Selector + Reset */}
+                {/* Model Header + Inline Reset + 3-Pill Selector */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className={UI_TOKENS.input.labelMini}>{labels.aiModelLabel}</span>
-                    {!isAiModelDefault && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPrefs((prev) => ({
-                            ...prev,
-                            aiModel: DEFAULT_AI_REWRITE_CONFIG.model,
-                            aiReasoningLevel: DEFAULT_AI_REWRITE_CONFIG.reasoningLevel,
-                          }))
-                        }
-                        className="inline-flex items-center gap-1 text-[10px] font-medium text-text-muted hover:text-text-main cursor-pointer"
-                      >
-                        <RotateCcw className="h-2.5 w-2.5" />
-                        <span>{labels.aiModelResetButton}</span>
-                      </button>
-                    )}
+                    <div className="flex items-center gap-2">
+                      {!isAiModelDefault && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPrefs((prev) => ({
+                              ...prev,
+                              aiModel: DEFAULT_AI_REWRITE_CONFIG.model,
+                              aiReasoningLevel: DEFAULT_AI_REWRITE_CONFIG.reasoningLevel,
+                            }))
+                          }
+                          className="inline-flex items-center gap-1 text-[10px] font-medium text-text-muted hover:text-text-main cursor-pointer"
+                        >
+                          <RotateCcw className="h-2.5 w-2.5" />
+                          <span>{labels.aiModelResetButton}</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <div className="grid grid-cols-3 rounded-xl border border-border-main bg-surface p-0.5 gap-0.5">
                     {GEMINI_4_EXPORT_MODEL_OPTIONS.map((modelOpt) => {
@@ -1621,7 +1627,7 @@ function ScriptExportModalContent({
                           onClick={() =>
                             setPrefs((prev) => ({...prev, aiModel: modelOpt.id}))
                           }
-                          className={`px-2 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer truncate ${
+                          className={`px-2 py-0.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer truncate ${
                             active
                               ? 'bg-violet-500/15 text-text-main font-semibold border border-violet-500/35'
                               : 'text-text-muted hover:text-text-main border border-transparent'
@@ -1634,12 +1640,12 @@ function ScriptExportModalContent({
                   </div>
                 </div>
 
-                {/* Thinking Horizontal 3-Pill Selector */}
-                <div className="space-y-1">
-                  <span className={`block ${UI_TOKENS.input.labelMini}`}>
+                {/* Single-Row Inline Thinking 3-Pill Selector */}
+                <div className="flex items-center gap-2">
+                  <span className={`${UI_TOKENS.input.labelMini} w-16 shrink-0`}>
                     {labels.aiReasoningLabel}
                   </span>
-                  <div className="grid grid-cols-3 rounded-xl border border-border-main bg-surface p-0.5 gap-0.5">
+                  <div className="flex-1 grid grid-cols-3 rounded-xl border border-border-main bg-surface p-0.5 gap-0.5">
                     {REASONING_LEVEL_OPTIONS.map((lvl) => {
                       const active = prefs.aiReasoningLevel === lvl.id;
                       return (
@@ -1649,7 +1655,7 @@ function ScriptExportModalContent({
                           onClick={() =>
                             setPrefs((prev) => ({...prev, aiReasoningLevel: lvl.id}))
                           }
-                          className={`px-2 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                          className={`px-2 py-0.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
                             active
                               ? 'bg-violet-500/15 text-text-main font-semibold border border-violet-500/35'
                               : 'text-text-muted hover:text-text-main border border-transparent'
@@ -1675,7 +1681,7 @@ function ScriptExportModalContent({
                   <button
                     type="button"
                     onClick={handleStopAiRewrite}
-                    className={`${UI_TOKENS.button.secondary} w-full inline-flex items-center justify-center gap-2`}
+                    className={`${UI_TOKENS.button.secondary} py-1.5 w-full inline-flex items-center justify-center gap-2`}
                   >
                     <Square className="h-3.5 w-3.5 fill-current" />
                     <span>{labels.aiStopButton}</span>
@@ -1685,7 +1691,7 @@ function ScriptExportModalContent({
                     type="button"
                     disabled={!hasApiKey || isAiSourceEmpty}
                     onClick={() => void handleRunAiRewrite()}
-                    className={`${UI_TOKENS.button.primary} w-full inline-flex items-center justify-center gap-2 disabled:opacity-45 disabled:cursor-not-allowed`}
+                    className={`${UI_TOKENS.button.primary} py-1.5 w-full inline-flex items-center justify-center gap-2 disabled:opacity-45 disabled:cursor-not-allowed`}
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>

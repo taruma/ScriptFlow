@@ -1098,10 +1098,9 @@ export const EDITOR_LABELS = {
     } as const,
     aiSourceStatusRuleBased: (chars: number, isEdited: boolean) =>
       isEdited
-        ? `Edited Rule-Based preview · ${chars.toLocaleString()} chars`
-        : `Rule-Based output · ${chars.toLocaleString()} chars`,
-    aiSourceStatusFullScript: (chars: number) =>
-      `Raw Auteur Script · ${chars.toLocaleString()} chars`,
+        ? `Edited · ${chars.toLocaleString()} chars`
+        : `${chars.toLocaleString()} chars`,
+    aiSourceStatusFullScript: (chars: number) => `${chars.toLocaleString()} chars`,
     aiViewInputButton: 'View input',
     aiHideInputButton: 'Hide input',
     aiRuleBasedEmptyHint:
