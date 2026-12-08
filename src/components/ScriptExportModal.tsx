@@ -414,7 +414,7 @@ function ScriptExportModalContent({
         {/* Body */}
         <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-[390px_1fr] divide-y md:divide-y-0 md:divide-x divide-border-subtle">
           {/* Left Pane */}
-          <div className="min-h-0 overflow-y-auto auteur-pane-scroll p-4 space-y-3 bg-surface-subtle/40">
+          <div className="min-h-0 overflow-y-auto [scrollbar-gutter:stable] auteur-pane-scroll p-4 space-y-3 bg-surface-subtle/40">
             {/* Mode Switcher */}
             <div
               role="tablist"
@@ -1177,7 +1177,7 @@ function ScriptExportModalContent({
                   placeholder={
                     prefs.activeTab === 'ai' && !isStreamingAi ? labels.aiEmptyPreviewHint : ''
                   }
-                  className="flex-1 min-h-0 w-full rounded-2xl border border-border-main bg-app p-4 text-sm leading-relaxed text-text-main placeholder-text-placeholder focus:outline-none focus:ring-1 focus:ring-border-main resize-none font-sans"
+                  className="flex-1 min-h-0 w-full rounded-2xl border border-border-main bg-app p-4 text-sm leading-relaxed text-text-main placeholder-text-placeholder focus:outline-none focus:ring-1 focus:ring-border-main resize-none font-sans overflow-y-auto [scrollbar-gutter:stable] auteur-pane-scroll"
                 />
               )}
             </div>
