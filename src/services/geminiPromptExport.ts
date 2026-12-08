@@ -72,9 +72,13 @@ export function buildDefaultAiSystemContext(
   if (sourceMode === 'full_script') {
     parts.push(
       'Source Format (Auteur Script v0.4.0):',
-      '- Phase 1 Staging ([INTENT], [LOGIC], [AESTHETIC], [OPENING], etc.) defines visual look, character @ref bindings, and continuity constraints.',
-      '- [AESTHETIC] mappings ("Description -> TOKEN") expand shorthand tokens to their visual descriptions.',
-      '- Phase 2 [EXECUTION] lines represent sequential Macro-States; "->" chains Sub-States ([CAM], [ACT], [BLOCK], [LIGHT], {dialogue}, <foley>, (score), 【text】). Bare [CAM ##] holds continue the current shot.',
+      '- Phase 1 Staging ([INTENT], [LOGIC], [AESTHETIC], [OPENING], [CONTINUITY PROTOCOL], etc.) locks visual look, spatial/physical invariants, and `@ref as Name` bindings.',
+      '- Expand `[AESTHETIC]` `Description -> TOKEN` mappings inline whenever a TOKEN appears downstream, and resolve `@ref` handles to character names/appearances.',
+      '- `[OPENING]` establishes the starting frame; `S1` (first `[EXECUTION]` line) inherits `[OPENING]` smoothly without cutting unless framing changes.',
+      '- Phase 2 `[EXECUTION]` lines are sequential state deltas: prior posture, hand grips, eyelines, lighting, and `[BLOCK]` placement carry forward across lines until mutated by a `->` Sub-State.',
+      '- Repeating the same `[CAM ##]` continues the current uninterrupted take (`HOLD`); switching `[CAM]` slots or recalling an earlier setup cuts back to that setup framing.',
+      '- Dialogue & audio cues: `Speaker says/sings/raps (O.S. / V.O. / delivery) {line}` separates placement and delivery; `<sound>` = diegetic SFX, `(score)` = music, `【text】` = on-screen text.',
+      '- Convert all Auteur structural tags and delimiters (`MB#`, `S#`, `[ACT]`, `->`, `@ref`, `{ }`, `< >`, `【 】`) into natural language unless Rewrite Instructions explicitly request keeping them.',
       ''
     );
   } else {

@@ -449,6 +449,10 @@ describe('geminiPromptExport AI rewrite service', () => {
   it('separates editable System Context from Rewrite Instructions and composes cleanly', () => {
     const defaultFullContext = buildDefaultAiSystemContext('full_script');
     expect(defaultFullContext).toContain('Source Format (Auteur Script v0.4.0)');
+    expect(defaultFullContext).toContain('`[OPENING]` establishes the starting frame');
+    expect(defaultFullContext).toContain('sequential state deltas');
+    expect(defaultFullContext).toContain('`HOLD`');
+    expect(defaultFullContext).toContain('says/sings/raps (O.S. / V.O. / delivery)');
 
     const composed = buildPromptExportRewritePrompt(SAMPLE_SCRIPT, {
       sourceMode: 'full_script',
