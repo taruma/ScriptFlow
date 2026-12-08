@@ -724,8 +724,8 @@ describe('src/data/knowledge markdown catalog loader', () => {
     });
     expect(defaultComposed.activeSkills.map((s) => s.id)).toEqual(['production_guardrails']);
     expect(defaultComposed.systemInstruction).toContain('Viewport Coordinates');
-    expect(defaultComposed.systemInstruction).toContain('Positive Acoustic Framing');
-    expect(defaultComposed.systemInstruction).toContain('Ambient Beds & Acoustic Anchors');
+    expect(defaultComposed.systemInstruction).toContain('Dialogue Resolution');
+    expect(defaultComposed.systemInstruction).toContain('Positive Sonic Fences & Diegetic Anchoring');
 
     const demotedToAuto = setSkillPinMode(DEFAULT_AI_SKILLS_STATE, 'production_guardrails', 'auto');
     expect(demotedToAuto.skillOverrides.production_guardrails).toEqual({pinMode: 'auto'});

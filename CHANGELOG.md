@@ -12,6 +12,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- **Aesthetic Craft Discipline, Positive World Fences & Clean Curated Examples (`0.4.0-k10`, `src/data/knowledge/`, `src/data/examples/`, `src/services/knowledge/checklists.ts`, `.agents/skills/auteur-script/`)**:
+  - Bumped `AUTEUR_KNOWLEDGE_VERSION` to `'0.4.0-k10'` (synced across `.agents/skills/auteur-script/SKILL.md`, `src/data/profiles/audio-auteur-pack.json`, `packs/audio-auteur-pack.json`, tests, and docs) so saved user skill overrides detect the updated craft defaults cleanly.
+  - Reframed `[INTENT]` as a pure creative brief (free of rule lists and music-cueing genre labels like `"comedy"` or `"cinematic"`), `[LOGIC]` as natural positive physical/spatial/acoustic fences, and `[AESTHETIC]` as telegraphic department-head specs (`Location`, `Wardrobe`, `Lighting`, `Palette`, `Audio`, with `Medium:` now opt-in for genuinely non-default formats without `35mm`/`anamorphic` letterbox triggers), while clarifying `[AESTHETIC]` `Audio:` as sonic posture paired with selective `[EXECUTION]` ambient anchors.
+  - Updated bundled examples (`src/data/examples/*.json`) and `.agents/skills/auteur-script/examples/*.txt` to drop unrequested `35mm` / `anamorphic` / `"comedy"` / `"cinematic"` / `"No background music."` triggers and enrich concrete `Location` / `Wardrobe` staging specs.
+
 ### Added
 - **Script Library Enhancements (`ScriptLibraryModal`, `LibraryFilterBar`, `LibraryRowList`, `LibraryPreviewPane`, `ConfirmDialog`, `src/ui/scriptLibraryView.ts`, `src/ui/useScriptLibrary.ts`, `src/ui/tokens/ui.ts`)**:
   - **Sort by Created Date**: Added a persisted `Created` (`'created'`) sort option to `LibrarySortBy` and `LibraryFilterBar`, ordering custom families by root `createdAt` descending and flat/filtered rows by `createdAt` descending while keeping last-updated timestamps in rows.

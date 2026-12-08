@@ -1,14 +1,14 @@
 [INTENT]
-Create a live-action and 3D-animation clay hybrid comedy scene set inside a low-drifting hot air balloon wicker basket skimming past Cappadocia fairy chimneys in Turkey, featuring @image2 as ARTHUR and half-sized clay companion @image1 as UMA as a sudden crosswind sends them careening toward a rock spire.
+Create a live-action and 3D-animation clay hybrid adventure scene set inside a low-drifting hot air balloon wicker basket skimming past Cappadocia fairy chimneys in Turkey, featuring @image2 as ARTHUR and half-sized clay companion @image1 as UMA as a sudden crosswind sends them careening toward a rock spire.
 
 [LOGIC]
 Maintain a consistent left-to-right flight trajectory past the fairy chimneys, keeping Arthur positioned frame-left facing screen-right and half-sized Uma positioned frame-right facing screen-left until Uma slides across the basket floor. Keep the overhead propane burner rope in Arthur's right hand and his left hand anchored to the wicker rim, while Uma wears a tilted burgundy Turkish fez and Arthur wears no head accessory.
 
 [AESTHETIC]
-Medium: 35mm live-action cinematography seamlessly blended with tactile stop-motion clay animation for Uma, subtle thumbprint clay texture and matte sheen
+Medium: Live-action photography seamlessly blended with tactile stop-motion clay animation for Uma, subtle thumbprint clay texture and matte sheen
 Palette: warm Cappadocia sunrise amber, dusty terracotta rock, mustard yellow, turquoise, deep burgundy
 Lighting: golden low-angle Turkish sunrise from screen-right, intermittent warm orange propane burner flare from overhead
-Location: wicker hot air balloon basket drifting above rugged volcanic fairy chimneys and sunlit valleys in Cappadocia, Turkey
+Location: open woven-rattan hot air balloon basket with iron corner uprights and striped nylon envelope overhead, drifting above rugged ochre volcanic fairy chimneys and sunlit valleys in Cappadocia, Turkey
 Wardrobe: Arthur in a mustard-yellow linen tourist shirt with rolled sleeves, khaki cargo shorts, woven leather belt, and no head accessory; Uma in a miniature turquoise embroidered Turkish waistcoat over a cream cotton shirt, brown trousers, and a tilted burgundy felt fez with a black tassel
 Audio: crisp high-altitude morning wind, creaking wicker, intermittent propane burner hiss
 

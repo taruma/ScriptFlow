@@ -142,7 +142,7 @@ export function getLensAuditChecklist(
         checks: [
           'Macro-State resolution rule: no `[EXECUTION]` Macro-State line has spoken `{dialogue}` as its final Sub-State—always chain an `[ACT]` or `<foley>` Sub-State after it.',
           'Curly-brace dialogue lock: spoken dialogue Sub-States strictly use `Speaker says (delivery) {line}` (optional `in Language`, `(O.S.)`, `(V.O.)`), never quotation marks or legacy `[DIAL]`/`[AUDIO]`.',
-          'Room tone isolation: continuous background ambience (rain, ballast hum, wind, traffic) stays in `[AESTHETIC]` (`Audio:`) and is not spammed as a `<foley>` Sub-State on every Macro-State line.',
+          'Sonic posture & selective `<foley>`: `[AESTHETIC]` `Audio:` defines the overall acoustic character while `[EXECUTION]` anchors salient physical impacts or active ambient textures selectively without spamming continuous ambience on every Macro-State line.',
           'Selective diegetic `<foley>`: use `<sound>` only for distinct physical friction, impacts, or off-screen triggers (restate persistent discrete sounds explicitly).',
           'Opt-in score & on-screen text: `(score)` and `【text】` appear only when explicitly intended.',
         ],

@@ -19,15 +19,13 @@ Battle-tested writing and execution habits observed to improve visual, spatial, 
 - **Explicit Language Default**: always anchor spoken dialogue with an explicit language (`Speaker says in English {line}` by default, or `in <Language>` when requested) to prevent multilingual speech drift.
 - **Speakable, Subtext-Driven Dialogue**: keep `{lines}` terse, rhythmic, and grounded in subtext—favor restraint, interruptions, and physical reactions over on-the-nose exposition or generic clichés.
 - **Dialogue Resolution**: never end a Macro-State line on spoken `{dialogue}`—always chain an immediate `[ACT]` reaction or `<foley>` Sub-State after it.
-- **Diegetic Default & Positive Acoustic Framing**: assume diegetic sound only unless the user asks for `(score)` or `(V.O.)`. When keeping a scene unscored, describe sound **positively** (e.g., raw location sound, natural room tone, breath, physical contact) and avoid negative music phrasing (`"no musical score"`, `"without music"`), which can prime generators to emit music anyway.
-- **Ambient Beds & Acoustic Anchors**: lock concrete, unmusical room-tone textures in `[AESTHETIC]` (`Audio:`) rather than vague `"quiet"` or `"silence"`. Reserve `<foley>` Sub-States for salient physical contact, off-screen triggers, or grounding score-prone moments (VFX bursts, still emotional holds) so an acoustic vacuum isn't filled with underscore.
+- **Positive Sonic Fences & Diegetic Anchoring**: assume diegetic sound only unless the user asks for `(score)` or `(V.O.)`. Keep `[INTENT]` focused on human drama rather than film-genre labels (`"comedy"`, `"cinematic"`) that cue unrequested underscore. When a scene should stay purely diegetic, set a positive acoustic fence in `[LOGIC]` (e.g., *"Ground all sound strictly in physical voice, body contact, and coastal wind"*) and define the space's overall sonic character in `[AESTHETIC]` `Audio:`—then ground active ambient cues (`<wind>`, `<rain on glass>`) selectively in `[EXECUTION]` whenever you want them audibly rendered, reserving `<foley>` impacts for salient turns and still holds.
 
 ## Common Pitfalls
-- Avoid `steps stage-left` -> Prefer `steps frame-left, facing screen-right`.
-- Avoid re-declaring `[CAM 01] MS eye level` on `S2` -> Prefer `[CAM 01] ->` (hold/recall) or `[CAM 01] PUSHING IN ->` (operator move).
-- Avoid `[ACT] he is blinking -> [ACT] he tilts his head -> [ACT] he shifts weight` -> Prefer `[ACT] he leans forward across the table, planting both palms flat on the wood`.
-- Avoid `[ACT] Frank gestures toward the boat; Robbie folds the map, tucks it away, and bumps his shoulder` -> Prefer `[ACT] Frank turns and gestures toward the passing boat -> [ACT] Robbie folds the map into his coat and bumps Frank's shoulder laughing`.
-- Avoid `{I can't believe you lied to me!}` -> Prefer `{You left the receipt on the counter.}`.
-- Avoid ending a line on `Mara says in English (quietly) {Stay back.}` -> Prefer `Mara says in English (quietly) {Stay back.} -> [ACT] Mara tightens her right-hand grip on the latch`.
-- Avoid spamming `<steady rain>` on every line -> Prefer locking rain once in `[AESTHETIC]` `Audio:` and using `<boot splash>` for discrete contact.
-- Avoid `"with no musical score"` or vague `"quiet room"` cues on emotional holds -> Prefer positive room-tone textures in `[AESTHETIC]` `Audio:` and a subtle physical `<foley>` anchor where silence invites underscore.
+- Prefer `steps frame-left, facing screen-right` over `steps stage-left`.
+- Prefer `[CAM 01] ->` (hold/recall) or `[CAM 01] PUSHING IN ->` (operator move) over re-declaring `[CAM 01] MS eye level` on `S2`.
+- Prefer `[ACT] he leans forward across the table, planting both palms flat on the wood` over fragmented micro-twitches (`is blinking -> tilts his head -> shifts weight`).
+- Prefer chaining sequential beats (`[ACT] Frank turns and gestures toward the passing boat -> [ACT] Robbie folds the map into his coat and bumps Frank's shoulder laughing`) over cramming them behind semicolons.
+- Prefer concrete subtext (`{You left the receipt on the counter.}`) over on-the-nose exposition (`{I can't believe you lied to me!}`).
+- Prefer resolving spoken lines (`Mara says in English (quietly) {Stay back.} -> [ACT] Mara tightens her right-hand grip on the latch`) over ending a Macro-State line on `{dialogue}`.
+- Prefer a positive sonic fence in `[LOGIC]` + overall `Audio:` posture in `[AESTHETIC]` + selective `<foley>` anchors in `[EXECUTION]` over repeating `<steady rain>` on every line or stacking negative `"no music"` bans.

@@ -1,11 +1,10 @@
 [INTENT]
-Create a dry, deadpan 1850s European indie buddy-comedy montage teaser featuring @image1 as Rosa, @image2 as Evan, and @image3 as Fiona as three inept petty thieves stumbling through a chaotic cross-border caper.
+Create a dry, deadpan 1850s European caper montage teaser featuring @image1 as Rosa, @image2 as Evan, and @image3 as Fiona as three inept petty thieves stumbling through a chaotic cross-border caper.
 
 [LOGIC]
 Treat each montage cut as an independent in-media-res moment with no inherited posture across location jumps, while preserving strict left-to-right eyeline geometry and exact hand-prop allocation within each shot. Keep character movements grounded, physical, and reactive whenever off-screen dialogue occurs.
 
 [AESTHETIC]
-Medium: 35mm film, fine grain, crisp symmetrical framing, flat-field vintage anamorphic glass
 Palette: pastel mustard, dusty rose, sage green, warm cream, muted slate
 Lighting: soft overcast daylight, warm brass practicals inside carriages, even pastel fill
 Location: Sunlit cobblestone Viennese bakery alley with ochre plaster walls and wooden bread crates -> LOC01; Symmetrical 1850s Prussian railway carriage interior with sage velvet benches and brass luggage racks -> LOC02; Muddy Bavarian manor courtyard with wrought-iron gates, stone fountain, and boxwood hedges -> LOC03

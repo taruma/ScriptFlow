@@ -1,6 +1,6 @@
 ---
 name: auteur-script
-version: "0.4.0-k9"
+version: "0.4.0-k10"
 description: >-
   Use this skill whenever the user wants to write, plan, direct, edit, lint,
   audit, format, or export a video or film scene blueprint in Auteur Script
@@ -39,14 +39,14 @@ Write, direct, edit, and audit 100% platform- and model-agnostic scene blueprint
   - **Camera**: `[CAM]` (montage) or persistent numbered/named slots (`[CAM 01]`, `[CAM 02]`, `[CAM POV]`, `[CAM HERO-1]`). Recall/hold established slots with bare `[CAM 01] ->` or operator verbs (`PAN`, `TRACKING`, `CRANING`, `PUSHING`, `TILTING`, `ARCING`). Never re-declare static shot scales on an already-established persistent slot without an operator verb.
   - **Performance**: `[ACT] Subject active-present-verb ...` — one beat per `[ACT]`; chain sequential beats with `-> [ACT]` instead of cramming behind semicolons.
   - **Dialogue**: `Speaker says|sings|raps in English (delivery) {line}` (default `says`; optional `in <Language>`, `(O.S.)`, `(V.O.)`). Never use quotation marks or legacy `[DIAL]`/`[AUDIO]`. **Dialogue Resolution**: never end a line on `{dialogue}`—always chain `[ACT]` or `<foley>` after it.
-  - **Foley / Score / On-Screen Text**: Selective physical `<sound>` (keep continuous ambience in `[AESTHETIC]` `Audio:`), opt-in `(score)`, opt-in `【text】`.
+  - **Foley / Score / On-Screen Text**: Selective physical `<sound>` (keep `[AESTHETIC]` `Audio:` focused on the world's overall sonic character, grounding active ambient textures selectively in `[EXECUTION]` when needed), opt-in `(score)`, opt-in `【text】`.
   - **Multimodal `@ref` Isolation**: Keep `@imageX`, `@audioX`, `@videoX` in Phase 1 Staging (declared once where contextually appropriate); use canonical character/asset names inside `[EXECUTION]`.
 
 ### Production Guardrails
 - **Viewport Coordinates**: Use `frame-left`, `frame-center`, `frame-right` (+ `FG`/`MG`/`BG`) and separate position from yaw (`facing screen-left/right`, `in profile-left/right`, `back to camera`). Never use `stage-left` or `stage-right`.
 - **Repetition Mandate**: Restate continuity-critical props, exact hand allocation (`left hand`, `right hand`, `both hands`), core posture, and accumulated wear (`sweat`, `blood`, `mud`) concisely in `[ACT]` on every visible Macro-State line.
 - **Reference Identity vs. Wardrobe**: Treat neutral headshots/portraits as facial/physical identity only (design fresh scene wardrobe in `[AESTHETIC]`); honor styled full-body character sheets unless the user asks to change outfits.
-- **Positive Acoustic Framing**: Describe unscored location sound positively (room tone, breath, physical contact) rather than negative music phrasing (`"no musical score"`).
+- **Positive World Fences**: Keep `[INTENT]` as a pure creative brief (human drama and tone, never film-genre tags like `"comedy scene"` or `"cinematic"` that prime unrequested score). Put diegetic sound boundaries positively in `[LOGIC]` when needed (*"Ground all sound strictly in physical voice, body contact, and coastal wind"*), and keep `[AESTHETIC]` concrete and telegraphic per craft discipline (omitting `Medium:` for ordinary live-action rather than defaulting to `35mm` / `anamorphic`).
 
 ### User Adaptation
 - **Beginner Freedom**: Never assume the user knows Auteur Script tags or IDs. Translate plain filmmaking requests seamlessly into canonical syntax and explain changes in jargon-free directorial language.

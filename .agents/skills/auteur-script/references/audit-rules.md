@@ -69,14 +69,13 @@ Use `node scripts/auteur-cli.mjs slice <file> --lens <id>` (or evaluate manually
 ### Lens 4 — Acoustics & Voice (`lens4_acoustics_voice`)
 - **Macro-State Resolution**: No line ends on `{dialogue}`.
 - **Curly-Brace Dialogue Lock**: `Speaker says in English (delivery) {line}` (optional `(O.S.)`, `(V.O.)`, or other language), never quotes or legacy `[DIAL]`/`[AUDIO]`.
-- **Room Tone Isolation**: Continuous ambience (`rain`, `hum`, `wind`, `traffic`) lives in `[AESTHETIC]` `Audio:`, never spammed as `<foley>` on every line.
-- **Positive Diegetic Framing**: Describe unscored location sound positively; avoid negative music phrasing (`"no musical score"`, `"without music"`).
+- **Sonic Posture & Positive Acoustic Fences**: `[AESTHETIC]` `Audio:` defines overall sonic character (while active ambient textures can be anchored selectively in `[EXECUTION]` without spamming every line); keep `[INTENT]` free of score-cueing genre labels (`"comedy"`, `"cinematic"`) and express diegetic-only boundaries positively in `[LOGIC]`.
 - **Opt-In Extensions**: `(score)` and `【text】` only when explicitly intended.
 
 ### Lens 5 — Blocks & Grammar (`lens5_blocks_grammar`)
 - **Reference Isolation**: Declare each `@ref` once in Staging, never in `[EXECUTION]`.
 - **Diegetic Purity**: Zero framework meta-terms (`Macro-Block`, `Macro-State`, `Sub-State`, `MB#`, `S#`, `Audit Lens`, `Auteur Script`) inside script prose—especially `[LOGIC]`.
-- **Block Orthogonality**: `[INTENT]` is one `"Create ..."` paragraph (no shot list); `[LOGIC]` is one paragraph of directive-verb sentences; `[AESTHETIC]` holds only scene-wide invariants (zero chronological lists, zero lookbook bleed in `[EXECUTION]`); `[OPENING]` is visual-only 2–4 sentence snapshot leading with `[CAM 01]` or `[CAM]`.
+- **Block Orthogonality**: `[INTENT]` is one `"Create ..."` creative-brief paragraph (no shot list or rule lists); `[LOGIC]` is one natural paragraph of positive physical, spatial, and acoustic fences; `[AESTHETIC]` holds only scene-wide, concrete department-head specs (`Location`, `Wardrobe`, `Lighting`, `Palette`, `Audio`, optional `Medium`; zero chronological lists, zero lookbook bleed in `[EXECUTION]`); `[OPENING]` is visual-only 2–4 sentence snapshot leading with `[CAM 01]` or `[CAM]`.
 - **Single-Dimension Law**: Each `->`-separated Sub-State directs one optical, spatial, physical, or acoustic dimension.
 
 ---

@@ -100,7 +100,7 @@ Use this checklist when reviewing a script manually or configuring an automated 
 
 - [ ] **Macro-State Resolution Rule** *(Automated · Default `warning`)*: No Macro-State line ends on spoken `{dialogue}`; always follow with `[ACT]` physical reaction or `<foley>` trigger.
 - [ ] **Curly-Brace Dialogue Lock**: Spoken lines strictly use `Speaker says (delivery) {line}` (optional `in Language`, `(O.S.)`, `(V.O.)`), never quotation marks and never legacy `[DIAL]`/`[AUDIO]` tags.
-- [ ] **Room Tone Isolation**: Continuous background ambience (rain, ballast hum, wind, traffic) stays in `[AESTHETIC]` (`Audio:`) and is not spammed as a `<foley>` Sub-State on every `[EXECUTION]` Macro-State line.
+- [ ] **Sonic Posture & Selective `<foley>`**: `[AESTHETIC]` `Audio:` defines the overall acoustic character while `[EXECUTION]` anchors salient physical impacts or active ambient textures selectively without spamming continuous ambience on every Macro-State line; keep `[INTENT]` free of score-cueing genre labels (`"comedy"`, `"cinematic"`) and put diegetic-only boundaries positively in `[LOGIC]` when needed.
 - [ ] **Selective Diegetic `<foley>`**: Use `<sound>` only for distinct physical friction, impacts, or off-screen triggers; restate persistent discrete sounds explicitly (`<low growl continues>`).
 - [ ] **Opt-In Score & On-Screen Text**: `(score)` and `【on-screen text】` appear only when explicitly intended.
 
