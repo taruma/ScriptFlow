@@ -110,7 +110,7 @@ export function ExportRulesSidebar({
   return (
     <aside
       aria-label={labels.tabDeterministic}
-      className="w-full lg:w-[336px] xl:w-[356px] shrink-0 min-h-0 flex flex-col border-b lg:border-b-0 lg:border-r border-border-main bg-surface-subtle/40"
+      className="w-full max-h-[40dvh] lg:max-h-none lg:w-[336px] xl:w-[356px] shrink-0 min-h-0 flex flex-col border-b lg:border-b-0 lg:border-r border-border-main bg-surface-subtle/40"
     >
       {/* Pinned Recipes Dock */}
       <div className="shrink-0 border-b border-border-subtle bg-surface-subtle/90 px-3.5 py-2.5">

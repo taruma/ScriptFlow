@@ -116,7 +116,7 @@ export function ExportAiSidebar({
   return (
     <aside
       aria-label={labels.tabAi}
-      className="w-full lg:w-[344px] xl:w-[376px] shrink-0 min-h-0 flex flex-col border-t lg:border-t-0 lg:border-l border-border-main bg-surface-subtle/40"
+      className="w-full max-h-[40dvh] lg:max-h-none lg:w-[344px] xl:w-[376px] shrink-0 min-h-0 flex flex-col border-t lg:border-t-0 lg:border-l border-border-main bg-surface-subtle/40"
     >
       {/* Pinned Presets Dock */}
       <div className="shrink-0 border-b border-border-subtle bg-surface-subtle/90 px-3.5 py-2.5">

@@ -789,7 +789,7 @@ export default function App() {
           className={`flex-1 min-w-0 min-h-0 lg:h-full ${
             effectiveViewMode === 'source'
               ? 'lg:overflow-y-auto auteur-pane-scroll'
-              : effectiveViewMode === 'graph'
+              : effectiveViewMode === 'graph' || effectiveViewMode === 'export'
                 ? 'h-[calc(100dvh-3rem)] overflow-hidden'
                 : 'lg:overflow-hidden'
           }`}

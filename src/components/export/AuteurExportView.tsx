@@ -123,6 +123,7 @@ export const AuteurExportView = memo(function AuteurExportView({
   const [confirmResetSavedRequest, setConfirmResetSavedRequest] =
     useState<ConfirmDialogRequest | null>(null);
 
+  const studioRootRef = useRef<HTMLDivElement | null>(null);
   const aiThoughtBodyRef = useRef<HTMLDivElement | null>(null);
   const aiThoughtStickyRef = useRef<boolean>(true);
 
@@ -193,33 +194,34 @@ export const AuteurExportView = memo(function AuteurExportView({
   }, []);
 
   const toggleRulesPanel = useCallback(() => {
+    const availableWidth =
+      studioRootRef.current?.clientWidth ??
+      (typeof window !== 'undefined' ? window.innerWidth : 1280);
+    const isCompactContainer = availableWidth < 1180;
     setUiPrefs((prev) => {
       const nextRules = !prev.isRulesPanelOpen;
-      const isCompactDesktop = typeof window !== 'undefined' && window.innerWidth < 1280;
       const currentAi = prev.isAiPanelOpen ?? hasApiKey;
       return {
         ...prev,
         isRulesPanelOpen: nextRules,
-        ...(nextRules && isCompactDesktop && currentAi ? {isAiPanelOpen: false} : {}),
+        ...(nextRules && isCompactContainer && currentAi ? {isAiPanelOpen: false} : {}),
       };
     });
   }, [hasApiKey]);
 
-  const setAiPanelOpen = useCallback(
-    (nextOpen: boolean) => {
-      setUiPrefs((prev) => {
-        const isCompactDesktop = typeof window !== 'undefined' && window.innerWidth < 1280;
-        return {
-          ...prev,
-          isAiPanelOpen: nextOpen,
-          ...(nextOpen && isCompactDesktop && prev.isRulesPanelOpen
-            ? {isRulesPanelOpen: false}
-            : {}),
-        };
-      });
-    },
-    []
-  );
+  const setAiPanelOpen = useCallback((nextOpen: boolean) => {
+    const availableWidth =
+      studioRootRef.current?.clientWidth ??
+      (typeof window !== 'undefined' ? window.innerWidth : 1280);
+    const isCompactContainer = availableWidth < 1180;
+    setUiPrefs((prev) => ({
+      ...prev,
+      isAiPanelOpen: nextOpen,
+      ...(nextOpen && isCompactContainer && prev.isRulesPanelOpen
+        ? {isRulesPanelOpen: false}
+        : {}),
+    }));
+  }, []);
 
   const parsedDoc = useMemo(() => parseAuteurScript(rawText), [rawText]);
   const executionTags = useMemo(() => extractExecutionSubStateTags(parsedDoc), [parsedDoc]);
@@ -646,6 +648,7 @@ export const AuteurExportView = memo(function AuteurExportView({
       },
       onConfirm: () => {
         setManualDeterministicOverride(null);
+        setUiPrefs((prev) => ({...prev, activeBuiltinRecipeId: 'default'}));
         setPrefs((prev) => clearAllSavedExportPresets(prev));
       },
     });
@@ -657,7 +660,10 @@ export const AuteurExportView = memo(function AuteurExportView({
     (middleTab === 'ai_rewrite' && isStreamingAi);
 
   return (
-    <div className="relative z-0 flex h-full w-full flex-col bg-app text-text-main overflow-hidden">
+    <div
+      ref={studioRootRef}
+      className="relative z-0 flex h-full w-full flex-col bg-app text-text-main overflow-hidden"
+    >
       {/* Slim Studio Sub-Header */}
       <div className="h-10 shrink-0 border-b border-border-main bg-surface-subtle/80 px-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
