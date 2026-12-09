@@ -1159,6 +1159,82 @@ export function buildPromptExportFile(
 
 export const EXPORT_VIEW_UI_PREFS_STORAGE_KEY = 'auteur-editor-export-view-ui-v1';
 
+export type BuiltinExportRecipeId = 'default' | 'shot_list' | 'prose';
+
+export interface BuiltinExportRecipe {
+  id: BuiltinExportRecipeId;
+  label: string;
+  description: string;
+  options: DeterministicExportOptions;
+}
+
+export const BUILTIN_EXPORT_RECIPES: readonly BuiltinExportRecipe[] = [
+  {
+    id: 'default',
+    label: 'Default',
+    description:
+      'GOAL → AESTHETIC → SEQUENCE (First Frame merged), split by type with Seq 1: prefixes, CAM slots, and Additional Notes',
+    options: cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),
+  },
+  {
+    id: 'shot_list',
+    label: 'Shot List',
+    description:
+      'Grouped by camera cuts & holds (Shot 1, Shot 2) with chronological lines, CAM slots, timestamps, and repeated character looks',
+    options: {
+      ...cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),
+      blockRules: {
+        INTENT: {included: true, renameTo: 'GOAL'},
+        LOGIC: {included: false},
+        OPENING: {included: true, mergeIntoExecution: true, renameTo: 'First Frame'},
+        EXECUTION: {included: true, renameTo: 'SHOT LIST'},
+      },
+      layout: 'shot_list',
+      dimensionMode: 'combined',
+      numberingStyle: 'shot',
+      repeatCharacterDescriptors: true,
+      cameraFormat: 'keep_slot',
+      dialogueFormat: 'colon_quoted',
+      audioFormat: 'labeled_sfx',
+      includeTimestamps: true,
+    },
+  },
+  {
+    id: 'prose',
+    label: 'Prose',
+    description:
+      'Clean header-free single paragraph with expanded camera prose, quoted dialogue, natural sound descriptions, and no suffix rules',
+    options: {
+      ...cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),
+      headerStyle: 'none',
+      executionSubHeaderStyle: 'none',
+      blockRules: {
+        INTENT: {included: false},
+        LOGIC: {included: false},
+        OPENING: {included: true, mergeIntoExecution: true, renameTo: ''},
+        EXECUTION: {included: true, renameTo: ''},
+      },
+      aestheticStyle: 'values_only',
+      layout: 'prose_paragraph',
+      dimensionMode: 'combined',
+      numberingStyle: 'none',
+      cameraFormat: 'expanded_prose',
+      dialogueFormat: 'quoted_prose',
+      audioFormat: 'natural_prose',
+      includeTimestamps: false,
+      repeatCharacterDescriptors: false,
+      prefixText: '',
+      suffixText: '',
+    },
+  },
+];
+
+export function getBuiltinExportRecipe(
+  id: BuiltinExportRecipeId = 'default'
+): BuiltinExportRecipe {
+  return BUILTIN_EXPORT_RECIPES.find((recipe) => recipe.id === id) ?? BUILTIN_EXPORT_RECIPES[0];
+}
+
 export type ExportMiddleTab = 'rule_based' | 'ai_rewrite' | 'source';
 export type ExportPreviewFormat = 'raw' | 'markdown';
 
@@ -1167,6 +1243,7 @@ export interface ExportViewUiPrefs {
   isAiPanelOpen: boolean | null;
   middleTab: ExportMiddleTab;
   previewFormat: ExportPreviewFormat;
+  activeBuiltinRecipeId: BuiltinExportRecipeId;
 }
 
 export const DEFAULT_EXPORT_VIEW_UI_PREFS: ExportViewUiPrefs = {
@@ -1174,10 +1251,12 @@ export const DEFAULT_EXPORT_VIEW_UI_PREFS: ExportViewUiPrefs = {
   isAiPanelOpen: null,
   middleTab: 'rule_based',
   previewFormat: 'raw',
+  activeBuiltinRecipeId: 'default',
 };
 
 const VALID_EXPORT_MIDDLE_TABS = new Set<ExportMiddleTab>(['rule_based', 'ai_rewrite', 'source']);
 const VALID_EXPORT_PREVIEW_FORMATS = new Set<ExportPreviewFormat>(['raw', 'markdown']);
+const VALID_BUILTIN_RECIPE_IDS = new Set<BuiltinExportRecipeId>(['default', 'shot_list', 'prose']);
 
 export function loadExportViewUiPrefs(
   storage?: Pick<Storage, 'getItem' | 'setItem'>
@@ -1209,6 +1288,11 @@ export function loadExportViewUiPrefs(
         parsed.previewFormat,
         VALID_EXPORT_PREVIEW_FORMATS,
         DEFAULT_EXPORT_VIEW_UI_PREFS.previewFormat
+      ),
+      activeBuiltinRecipeId: pickValid(
+        parsed.activeBuiltinRecipeId,
+        VALID_BUILTIN_RECIPE_IDS,
+        DEFAULT_EXPORT_VIEW_UI_PREFS.activeBuiltinRecipeId
       ),
     };
   } catch {

@@ -1,4 +1,5 @@
 import {describe, expect, it} from 'vitest';
+import {exportPromptDeterministic} from '../../src/core/index.ts';
 import {
   AI_EXPORT_STYLE_PRESETS,
   buildDefaultAiSystemContext,
@@ -20,6 +21,7 @@ import {
   summarizePromptExportPackImportImpact,
 } from '../../src/ui/promptExportPack.ts';
 import {
+  BUILTIN_EXPORT_RECIPES,
   DEFAULT_AI_REWRITE_CONFIG,
   DEFAULT_EXPORT_VIEW_UI_PREFS,
   DEFAULT_PROMPT_EXPORT_PREFS,
@@ -36,6 +38,7 @@ import {
   deleteSavedExportRecipe,
   deterministicOptionsEqual,
   getBuiltinAiRewriteConfig,
+  getBuiltinExportRecipe,
   loadExportViewUiPrefs,
   loadPromptExportPrefs,
   normalizeDeterministicOptions,
@@ -693,6 +696,7 @@ describe('geminiPromptExport AI rewrite service', () => {
         isAiPanelOpen: true,
         middleTab: 'ai_rewrite',
         previewFormat: 'markdown',
+        activeBuiltinRecipeId: 'shot_list',
       },
       storage
     );
@@ -701,6 +705,7 @@ describe('geminiPromptExport AI rewrite service', () => {
       isAiPanelOpen: true,
       middleTab: 'ai_rewrite',
       previewFormat: 'markdown',
+      activeBuiltinRecipeId: 'shot_list',
     });
 
     storage.setItem(
@@ -710,11 +715,27 @@ describe('geminiPromptExport AI rewrite service', () => {
         isAiPanelOpen: 123,
         middleTab: 'unknown_tab',
         previewFormat: 'html',
+        activeBuiltinRecipeId: 'unknown_recipe',
       })
     );
     expect(loadExportViewUiPrefs(storage)).toEqual(DEFAULT_EXPORT_VIEW_UI_PREFS);
 
     storage.setItem(EXPORT_VIEW_UI_PREFS_STORAGE_KEY, '{broken');
     expect(loadExportViewUiPrefs(storage)).toEqual(DEFAULT_EXPORT_VIEW_UI_PREFS);
+  });
+
+  it('ships Default, Shot List, and Prose built-in Rule-Based recipes with distinct outputs', () => {
+    expect(BUILTIN_EXPORT_RECIPES.map((r) => r.id)).toEqual(['default', 'shot_list', 'prose']);
+
+    const defaultOut = exportPromptDeterministic(SAMPLE_SCRIPT, getBuiltinExportRecipe('default').options).text;
+    const shotListOut = exportPromptDeterministic(SAMPLE_SCRIPT, getBuiltinExportRecipe('shot_list').options).text;
+    const proseOut = exportPromptDeterministic(SAMPLE_SCRIPT, getBuiltinExportRecipe('prose').options).text;
+
+    expect(defaultOut).toContain('## SEQUENCE');
+    expect(shotListOut).toContain('## SHOT LIST');
+    expect(shotListOut).toContain('Shot 1:');
+    expect(proseOut).not.toContain('## ');
+    expect(proseOut).not.toContain('ADDITIONAL NOTES');
+    expect(proseOut.length).toBeGreaterThan(0);
   });
 });

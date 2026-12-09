@@ -22,7 +22,11 @@ import type {
   ResolvedExportBlock,
 } from '../../core/index.ts';
 import {UI_LABELS} from '../../ui/labels.ts';
-import type {SavedExportRecipe} from '../../ui/promptExportPrefs.ts';
+import {
+  BUILTIN_EXPORT_RECIPES,
+  type BuiltinExportRecipeId,
+  type SavedExportRecipe,
+} from '../../ui/promptExportPrefs.ts';
 import {UI_TOKENS} from '../../ui/tokens/ui.ts';
 import {
   CheckboxToggle,
@@ -42,12 +46,13 @@ export interface ExportRulesSidebarProps {
   opts: DeterministicExportOptions;
   savedRecipes: readonly SavedExportRecipe[];
   activeRecipeId: string | null;
+  activeBuiltinRecipeId: BuiltinExportRecipeId;
   isRecipeModified: boolean;
   resolvedBlocks: readonly ResolvedExportBlock[];
   resolvedSubsections: readonly ResolvedExecutionSubsection[];
   subStateOrderKeys: readonly string[];
   executionTags: readonly ExecutionTagInfo[];
-  onSelectDefaultRecipe: () => void;
+  onSelectBuiltinRecipe: (recipeId: BuiltinExportRecipeId) => void;
   onSelectSavedRecipe: (recipeId: string) => void;
   onResetRecipe: () => void;
   onSaveNewRecipe: (name: string) => void;
@@ -74,12 +79,13 @@ export function ExportRulesSidebar({
   opts,
   savedRecipes,
   activeRecipeId,
+  activeBuiltinRecipeId,
   isRecipeModified,
   resolvedBlocks,
   resolvedSubsections,
   subStateOrderKeys,
   executionTags,
-  onSelectDefaultRecipe,
+  onSelectBuiltinRecipe,
   onSelectSavedRecipe,
   onResetRecipe,
   onSaveNewRecipe,
@@ -111,8 +117,16 @@ export function ExportRulesSidebar({
         <SavedCollectionDock
           accent="emerald"
           heading={labels.recipesHeading}
-          defaultLabel={labels.defaultRecipeButton}
-          defaultTitle={labels.defaultRecipeTitle}
+          builtinItems={BUILTIN_EXPORT_RECIPES.map((recipe) => ({
+            id: recipe.id,
+            name: recipe.label,
+            title: recipe.description,
+          }))}
+          activeBuiltinId={activeRecipeId ? null : activeBuiltinRecipeId}
+          onSelectBuiltin={(id) => {
+            setConfirmDeleteRecipeId(null);
+            onSelectBuiltinRecipe(id as BuiltinExportRecipeId);
+          }}
           saveButtonLabel={labels.saveRecipeButton}
           savePlaceholder={labels.saveRecipePlaceholder}
           saveConfirmLabel={labels.saveRecipeConfirm}
@@ -139,10 +153,6 @@ export function ExportRulesSidebar({
             onSaveNewRecipe(recipeNameDraft);
             setRecipeNameDraft('');
             setIsSavingRecipe(false);
-          }}
-          onSelectDefault={() => {
-            setConfirmDeleteRecipeId(null);
-            onSelectDefaultRecipe();
           }}
           onSelectItem={(id) => {
             setConfirmDeleteRecipeId(null);

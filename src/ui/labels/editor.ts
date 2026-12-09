@@ -1193,6 +1193,12 @@ export const EDITOR_LABELS = {
     browseHistoryButton: (count: number) => `Browse History (${count})`,
     aiEmptyStageTitle: 'No AI rewrite generated yet',
     aiStreamingPlaceholder: 'Waiting for AI rewrite output…',
+    aiInputDisclosureHeading: 'Input to Send',
+    aiInputEmptyPreview: 'Input is currently empty.',
+    aiInputMeta: (sourceLabel: string, chars: number, isEdited: boolean) =>
+      isEdited
+        ? `${sourceLabel} · Edited · ${chars.toLocaleString()} chars`
+        : `${sourceLabel} · ${chars.toLocaleString()} chars`,
     history: {
       dialogTitle: 'AI Rewrite History',
       dialogSubtitle:

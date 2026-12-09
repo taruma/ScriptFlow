@@ -267,40 +267,7 @@ export function ExportAiSidebar({
           )}
         </div>
 
-        {/* 2. Editable Rewrite Instructions */}
-        <div className="space-y-1">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <label className={`block ${UI_TOKENS.input.labelMini}`}>
-                {labels.aiRewriteLabel}
-              </label>
-              {isAiRewriteCustomized && (
-                <span className="rounded-md bg-violet-500/12 border border-violet-500/30 px-1.5 py-0.2 text-[10px] font-medium text-violet-600 dark:text-violet-400">
-                  {labels.aiRewriteEditedBadge}
-                </span>
-              )}
-            </div>
-            {isAiRewriteCustomized && (
-              <button
-                type="button"
-                onClick={onResetRewriteInstructions}
-                className="text-[11px] font-medium text-text-muted hover:text-text-main cursor-pointer shrink-0"
-              >
-                {labels.aiRewriteResetButton}
-              </button>
-            )}
-          </div>
-          <textarea
-            rows={5}
-            data-native-undo="true"
-            value={aiRewriteInstructions}
-            onChange={(e) => onChangeRewriteInstructions(e.target.value)}
-            placeholder={labels.aiRewritePlaceholder}
-            className={`${UI_TOKENS.input.field} py-1.5 text-xs leading-snug resize-y min-h-[112px] auteur-pane-scroll`}
-          />
-        </div>
-
-        {/* 3. Collapsible Editable System Instruction */}
+        {/* 2. Collapsible Editable System Instruction */}
         <div className="rounded-xl border border-border-subtle bg-surface/50 overflow-hidden">
           <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-surface-subtle/90 hover:bg-surface-subtle transition-colors">
             <button
@@ -351,6 +318,39 @@ export function ExportAiSidebar({
               />
             </div>
           )}
+        </div>
+
+        {/* 3. Editable Rewrite Instructions */}
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <label className={`block ${UI_TOKENS.input.labelMini}`}>
+                {labels.aiRewriteLabel}
+              </label>
+              {isAiRewriteCustomized && (
+                <span className="rounded-md bg-violet-500/12 border border-violet-500/30 px-1.5 py-0.2 text-[10px] font-medium text-violet-600 dark:text-violet-400">
+                  {labels.aiRewriteEditedBadge}
+                </span>
+              )}
+            </div>
+            {isAiRewriteCustomized && (
+              <button
+                type="button"
+                onClick={onResetRewriteInstructions}
+                className="text-[11px] font-medium text-text-muted hover:text-text-main cursor-pointer shrink-0"
+              >
+                {labels.aiRewriteResetButton}
+              </button>
+            )}
+          </div>
+          <textarea
+            rows={5}
+            data-native-undo="true"
+            value={aiRewriteInstructions}
+            onChange={(e) => onChangeRewriteInstructions(e.target.value)}
+            placeholder={labels.aiRewritePlaceholder}
+            className={`${UI_TOKENS.input.field} py-1.5 text-xs leading-snug resize-y min-h-[112px] auteur-pane-scroll`}
+          />
         </div>
       </div>
 
