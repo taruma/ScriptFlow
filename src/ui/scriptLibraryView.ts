@@ -226,7 +226,8 @@ export function resolveTopologyTone(topology: SceneTopology | string): TopologyT
   }
 }
 
-function extractFirstCameraFromExecutionLine(line: string) {
+function extractCamerasFromExecutionLine(line: string) {
+  const cameras: NonNullable<ReturnType<typeof parseCameraTag>>[] = [];
   const segments = line.split(CHAIN_SPLIT_REGEX);
   for (const rawSeg of segments) {
     const seg = rawSeg.trim();
@@ -244,9 +245,9 @@ function extractFirstCameraFromExecutionLine(line: string) {
     if (!tag) continue;
 
     const camera = parseCameraTag(tag, (tagMatch?.[2] ?? '').trim());
-    if (camera) return camera;
+    if (camera) cameras.push(camera);
   }
-  return null;
+  return cameras;
 }
 
 /**
@@ -276,12 +277,13 @@ export function scanExecutionMetricsFast(rawText: string): FastExecutionMetrics 
       }
     } else if (line.trim().length > 0) {
       beatCount += 1;
-      const camera = extractFirstCameraFromExecutionLine(line);
-      if (camera) {
-        if (!camera.isNumbered || !camera.slot) {
-          hasMontage = true;
-        } else {
-          numberedSlots.add(camera.slot.toUpperCase());
+      const cameras = extractCamerasFromExecutionLine(line);
+      if (cameras.length > 0 && (!cameras[0].isNumbered || !cameras[0].slot)) {
+        hasMontage = true;
+      }
+      for (const cam of cameras) {
+        if (cam.isNumbered && cam.slot) {
+          numberedSlots.add(cam.slot.toUpperCase());
         }
       }
     }

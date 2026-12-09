@@ -365,6 +365,86 @@ function allocateParallelVisualFractions(
   return slotBySubIndex;
 }
 
+function allocateNonCameraSlotsForWindow(
+  nonCamNodes: readonly SubStateNode[],
+  winStartSec: number,
+  winDurationSec: number
+): Map<number, FractionSlot> {
+  const slotBySubIndex = new Map<number, FractionSlot>();
+  if (nonCamNodes.length === 0) return slotBySubIndex;
+
+  // 1. Allocate Audio Sub-States independently of Visual Sub-States
+  const dialogueNodes = nonCamNodes.filter((n) => n.kind === 'dialogue');
+  const foleyNodes = nonCamNodes.filter((n) => n.kind === 'foley');
+  const scoreNodes = nonCamNodes.filter((n) => n.kind === 'score');
+
+  const dialogueFracs = distributeWeightedFractions(
+    dialogueNodes,
+    dialogueNodes.map((n) => (n.dialogue ? Math.max(1, countSpokenWords(n.dialogue.line)) + 1.5 : 1)),
+    winStartSec,
+    winDurationSec
+  );
+  const dialogueSlotBySubIndex = new Map<number, FractionSlot>();
+  dialogueNodes.forEach((n, i) => {
+    const slot = dialogueFracs[i];
+    dialogueSlotBySubIndex.set(n.index, slot);
+    slotBySubIndex.set(n.index, slot);
+  });
+
+  if (foleyNodes.length > 0) {
+    const safeDur = Math.max(0.05, winDurationSec);
+    const totalNonCam = Math.max(1, nonCamNodes.length);
+    foleyNodes.forEach((n, fIdx) => {
+      if (n.timestamp) {
+        const parsed = parseTimestampToSeconds(n.timestamp);
+        if (parsed) {
+          const frac = Math.min(0.92, Math.max(0, (parsed.startSec - winStartSec) / safeDur));
+          slotBySubIndex.set(n.index, {
+            startFrac: frac,
+            endFrac: Math.min(1, frac + Math.max(0.18, 1 / foleyNodes.length)),
+            anchoredSec: parsed.startSec,
+          });
+          return;
+        }
+      }
+      const pos = nonCamNodes.findIndex((entry) => entry.index === n.index);
+      const startFrac = Math.min(0.75, Math.max(0, pos / totalNonCam));
+      const endFrac =
+        fIdx === foleyNodes.length - 1
+          ? Math.min(1, Math.max(startFrac + 0.24, (pos + 1) / totalNonCam))
+          : Math.min(1, startFrac + 1 / Math.max(2, foleyNodes.length));
+      slotBySubIndex.set(n.index, {startFrac, endFrac});
+    });
+  }
+
+  if (scoreNodes.length > 0) {
+    const scoreFracs = distributeWeightedFractions(
+      scoreNodes,
+      scoreNodes.map(() => 1),
+      winStartSec,
+      winDurationSec
+    );
+    scoreNodes.forEach((n, i) => {
+      slotBySubIndex.set(n.index, scoreFracs[i]);
+    });
+  }
+
+  // 2. Allocate Visual Sub-States in parallel with Audio
+  const visualSlotBySubIndex = allocateParallelVisualFractions(
+    nonCamNodes,
+    dialogueSlotBySubIndex,
+    winStartSec,
+    winDurationSec
+  );
+  for (const [subIndex, slot] of visualSlotBySubIndex.entries()) {
+    if (!slotBySubIndex.has(subIndex)) {
+      slotBySubIndex.set(subIndex, slot);
+    }
+  }
+
+  return slotBySubIndex;
+}
+
 export function buildTimelineModel(
   doc: AuteurDocument,
   metadata: ExtractedMetadata,
@@ -410,91 +490,136 @@ export function buildTimelineModel(
       }
     }
 
-    const cameraSubStates: TimelineSubStateItem[] = cameraNodes.map((sub) => {
-      const formatted = formatSubStateDisplay(sub);
-      return {
-        id: `${beat.id}-ss-${sub.index}`,
-        macroStateIndex: beat.index,
-        subStateIndex: sub.index,
-        dimension: 'camera',
-        trackGroup: 'visual',
-        kind: sub.kind,
-        tag: sub.tag,
-        displayLabel: formatted.displayLabel,
-        previewText: formatted.previewText,
-        fullText: formatted.fullText,
-        cleanBody: formatted.cleanBody,
-        raw: sub.raw,
-        startSec: interval.startSec,
-        endSec: interval.endSec,
-        startFrac: 0,
-        endFrac: 1,
-      };
-    });
+    const cameraSubStates: TimelineSubStateItem[] = [];
+    const nonCamSlotBySubIndex = new Map<number, FractionSlot>();
 
-    // 1. Allocate Audio Sub-States independently of Visual Sub-States
-    const dialogueNodes = nonCamNodes.filter((n) => n.kind === 'dialogue');
-    const foleyNodes = nonCamNodes.filter((n) => n.kind === 'foley');
-    const scoreNodes = nonCamNodes.filter((n) => n.kind === 'score');
+    if (cameraNodes.length <= 1) {
+      for (const sub of cameraNodes) {
+        const formatted = formatSubStateDisplay(sub);
+        cameraSubStates.push({
+          id: `${beat.id}-ss-${sub.index}`,
+          macroStateIndex: beat.index,
+          subStateIndex: sub.index,
+          dimension: 'camera',
+          trackGroup: 'visual',
+          kind: sub.kind,
+          tag: sub.tag,
+          displayLabel: formatted.displayLabel,
+          previewText: formatted.previewText,
+          fullText: formatted.fullText,
+          cleanBody: formatted.cleanBody,
+          raw: sub.raw,
+          startSec: interval.startSec,
+          endSec: interval.endSec,
+          startFrac: 0,
+          endFrac: 1,
+          cameraSlot: sub.camera?.slot ?? null,
+          cameraDescriptor: sub.camera?.descriptor.trim() ?? '',
+        });
+      }
 
-    const dialogueFracs = distributeWeightedFractions(
-      dialogueNodes,
-      dialogueNodes.map((n) => (n.dialogue ? Math.max(1, countSpokenWords(n.dialogue.line)) + 1.5 : 1)),
-      interval.startSec,
-      interval.durationSec
-    );
-    const dialogueSlotBySubIndex = new Map<number, FractionSlot>();
-    dialogueNodes.forEach((n, i) => {
-      dialogueSlotBySubIndex.set(n.index, dialogueFracs[i]);
-    });
-
-    const foleySlotBySubIndex = new Map<number, FractionSlot>();
-    if (foleyNodes.length > 0) {
-      const safeDur = Math.max(0.05, interval.durationSec);
-      const totalNonCam = Math.max(1, nonCamNodes.length);
-      foleyNodes.forEach((n, fIdx) => {
-        if (n.timestamp) {
-          const parsed = parseTimestampToSeconds(n.timestamp);
-          if (parsed) {
-            const frac = Math.min(0.92, Math.max(0, (parsed.startSec - interval.startSec) / safeDur));
-            foleySlotBySubIndex.set(n.index, {
-              startFrac: frac,
-              endFrac: Math.min(1, frac + Math.max(0.18, 1 / foleyNodes.length)),
-              anchoredSec: parsed.startSec,
-            });
-            return;
-          }
-        }
-        const pos = nonCamNodes.findIndex((entry) => entry.index === n.index);
-        const startFrac = Math.min(0.75, Math.max(0, pos / totalNonCam));
-        const endFrac =
-          fIdx === foleyNodes.length - 1
-            ? Math.min(1, Math.max(startFrac + 0.24, (pos + 1) / totalNonCam))
-            : Math.min(1, startFrac + 1 / Math.max(2, foleyNodes.length));
-        foleySlotBySubIndex.set(n.index, {startFrac, endFrac});
-      });
-    }
-
-    const scoreSlotBySubIndex = new Map<number, FractionSlot>();
-    if (scoreNodes.length > 0) {
-      const scoreFracs = distributeWeightedFractions(
-        scoreNodes,
-        scoreNodes.map(() => 1),
+      const slots = allocateNonCameraSlotsForWindow(
+        nonCamNodes,
         interval.startSec,
         interval.durationSec
       );
-      scoreNodes.forEach((n, i) => {
-        scoreSlotBySubIndex.set(n.index, scoreFracs[i]);
+      for (const [subIdx, slot] of slots.entries()) {
+        nonCamSlotBySubIndex.set(subIdx, slot);
+      }
+    } else {
+      // Partition Sub-States into camera segments so each [CAM] governs its trailing children
+      const segments: Array<{camNode: SubStateNode; children: SubStateNode[]}> = [];
+      const leadingNonCam: SubStateNode[] = [];
+
+      for (const sub of beat.subStates) {
+        const dim = mapSubStateKindToGraphDimension(sub.kind, sub.tag);
+        if (dim === 'camera') {
+          segments.push({camNode: sub, children: []});
+        } else if (segments.length === 0) {
+          leadingNonCam.push(sub);
+        } else {
+          segments[segments.length - 1].children.push(sub);
+        }
+      }
+      if (leadingNonCam.length > 0 && segments.length > 0) {
+        segments[0].children.unshift(...leadingNonCam);
+      }
+
+      const segWeights = segments.map((seg) => {
+        let segWords = 0;
+        let segDialogueTurns = 0;
+        let segNonCamVisualCount = 0;
+
+        for (const child of seg.children) {
+          if (child.kind === 'dialogue' && child.dialogue) {
+            segWords += countSpokenWords(child.dialogue.line);
+            segDialogueTurns += 1;
+          } else {
+            const dim = mapSubStateKindToGraphDimension(child.kind, child.tag);
+            if (getTrackGroupForDimension(dim) === 'visual') {
+              segNonCamVisualCount += 1;
+            }
+          }
+        }
+
+        const speechWeight = segWords / (safeWpm / 60) + segDialogueTurns * 0.25;
+        const actionWeight = 0.8 + segNonCamVisualCount * 0.35;
+        return Math.max(speechWeight, actionWeight);
+      });
+
+      const segWindows = distributeWeightedFractions(
+        cameraNodes,
+        segWeights,
+        interval.startSec,
+        interval.durationSec
+      );
+
+      segments.forEach((seg, segIdx) => {
+        const win = segWindows[segIdx] ?? {startFrac: 0, endFrac: 1};
+        const segStartSec = interval.startSec + win.startFrac * interval.durationSec;
+        const segEndSec = interval.startSec + win.endFrac * interval.durationSec;
+        const segDurSec = Math.max(0.05, segEndSec - segStartSec);
+        const formatted = formatSubStateDisplay(seg.camNode);
+
+        cameraSubStates.push({
+          id: `${beat.id}-ss-${seg.camNode.index}`,
+          macroStateIndex: beat.index,
+          subStateIndex: seg.camNode.index,
+          dimension: 'camera',
+          trackGroup: 'visual',
+          kind: seg.camNode.kind,
+          tag: seg.camNode.tag,
+          displayLabel: formatted.displayLabel,
+          previewText: formatted.previewText,
+          fullText: formatted.fullText,
+          cleanBody: formatted.cleanBody,
+          raw: seg.camNode.raw,
+          startSec: segStartSec,
+          endSec: segEndSec,
+          startFrac: win.startFrac,
+          endFrac: win.endFrac,
+          ...(win.anchoredSec !== undefined ? {anchoredSec: win.anchoredSec} : {}),
+          cameraSlot: seg.camNode.camera?.slot ?? null,
+          cameraDescriptor: seg.camNode.camera?.descriptor.trim() ?? '',
+        });
+
+        const localSlots = allocateNonCameraSlotsForWindow(
+          seg.children,
+          segStartSec,
+          segDurSec
+        );
+        const winSpan = Math.max(1e-4, win.endFrac - win.startFrac);
+        for (const [subIdx, localSlot] of localSlots.entries()) {
+          nonCamSlotBySubIndex.set(subIdx, {
+            startFrac: win.startFrac + localSlot.startFrac * winSpan,
+            endFrac: win.startFrac + localSlot.endFrac * winSpan,
+            ...(localSlot.anchoredSec !== undefined
+              ? {anchoredSec: localSlot.anchoredSec}
+              : {}),
+          });
+        }
       });
     }
-
-    // 2. Allocate Visual Sub-States in parallel with Audio
-    const visualSlotBySubIndex = allocateParallelVisualFractions(
-      nonCamNodes,
-      dialogueSlotBySubIndex,
-      interval.startSec,
-      interval.durationSec
-    );
 
     let worstColPace: TimelinePaceLevel | null = null;
     const visualSubStates: TimelineSubStateItem[] = [];
@@ -505,11 +630,7 @@ export function buildTimelineModel(
       const trackGroup = getTrackGroupForDimension(dim);
       const formatted = formatSubStateDisplay(sub);
 
-      const slot =
-        dialogueSlotBySubIndex.get(sub.index) ??
-        foleySlotBySubIndex.get(sub.index) ??
-        scoreSlotBySubIndex.get(sub.index) ??
-        visualSlotBySubIndex.get(sub.index) ?? {startFrac: 0, endFrac: 1};
+      const slot = nonCamSlotBySubIndex.get(sub.index) ?? {startFrac: 0, endFrac: 1};
 
       const startSec = interval.startSec + slot.startFrac * interval.durationSec;
       const endSec = interval.startSec + slot.endFrac * interval.durationSec;
@@ -605,19 +726,28 @@ export function buildTimelineModel(
   for (let i = 0; i < macroStates.length; i++) {
     const curr = macroStates[i];
     const next = macroStates[i + 1];
+    const currExitSlot =
+      curr.cameraSubStates.length > 0
+        ? (curr.cameraSubStates[curr.cameraSubStates.length - 1].cameraSlot ?? null)
+        : curr.cameraSlot;
     const nextContinues =
       Boolean(next) &&
-      curr.cameraSlot !== null &&
-      next.cameraSlot === curr.cameraSlot &&
+      currExitSlot !== null &&
+      next.cameraSlot === currExitSlot &&
       next.connectsFromPrevious;
 
     if (chamberStartIdx === null && nextContinues) {
       chamberStartIdx = i;
     } else if (chamberStartIdx !== null && !nextContinues) {
       const startCol = macroStates[chamberStartIdx];
+      const chamberSlot =
+        startCol.cameraSubStates.length > 0
+          ? (startCol.cameraSubStates[startCol.cameraSubStates.length - 1].cameraSlot ??
+            startCol.cameraSlot!)
+          : startCol.cameraSlot!;
       shotChambers.push({
         id: `chamber-${startCol.beatIndex}-${curr.beatIndex}`,
-        slot: startCol.cameraSlot!,
+        slot: chamberSlot,
         startBeatIndex: startCol.beatIndex,
         endBeatIndex: curr.beatIndex,
         startSec: startCol.startSec,
@@ -633,10 +763,19 @@ export function buildTimelineModel(
 
   let shotCount = macroStates.length > 0 ? 1 : 0;
   let cutCount = 0;
-  for (let i = 1; i < macroStates.length; i++) {
-    if (macroStates[i].isCutFromPrevious) {
+  for (let i = 0; i < macroStates.length; i++) {
+    const col = macroStates[i];
+    if (i > 0 && col.isCutFromPrevious) {
       cutCount += 1;
       shotCount += 1;
+    }
+    for (let k = 1; k < col.cameraSubStates.length; k++) {
+      const prevCamSlot = col.cameraSubStates[k - 1].cameraSlot ?? null;
+      const currCamSlot = col.cameraSubStates[k].cameraSlot ?? null;
+      if (currCamSlot === null || prevCamSlot !== currCamSlot) {
+        cutCount += 1;
+        shotCount += 1;
+      }
     }
   }
   const avgSecondsPerShot =
@@ -731,10 +870,12 @@ export function findActiveTimelineCursor(
 
   const activeAudio = activeCol.audioSubStates.filter(matchesHalfOpen);
   const activeVisual = activeCol.visualSubStates.filter(matchesHalfOpen);
+  const activeCamera = activeCol.cameraSubStates.filter(matchesHalfOpen);
 
   const activeSubStateIds = [
     ...activeAudio.map((s) => s.id),
     ...activeVisual.map((s) => s.id),
+    ...activeCamera.map((s) => s.id),
   ];
 
   if (activeSubStateIds.length === 0 && activeCol.cameraSubStates[0]) {

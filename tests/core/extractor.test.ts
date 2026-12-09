@@ -244,5 +244,34 @@ MS at eye level across the kitchen table. Frame-left, Mark sits facing screen-ri
     expect(inferSceneTopologyFromDocument(timedCoverage, covMeta)).toBe('multi_camera_coverage');
     expect(covMeta.beatLinks.map((b) => b.transition)).toEqual(['ESTABLISH', 'CUT', 'RECALL']);
   });
+
+  it('tracks mid-line [CAM] slots and advances prevSlot to the exiting camera for subsequent beats', () => {
+    const rapidCutDoc = parseAuteurScript(`[EXECUTION]
+[CAM 01] CU hand yanks brake -> [ACT] Tires lock -> [CAM 02] WS car fishtails -> [CAM 03] CU Mara braces
+[CAM 03] -> [ACT] Mara exhales
+[CAM 02] -> [ACT] Car comes to a stop`);
+    const meta = extractMetadata(rapidCutDoc);
+
+    expect(Object.keys(meta.cameraSlots)).toEqual(['CAM 01', 'CAM 02', 'CAM 03']);
+    expect(meta.cameraSlots['CAM 02']).toMatchObject({
+      slot: 'CAM 02',
+      firstBeatIndex: 1,
+      firstDescriptor: 'WS car fishtails',
+    });
+    expect(meta.cameraSlots['CAM 03']).toMatchObject({
+      slot: 'CAM 03',
+      firstBeatIndex: 1,
+      firstDescriptor: 'CU Mara braces',
+    });
+    // Beat 2 opens on CAM 03 (matching Beat 1's exit slot) -> HOLD; Beat 3 recalls CAM 02 from Beat 1
+    expect(meta.beatLinks.map((b) => b.transition)).toEqual(['ESTABLISH', 'HOLD', 'RECALL']);
+    expect(meta.beatLinks[1].connectsFromPrevious).toBe(true);
+    expect(meta.beatLinks[1].isCutFromPrevious).toBe(false);
+
+    // Single-line multi-[CAM] script still infers multi_camera_coverage topology
+    const singleLineMultiCam = parseAuteurScript(`[EXECUTION]
+[CAM 01] CU hand -> [ACT] Pulls lever -> [CAM 02] WS blast doors close`);
+    expect(inferSceneTopologyFromDocument(singleLineMultiCam)).toBe('multi_camera_coverage');
+  });
 });
 

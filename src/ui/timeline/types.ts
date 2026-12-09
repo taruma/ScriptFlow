@@ -89,6 +89,10 @@ export interface TimelineSubStateItem {
   endFrac: number;
   /** Mid-line `[AT ...]` anchor in seconds if explicitly present */
   anchoredSec?: number;
+  /** Normalized camera slot (`CAM 01`, `CAM POV`, or `null` for unnumbered `[CAM]`) when `dimension === 'camera'` */
+  cameraSlot?: string | null;
+  /** Trimmed camera descriptor (`''` for bare hold/recall) when `dimension === 'camera'` */
+  cameraDescriptor?: string;
   dialogueMetrics?: TimelineDialogueMetrics;
 }
 

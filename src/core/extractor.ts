@@ -166,9 +166,9 @@ export function extractCameraContinuity(doc: AuteurDocument): {
   let hasPrevBeat = false;
 
   for (const beat of doc.execution.beats) {
-    const camNode = beat.subStates.find((s) => s.kind === 'camera');
+    const camNodes = beat.subStates.filter((s) => s.kind === 'camera' && s.camera);
 
-    if (!camNode || !camNode.camera) {
+    if (camNodes.length === 0) {
       beatLinks.push({
         beatIndex: beat.index,
         slot: prevSlot,
@@ -181,72 +181,78 @@ export function extractCameraContinuity(doc: AuteurDocument): {
       continue;
     }
 
-    const {slot, isNumbered, descriptor} = camNode.camera;
+    const entryCam = camNodes[0].camera!;
 
-    if (!isNumbered || !slot) {
+    if (!entryCam.isNumbered || !entryCam.slot) {
       beatLinks.push({
         beatIndex: beat.index,
         slot: null,
-        descriptor,
+        descriptor: entryCam.descriptor,
         transition: 'MONTAGE',
         connectsFromPrevious: false,
         isCutFromPrevious: hasPrevBeat,
       });
-      prevSlot = null;
-      hasPrevBeat = true;
-      continue;
-    }
-
-    const alreadyDefined = Boolean(cameraSlots[slot]);
-    if (!alreadyDefined) {
-      cameraSlots[slot] = {
-        slot,
-        firstBeatIndex: beat.index,
-        firstDescriptor:
-          descriptor || (openingAnchor?.slot === slot ? openingAnchor.descriptor : ''),
-        lineIndex: beat.lineIndex,
-      };
-    }
-
-    if (!hasPrevBeat) {
-      beatLinks.push({
-        beatIndex: beat.index,
-        slot,
-        descriptor,
-        transition: 'ESTABLISH',
-        connectsFromPrevious: false,
-        isCutFromPrevious: false,
-      });
-    } else if (prevSlot === slot) {
-      beatLinks.push({
-        beatIndex: beat.index,
-        slot,
-        descriptor,
-        transition: 'HOLD',
-        connectsFromPrevious: true,
-        isCutFromPrevious: false,
-      });
-    } else if (alreadyDefined) {
-      beatLinks.push({
-        beatIndex: beat.index,
-        slot,
-        descriptor,
-        transition: 'RECALL',
-        connectsFromPrevious: false,
-        isCutFromPrevious: true,
-      });
     } else {
-      beatLinks.push({
-        beatIndex: beat.index,
-        slot,
-        descriptor,
-        transition: 'CUT',
-        connectsFromPrevious: false,
-        isCutFromPrevious: true,
-      });
+      const {slot, descriptor} = entryCam;
+      const alreadyDefined = Boolean(cameraSlots[slot]);
+
+      if (!hasPrevBeat) {
+        beatLinks.push({
+          beatIndex: beat.index,
+          slot,
+          descriptor,
+          transition: 'ESTABLISH',
+          connectsFromPrevious: false,
+          isCutFromPrevious: false,
+        });
+      } else if (prevSlot === slot) {
+        beatLinks.push({
+          beatIndex: beat.index,
+          slot,
+          descriptor,
+          transition: 'HOLD',
+          connectsFromPrevious: true,
+          isCutFromPrevious: false,
+        });
+      } else if (alreadyDefined) {
+        beatLinks.push({
+          beatIndex: beat.index,
+          slot,
+          descriptor,
+          transition: 'RECALL',
+          connectsFromPrevious: false,
+          isCutFromPrevious: true,
+        });
+      } else {
+        beatLinks.push({
+          beatIndex: beat.index,
+          slot,
+          descriptor,
+          transition: 'CUT',
+          connectsFromPrevious: false,
+          isCutFromPrevious: true,
+        });
+      }
     }
 
-    prevSlot = slot;
+    for (const camNode of camNodes) {
+      const cam = camNode.camera!;
+      if (!cam.isNumbered || !cam.slot) {
+        prevSlot = null;
+        continue;
+      }
+      if (!cameraSlots[cam.slot]) {
+        cameraSlots[cam.slot] = {
+          slot: cam.slot,
+          firstBeatIndex: beat.index,
+          firstDescriptor:
+            cam.descriptor || (openingAnchor?.slot === cam.slot ? openingAnchor.descriptor : ''),
+          lineIndex: beat.lineIndex,
+        };
+      }
+      prevSlot = cam.slot;
+    }
+
     hasPrevBeat = true;
   }
 
@@ -271,6 +277,9 @@ export function inferSceneTopologyFromDocument(
     } else if (link.slot) {
       numberedSlots.add(link.slot.toUpperCase());
     }
+  }
+  for (const slot of Object.keys(resolvedMeta.cameraSlots)) {
+    numberedSlots.add(slot.toUpperCase());
   }
 
   if (hasMontage && numberedSlots.size > 0) return 'mixed';

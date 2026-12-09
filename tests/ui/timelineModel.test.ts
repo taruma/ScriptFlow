@@ -665,4 +665,116 @@ describe('timeline clip styling helpers', () => {
       resolveOutlineScrollTargetId([], [markDial.id], markDial.id, 1)
     ).toBeNull();
   });
+
+  it('splits rapid-cut multi-[CAM] Macro-States into sequential Camera clips, scoped child tracks, mid-line cuts, and active cursor slices', () => {
+    const doc = parseAuteurScript(`[EXECUTION]
+[CAM 01] CU hand yanks the brake -> [ACT] Tires lock -> [CAM 02] WS car fishtails across wet gravel -> [CAM 03] CU Mara braces both palms`);
+    const model = buildTimelineModel(doc, extractMetadata(doc), {
+      targetDurationSec: 6,
+      wpmBaseline: 175,
+      spacingMode: 'even',
+    });
+
+    const col = model.macroStates[0];
+    expect(col.cameraSubStates).toHaveLength(3);
+    expect(col.cameraSubStates[0]).toMatchObject({
+      displayLabel: 'CAM 01',
+      cameraSlot: 'CAM 01',
+      startSec: 0,
+    });
+    expect(col.cameraSubStates[1].startSec).toBeCloseTo(col.cameraSubStates[0].endSec, 5);
+    expect(col.cameraSubStates[2].startSec).toBeCloseTo(col.cameraSubStates[1].endSec, 5);
+    expect(col.cameraSubStates[2].endSec).toBeCloseTo(6, 5);
+
+    // [ACT] Tires lock stays bounded inside CAM 01's slice
+    const actItem = col.visualSubStates.find((s) => s.dimension === 'action')!;
+    expect(actItem.startSec).toBeGreaterThanOrEqual(col.cameraSubStates[0].startSec - 1e-4);
+    expect(actItem.endSec).toBeLessThanOrEqual(col.cameraSubStates[0].endSec + 1e-4);
+
+    // Merged camera clips split mid-line with isMidLine and CUT transitions
+    const merged = buildMergedCameraClips(model.macroStates);
+    expect(merged).toHaveLength(3);
+    expect(merged[0]).toMatchObject({
+      slot: 'CAM 01',
+      isMidLine: false,
+      transition: 'ESTABLISH',
+      isMovementChange: false,
+    });
+    expect(merged[1]).toMatchObject({
+      slot: 'CAM 02',
+      isMidLine: true,
+      transition: 'CUT',
+      isMovementChange: false,
+    });
+    expect(merged[2]).toMatchObject({
+      slot: 'CAM 03',
+      isMidLine: true,
+      transition: 'CUT',
+      isMovementChange: false,
+    });
+
+    // Global pace counts mid-line cuts
+    expect(model.globalPace.cutCount).toBe(2);
+    expect(model.globalPace.shotCount).toBe(3);
+
+    // Scrubbing across the single Macro-State activates only the matching camera slice
+    const cursor1 = findActiveTimelineCursor(model, 0.5);
+    expect(cursor1.activeSubStateIds).toContain(col.cameraSubStates[0].id);
+    expect(cursor1.activeSubStateIds).not.toContain(col.cameraSubStates[1].id);
+
+    const cursor2 = findActiveTimelineCursor(model, col.cameraSubStates[1].startSec + 0.1);
+    expect(cursor2.activeSubStateIds).toContain(col.cameraSubStates[1].id);
+    expect(cursor2.activeSubStateIds).not.toContain(col.cameraSubStates[0].id);
+  });
+
+  it('splits mid-line reactive camera moves as MOVE without adding cutCount and merges outgoing slots into next-beat HOLDs', () => {
+    const doc = parseAuteurScript(`[EXECUTION]
+[CAM 01] Wide -> [ACT] Ray turns -> [CAM 01] WHIP PAN -> [ACT] Door bursts open -> [CAM 02] CU Mara
+[CAM 02] -> [ACT] Mara inhales`);
+    const model = buildTimelineModel(doc, extractMetadata(doc), {
+      targetDurationSec: 8,
+      wpmBaseline: 175,
+      spacingMode: 'even',
+    });
+
+    const merged = buildMergedCameraClips(model.macroStates);
+    // Clip 0: S1 CAM 01 Wide
+    // Clip 1: S1 CAM 01 WHIP PAN (mid-line MOVE)
+    // Clip 2: S1 CAM 02 CU Mara merged continuously into S2 CAM 02 -> HOLD
+    expect(merged).toHaveLength(3);
+    expect(merged[0]).toMatchObject({
+      slot: 'CAM 01',
+      isMidLine: false,
+      isMovementChange: false,
+      transition: 'ESTABLISH',
+    });
+    expect(merged[1]).toMatchObject({
+      slot: 'CAM 01',
+      isMidLine: true,
+      isMovementChange: true,
+      transition: 'HOLD',
+    });
+    expect(merged[2]).toMatchObject({
+      slot: 'CAM 02',
+      isMidLine: true,
+      isMovementChange: false,
+      transition: 'CUT',
+      startBeatIndex: 1,
+      endBeatIndex: 2,
+    });
+    expect(merged[2].memberBeats).toHaveLength(2);
+
+    // Only the mid-line CAM 01 -> CAM 02 switch is a cut; WHIP PAN is a MOVE and S2 is a HOLD
+    expect(model.globalPace.cutCount).toBe(1);
+    expect(model.globalPace.shotCount).toBe(2);
+
+    // Shot Chamber links S1's outgoing CAM 02 into S2's CAM 02 HOLD
+    expect(model.shotChambers).toEqual([
+      expect.objectContaining({
+        slot: 'CAM 02',
+        startBeatIndex: 1,
+        endBeatIndex: 2,
+      }),
+    ]);
+  });
 });

@@ -3,10 +3,23 @@ import {ChevronLeft, ChevronRight, Code2, Music2} from 'lucide-react';
 import {UI_LABELS} from '../../ui/labels.ts';
 import {
   formatTimelineClock,
+  type TimelineMacroStateColumn,
   type TimelineModel,
   type TimelinePaceLevel,
   type TimelineSubStateItem,
 } from '../../ui/timeline/index.ts';
+
+function formatCameraSlotSummary(col: TimelineMacroStateColumn): string | null {
+  if (col.cameraSubStates.length <= 1) return col.cameraSlot;
+  const collapsed: string[] = [];
+  for (const item of col.cameraSubStates) {
+    const label = item.displayLabel;
+    if (collapsed[collapsed.length - 1] !== label) {
+      collapsed.push(label);
+    }
+  }
+  return collapsed.length > 0 ? collapsed.join(' → ') : col.cameraSlot;
+}
 
 export interface TimelineCueCarouselProps {
   model: TimelineModel;
@@ -169,6 +182,8 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
             const isEstimated =
               col.timeSource === 'assumed' || col.timeSource === 'interpolated';
 
+            const cameraSummary = formatCameraSlotSummary(col);
+
             if (!isFocused) {
               const opacityClass =
                 distance === 1
@@ -193,12 +208,12 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
                       <span className="font-mono text-xs font-bold text-text-main">
                         S{col.beatIndex}
                       </span>
-                      {col.cameraSlot && (
+                      {cameraSummary && (
                         <span
                           className="truncate font-mono text-[10px] font-semibold"
                           style={{color: 'var(--graph-dim-camera)'}}
                         >
-                          {col.cameraSlot}
+                          {cameraSummary}
                         </span>
                       )}
                     </div>
@@ -305,12 +320,12 @@ export const TimelineCueCarousel = memo(function TimelineCueCarousel({
                         )}
                       </span>
                     </button>
-                    {col.cameraSlot && (
+                    {cameraSummary && (
                       <span
                         className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface-subtle px-1.5 py-0.5 font-mono text-[10.5px] font-semibold"
                         style={{color: 'var(--graph-dim-camera)'}}
                       >
-                        {col.cameraSlot} · {col.cameraTransition}
+                        {cameraSummary} · {col.cameraTransition}
                       </span>
                     )}
                   </div>

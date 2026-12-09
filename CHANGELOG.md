@@ -10,6 +10,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [Unreleased]
+
+### Added
+- **Multi-`[CAM]` Macro-State Support in Timeline View (`src/ui/timeline/`, `src/components/timeline/`, `src/core/extractor.ts`, `src/ui/scriptLibraryView.ts`)**:
+  - **Mid-Line Camera Clip Splitting & Continuity Merging (`timelineModel.ts`, `clipStyling.ts`, `types.ts`)**: Partitioned multi-`[CAM]` Macro-States (such as rapid-cut flurries and mid-line reactive reframes) into weighted/timestamped camera segments so each `[CAM]` renders as its own sub-clip on the `Camera` track, child Visual/Audio Sub-States stay scoped beneath their owning `[CAM]` segment, `findActiveTimelineCursor()` highlights the active camera slice during scrubbing, `globalPace.cutCount`/`shotCount` include mid-line camera cuts, and outgoing mid-line camera slots merge cleanly into matching next-beat `HOLD` clips and `ShotChamber` spans.
+  - **Mid-Line `CUT` / `RECALL` / `MOVE` Dashed Hairlines & Cue Carousel Headers (`TimelineScoreCanvas.tsx`, `TimelineCueCarousel.tsx`)**: Added vertical mid-line dashed hairlines with `CUT` / `RECALL` (rose) and `MOVE` (sky) sticky badges at intra-Macro-State split boundaries, and updated Cue Carousel badges to display collapsed multi-camera sequences (`CAM 01 → CAM 02 → CAM 03`).
+
+### Changed
+- **Multi-`[CAM]` Camera Continuity & Topology Extraction (`src/core/extractor.ts`, `src/ui/scriptLibraryView.ts`)**: Updated `extractCameraContinuity()` to register every mid-line `[CAM ##]` slot in `cameraSlots` and carry the beat's **exiting** camera slot into subsequent beats (`HOLD` / `CUT` / `RECALL`), and aligned `inferSceneTopologyFromDocument()` and `scanExecutionMetricsFast()` to detect numbered mid-line slots when inferring `multi_camera_coverage`.
+
+---
+
 ## [1.4.0] - 2026-12-09
 
 ### Added

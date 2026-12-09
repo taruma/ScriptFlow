@@ -450,9 +450,14 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
     () =>
       new Set(
         mergedCameraClips
-          .filter((clip) => clip.isMovementChange)
+          .filter((clip) => !clip.isMidLine && clip.isMovementChange)
           .map((clip) => clip.startBeatIndex)
       ),
+    [mergedCameraClips]
+  );
+
+  const midLineCameraDividers = useMemo(
+    () => mergedCameraClips.filter((clip) => clip.isMidLine),
     [mergedCameraClips]
   );
 
@@ -867,6 +872,33 @@ export const TimelineScoreCanvas = memo(function TimelineScoreCanvas({
                 );
               })}
 
+              {midLineCameraDividers.map((clip) => {
+                const left = clip.startSec * pxPerSecond;
+                return clip.isMovementChange ? (
+                  <div
+                    key={`midline-divider-${clip.id}`}
+                    className="absolute top-0 bottom-0 border-l border-dashed border-sky-500/45"
+                    style={{left}}
+                  >
+                    <span className="sticky top-2 ml-1 inline-block rounded bg-surface/90 px-1 font-mono text-[9px] font-bold tracking-wider text-sky-600 dark:text-sky-400">
+                      {labels.moveDividerLabel}
+                    </span>
+                  </div>
+                ) : (
+                  <div
+                    key={`midline-divider-${clip.id}`}
+                    className="absolute top-0 bottom-0 border-l-2 border-dashed border-rose-500/45"
+                    style={{left}}
+                  >
+                    <span className="sticky top-2 ml-1 inline-block rounded bg-surface/90 px-1 font-mono text-[9px] font-bold tracking-wider text-rose-500">
+                      {clip.transition === 'RECALL'
+                        ? labels.recallDividerLabel
+                        : labels.cutDividerLabel}
+                    </span>
+                  </div>
+                );
+              })}
+
               {model.gaps.map((gap) => (
                 <div
                   key={`gap-${gap.afterBeatIndex}`}
@@ -1269,7 +1301,7 @@ const MergedCameraClipBar = memo(function MergedCameraClipBar({
             const pct = ((member.startSec - clip.startSec) / clipDuration) * 100;
             return (
               <span
-                key={`hold-tick-${member.beatIndex}`}
+                key={`hold-tick-${member.beatIndex}-${member.cameraItem.id}`}
                 aria-hidden="true"
                 className="pointer-events-none absolute top-1 bottom-1 w-px bg-sky-500/25"
                 style={{left: `${pct}%`}}

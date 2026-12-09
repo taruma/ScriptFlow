@@ -1,3 +1,4 @@
+import type {CameraTransitionKind} from '../../core/index.ts';
 import type {GraphDimension} from '../canvas/index.ts';
 import type {TimelineMacroStateColumn, TimelineSubStateItem} from './types.ts';
 
@@ -226,78 +227,119 @@ export interface MergedCameraClip {
   startBeatIndex: number;
   endBeatIndex: number;
   isMovementChange: boolean;
+  isMidLine: boolean;
+  transition: CameraTransitionKind;
   memberBeats: MergedCameraMemberBeat[];
   activeIds: string[];
 }
 
 /**
- * Merges consecutive HOLD Macro-States that share both the same Camera setup and the same
- * framing/movement (or bare HOLD), splitting on CUT, RECALL, or explicit camera movement changes.
+ * Merges consecutive HOLD camera Sub-States that share both the same Camera setup and the same
+ * framing/movement (or bare HOLD), splitting on CUT, RECALL, MONTAGE, or explicit camera movement
+ * changes—including multiple `[CAM]` transitions inside a single Macro-State.
  */
 export function buildMergedCameraClips(
   macroStates: readonly TimelineMacroStateColumn[]
 ): MergedCameraClip[] {
   const clips: MergedCameraClip[] = [];
+  const seenSlots = new Set<string>();
 
   for (const col of macroStates) {
     if (col.cameraSubStates.length === 0) continue;
-    const leadCam = col.cameraSubStates[0];
-    const colIds = col.cameraSubStates.map((s) => s.id);
-    const prev = clips[clips.length - 1];
 
-    const rawDesc = col.cameraDescriptor.trim();
-    const isHold = rawDesc.length === 0 || rawDesc.toUpperCase() === 'HOLD';
-    const isSameSlotContinuous =
-      prev !== undefined &&
-      !col.isCutFromPrevious &&
-      col.cameraSlot !== null &&
-      prev.slot === col.cameraSlot;
+    for (let camIdx = 0; camIdx < col.cameraSubStates.length; camIdx++) {
+      const camItem = col.cameraSubStates[camIdx];
+      const prev = clips[clips.length - 1];
 
-    const isSameMovement =
-      isHold ||
-      (prev !== undefined &&
-        rawDesc.toUpperCase() === prev.descriptor.trim().toUpperCase());
+      const slot =
+        camItem.cameraSlot !== undefined ? camItem.cameraSlot : col.cameraSlot;
+      const rawDesc = (
+        camItem.cameraDescriptor !== undefined
+          ? camItem.cameraDescriptor
+          : camIdx === 0
+            ? col.cameraDescriptor
+            : camItem.cleanBody === 'HOLD'
+              ? ''
+              : camItem.cleanBody
+      ).trim();
 
-    if (isSameSlotContinuous && isSameMovement) {
-      prev.endSec = col.endSec;
-      prev.endBeatIndex = col.beatIndex;
-      prev.memberBeats.push({
-        beatIndex: col.beatIndex,
-        startSec: col.startSec,
-        endSec: col.endSec,
-        cameraItem: leadCam,
-      });
-      prev.activeIds.push(...colIds);
-      prev.fullTooltip = `S${prev.startBeatIndex}–S${prev.endBeatIndex} · ${leadCam.displayLabel}${
-        prev.descriptor ? ` — ${prev.descriptor}` : ''
-      }`;
-      continue;
-    }
+      const isHold = rawDesc.length === 0 || rawDesc.toUpperCase() === 'HOLD';
+      const isSameSlotContinuous =
+        prev !== undefined &&
+        (camIdx > 0 || !col.isCutFromPrevious) &&
+        slot !== null &&
+        prev.slot === slot;
 
-    const descriptor = col.cameraDescriptor || leadCam.cleanBody || leadCam.previewText;
-    clips.push({
-      id: `merged-cam-${col.beatIndex}-${leadCam.id}`,
-      slot: col.cameraSlot,
-      displayLabel: leadCam.displayLabel,
-      descriptor,
-      fullTooltip: `S${col.beatIndex} · ${leadCam.displayLabel}${
-        descriptor && descriptor !== leadCam.displayLabel ? ` — ${descriptor}` : ''
-      }`,
-      startSec: col.startSec,
-      endSec: col.endSec,
-      startBeatIndex: col.beatIndex,
-      endBeatIndex: col.beatIndex,
-      isMovementChange: isSameSlotContinuous && !isSameMovement,
-      memberBeats: [
-        {
+      const isSameMovement =
+        isHold ||
+        (prev !== undefined &&
+          rawDesc.toUpperCase() === prev.descriptor.trim().toUpperCase());
+
+      if (isSameSlotContinuous && isSameMovement) {
+        prev.endSec = camItem.endSec;
+        prev.endBeatIndex = col.beatIndex;
+        prev.memberBeats.push({
           beatIndex: col.beatIndex,
-          startSec: col.startSec,
-          endSec: col.endSec,
-          cameraItem: leadCam,
-        },
-      ],
-      activeIds: [...colIds],
-    });
+          startSec: camItem.startSec,
+          endSec: camItem.endSec,
+          cameraItem: camItem,
+        });
+        prev.activeIds.push(camItem.id);
+        const beatRangeLabel =
+          prev.startBeatIndex === col.beatIndex
+            ? `S${col.beatIndex}`
+            : `S${prev.startBeatIndex}–S${col.beatIndex}`;
+        prev.fullTooltip = `${beatRangeLabel} · ${camItem.displayLabel}${
+          prev.descriptor ? ` — ${prev.descriptor}` : ''
+        }`;
+        continue;
+      }
+
+      const isMovementChange = isSameSlotContinuous && !isSameMovement;
+      let transition: CameraTransitionKind;
+      if (slot === null) {
+        transition = 'MONTAGE';
+      } else if (prev === undefined) {
+        transition = 'ESTABLISH';
+      } else if (isSameSlotContinuous) {
+        transition = 'HOLD';
+      } else if (seenSlots.has(slot)) {
+        transition = 'RECALL';
+      } else {
+        transition = 'CUT';
+      }
+
+      if (slot !== null) {
+        seenSlots.add(slot);
+      }
+
+      const descriptor = rawDesc || camItem.cleanBody || camItem.previewText;
+      clips.push({
+        id: `merged-cam-${col.beatIndex}-${camItem.id}`,
+        slot,
+        displayLabel: camItem.displayLabel,
+        descriptor,
+        fullTooltip: `S${col.beatIndex} · ${camItem.displayLabel}${
+          descriptor && descriptor !== camItem.displayLabel ? ` — ${descriptor}` : ''
+        }`,
+        startSec: camItem.startSec,
+        endSec: camItem.endSec,
+        startBeatIndex: col.beatIndex,
+        endBeatIndex: col.beatIndex,
+        isMovementChange,
+        isMidLine: camIdx > 0,
+        transition,
+        memberBeats: [
+          {
+            beatIndex: col.beatIndex,
+            startSec: camItem.startSec,
+            endSec: camItem.endSec,
+            cameraItem: camItem,
+          },
+        ],
+        activeIds: [camItem.id],
+      });
+    }
   }
 
   return clips;
