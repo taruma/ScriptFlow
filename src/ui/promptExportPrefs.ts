@@ -1180,9 +1180,11 @@ export const BUILTIN_EXPORT_RECIPES: readonly BuiltinExportRecipe[] = [
     id: 'shot_list',
     label: 'Shot List',
     description:
-      'Grouped by camera cuts & holds (Shot 1, Shot 2) with chronological lines, CAM slots, timestamps, and repeated character looks',
+      'Plain label headers (GOAL:, SHOT LIST:, AESTHETIC: below execution) grouped by camera cuts & holds (Shot 1:) with repeated character looks',
     options: {
       ...cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),
+      headerStyle: 'plain_colon',
+      aestheticStyle: 'key_value',
       blockOrder: ['INTENT', 'LOGIC', 'OPENING', 'EXECUTION', 'AESTHETIC'],
       blockRules: {
         INTENT: {included: true, renameTo: 'GOAL'},
@@ -1204,9 +1206,11 @@ export const BUILTIN_EXPORT_RECIPES: readonly BuiltinExportRecipe[] = [
     id: 'chronological',
     label: 'Chronological',
     description:
-      'One numbered line per Macro-State (1., 2., 3.) keeping camera, action, dialogue, and audio together in chronological order',
+      'Bracketed headers ([INTENT], [AESTHETIC], [EXECUTION]) with one numbered line per Macro-State (1., 2., 3.) keeping camera, action, dialogue, and audio together',
     options: {
       ...cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),
+      headerStyle: 'brackets',
+      aestheticStyle: 'key_value',
       blockRules: {
         INTENT: {included: true, renameTo: ''},
         LOGIC: {included: false},
