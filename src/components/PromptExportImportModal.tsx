@@ -10,9 +10,6 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import {
-  REASONING_LEVEL_OPTIONS,
-} from '../ui/aiSettings.ts';
 import {UI_LABELS} from '../ui/labels.ts';
 import {
   analyzePromptExportPackImport,
@@ -27,10 +24,7 @@ import {
   type PromptExportPackItemStatus,
   type PromptExportPackSelection,
 } from '../ui/promptExportPack.ts';
-import {
-  GEMINI_4_EXPORT_MODEL_OPTIONS,
-  type PromptExportPrefs,
-} from '../ui/promptExportPrefs.ts';
+import type {PromptExportPrefs} from '../ui/promptExportPrefs.ts';
 import {UI_TOKENS} from '../ui/tokens/ui.ts';
 
 export interface PromptExportImportModalProps {
@@ -666,13 +660,6 @@ function PromptExportImportModalContent({
                       const isChecked = selection.aiPresetIds.includes(item.preset.id);
                       const detailKey = `ai:${item.preset.id}`;
                       const isExpanded = expandedDetailKeys.has(detailKey);
-                      const modelLabel =
-                        GEMINI_4_EXPORT_MODEL_OPTIONS.find((m) => m.id === item.preset.config.model)
-                          ?.shortLabel ?? item.preset.config.model;
-                      const thinkingLabel =
-                        REASONING_LEVEL_OPTIONS.find(
-                          (r) => r.id === item.preset.config.reasoningLevel
-                        )?.label ?? item.preset.config.reasoningLevel;
                       const sourceLabel = exportLabels.aiSourceOptions[item.preset.config.sourceMode];
 
                       return (
@@ -708,8 +695,7 @@ function PromptExportImportModalContent({
                                   <StatusBadge status={item.status} />
                                 </div>
                                 <p className="text-[11px] text-text-muted truncate">
-                                  {item.duplicateReason ??
-                                    `${sourceLabel} · ${modelLabel} · ${thinkingLabel}`}
+                                  {item.duplicateReason ?? sourceLabel}
                                 </p>
                               </div>
                             </label>
@@ -735,14 +721,6 @@ function PromptExportImportModalContent({
                                 <span>
                                   <strong className="text-text-body">{labels.detailSourceMode}: </strong>
                                   <span className="text-text-muted">{sourceLabel}</span>
-                                </span>
-                                <span>
-                                  <strong className="text-text-body">
-                                    {labels.detailModelThinking}:{' '}
-                                  </strong>
-                                  <span className="text-text-muted">
-                                    {modelLabel} · {thinkingLabel}
-                                  </span>
                                 </span>
                               </div>
                               <div className="rounded-lg bg-surface p-2 border border-border-subtle space-y-0.5">

@@ -407,8 +407,6 @@ export function applyPromptExportPackImport(
             aiPresetId: activePreset.config.templateId,
             aiRewriteInstructions: activePreset.config.rewriteInstructions,
             aiSystemContext: activePreset.config.systemContext,
-            aiModel: activePreset.config.model,
-            aiReasoningLevel: activePreset.config.reasoningLevel,
           }
         : {}),
     };
@@ -510,8 +508,6 @@ export function applyPromptExportPackImport(
           aiPresetId: nextAiConfig.templateId,
           aiRewriteInstructions: nextAiConfig.rewriteInstructions,
           aiSystemContext: nextAiConfig.systemContext,
-          aiModel: nextAiConfig.model,
-          aiReasoningLevel: nextAiConfig.reasoningLevel,
         }
       : {}),
   };

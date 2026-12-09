@@ -42,8 +42,10 @@ function makeRun(
     scriptTitleSnapshot: overrides.scriptTitleSnapshot ?? 'Rainy Alley',
     pinned: overrides.pinned,
     presetId: overrides.presetId,
-    presetName: overrides.presetName ?? 'Polish',
+    presetName: overrides.presetName ?? 'Refine',
     presetWasModified: overrides.presetWasModified,
+    model: overrides.model,
+    reasoningLevel: overrides.reasoningLevel,
     config: overrides.config ?? {...DEFAULT_AI_REWRITE_CONFIG},
     inputText: overrides.inputText ?? 'Input draft text.',
     outputText: overrides.outputText ?? 'Polished cinematic prompt text.',
@@ -91,7 +93,8 @@ describe('promptExportHistory domain, filtering & pruning', () => {
         scriptTitleSnapshot: 'Quiet Cafe',
         pinned: true,
         presetName: 'Tight Shotlist',
-        config: {...DEFAULT_AI_REWRITE_CONFIG, model: 'gemini-4-neon'},
+        model: 'gemini-4-neon',
+        config: {...DEFAULT_AI_REWRITE_CONFIG},
         outputText: 'Warm tungsten bounce across porcelain mug.',
       }),
     ];
@@ -172,14 +175,14 @@ describe('promptExportHistory preset add/replace & downloads/backup', () => {
 
     const historicalConfig = {
       sourceMode: 'full_script' as const,
-      templateId: 'shot_by_shot' as const,
+      templateId: 'creative_brief' as const,
       rewriteInstructions: 'Group cuts cleanly.',
       systemContext: buildDefaultAiSystemContext('full_script'),
-      model: 'gemini-4-neon' as const,
-      reasoningLevel: 'medium' as const,
     };
     const runWithoutSavedPreset = makeRun({
       presetName: 'Tight Cuts',
+      model: 'gemini-4-neon',
+      reasoningLevel: 'medium',
       config: historicalConfig,
     });
 
@@ -207,15 +210,17 @@ describe('promptExportHistory preset add/replace & downloads/backup', () => {
 
     // Now simulate an existing preset whose config changed since the run was captured
     const prefsWithUpdatedPreset = createSavedAiExportPreset(
-      DEFAULT_PROMPT_EXPORT_PREFS,
+      {...DEFAULT_PROMPT_EXPORT_PREFS, aiReasoningLevel: 'high'},
       'Tight Cuts',
-      {...historicalConfig, reasoningLevel: 'high'},
+      {...historicalConfig, rewriteInstructions: 'Newer edited instructions.'},
       () => 20000
     );
     const existingPresetId = prefsWithUpdatedPreset.savedAiPresets[0]!.id;
     const runReferencingOldConfig = makeRun({
       presetId: existingPresetId,
       presetName: 'Tight Cuts',
+      model: 'gemini-4-neon',
+      reasoningLevel: 'medium',
       config: historicalConfig,
     });
 
@@ -237,7 +242,9 @@ describe('promptExportHistory preset add/replace & downloads/backup', () => {
     );
     expect(replaced?.action).toBe('replaced');
     expect(replaced?.prefs.savedAiPresets).toHaveLength(1);
-    expect(replaced?.prefs.savedAiPresets[0]?.config.reasoningLevel).toBe('medium');
+    expect(replaced?.prefs.savedAiPresets[0]?.config.rewriteInstructions).toBe(
+      'Group cuts cleanly.'
+    );
     expect(replaced?.prefs.aiReasoningLevel).toBe('high');
   });
 

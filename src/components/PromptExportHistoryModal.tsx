@@ -16,7 +16,12 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import {getGeminiModelOption, REASONING_LEVEL_OPTIONS} from '../ui/aiSettings.ts';
+import {
+  DEFAULT_GEMINI_MODEL,
+  DEFAULT_REASONING_LEVEL,
+  REASONING_LEVEL_OPTIONS,
+  getGeminiModelOption,
+} from '../ui/aiSettings.ts';
 import {copyTextToClipboard} from '../ui/clipboard.ts';
 import {UI_LABELS} from '../ui/labels.ts';
 import {
@@ -395,10 +400,12 @@ function PromptExportHistoryModalContent({
                   filteredRuns.map((run) => {
                     const isSelected = run.id === effectiveSelectedId;
                     const isCurrentScript = run.scriptSessionKey === currentScriptSessionKey;
-                    const modelLabel = getGeminiModelOption(run.config.model).shortLabel;
+                    const modelLabel = getGeminiModelOption(run.model ?? DEFAULT_GEMINI_MODEL)
+                      .shortLabel;
+                    const runReasoning = run.reasoningLevel ?? DEFAULT_REASONING_LEVEL;
                     const reasoningLabel =
-                      REASONING_LEVEL_OPTIONS.find((r) => r.id === run.config.reasoningLevel)
-                        ?.label ?? run.config.reasoningLevel;
+                      REASONING_LEVEL_OPTIONS.find((r) => r.id === runReasoning)?.label ??
+                      runReasoning;
                     return (
                       <button
                         key={run.id}
@@ -481,10 +488,14 @@ function PromptExportHistoryModalContent({
                           <span>{new Date(selectedRun.createdAt).toLocaleString()}</span>
                           <span aria-hidden="true">·</span>
                           <span className="font-mono">
-                            {getGeminiModelOption(selectedRun.config.model).shortLabel} ·{' '}
+                            {getGeminiModelOption(selectedRun.model ?? DEFAULT_GEMINI_MODEL)
+                              .shortLabel}{' '}
+                            ·{' '}
                             {REASONING_LEVEL_OPTIONS.find(
-                              (r) => r.id === selectedRun.config.reasoningLevel
-                            )?.label ?? selectedRun.config.reasoningLevel}{' '}
+                              (r) => r.id === (selectedRun.reasoningLevel ?? DEFAULT_REASONING_LEVEL)
+                            )?.label ??
+                              selectedRun.reasoningLevel ??
+                              DEFAULT_REASONING_LEVEL}{' '}
                             · {(selectedRun.durationMs / 1000).toFixed(1)}s
                             {selectedRun.costText ? ` · ${selectedRun.costText}` : ''}
                           </span>

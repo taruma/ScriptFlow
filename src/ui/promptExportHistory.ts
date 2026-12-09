@@ -1,7 +1,15 @@
 import {getAiExportStylePreset} from '../services/geminiPromptExport.ts';
 import type {ParsedTokenUsage} from './aiPricing.ts';
 import {formatBackupByteSize} from './aiSessions.ts';
-import {getGeminiModelOption, REASONING_LEVEL_OPTIONS} from './aiSettings.ts';
+import {
+  DEFAULT_GEMINI_MODEL,
+  DEFAULT_REASONING_LEVEL,
+  GEMINI_MODEL_OPTIONS,
+  REASONING_LEVEL_OPTIONS,
+  getGeminiModelOption,
+  type GeminiModelId,
+  type ReasoningLevel,
+} from './aiSettings.ts';
 import {
   aiConfigsEqual,
   sanitizeAiRewriteConfig,
@@ -44,6 +52,8 @@ export interface PromptExportHistoryRecord {
   presetId?: string;
   presetName?: string;
   presetWasModified?: boolean;
+  model?: GeminiModelId;
+  reasoningLevel?: ReasoningLevel;
   config: AiRewriteConfig;
   inputText: string;
   outputText: string;
@@ -185,6 +195,23 @@ export function sanitizePromptExportHistoryRecord(raw: unknown): PromptExportHis
     rec.usage && typeof rec.usage === 'object' && !Array.isArray(rec.usage)
       ? toPromptExportHistoryUsage(rec.usage as PromptExportHistoryUsage)
       : undefined;
+  const legacyConfigObj =
+    rec.config && typeof rec.config === 'object' && !Array.isArray(rec.config)
+      ? (rec.config as Record<string, unknown>)
+      : {};
+  const rawModel = typeof rec.model === 'string' ? rec.model : legacyConfigObj.model;
+  const model: GeminiModelId =
+    typeof rawModel === 'string' && GEMINI_MODEL_OPTIONS.some((m) => m.id === rawModel)
+      ? (rawModel as GeminiModelId)
+      : DEFAULT_GEMINI_MODEL;
+  const rawReasoning =
+    typeof rec.reasoningLevel === 'string'
+      ? rec.reasoningLevel
+      : legacyConfigObj.reasoningLevel;
+  const reasoningLevel: ReasoningLevel =
+    typeof rawReasoning === 'string' && REASONING_LEVEL_OPTIONS.some((r) => r.id === rawReasoning)
+      ? (rawReasoning as ReasoningLevel)
+      : DEFAULT_REASONING_LEVEL;
 
   return {
     id,
@@ -196,6 +223,8 @@ export function sanitizePromptExportHistoryRecord(raw: unknown): PromptExportHis
     ...(presetId ? {presetId} : {}),
     ...(presetName ? {presetName} : {}),
     ...(rec.presetWasModified === true ? {presetWasModified: true} : {}),
+    model,
+    reasoningLevel,
     config: sanitizeAiRewriteConfig(rec.config),
     inputText: typeof rec.inputText === 'string' ? rec.inputText : '',
     outputText: typeof rec.outputText === 'string' ? rec.outputText : '',
@@ -260,7 +289,8 @@ export function filterPromptExportHistory(
     }
     if (!needle) return true;
 
-    const modelLabel = getGeminiModelOption(record.config.model).shortLabel.toLowerCase();
+    const modelLabel = getGeminiModelOption(record.model ?? DEFAULT_GEMINI_MODEL)
+      .shortLabel.toLowerCase();
     const presetLabel = describePromptExportRunPreset(record).toLowerCase();
     return (
       record.scriptTitleSnapshot.toLowerCase().includes(needle) ||
@@ -325,7 +355,7 @@ export function resolvePromptExportHistoryPresetMatch(
   const exactConfigMatch =
     prefs.savedAiPresets.find((p) => aiConfigsEqual(p.config, record.config)) ?? null;
   const recommendedReplaceTarget = matchedById ?? matchedByName ?? null;
-  const modelLabel = getGeminiModelOption(record.config.model).shortLabel;
+  const modelLabel = getGeminiModelOption(record.model ?? DEFAULT_GEMINI_MODEL).shortLabel;
   const templateLabel = getAiExportStylePreset(record.config.templateId).label;
   const fallbackName = `${templateLabel} (${modelLabel})`;
   const baseName = record.presetId
@@ -380,10 +410,10 @@ export function buildPromptExportRunMarkdownExport(
 ): BuiltFileExport {
   const slug = slugifyFilename(record.scriptTitleSnapshot, 'prompt');
   const stamp = formatExportTimestamp(new Date(record.createdAt));
-  const modelLabel = getGeminiModelOption(record.config.model).shortLabel;
+  const modelLabel = getGeminiModelOption(record.model ?? DEFAULT_GEMINI_MODEL).shortLabel;
+  const reasoningLevel = record.reasoningLevel ?? DEFAULT_REASONING_LEVEL;
   const reasoningLabel =
-    REASONING_LEVEL_OPTIONS.find((r) => r.id === record.config.reasoningLevel)?.label ??
-    record.config.reasoningLevel;
+    REASONING_LEVEL_OPTIONS.find((r) => r.id === reasoningLevel)?.label ?? reasoningLevel;
   const presetLabel = describePromptExportRunPreset(record);
   const sourceLabel = record.config.sourceMode === 'rule_based' ? 'From Rules' : 'Full Script';
   const durationLabel = `${(record.durationMs / 1000).toFixed(1)}s`;

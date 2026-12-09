@@ -25,6 +25,7 @@ import {
   GEMINI_4_EXPORT_MODEL_OPTIONS,
   PROMPT_EXPORT_PREFS_STORAGE_KEY,
   aiConfigsEqual,
+  applyAiRewriteConfigToPrefs,
   buildPromptExportFile,
   clearAllSavedExportPresets,
   createSavedAiExportPreset,
@@ -32,6 +33,7 @@ import {
   deleteSavedAiExportPreset,
   deleteSavedExportRecipe,
   deterministicOptionsEqual,
+  getBuiltinAiRewriteConfig,
   loadPromptExportPrefs,
   normalizeDeterministicOptions,
   savePromptExportPrefs,
@@ -265,36 +267,55 @@ describe('promptExportPrefs, recipe CRUD & legacy v1 migration', () => {
     ]);
   });
 
-  it('supports Saved AI Preset CRUD and equality checks', () => {
+  it('supports Saved AI Preset CRUD and equality checks while keeping Model & Thinking outside presets', () => {
     const storage = createMemoryStorage();
     const customConfig = {
       ...DEFAULT_AI_REWRITE_CONFIG,
       sourceMode: 'full_script' as const,
-      templateId: 'shot_by_shot' as const,
-      rewriteInstructions: 'Write 2-line shot beats.',
+      templateId: 'creative_brief' as const,
+      rewriteInstructions: 'Distill core premise and constraints.',
       systemContext: 'Custom role frame.',
-      model: 'gemini-4-neon' as const,
-      reasoningLevel: 'medium' as const,
+    };
+
+    const prefsWithCarbonHigh = {
+      ...DEFAULT_PROMPT_EXPORT_PREFS,
+      aiModel: 'gemini-4-carbon' as const,
+      aiReasoningLevel: 'high' as const,
     };
 
     let prefs = createSavedAiExportPreset(
-      DEFAULT_PROMPT_EXPORT_PREFS,
-      'Neon Shotlist',
+      prefsWithCarbonHigh,
+      'Scene Brief',
       customConfig,
       () => 1_700_000_020_000
     );
     expect(prefs.savedAiPresets).toHaveLength(1);
-    expect(prefs.activeAiPresetId).toBe('ai-preset-neon-shotlist');
+    expect(prefs.activeAiPresetId).toBe('ai-preset-scene-brief');
+    expect(prefs.aiModel).toBe('gemini-4-carbon');
+    expect(prefs.aiReasoningLevel).toBe('high');
+
+    // Switching to another built-in preset updates source/instructions/system without changing Model/Thinking
+    const switchedToProse = applyAiRewriteConfigToPrefs(
+      prefs,
+      getBuiltinAiRewriteConfig('cinematic_prose'),
+      null
+    );
+    expect(switchedToProse.aiSourceMode).toBe('full_script');
+    expect(switchedToProse.aiPresetId).toBe('cinematic_prose');
+    expect(switchedToProse.aiModel).toBe('gemini-4-carbon');
+    expect(switchedToProse.aiReasoningLevel).toBe('high');
 
     prefs = updateSavedAiExportPreset(
       prefs,
       prefs.savedAiPresets[0].id,
-      {...customConfig, reasoningLevel: 'high'},
+      {...customConfig, rewriteInstructions: 'Updated brief instructions.'},
       () => 1_700_000_025_000
     );
     savePromptExportPrefs(prefs, storage);
     const reloaded = loadPromptExportPrefs(storage);
-    expect(reloaded.savedAiPresets[0].config.reasoningLevel).toBe('high');
+    expect(reloaded.savedAiPresets[0].config.rewriteInstructions).toBe(
+      'Updated brief instructions.'
+    );
     expect(aiConfigsEqual(reloaded.savedAiPresets[0].config, customConfig)).toBe(false);
 
     const afterDelete = deleteSavedAiExportPreset(reloaded, reloaded.savedAiPresets[0].id);
@@ -317,13 +338,11 @@ describe('promptExportPrefs, recipe CRUD & legacy v1 migration', () => {
     );
     current = createSavedAiExportPreset(
       current,
-      'Neon Prose',
+      'Prose Preset',
       {
         ...DEFAULT_AI_REWRITE_CONFIG,
         sourceMode: 'full_script',
         templateId: 'cinematic_prose',
-        model: 'gemini-4-neon',
-        reasoningLevel: 'medium',
       },
       () => 1_700_000_031_000
     );
@@ -444,7 +463,7 @@ describe('promptExportPrefs, recipe CRUD & legacy v1 migration', () => {
       'Base Shotlist (Imported)',
     ]);
     expect(afterMergeCopy.savedAiPresets.map((p) => p.name)).toEqual([
-      'Neon Prose',
+      'Prose Preset',
       'Tight Carbon',
     ]);
 
@@ -510,14 +529,20 @@ describe('geminiPromptExport AI rewrite service', () => {
 
     const ruleBasedPrompt = buildPromptExportRewritePrompt('## EXECUTION\nShot 1: Close-up.', {
       sourceMode: 'rule_based',
-      presetId: 'smooth_polish',
+      presetId: 'refine_flow',
     });
     expect(ruleBasedPrompt.systemInstruction).toContain(
       'Source Format (Pre-Formatted Rule-Based Draft)'
     );
     expect(ruleBasedPrompt.systemInstruction).not.toContain('Auteur Script v0.4.0');
     expect(ruleBasedPrompt.input).toContain('Refine this curated prompt draft');
-    expect(AI_EXPORT_STYLE_PRESETS.length).toBe(4);
+    expect(AI_EXPORT_STYLE_PRESETS.map((p) => [p.id, p.label, p.sourceMode])).toEqual([
+      ['refine_flow', 'Refine', 'rule_based'],
+      ['cinematic_prose', 'Prose', 'full_script'],
+      ['creative_brief', 'Brief', 'full_script'],
+    ]);
+    expect(AI_EXPORT_STYLE_PRESETS[2]?.instruction).toContain('3-paragraph');
+    expect(AI_EXPORT_STYLE_PRESETS[2]?.instruction).toContain('I want to...');
   });
 
   it('fails fast with missing_api_key when no API key is configured', async () => {
@@ -580,7 +605,7 @@ describe('geminiPromptExport AI rewrite service', () => {
       reasoningLevel: 'medium',
       sourceText: SAMPLE_SCRIPT,
       sourceMode: 'full_script',
-      presetId: 'shot_by_shot',
+      presetId: 'cinematic_prose',
       onThoughtSummaryDelta: (delta) => thoughtChunks.push(delta),
       onTextDelta: (delta) => streamedChunks.push(delta),
       createClient: () => mockClient,
@@ -627,7 +652,7 @@ describe('geminiPromptExport AI rewrite service', () => {
       apiKey: 'test-key-123',
       model: 'gemini-4-hydrogen',
       sourceText: SAMPLE_SCRIPT,
-      presetId: 'ultra_compact',
+      presetId: 'creative_brief',
       onTextDelta: (delta) => fallbackChunks.push(delta),
       createClient: () => fallbackClient,
     });

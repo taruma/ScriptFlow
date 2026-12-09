@@ -67,6 +67,8 @@ import {
   getGeminiModelPricing,
 } from '../ui/aiPricing.ts';
 import {
+  DEFAULT_GEMINI_MODEL,
+  DEFAULT_REASONING_LEVEL,
   REASONING_LEVEL_OPTIONS,
   type GeminiModelId,
   type ReasoningLevel,
@@ -81,7 +83,6 @@ import {
 } from '../ui/promptExportHistory.ts';
 import {buildPromptExportPackExport} from '../ui/promptExportPack.ts';
 import {
-  DEFAULT_AI_REWRITE_CONFIG,
   GEMINI_4_EXPORT_MODEL_OPTIONS,
   aiConfigsEqual,
   applyAiRewriteConfigToPrefs,
@@ -93,6 +94,7 @@ import {
   deleteSavedExportRecipe,
   deterministicOptionsEqual,
   getActiveAiRewriteConfig,
+  getBuiltinAiRewriteConfig,
   loadPromptExportPrefs,
   savePromptExportPrefs,
   updateSavedAiExportPreset,
@@ -284,12 +286,17 @@ function ScriptExportModalContent({
     [prefs.savedAiPresets, prefs.activeAiPresetId]
   );
 
+  const activeBuiltinAiConfig = useMemo(
+    () => getBuiltinAiRewriteConfig(prefs.aiPresetId),
+    [prefs.aiPresetId]
+  );
+
   const isAiPresetModified = useMemo(
     () =>
       activeAiPreset
         ? !aiConfigsEqual(getActiveAiRewriteConfig(prefs), activeAiPreset.config)
-        : !aiConfigsEqual(getActiveAiRewriteConfig(prefs), DEFAULT_AI_REWRITE_CONFIG),
-    [prefs, activeAiPreset]
+        : !aiConfigsEqual(getActiveAiRewriteConfig(prefs), activeBuiltinAiConfig),
+    [prefs, activeAiPreset, activeBuiltinAiConfig]
   );
 
   const isScriptEmpty = rawText.trim().length === 0;
@@ -297,15 +304,19 @@ function ScriptExportModalContent({
   const aiSourceText =
     prefs.aiSourceMode === 'rule_based' ? ruleBasedSourceText : rawText;
   const isAiSourceEmpty = aiSourceText.trim().length === 0;
-  const defaultRewriteForTemplate = getAiExportStylePreset(prefs.aiPresetId).instruction;
+  const defaultRewriteForPreset = activeAiPreset
+    ? activeAiPreset.config.rewriteInstructions
+    : getAiExportStylePreset(prefs.aiPresetId).instruction;
   const isAiRewriteCustomized =
-    prefs.aiRewriteInstructions.trim() !== defaultRewriteForTemplate.trim();
-  const defaultSystemContext = buildDefaultAiSystemContext(prefs.aiSourceMode);
+    prefs.aiRewriteInstructions.trim() !== defaultRewriteForPreset.trim();
+  const defaultSystemContext = activeAiPreset
+    ? activeAiPreset.config.systemContext
+    : buildDefaultAiSystemContext(prefs.aiSourceMode);
   const isAiSystemContextCustomized =
     prefs.aiSystemContext.trim() !== defaultSystemContext.trim();
   const isAiModelDefault =
-    prefs.aiModel === DEFAULT_AI_REWRITE_CONFIG.model &&
-    prefs.aiReasoningLevel === DEFAULT_AI_REWRITE_CONFIG.reasoningLevel;
+    prefs.aiModel === DEFAULT_GEMINI_MODEL &&
+    prefs.aiReasoningLevel === DEFAULT_REASONING_LEVEL;
   const activeModelPricing = getGeminiModelPricing(prefs.aiModel);
   const aiPromptPreview = useMemo(
     () =>
@@ -535,9 +546,10 @@ function ScriptExportModalContent({
     setConfirmDeleteRecipeId(null);
   };
 
-  const selectDefaultAiPreset = () => {
+  const selectBuiltinAiPreset = (presetId: string) => {
     setConfirmDeleteAiPresetId(null);
-    setPrefs((prev) => applyAiRewriteConfigToPrefs(prev, DEFAULT_AI_REWRITE_CONFIG, null));
+    const config = getBuiltinAiRewriteConfig(presetId as AiExportStylePresetId);
+    setPrefs((prev) => applyAiRewriteConfigToPrefs(prev, config, null));
   };
 
   const selectSavedAiPreset = (presetId: string) => {
@@ -548,7 +560,9 @@ function ScriptExportModalContent({
   };
 
   const handleResetAiPreset = () => {
-    const targetConfig = activeAiPreset ? activeAiPreset.config : DEFAULT_AI_REWRITE_CONFIG;
+    const targetConfig = activeAiPreset
+      ? activeAiPreset.config
+      : getBuiltinAiRewriteConfig(prefs.aiPresetId);
     setPrefs((prev) => applyAiRewriteConfigToPrefs(prev, targetConfig));
   };
 
@@ -645,6 +659,8 @@ function ScriptExportModalContent({
               ...(snapshotPresetId ? {presetId: snapshotPresetId} : {}),
               ...(snapshotPresetName ? {presetName: snapshotPresetName} : {}),
               ...(snapshotPresetModified ? {presetWasModified: true} : {}),
+              model: activeModel,
+              reasoningLevel: activeReasoning,
               config: snapshotConfig,
               inputText: snapshotInputText,
               outputText: result.text,
@@ -916,8 +932,13 @@ function ScriptExportModalContent({
                 <SavedCollectionDock
                   accent="violet"
                   heading={labels.aiPresetsHeading}
-                  defaultLabel={labels.defaultAiPresetButton}
-                  defaultTitle={labels.defaultAiPresetTitle}
+                  builtinItems={AI_EXPORT_STYLE_PRESETS.map((preset) => ({
+                    id: preset.id,
+                    name: preset.label,
+                    title: preset.description,
+                  }))}
+                  activeBuiltinId={activeAiPreset ? null : prefs.aiPresetId}
+                  onSelectBuiltin={selectBuiltinAiPreset}
                   saveButtonLabel={labels.saveRecipeButton}
                   savePlaceholder={labels.saveAiPresetPlaceholder}
                   saveConfirmLabel={labels.saveRecipeConfirm}
@@ -940,7 +961,6 @@ function ScriptExportModalContent({
                     setAiPresetNameDraft('');
                   }}
                   onConfirmSave={handleSaveNewAiPreset}
-                  onSelectDefault={selectDefaultAiPreset}
                   onSelectItem={selectSavedAiPreset}
                   onReset={handleResetAiPreset}
                   onUpdateActive={handleUpdateActiveAiPreset}
@@ -1639,29 +1659,9 @@ function ScriptExportModalContent({
                               );
                               const isCustomContext =
                                 prev.aiSystemContext.trim() !== prevDefaultContext.trim();
-                              const prevTemplateDefault = getAiExportStylePreset(
-                                prev.aiPresetId
-                              ).instruction;
-                              const isCustomRewrite =
-                                prev.aiRewriteInstructions.trim() !== prevTemplateDefault.trim();
-                              const nextPresetId: AiExportStylePresetId =
-                                !isCustomRewrite &&
-                                (prev.aiPresetId === 'smooth_polish' ||
-                                  prev.aiPresetId === 'cinematic_prose')
-                                  ? mode === 'rule_based'
-                                    ? 'smooth_polish'
-                                    : 'cinematic_prose'
-                                  : prev.aiPresetId;
                               return {
                                 ...prev,
                                 aiSourceMode: mode,
-                                aiPresetId: nextPresetId,
-                                ...(!isCustomRewrite && nextPresetId !== prev.aiPresetId
-                                  ? {
-                                      aiRewriteInstructions:
-                                        getAiExportStylePreset(nextPresetId).instruction,
-                                    }
-                                  : {}),
                                 ...(!isCustomContext
                                   ? {aiSystemContext: buildDefaultAiSystemContext(mode)}
                                   : {}),
@@ -1691,41 +1691,7 @@ function ScriptExportModalContent({
                   )}
                 </div>
 
-                {/* 2. Ultra-Compact Single-Row Templates (turns off when edited) */}
-                <div className="space-y-1">
-                  <span className={`block ${UI_TOKENS.input.labelMini}`}>
-                    {labels.aiStyleHeading}
-                  </span>
-                  <div className="grid grid-cols-4 rounded-xl border border-border-main bg-surface p-0.5 gap-0.5">
-                    {AI_EXPORT_STYLE_PRESETS.map((preset) => {
-                      const isActive =
-                        prefs.aiRewriteInstructions.trim() === preset.instruction.trim();
-                      return (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          title={preset.label}
-                          onClick={() =>
-                            setPrefs((prev) => ({
-                              ...prev,
-                              aiPresetId: preset.id,
-                              aiRewriteInstructions: preset.instruction,
-                            }))
-                          }
-                          className={`px-1.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer truncate ${
-                            isActive
-                              ? 'bg-violet-500/15 text-text-main font-semibold border border-violet-500/35'
-                              : 'text-text-muted hover:text-text-main border border-transparent'
-                          }`}
-                        >
-                          {labels.aiTemplateShortLabels[preset.id]}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* 3. Separated Editable Rewrite Instructions */}
+                {/* 2. Editable Rewrite Instructions */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 min-w-0">
@@ -1744,7 +1710,7 @@ function ScriptExportModalContent({
                         onClick={() =>
                           setPrefs((prev) => ({
                             ...prev,
-                            aiRewriteInstructions: defaultRewriteForTemplate,
+                            aiRewriteInstructions: defaultRewriteForPreset,
                           }))
                         }
                         className="text-[11px] font-medium text-text-muted hover:text-text-main cursor-pointer shrink-0"
@@ -1754,14 +1720,14 @@ function ScriptExportModalContent({
                     )}
                   </div>
                   <textarea
-                    rows={3}
+                    rows={5}
                     data-native-undo="true"
                     value={prefs.aiRewriteInstructions}
                     onChange={(e) =>
                       setPrefs((prev) => ({...prev, aiRewriteInstructions: e.target.value}))
                     }
                     placeholder={labels.aiRewritePlaceholder}
-                    className={`${UI_TOKENS.input.field} py-1.5 text-xs leading-snug resize-y min-h-[70px]`}
+                    className={`${UI_TOKENS.input.field} py-1.5 text-xs leading-snug resize-y min-h-[110px] auteur-pane-scroll`}
                   />
                 </div>
 
@@ -1849,8 +1815,8 @@ function ScriptExportModalContent({
                           onClick={() =>
                             setPrefs((prev) => ({
                               ...prev,
-                              aiModel: DEFAULT_AI_REWRITE_CONFIG.model,
-                              aiReasoningLevel: DEFAULT_AI_REWRITE_CONFIG.reasoningLevel,
+                              aiModel: DEFAULT_GEMINI_MODEL,
+                              aiReasoningLevel: DEFAULT_REASONING_LEVEL,
                             }))
                           }
                           className="inline-flex items-center gap-1 text-[10px] font-medium text-text-muted hover:text-text-main cursor-pointer"
@@ -2280,8 +2246,10 @@ function CheckboxToggle({label, checked, disabled = false, onChange}: CheckboxTo
 interface SavedCollectionDockProps {
   accent: 'emerald' | 'violet';
   heading: string;
-  defaultLabel: string;
-  defaultTitle: string;
+  defaultLabel?: string;
+  defaultTitle?: string;
+  builtinItems?: ReadonlyArray<{id: string; name: string; title?: string}>;
+  activeBuiltinId?: string | null;
   saveButtonLabel: string;
   savePlaceholder: string;
   saveConfirmLabel: string;
@@ -2301,7 +2269,8 @@ interface SavedCollectionDockProps {
   onChangeDraft: (value: string) => void;
   onCancelSave: () => void;
   onConfirmSave: () => void;
-  onSelectDefault: () => void;
+  onSelectDefault?: () => void;
+  onSelectBuiltin?: (id: string) => void;
   onSelectItem: (id: string) => void;
   onReset: () => void;
   onUpdateActive: () => void;
@@ -2314,6 +2283,8 @@ function SavedCollectionDock({
   heading,
   defaultLabel,
   defaultTitle,
+  builtinItems,
+  activeBuiltinId,
   saveButtonLabel,
   savePlaceholder,
   saveConfirmLabel,
@@ -2334,6 +2305,7 @@ function SavedCollectionDock({
   onCancelSave,
   onConfirmSave,
   onSelectDefault,
+  onSelectBuiltin,
   onSelectItem,
   onReset,
   onUpdateActive,
@@ -2425,18 +2397,39 @@ function SavedCollectionDock({
       )}
 
       <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto auteur-pane-scroll pr-0.5">
-        <button
-          type="button"
-          title={defaultTitle}
-          onClick={onSelectDefault}
-          className={`px-2.5 py-1 rounded-xl border text-xs transition-colors cursor-pointer ${
-            !activeId
-              ? activeBorder
-              : 'bg-surface/60 border-border-subtle hover:bg-surface text-text-body font-medium'
-          }`}
-        >
-          {defaultLabel}
-        </button>
+        {builtinItems && onSelectBuiltin ? (
+          builtinItems.map((builtin) => {
+            const isActive = !activeId && activeBuiltinId === builtin.id;
+            return (
+              <button
+                key={builtin.id}
+                type="button"
+                title={builtin.title}
+                onClick={() => onSelectBuiltin(builtin.id)}
+                className={`px-2.5 py-1 rounded-xl border text-xs transition-colors cursor-pointer ${
+                  isActive
+                    ? activeBorder
+                    : 'bg-surface/60 border-border-subtle hover:bg-surface text-text-body font-medium'
+                }`}
+              >
+                {builtin.name}
+              </button>
+            );
+          })
+        ) : (
+          <button
+            type="button"
+            title={defaultTitle}
+            onClick={onSelectDefault}
+            className={`px-2.5 py-1 rounded-xl border text-xs transition-colors cursor-pointer ${
+              !activeId
+                ? activeBorder
+                : 'bg-surface/60 border-border-subtle hover:bg-surface text-text-body font-medium'
+            }`}
+          >
+            {defaultLabel}
+          </button>
+        )}
 
         {items.map((item) => {
           const isActive = activeId === item.id;

@@ -19,6 +19,7 @@ import {
   type PromptSectionHeaderStyle,
 } from '../core/index.ts';
 import {
+  DEFAULT_AI_EXPORT_PRESET_ID,
   buildDefaultAiSystemContext,
   getAiExportStylePreset,
   type AiExportSourceMode,
@@ -55,8 +56,6 @@ export interface AiRewriteConfig {
   templateId: AiExportStylePresetId;
   rewriteInstructions: string;
   systemContext: string;
-  model: GeminiModelId;
-  reasoningLevel: ReasoningLevel;
 }
 
 export interface SavedAiExportPreset {
@@ -86,14 +85,20 @@ export const GEMINI_4_EXPORT_MODEL_OPTIONS = GEMINI_MODEL_OPTIONS.filter(
   (model) => model.family === 'gemini-4'
 );
 
-export const DEFAULT_AI_REWRITE_CONFIG: AiRewriteConfig = {
-  sourceMode: 'rule_based',
-  templateId: 'smooth_polish',
-  rewriteInstructions: getAiExportStylePreset('smooth_polish').instruction,
-  systemContext: buildDefaultAiSystemContext('rule_based'),
-  model: DEFAULT_GEMINI_MODEL,
-  reasoningLevel: DEFAULT_REASONING_LEVEL,
-};
+export function getBuiltinAiRewriteConfig(
+  presetId: AiExportStylePresetId = DEFAULT_AI_EXPORT_PRESET_ID
+): AiRewriteConfig {
+  const builtin = getAiExportStylePreset(presetId);
+  return {
+    sourceMode: builtin.sourceMode,
+    templateId: builtin.id,
+    rewriteInstructions: builtin.instruction,
+    systemContext: buildDefaultAiSystemContext(builtin.sourceMode),
+  };
+}
+
+export const DEFAULT_AI_REWRITE_CONFIG: AiRewriteConfig =
+  getBuiltinAiRewriteConfig(DEFAULT_AI_EXPORT_PRESET_ID);
 
 export const DEFAULT_PROMPT_EXPORT_PREFS: PromptExportPrefs = {
   activeTab: 'deterministic',
@@ -106,8 +111,8 @@ export const DEFAULT_PROMPT_EXPORT_PREFS: PromptExportPrefs = {
   aiPresetId: DEFAULT_AI_REWRITE_CONFIG.templateId,
   aiRewriteInstructions: DEFAULT_AI_REWRITE_CONFIG.rewriteInstructions,
   aiSystemContext: DEFAULT_AI_REWRITE_CONFIG.systemContext,
-  aiModel: DEFAULT_AI_REWRITE_CONFIG.model,
-  aiReasoningLevel: DEFAULT_AI_REWRITE_CONFIG.reasoningLevel,
+  aiModel: DEFAULT_GEMINI_MODEL,
+  aiReasoningLevel: DEFAULT_REASONING_LEVEL,
 };
 
 const VALID_TABS = new Set<PromptExportModeTab>(['deterministic', 'ai']);
@@ -187,16 +192,23 @@ const VALID_ONSCREEN_FORMATS = new Set<PromptOnScreenTextFormat>([
 ]);
 const VALID_REFERENCE_MODES = new Set<PromptReferenceMode>(['resolve_names', 'keep']);
 const VALID_AI_PRESETS = new Set<AiExportStylePresetId>([
-  'smooth_polish',
+  'refine_flow',
   'cinematic_prose',
-  'shot_by_shot',
-  'ultra_compact',
+  'creative_brief',
 ]);
 
 function normalizeAiPresetId(value: unknown, fallback: AiExportStylePresetId): AiExportStylePresetId {
   if (typeof value !== 'string') return fallback;
-  if (value === 'multi_shot_director') return 'shot_by_shot';
-  if (value === 'timecoded_av' || value === 'visual_only') return 'cinematic_prose';
+  if (value === 'smooth_polish') return 'refine_flow';
+  if (
+    value === 'shot_by_shot' ||
+    value === 'multi_shot_director' ||
+    value === 'timecoded_av' ||
+    value === 'visual_only'
+  ) {
+    return 'cinematic_prose';
+  }
+  if (value === 'ultra_compact') return 'creative_brief';
   return VALID_AI_PRESETS.has(value as AiExportStylePresetId)
     ? (value as AiExportStylePresetId)
     : fallback;
@@ -684,8 +696,6 @@ export function getActiveAiRewriteConfig(prefs: PromptExportPrefs): AiRewriteCon
     templateId: prefs.aiPresetId,
     rewriteInstructions: prefs.aiRewriteInstructions,
     systemContext: prefs.aiSystemContext,
-    model: prefs.aiModel,
-    reasoningLevel: prefs.aiReasoningLevel,
   };
 }
 
@@ -701,8 +711,6 @@ export function applyAiRewriteConfigToPrefs(
     aiPresetId: config.templateId,
     aiRewriteInstructions: config.rewriteInstructions,
     aiSystemContext: config.systemContext,
-    aiModel: config.model,
-    aiReasoningLevel: config.reasoningLevel,
   };
 }
 
@@ -711,9 +719,7 @@ export function aiConfigsEqual(a: AiRewriteConfig, b: AiRewriteConfig): boolean 
     a.sourceMode === b.sourceMode &&
     a.templateId === b.templateId &&
     a.rewriteInstructions === b.rewriteInstructions &&
-    a.systemContext === b.systemContext &&
-    a.model === b.model &&
-    a.reasoningLevel === b.reasoningLevel
+    a.systemContext === b.systemContext
   );
 }
 
@@ -722,36 +728,29 @@ export function sanitizeAiRewriteConfig(raw: unknown): AiRewriteConfig {
     return {...DEFAULT_AI_REWRITE_CONFIG};
   }
   const obj = raw as Record<string, unknown>;
-  const sourceMode = pickValid(
-    obj.sourceMode,
-    VALID_AI_SOURCE_MODES,
-    DEFAULT_AI_REWRITE_CONFIG.sourceMode
-  );
   const templateId = normalizeAiPresetId(
     obj.templateId,
     DEFAULT_AI_REWRITE_CONFIG.templateId
   );
+  const builtin = getAiExportStylePreset(templateId);
+  const sourceMode = pickValid(
+    obj.sourceMode,
+    VALID_AI_SOURCE_MODES,
+    builtin.sourceMode
+  );
   const rewriteInstructions =
     typeof obj.rewriteInstructions === 'string' && obj.rewriteInstructions.trim().length > 0
       ? obj.rewriteInstructions
-      : getAiExportStylePreset(templateId).instruction;
+      : builtin.instruction;
   const systemContext =
     typeof obj.systemContext === 'string'
       ? obj.systemContext
       : buildDefaultAiSystemContext(sourceMode);
-  const model = pickValid(obj.model, VALID_GEMINI_4_MODELS, DEFAULT_AI_REWRITE_CONFIG.model);
-  const reasoningLevel = pickValid(
-    obj.reasoningLevel,
-    VALID_REASONING_LEVELS,
-    DEFAULT_AI_REWRITE_CONFIG.reasoningLevel
-  );
   return {
     sourceMode,
     templateId,
     rewriteInstructions,
     systemContext,
-    model,
-    reasoningLevel,
   };
 }
 
@@ -1095,12 +1094,12 @@ export function loadPromptExportPrefs(
     const aiModel = pickValid(
       parsed.aiModel,
       VALID_GEMINI_4_MODELS,
-      DEFAULT_AI_REWRITE_CONFIG.model
+      DEFAULT_PROMPT_EXPORT_PREFS.aiModel
     );
     const aiReasoningLevel = pickValid(
       parsed.aiReasoningLevel,
       VALID_REASONING_LEVELS,
-      DEFAULT_AI_REWRITE_CONFIG.reasoningLevel
+      DEFAULT_PROMPT_EXPORT_PREFS.aiReasoningLevel
     );
 
     return {

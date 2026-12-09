@@ -10,44 +10,47 @@ import {
 export type AiExportSourceMode = 'rule_based' | 'full_script';
 
 export type AiExportStylePresetId =
-  | 'smooth_polish'
+  | 'refine_flow'
   | 'cinematic_prose'
-  | 'shot_by_shot'
-  | 'ultra_compact';
+  | 'creative_brief';
 
 export interface AiExportStylePreset {
   id: AiExportStylePresetId;
   label: string;
-  recommendedFor?: AiExportSourceMode;
+  description: string;
+  sourceMode: AiExportSourceMode;
   instruction: string;
 }
 
+export const DEFAULT_AI_EXPORT_PRESET_ID: AiExportStylePresetId = 'refine_flow';
+
 export const AI_EXPORT_STYLE_PRESETS: readonly AiExportStylePreset[] = [
   {
-    id: 'smooth_polish',
-    label: 'Polish',
-    recommendedFor: 'rule_based',
+    id: 'refine_flow',
+    label: 'Refine',
+    description:
+      'From Rules: turns bulleted lookbook lines and numbered sequence lists into cohesive paragraphs while keeping every section, note, and intention.',
+    sourceMode: 'rule_based',
     instruction:
-      'Smooth awkward phrasing, stiff transitions, and repetition into crisp, natural English while preserving the existing sections, chronological flow, and every included or omitted detail from the draft.',
+      'Preserve all sections, headings, and rules from the Rule-Based draft (including any Additional Notes or constraints), but rewrite bullet points, separated subsections, and numbered sequence lists into smooth, cohesive present-tense paragraphs without losing any visual, dialogue, audio, or directorial intention.',
   },
   {
     id: 'cinematic_prose',
     label: 'Prose',
+    description:
+      'Full Script: rewrites the complete Auteur Script into 1–2 header-free, present-tense narrative paragraphs.',
+    sourceMode: 'full_script',
     instruction:
-      'Rewrite the scene into 1-2 cohesive present-tense narrative paragraphs. Lead with camera framing and movement, weave lookbook lighting and character appearance naturally, attribute spoken dialogue with double quotes, and fold sound/score cues into smooth sentences without raw tags or brackets.',
+      'Rewrite the scene into 1-2 cohesive present-tense narrative paragraphs without section headers, bullet lists, or raw tags/brackets, preserving all concrete visual, spatial, continuity, character, and timing details faithfully. Lead with camera framing and movement, weave lookbook lighting, location, and character appearance naturally, attribute spoken dialogue with double quotes, and fold sound/score cues into smooth sentences.',
   },
   {
-    id: 'shot_by_shot',
-    label: 'Shot-by-Shot',
-    recommendedFor: 'full_script',
+    id: 'creative_brief',
+    label: 'Brief',
+    description:
+      'Full Script: reverse-engineers the script into a spontaneous 3-paragraph first-person prompt ("I want to...") as an everyday user pitching an idea.',
+    sourceMode: 'full_script',
     instruction:
-      'Format as a numbered multi-shot sequence ("Shot 1:", "Shot 2:", etc.), grouping continuous camera holds into one shot and starting a new shot at each camera cut or recall. Include global lookbook details at the top and carry key character/wardrobe anchors into each shot in vivid present tense.',
-  },
-  {
-    id: 'ultra_compact',
-    label: 'Compact',
-    instruction:
-      'Compress the scene into a single tight paragraph (under 650 characters when possible) without losing core camera framing/motion, lighting/palette, key subject action, or essential audio cues.',
+      'Reverse-engineer this Auteur Script into a spontaneous, conversational 3-paragraph prompt written in first person ("I want to...") as if an everyday non-filmmaker just got struck with an idea and is typing it out naturally. Paragraph 1: start with "I want to..." and pitch the core idea, mood, setting, and main action or emotional turn broadly and loosely. Paragraph 2: casually share rough thoughts on the visual vibe, lighting feel, wardrobe, character look (keep any `@handle` if present, otherwise keep details general), and overall audio/music feel without spec-sheet precision. Paragraph 3: loosely describe how you picture it playing out and any rough pacing or camera ideas in plain everyday language (for example, "the whole thing in one slow pull-back" or "maybe around 8 quick, dynamic shots, with one top-down view") instead of exact shot lists or beat-by-beat choreography. Keep the script\'s core intention intact, let it flow naturally without section headings or bullet lists, and avoid technical filmmaking jargon.',
   },
 ] as const;
 
@@ -65,7 +68,7 @@ export function buildDefaultAiSystemContext(
   sourceMode: AiExportSourceMode = 'rule_based'
 ): string {
   const parts: string[] = [
-    'You are an expert cinematography & video-prompt editor producing clean, natural-language generation prompts.',
+    'You are an expert Auteur Script reader and prompt writer who accurately understands scene blueprints and adapts them to the exact voice, structure, and level of detail requested in Rewrite Instructions.',
     '',
   ];
 
@@ -94,7 +97,7 @@ export function buildDefaultAiSystemContext(
     'Output Contract:',
     '- Output ONLY the final ready-to-paste prompt text.',
     '- Do NOT include markdown code fences, commentary, explanations, or introductory phrases.',
-    '- Preserve concrete visual, spatial, continuity, character, and timing details faithfully unless Rewrite Instructions request omission or compression.'
+    '- Follow the voice, structure, and detail level in Rewrite Instructions strictly—preserving concrete visual, spatial, continuity, character, and timing details when requested, or generalizing them into broad everyday descriptions when Rewrite Instructions ask for high-level abstraction.'
   );
 
   return parts.join('\n');
@@ -115,7 +118,7 @@ export function buildPromptExportRewritePrompt(
   options: BuildPromptExportRewriteOptions = {}
 ): {systemInstruction: string; input: string} {
   const sourceMode: AiExportSourceMode = options.sourceMode ?? 'rule_based';
-  const presetId: AiExportStylePresetId = options.presetId ?? 'smooth_polish';
+  const presetId: AiExportStylePresetId = options.presetId ?? DEFAULT_AI_EXPORT_PRESET_ID;
 
   let systemInstruction: string;
   if (options.systemInstruction !== undefined && options.systemInstruction.trim().length > 0) {

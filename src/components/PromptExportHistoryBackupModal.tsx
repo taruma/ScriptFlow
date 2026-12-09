@@ -1,6 +1,11 @@
 import {useEffect, useMemo, useState} from 'react';
 import {Check, Download, FolderArchive, Pin, Search, X} from 'lucide-react';
-import {getGeminiModelOption, REASONING_LEVEL_OPTIONS} from '../ui/aiSettings.ts';
+import {
+  DEFAULT_GEMINI_MODEL,
+  DEFAULT_REASONING_LEVEL,
+  REASONING_LEVEL_OPTIONS,
+  getGeminiModelOption,
+} from '../ui/aiSettings.ts';
 import {UI_LABELS} from '../ui/labels.ts';
 import {
   buildPromptExportHistoryBackupExport,
@@ -235,10 +240,12 @@ function PromptExportHistoryBackupModalContent({
               <div className="max-h-48 overflow-y-auto auteur-pane-scroll divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface">
                 {filteredPickList.map((run) => {
                   const checked = pickedIds.has(run.id);
-                  const modelLabel = getGeminiModelOption(run.config.model).shortLabel;
+                  const modelLabel = getGeminiModelOption(run.model ?? DEFAULT_GEMINI_MODEL)
+                    .shortLabel;
+                  const runReasoning = run.reasoningLevel ?? DEFAULT_REASONING_LEVEL;
                   const reasoningLabel =
-                    REASONING_LEVEL_OPTIONS.find((r) => r.id === run.config.reasoningLevel)
-                      ?.label ?? run.config.reasoningLevel;
+                    REASONING_LEVEL_OPTIONS.find((r) => r.id === runReasoning)?.label ??
+                    runReasoning;
                   return (
                     <button
                       key={run.id}

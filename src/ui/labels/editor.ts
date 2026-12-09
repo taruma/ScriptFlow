@@ -1100,10 +1100,7 @@ export const EDITOR_LABELS = {
     prefixPlaceholder: 'e.g. Style: 35mm documentary, steady camera.',
     suffixLabel: 'Bottom suffix / negative prompt (optional)',
     suffixPlaceholder: 'e.g. Avoid subtitles, watermarks, or extra characters.',
-    aiPresetsHeading: 'Saved Presets',
-    defaultAiPresetButton: 'Default',
-    defaultAiPresetTitle:
-      'Restore built-in AI Rewrite defaults (From Rules, Polish, Hydrogen · Low)',
+    aiPresetsHeading: 'Presets',
     saveAiPresetPlaceholder: 'Preset name (e.g. Tight Shotlist)...',
     deleteAiPresetAria: (name: string) => `Delete preset ${name}`,
     aiSourceHeading: 'Input Source',
@@ -1120,13 +1117,6 @@ export const EDITOR_LABELS = {
     aiHideInputButton: 'Hide input',
     aiRuleBasedEmptyHint:
       'Rule-Based output is empty. Enable sections in Rule-Based or switch to Full Script.',
-    aiStyleHeading: 'Templates',
-    aiTemplateShortLabels: {
-      smooth_polish: 'Polish',
-      cinematic_prose: 'Prose',
-      shot_by_shot: 'Shots',
-      ultra_compact: 'Compact',
-    } as const,
     aiRewriteLabel: 'Rewrite Instructions',
     aiRewriteEditedBadge: 'Edited',
     aiRewriteResetButton: 'Reset',
@@ -1165,7 +1155,7 @@ export const EDITOR_LABELS = {
       'Rule-based recipes work offline without a key. Add your BYOK Gemini API key in the AI Assistant to enable AI prose rewriting.',
     aiOpenSettingsButton: 'Open AI Assistant',
     aiEmptyPreviewHint:
-      'Pick a template or saved preset, adjust Rewrite Instructions or System Instruction, and click Rewrite Prompt.',
+      'Pick a preset (Refine, Prose, Brief, or saved), adjust Input Source or Rewrite Instructions, and click Rewrite Prompt.',
     emptyScriptHint: 'Your script is currently empty. Add Staging or Execution lines to export.',
     previewHeading: 'Export Preview',
     previewAria: 'Exported prompt preview',
