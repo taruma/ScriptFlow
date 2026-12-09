@@ -1159,7 +1159,7 @@ export function buildPromptExportFile(
 
 export const EXPORT_VIEW_UI_PREFS_STORAGE_KEY = 'auteur-editor-export-view-ui-v1';
 
-export type BuiltinExportRecipeId = 'default' | 'shot_list' | 'prose';
+export type BuiltinExportRecipeId = 'default' | 'shot_list' | 'chronological';
 
 export interface BuiltinExportRecipe {
   id: BuiltinExportRecipeId;
@@ -1200,31 +1200,20 @@ export const BUILTIN_EXPORT_RECIPES: readonly BuiltinExportRecipe[] = [
     },
   },
   {
-    id: 'prose',
-    label: 'Prose',
+    id: 'chronological',
+    label: 'Chronological',
     description:
-      'Clean header-free single paragraph with expanded camera prose, quoted dialogue, natural sound descriptions, and no suffix rules',
+      'One numbered line per Macro-State (1., 2., 3.) keeping camera, action, dialogue, and audio together in chronological order',
     options: {
       ...cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),
-      headerStyle: 'none',
-      executionSubHeaderStyle: 'none',
-      blockRules: {
-        INTENT: {included: false},
-        LOGIC: {included: false},
-        OPENING: {included: true, mergeIntoExecution: true, renameTo: ''},
-        EXECUTION: {included: true, renameTo: ''},
-      },
-      aestheticStyle: 'values_only',
-      layout: 'prose_paragraph',
+      layout: 'prose_beats',
       dimensionMode: 'combined',
-      numberingStyle: 'none',
+      numberingStyle: 'decimal',
       cameraFormat: 'expanded_prose',
       dialogueFormat: 'quoted_prose',
-      audioFormat: 'natural_prose',
-      includeTimestamps: false,
+      audioFormat: 'labeled_sfx',
+      includeTimestamps: true,
       repeatCharacterDescriptors: false,
-      prefixText: '',
-      suffixText: '',
     },
   },
 ];
@@ -1256,7 +1245,11 @@ export const DEFAULT_EXPORT_VIEW_UI_PREFS: ExportViewUiPrefs = {
 
 const VALID_EXPORT_MIDDLE_TABS = new Set<ExportMiddleTab>(['rule_based', 'ai_rewrite', 'source']);
 const VALID_EXPORT_PREVIEW_FORMATS = new Set<ExportPreviewFormat>(['raw', 'markdown']);
-const VALID_BUILTIN_RECIPE_IDS = new Set<BuiltinExportRecipeId>(['default', 'shot_list', 'prose']);
+const VALID_BUILTIN_RECIPE_IDS = new Set<BuiltinExportRecipeId>([
+  'default',
+  'shot_list',
+  'chronological',
+]);
 
 export function loadExportViewUiPrefs(
   storage?: Pick<Storage, 'getItem' | 'setItem'>

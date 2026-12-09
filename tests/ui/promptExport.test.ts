@@ -724,18 +724,25 @@ describe('geminiPromptExport AI rewrite service', () => {
     expect(loadExportViewUiPrefs(storage)).toEqual(DEFAULT_EXPORT_VIEW_UI_PREFS);
   });
 
-  it('ships Default, Shot List, and Prose built-in Rule-Based recipes with distinct outputs', () => {
-    expect(BUILTIN_EXPORT_RECIPES.map((r) => r.id)).toEqual(['default', 'shot_list', 'prose']);
+  it('ships Default, Shot List, and Chronological built-in Rule-Based recipes with distinct outputs', () => {
+    expect(BUILTIN_EXPORT_RECIPES.map((r) => r.id)).toEqual([
+      'default',
+      'shot_list',
+      'chronological',
+    ]);
 
     const defaultOut = exportPromptDeterministic(SAMPLE_SCRIPT, getBuiltinExportRecipe('default').options).text;
     const shotListOut = exportPromptDeterministic(SAMPLE_SCRIPT, getBuiltinExportRecipe('shot_list').options).text;
-    const proseOut = exportPromptDeterministic(SAMPLE_SCRIPT, getBuiltinExportRecipe('prose').options).text;
+    const chronologicalOut = exportPromptDeterministic(
+      SAMPLE_SCRIPT,
+      getBuiltinExportRecipe('chronological').options
+    ).text;
 
     expect(defaultOut).toContain('## SEQUENCE');
     expect(shotListOut).toContain('## SHOT LIST');
     expect(shotListOut).toContain('Shot 1:');
-    expect(proseOut).not.toContain('## ');
-    expect(proseOut).not.toContain('ADDITIONAL NOTES');
-    expect(proseOut.length).toBeGreaterThan(0);
+    expect(chronologicalOut).toContain('## SEQUENCE');
+    expect(chronologicalOut).toContain('1. ');
+    expect(chronologicalOut).not.toContain('### DIALOGUE');
   });
 });
