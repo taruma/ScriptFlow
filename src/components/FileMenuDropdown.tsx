@@ -9,7 +9,6 @@ import {
   CopyPlus,
   Download,
   FileCode2,
-  FileOutput,
   FilePlus2,
   FileText,
   FolderArchive,
@@ -39,7 +38,6 @@ export interface FileMenuDropdownProps {
   onDownloadCanonical: () => void;
   onDownloadTagless: () => void;
   onDownloadJsonEnvelope: () => void;
-  onOpenExportModal?: () => void;
   onBackupAll: () => void;
   onRestoreBackup?: () => void;
   onBrowseLibrary: () => void;
@@ -136,7 +134,6 @@ export function FileMenuDropdown({
   onDownloadCanonical,
   onDownloadTagless,
   onDownloadJsonEnvelope,
-  onOpenExportModal,
   onBackupAll,
   onBrowseLibrary,
   onOpenAssetLibrary,
@@ -264,15 +261,6 @@ export function FileMenuDropdown({
           {/* Section 2: Export & Library */}
           <div className="p-1.5 space-y-0.5">
             <SectionHeading title={UI_LABELS.topBar.fileMenuExportHeader} />
-
-            {onOpenExportModal && (
-              <MenuRow
-                icon={<FileOutput className="h-3.5 w-3.5 text-emerald-500 shrink-0" />}
-                label={UI_LABELS.topBar.fileMenuExportModal}
-                tag={UI_LABELS.topBar.fileMenuTagExport}
-                onClick={runAndClose(onOpenExportModal)}
-              />
-            )}
 
             {/* Download ▸ Flyout Submenu */}
             <div

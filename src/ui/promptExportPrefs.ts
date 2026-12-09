@@ -1063,14 +1063,14 @@ export function loadPromptExportPrefs(
         ? rawActiveAiPresetId
         : null;
 
-    const aiSourceMode = pickValid(
-      parsed.aiSourceMode,
-      VALID_AI_SOURCE_MODES,
-      DEFAULT_AI_REWRITE_CONFIG.sourceMode
-    );
     const aiPresetId = normalizeAiPresetId(
       parsed.aiPresetId,
       DEFAULT_AI_REWRITE_CONFIG.templateId
+    );
+    const aiSourceMode = pickValid(
+      parsed.aiSourceMode,
+      VALID_AI_SOURCE_MODES,
+      getAiExportStylePreset(aiPresetId).sourceMode
     );
     const rawRewrite =
       typeof parsed.aiRewriteInstructions === 'string'
@@ -1155,4 +1155,164 @@ export function buildPromptExportFile(
     mimeType: 'text/plain;charset=utf-8',
     content,
   };
+}
+
+export const EXPORT_VIEW_UI_PREFS_STORAGE_KEY = 'auteur-editor-export-view-ui-v1';
+
+export type BuiltinExportRecipeId = 'default' | 'shot_list' | 'chronological';
+
+export interface BuiltinExportRecipe {
+  id: BuiltinExportRecipeId;
+  label: string;
+  description: string;
+  options: DeterministicExportOptions;
+}
+
+export const BUILTIN_EXPORT_RECIPES: readonly BuiltinExportRecipe[] = [
+  {
+    id: 'default',
+    label: 'Split by Type',
+    description:
+      'GOAL → AESTHETIC → SEQUENCE (First Frame merged), split by type with Seq 1: prefixes, CAM slots, and Additional Notes',
+    options: cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),
+  },
+  {
+    id: 'shot_list',
+    label: 'Shot List',
+    description:
+      'Plain label headers (GOAL:, SHOT LIST:, AESTHETIC: below execution) grouped by camera cuts & holds (Shot 1:) with repeated character looks',
+    options: {
+      ...cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),
+      headerStyle: 'plain_colon',
+      aestheticStyle: 'key_value',
+      blockOrder: ['INTENT', 'LOGIC', 'OPENING', 'EXECUTION', 'AESTHETIC'],
+      blockRules: {
+        INTENT: {included: true, renameTo: 'GOAL'},
+        LOGIC: {included: false},
+        OPENING: {included: true, mergeIntoExecution: true, renameTo: 'First Frame'},
+        EXECUTION: {included: true, renameTo: 'SHOT LIST'},
+      },
+      layout: 'shot_list',
+      dimensionMode: 'combined',
+      numberingStyle: 'shot',
+      repeatCharacterDescriptors: true,
+      cameraFormat: 'keep_slot',
+      dialogueFormat: 'colon_quoted',
+      audioFormat: 'labeled_sfx',
+      includeTimestamps: true,
+    },
+  },
+  {
+    id: 'chronological',
+    label: 'Chronological',
+    description:
+      'Bracketed headers ([INTENT], [AESTHETIC], [EXECUTION]) with one numbered line per Macro-State (1., 2., 3.) keeping camera, action, dialogue, and audio together',
+    options: {
+      ...cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),
+      headerStyle: 'brackets',
+      aestheticStyle: 'key_value',
+      blockRules: {
+        INTENT: {included: true, renameTo: ''},
+        LOGIC: {included: false},
+        OPENING: {included: true, mergeIntoExecution: true, renameTo: ''},
+        EXECUTION: {included: true, renameTo: ''},
+      },
+      layout: 'prose_beats',
+      dimensionMode: 'combined',
+      numberingStyle: 'decimal',
+      cameraFormat: 'expanded_prose',
+      dialogueFormat: 'quoted_prose',
+      audioFormat: 'labeled_sfx',
+      includeTimestamps: true,
+      repeatCharacterDescriptors: false,
+    },
+  },
+];
+
+export function getBuiltinExportRecipe(
+  id: BuiltinExportRecipeId = 'default'
+): BuiltinExportRecipe {
+  return BUILTIN_EXPORT_RECIPES.find((recipe) => recipe.id === id) ?? BUILTIN_EXPORT_RECIPES[0];
+}
+
+export type ExportMiddleTab = 'rule_based' | 'ai_rewrite' | 'source';
+export type ExportPreviewFormat = 'raw' | 'markdown';
+
+export interface ExportViewUiPrefs {
+  isRulesPanelOpen: boolean;
+  isAiPanelOpen: boolean | null;
+  middleTab: ExportMiddleTab;
+  previewFormat: ExportPreviewFormat;
+  activeBuiltinRecipeId: BuiltinExportRecipeId;
+}
+
+export const DEFAULT_EXPORT_VIEW_UI_PREFS: ExportViewUiPrefs = {
+  isRulesPanelOpen: true,
+  isAiPanelOpen: null,
+  middleTab: 'rule_based',
+  previewFormat: 'raw',
+  activeBuiltinRecipeId: 'default',
+};
+
+const VALID_EXPORT_MIDDLE_TABS = new Set<ExportMiddleTab>(['rule_based', 'ai_rewrite', 'source']);
+const VALID_EXPORT_PREVIEW_FORMATS = new Set<ExportPreviewFormat>(['raw', 'markdown']);
+const VALID_BUILTIN_RECIPE_IDS = new Set<BuiltinExportRecipeId>([
+  'default',
+  'shot_list',
+  'chronological',
+]);
+
+export function loadExportViewUiPrefs(
+  storage?: Pick<Storage, 'getItem' | 'setItem'>
+): ExportViewUiPrefs {
+  const store = getStorage(storage);
+  if (!store) return {...DEFAULT_EXPORT_VIEW_UI_PREFS};
+  try {
+    const raw = store.getItem(EXPORT_VIEW_UI_PREFS_STORAGE_KEY);
+    if (!raw) return {...DEFAULT_EXPORT_VIEW_UI_PREFS};
+    const parsed = JSON.parse(raw) as Partial<ExportViewUiPrefs>;
+    if (!parsed || typeof parsed !== 'object') {
+      return {...DEFAULT_EXPORT_VIEW_UI_PREFS};
+    }
+    return {
+      isRulesPanelOpen:
+        typeof parsed.isRulesPanelOpen === 'boolean'
+          ? parsed.isRulesPanelOpen
+          : DEFAULT_EXPORT_VIEW_UI_PREFS.isRulesPanelOpen,
+      isAiPanelOpen:
+        typeof parsed.isAiPanelOpen === 'boolean' || parsed.isAiPanelOpen === null
+          ? parsed.isAiPanelOpen
+          : DEFAULT_EXPORT_VIEW_UI_PREFS.isAiPanelOpen,
+      middleTab: pickValid(
+        parsed.middleTab,
+        VALID_EXPORT_MIDDLE_TABS,
+        DEFAULT_EXPORT_VIEW_UI_PREFS.middleTab
+      ),
+      previewFormat: pickValid(
+        parsed.previewFormat,
+        VALID_EXPORT_PREVIEW_FORMATS,
+        DEFAULT_EXPORT_VIEW_UI_PREFS.previewFormat
+      ),
+      activeBuiltinRecipeId: pickValid(
+        parsed.activeBuiltinRecipeId,
+        VALID_BUILTIN_RECIPE_IDS,
+        DEFAULT_EXPORT_VIEW_UI_PREFS.activeBuiltinRecipeId
+      ),
+    };
+  } catch {
+    return {...DEFAULT_EXPORT_VIEW_UI_PREFS};
+  }
+}
+
+export function saveExportViewUiPrefs(
+  prefs: ExportViewUiPrefs,
+  storage?: Pick<Storage, 'getItem' | 'setItem'>
+): void {
+  const store = getStorage(storage);
+  if (!store) return;
+  try {
+    store.setItem(EXPORT_VIEW_UI_PREFS_STORAGE_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore storage quota or private-browsing failures
+  }
 }

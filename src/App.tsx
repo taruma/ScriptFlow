@@ -54,6 +54,7 @@ import {
 import {useDocumentMutations} from './ui/useDocumentMutations.ts';
 import {useGlobalEditorShortcuts} from './ui/useGlobalEditorShortcuts.ts';
 import {resolveNarrowWorkspaceState, useNarrowViewport} from './ui/useNarrowViewport.ts';
+import {usePromptExportSession} from './ui/usePromptExportSession.ts';
 import {useScriptLibrary} from './ui/useScriptLibrary.ts';
 import {useStableValue} from './ui/useStableValue.ts';
 
@@ -91,6 +92,11 @@ const AuteurTimelineView = lazy(() =>
     default: mod.AuteurTimelineView,
   }))
 );
+const AuteurExportView = lazy(() =>
+  import('./components/export/AuteurExportView.tsx').then((mod) => ({
+    default: mod.AuteurExportView,
+  }))
+);
 
 const AppInfoModal = lazy(() =>
   import('./components/AppInfoModal.tsx').then((mod) => ({
@@ -101,12 +107,6 @@ const AppInfoModal = lazy(() =>
 const ScriptImportModal = lazy(() =>
   import('./components/ScriptImportModal.tsx').then((mod) => ({
     default: mod.ScriptImportModal,
-  }))
-);
-
-const ScriptExportModal = lazy(() =>
-  import('./components/ScriptExportModal.tsx').then((mod) => ({
-    default: mod.ScriptExportModal,
   }))
 );
 
@@ -152,7 +152,6 @@ export default function App() {
   const [isAssetLibraryOpen, setIsAssetLibraryOpen] = useState<boolean>(false);
   const [isQuickSwitcherOpen, setIsQuickSwitcherOpen] = useState<boolean>(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState<boolean>(false);
-  const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
   const [remoteImportUrl, setRemoteImportUrl] = useState<string | null>(null);
   const [remoteImportReport, setRemoteImportReport] = useState<ImportPreflightResult | null>(null);
   const [pendingAgentImport, setPendingAgentImport] = useState<PendingAgentUrlImport | null>(null);
@@ -215,7 +214,6 @@ export default function App() {
     setIsDebugOpen(false);
     setIsQuickSwitcherOpen(false);
     setIsImportModalOpen(false);
-    setIsExportModalOpen(false);
     setRemoteImportUrl(null);
     setRemoteImportReport(null);
     setPendingAgentImport(null);
@@ -465,6 +463,10 @@ export default function App() {
     () => `${activeScript.kind}:${activeScript.id}`
   );
   const skipNextAiResetRef = useRef<boolean>(false);
+  const exportSession = usePromptExportSession({
+    rawText,
+    scriptSessionKey: aiScriptSessionKey,
+  });
 
   const handleSkipNextAiReset = useCallback(() => {
     skipNextAiResetRef.current = true;
@@ -630,7 +632,6 @@ export default function App() {
     setRemoteImportUrl(null);
     setRemoteImportReport(null);
     setIsImportModalOpen(false);
-    setIsExportModalOpen(false);
   }, []);
 
   const handleExportAgentBackup = useCallback((): boolean => {
@@ -760,7 +761,6 @@ export default function App() {
         onDownloadCanonical={library.handleDownloadCanonical}
         onDownloadTagless={library.handleDownloadTagless}
         onDownloadJsonEnvelope={library.handleDownloadJsonEnvelope}
-        onOpenExportModal={isNarrow ? undefined : () => setIsExportModalOpen(true)}
         onBackupAll={() => void library.handleBackupAll()}
         onOpenLibrary={() => setIsLibraryOpen(true)}
         onOpenAssetLibrary={isNarrow ? undefined : () => setIsAssetLibraryOpen(true)}
@@ -789,7 +789,7 @@ export default function App() {
           className={`flex-1 min-w-0 min-h-0 lg:h-full ${
             effectiveViewMode === 'source'
               ? 'lg:overflow-y-auto auteur-pane-scroll'
-              : effectiveViewMode === 'graph'
+              : effectiveViewMode === 'graph' || effectiveViewMode === 'export'
                 ? 'h-[calc(100dvh-3rem)] overflow-hidden'
                 : 'lg:overflow-hidden'
           }`}
@@ -848,6 +848,27 @@ export default function App() {
                 doc={doc}
                 metadata={metadata}
                 scriptSessionKey={aiScriptSessionKey}
+              />
+            </Suspense>
+          ) : effectiveViewMode === 'export' ? (
+            <Suspense
+              fallback={
+                <div className="flex h-full w-full items-center justify-center bg-app text-xs font-medium text-text-muted">
+                  {UI_LABELS.exportModal.loadingView}
+                </div>
+              }
+            >
+              <AuteurExportView
+                rawText={rawText}
+                sceneTitle={sceneTitle}
+                scriptSessionKey={aiScriptSessionKey}
+                aestheticTokens={stableAestheticTokens}
+                exportSession={exportSession}
+                onSwitchToSource={() => handleViewModeChange('source')}
+                onOpenAiSidebar={() => {
+                  setHasOpenedAi(true);
+                  setIsAiOpen(true);
+                }}
               />
             </Suspense>
           ) : (
@@ -1048,23 +1069,6 @@ export default function App() {
             onForkExample={library.handleForkExample}
             onCommitSingleScript={library.handleCommitSingleScriptImport}
             onCommitLibraryBackup={library.handleCommitLibraryBackupImport}
-          />
-        </Suspense>
-      )}
-
-      {!isNarrow && isExportModalOpen && (
-        <Suspense fallback={null}>
-          <ScriptExportModal
-            isOpen={isExportModalOpen}
-            onClose={() => setIsExportModalOpen(false)}
-            rawText={rawText}
-            sceneTitle={sceneTitle}
-            scriptSessionKey={aiScriptSessionKey}
-            onOpenAiSidebar={() => {
-              setIsExportModalOpen(false);
-              setHasOpenedAi(true);
-              setIsAiOpen(true);
-            }}
           />
         </Suspense>
       )}

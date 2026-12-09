@@ -1,4 +1,5 @@
 import {describe, expect, it} from 'vitest';
+import {exportPromptDeterministic} from '../../src/core/index.ts';
 import {
   AI_EXPORT_STYLE_PRESETS,
   buildDefaultAiSystemContext,
@@ -20,8 +21,11 @@ import {
   summarizePromptExportPackImportImpact,
 } from '../../src/ui/promptExportPack.ts';
 import {
+  BUILTIN_EXPORT_RECIPES,
   DEFAULT_AI_REWRITE_CONFIG,
+  DEFAULT_EXPORT_VIEW_UI_PREFS,
   DEFAULT_PROMPT_EXPORT_PREFS,
+  EXPORT_VIEW_UI_PREFS_STORAGE_KEY,
   GEMINI_4_EXPORT_MODEL_OPTIONS,
   PROMPT_EXPORT_PREFS_STORAGE_KEY,
   aiConfigsEqual,
@@ -34,8 +38,11 @@ import {
   deleteSavedExportRecipe,
   deterministicOptionsEqual,
   getBuiltinAiRewriteConfig,
+  getBuiltinExportRecipe,
+  loadExportViewUiPrefs,
   loadPromptExportPrefs,
   normalizeDeterministicOptions,
+  saveExportViewUiPrefs,
   savePromptExportPrefs,
   updateSavedAiExportPreset,
   updateSavedExportRecipe,
@@ -253,12 +260,12 @@ describe('promptExportPrefs, recipe CRUD & legacy v1 migration', () => {
     expect(migrated.deterministicOptions.excludedSubStateTags).toEqual(['BLOCK', 'LIGHT']);
     expect(migrated.deterministicOptions.blockRules.INTENT?.included).toBe(false);
     expect(migrated.savedRecipes).toEqual([]);
-    expect(migrated.aiSourceMode).toBe('rule_based');
+    expect(migrated.aiSourceMode).toBe('full_script');
     expect(migrated.aiPresetId).toBe('cinematic_prose');
     expect(migrated.aiModel).toBe('gemini-4-hydrogen');
     expect(migrated.aiReasoningLevel).toBe('low');
     expect(migrated.aiRewriteInstructions).toBe('Keep under 350 chars.');
-    expect(migrated.aiSystemContext).toContain('Source Format (Pre-Formatted Rule-Based Draft)');
+    expect(migrated.aiSystemContext).toContain('Source Format (Auteur Script v0.4.0)');
     expect(GEMINI_4_EXPORT_MODEL_OPTIONS.every((m) => m.family === 'gemini-4')).toBe(true);
     expect(GEMINI_4_EXPORT_MODEL_OPTIONS.map((m) => m.id)).toEqual([
       'gemini-4-hydrogen',
@@ -537,12 +544,13 @@ describe('geminiPromptExport AI rewrite service', () => {
     expect(ruleBasedPrompt.systemInstruction).not.toContain('Auteur Script v0.4.0');
     expect(ruleBasedPrompt.input).toContain('Refine this curated prompt draft');
     expect(AI_EXPORT_STYLE_PRESETS.map((p) => [p.id, p.label, p.sourceMode])).toEqual([
+      ['creative_brief', 'Brief', 'full_script'],
       ['refine_flow', 'Refine', 'rule_based'],
       ['cinematic_prose', 'Prose', 'full_script'],
-      ['creative_brief', 'Brief', 'full_script'],
     ]);
-    expect(AI_EXPORT_STYLE_PRESETS[2]?.instruction).toContain('3-paragraph');
-    expect(AI_EXPORT_STYLE_PRESETS[2]?.instruction).toContain('I want to...');
+    expect(DEFAULT_AI_REWRITE_CONFIG.templateId).toBe('creative_brief');
+    expect(AI_EXPORT_STYLE_PRESETS[0]?.instruction).toContain('3-paragraph');
+    expect(AI_EXPORT_STYLE_PRESETS[0]?.instruction).toContain('I want to...');
   });
 
   it('fails fast with missing_api_key when no API key is configured', async () => {
@@ -677,5 +685,68 @@ describe('geminiPromptExport AI rewrite service', () => {
       name: 'GeminiServiceError',
       code: 'aborted',
     });
+  });
+
+  it('persists Export View UI layout prefs and sanitizes invalid or corrupt values', () => {
+    const storage = createMemoryStorage();
+    expect(loadExportViewUiPrefs(storage)).toEqual(DEFAULT_EXPORT_VIEW_UI_PREFS);
+
+    saveExportViewUiPrefs(
+      {
+        isRulesPanelOpen: false,
+        isAiPanelOpen: true,
+        middleTab: 'ai_rewrite',
+        previewFormat: 'markdown',
+        activeBuiltinRecipeId: 'shot_list',
+      },
+      storage
+    );
+    expect(loadExportViewUiPrefs(storage)).toEqual({
+      isRulesPanelOpen: false,
+      isAiPanelOpen: true,
+      middleTab: 'ai_rewrite',
+      previewFormat: 'markdown',
+      activeBuiltinRecipeId: 'shot_list',
+    });
+
+    storage.setItem(
+      EXPORT_VIEW_UI_PREFS_STORAGE_KEY,
+      JSON.stringify({
+        isRulesPanelOpen: 'bad',
+        isAiPanelOpen: 123,
+        middleTab: 'unknown_tab',
+        previewFormat: 'html',
+        activeBuiltinRecipeId: 'unknown_recipe',
+      })
+    );
+    expect(loadExportViewUiPrefs(storage)).toEqual(DEFAULT_EXPORT_VIEW_UI_PREFS);
+
+    storage.setItem(EXPORT_VIEW_UI_PREFS_STORAGE_KEY, '{broken');
+    expect(loadExportViewUiPrefs(storage)).toEqual(DEFAULT_EXPORT_VIEW_UI_PREFS);
+  });
+
+  it('ships Split by Type, Shot List, and Chronological built-in Rule-Based recipes with distinct outputs', () => {
+    expect(BUILTIN_EXPORT_RECIPES.map((r) => [r.id, r.label])).toEqual([
+      ['default', 'Split by Type'],
+      ['shot_list', 'Shot List'],
+      ['chronological', 'Chronological'],
+    ]);
+
+    const defaultOut = exportPromptDeterministic(SAMPLE_SCRIPT, getBuiltinExportRecipe('default').options).text;
+    const shotListOut = exportPromptDeterministic(SAMPLE_SCRIPT, getBuiltinExportRecipe('shot_list').options).text;
+    const chronologicalOut = exportPromptDeterministic(
+      SAMPLE_SCRIPT,
+      getBuiltinExportRecipe('chronological').options
+    ).text;
+
+    expect(defaultOut).toContain('## SEQUENCE');
+    expect(shotListOut).toContain('SHOT LIST:');
+    expect(shotListOut).toContain('AESTHETIC:');
+    expect(shotListOut).toContain('Shot 1:');
+    expect(shotListOut.indexOf('SHOT LIST:')).toBeLessThan(shotListOut.indexOf('AESTHETIC:'));
+    expect(chronologicalOut).toContain('[EXECUTION]');
+    expect(chronologicalOut).not.toContain('SEQUENCE');
+    expect(chronologicalOut).toContain('1. ');
+    expect(chronologicalOut).not.toContain('### DIALOGUE');
   });
 });
