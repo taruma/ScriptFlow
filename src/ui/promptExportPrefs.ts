@@ -1183,6 +1183,7 @@ export const BUILTIN_EXPORT_RECIPES: readonly BuiltinExportRecipe[] = [
       'Grouped by camera cuts & holds (Shot 1, Shot 2) with chronological lines, CAM slots, timestamps, and repeated character looks',
     options: {
       ...cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),
+      blockOrder: ['INTENT', 'LOGIC', 'OPENING', 'EXECUTION', 'AESTHETIC'],
       blockRules: {
         INTENT: {included: true, renameTo: 'GOAL'},
         LOGIC: {included: false},
@@ -1206,6 +1207,12 @@ export const BUILTIN_EXPORT_RECIPES: readonly BuiltinExportRecipe[] = [
       'One numbered line per Macro-State (1., 2., 3.) keeping camera, action, dialogue, and audio together in chronological order',
     options: {
       ...cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),
+      blockRules: {
+        INTENT: {included: true, renameTo: ''},
+        LOGIC: {included: false},
+        OPENING: {included: true, mergeIntoExecution: true, renameTo: ''},
+        EXECUTION: {included: true, renameTo: ''},
+      },
       layout: 'prose_beats',
       dimensionMode: 'combined',
       numberingStyle: 'decimal',

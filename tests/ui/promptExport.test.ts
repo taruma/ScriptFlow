@@ -742,7 +742,9 @@ describe('geminiPromptExport AI rewrite service', () => {
     expect(defaultOut).toContain('## SEQUENCE');
     expect(shotListOut).toContain('## SHOT LIST');
     expect(shotListOut).toContain('Shot 1:');
-    expect(chronologicalOut).toContain('## SEQUENCE');
+    expect(shotListOut.indexOf('## SHOT LIST')).toBeLessThan(shotListOut.indexOf('## AESTHETIC'));
+    expect(chronologicalOut).toContain('## EXECUTION');
+    expect(chronologicalOut).not.toContain('## SEQUENCE');
     expect(chronologicalOut).toContain('1. ');
     expect(chronologicalOut).not.toContain('### DIALOGUE');
   });
