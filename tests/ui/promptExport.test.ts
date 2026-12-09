@@ -21,7 +21,9 @@ import {
 } from '../../src/ui/promptExportPack.ts';
 import {
   DEFAULT_AI_REWRITE_CONFIG,
+  DEFAULT_EXPORT_VIEW_UI_PREFS,
   DEFAULT_PROMPT_EXPORT_PREFS,
+  EXPORT_VIEW_UI_PREFS_STORAGE_KEY,
   GEMINI_4_EXPORT_MODEL_OPTIONS,
   PROMPT_EXPORT_PREFS_STORAGE_KEY,
   aiConfigsEqual,
@@ -34,8 +36,10 @@ import {
   deleteSavedExportRecipe,
   deterministicOptionsEqual,
   getBuiltinAiRewriteConfig,
+  loadExportViewUiPrefs,
   loadPromptExportPrefs,
   normalizeDeterministicOptions,
+  saveExportViewUiPrefs,
   savePromptExportPrefs,
   updateSavedAiExportPreset,
   updateSavedExportRecipe,
@@ -677,5 +681,40 @@ describe('geminiPromptExport AI rewrite service', () => {
       name: 'GeminiServiceError',
       code: 'aborted',
     });
+  });
+
+  it('persists Export View UI layout prefs and sanitizes invalid or corrupt values', () => {
+    const storage = createMemoryStorage();
+    expect(loadExportViewUiPrefs(storage)).toEqual(DEFAULT_EXPORT_VIEW_UI_PREFS);
+
+    saveExportViewUiPrefs(
+      {
+        isRulesPanelOpen: false,
+        isAiPanelOpen: true,
+        middleTab: 'ai_rewrite',
+        previewFormat: 'markdown',
+      },
+      storage
+    );
+    expect(loadExportViewUiPrefs(storage)).toEqual({
+      isRulesPanelOpen: false,
+      isAiPanelOpen: true,
+      middleTab: 'ai_rewrite',
+      previewFormat: 'markdown',
+    });
+
+    storage.setItem(
+      EXPORT_VIEW_UI_PREFS_STORAGE_KEY,
+      JSON.stringify({
+        isRulesPanelOpen: 'bad',
+        isAiPanelOpen: 123,
+        middleTab: 'unknown_tab',
+        previewFormat: 'html',
+      })
+    );
+    expect(loadExportViewUiPrefs(storage)).toEqual(DEFAULT_EXPORT_VIEW_UI_PREFS);
+
+    storage.setItem(EXPORT_VIEW_UI_PREFS_STORAGE_KEY, '{broken');
+    expect(loadExportViewUiPrefs(storage)).toEqual(DEFAULT_EXPORT_VIEW_UI_PREFS);
   });
 });

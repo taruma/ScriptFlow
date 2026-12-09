@@ -60,7 +60,14 @@ export function useGlobalEditorShortcuts({
   // Global Paste-and-Hydrate with Active-Editor & Read-Only Guards
   useEffect(() => {
     const handleGlobalPaste = (event: ClipboardEvent) => {
-      if (isModalOpen || viewMode === 'graph' || viewMode === 'timeline') return;
+      if (
+        isModalOpen ||
+        viewMode === 'graph' ||
+        viewMode === 'timeline' ||
+        viewMode === 'export'
+      ) {
+        return;
+      }
       if (document.querySelector('[aria-modal="true"]')) return;
 
       const pasted = event.clipboardData?.getData('text/plain');
@@ -151,7 +158,13 @@ export function useGlobalEditorShortcuts({
       const action = matchHistoryShortcut(event);
       if (!action) return;
 
-      if (isReadOnly || isModalOpen || viewMode === 'graph' || viewMode === 'timeline') {
+      if (
+        isReadOnly ||
+        isModalOpen ||
+        viewMode === 'graph' ||
+        viewMode === 'timeline' ||
+        viewMode === 'export'
+      ) {
         return;
       }
       if (document.querySelector('[aria-modal="true"]')) return;

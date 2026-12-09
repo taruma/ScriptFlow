@@ -1156,3 +1156,75 @@ export function buildPromptExportFile(
     content,
   };
 }
+
+export const EXPORT_VIEW_UI_PREFS_STORAGE_KEY = 'auteur-editor-export-view-ui-v1';
+
+export type ExportMiddleTab = 'rule_based' | 'ai_rewrite' | 'source';
+export type ExportPreviewFormat = 'raw' | 'markdown';
+
+export interface ExportViewUiPrefs {
+  isRulesPanelOpen: boolean;
+  isAiPanelOpen: boolean | null;
+  middleTab: ExportMiddleTab;
+  previewFormat: ExportPreviewFormat;
+}
+
+export const DEFAULT_EXPORT_VIEW_UI_PREFS: ExportViewUiPrefs = {
+  isRulesPanelOpen: true,
+  isAiPanelOpen: null,
+  middleTab: 'rule_based',
+  previewFormat: 'raw',
+};
+
+const VALID_EXPORT_MIDDLE_TABS = new Set<ExportMiddleTab>(['rule_based', 'ai_rewrite', 'source']);
+const VALID_EXPORT_PREVIEW_FORMATS = new Set<ExportPreviewFormat>(['raw', 'markdown']);
+
+export function loadExportViewUiPrefs(
+  storage?: Pick<Storage, 'getItem' | 'setItem'>
+): ExportViewUiPrefs {
+  const store = getStorage(storage);
+  if (!store) return {...DEFAULT_EXPORT_VIEW_UI_PREFS};
+  try {
+    const raw = store.getItem(EXPORT_VIEW_UI_PREFS_STORAGE_KEY);
+    if (!raw) return {...DEFAULT_EXPORT_VIEW_UI_PREFS};
+    const parsed = JSON.parse(raw) as Partial<ExportViewUiPrefs>;
+    if (!parsed || typeof parsed !== 'object') {
+      return {...DEFAULT_EXPORT_VIEW_UI_PREFS};
+    }
+    return {
+      isRulesPanelOpen:
+        typeof parsed.isRulesPanelOpen === 'boolean'
+          ? parsed.isRulesPanelOpen
+          : DEFAULT_EXPORT_VIEW_UI_PREFS.isRulesPanelOpen,
+      isAiPanelOpen:
+        typeof parsed.isAiPanelOpen === 'boolean' || parsed.isAiPanelOpen === null
+          ? parsed.isAiPanelOpen
+          : DEFAULT_EXPORT_VIEW_UI_PREFS.isAiPanelOpen,
+      middleTab: pickValid(
+        parsed.middleTab,
+        VALID_EXPORT_MIDDLE_TABS,
+        DEFAULT_EXPORT_VIEW_UI_PREFS.middleTab
+      ),
+      previewFormat: pickValid(
+        parsed.previewFormat,
+        VALID_EXPORT_PREVIEW_FORMATS,
+        DEFAULT_EXPORT_VIEW_UI_PREFS.previewFormat
+      ),
+    };
+  } catch {
+    return {...DEFAULT_EXPORT_VIEW_UI_PREFS};
+  }
+}
+
+export function saveExportViewUiPrefs(
+  prefs: ExportViewUiPrefs,
+  storage?: Pick<Storage, 'getItem' | 'setItem'>
+): void {
+  const store = getStorage(storage);
+  if (!store) return;
+  try {
+    store.setItem(EXPORT_VIEW_UI_PREFS_STORAGE_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore storage quota or private-browsing failures
+  }
+}
