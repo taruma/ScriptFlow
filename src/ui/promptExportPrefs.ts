@@ -1063,14 +1063,14 @@ export function loadPromptExportPrefs(
         ? rawActiveAiPresetId
         : null;
 
-    const aiSourceMode = pickValid(
-      parsed.aiSourceMode,
-      VALID_AI_SOURCE_MODES,
-      DEFAULT_AI_REWRITE_CONFIG.sourceMode
-    );
     const aiPresetId = normalizeAiPresetId(
       parsed.aiPresetId,
       DEFAULT_AI_REWRITE_CONFIG.templateId
+    );
+    const aiSourceMode = pickValid(
+      parsed.aiSourceMode,
+      VALID_AI_SOURCE_MODES,
+      getAiExportStylePreset(aiPresetId).sourceMode
     );
     const rawRewrite =
       typeof parsed.aiRewriteInstructions === 'string'
@@ -1171,7 +1171,7 @@ export interface BuiltinExportRecipe {
 export const BUILTIN_EXPORT_RECIPES: readonly BuiltinExportRecipe[] = [
   {
     id: 'default',
-    label: 'Default',
+    label: 'Split by Type',
     description:
       'GOAL → AESTHETIC → SEQUENCE (First Frame merged), split by type with Seq 1: prefixes, CAM slots, and Additional Notes',
     options: cloneDeterministicExportOptions(DEFAULT_DETERMINISTIC_EXPORT_OPTIONS),

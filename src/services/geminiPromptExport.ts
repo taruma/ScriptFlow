@@ -22,9 +22,18 @@ export interface AiExportStylePreset {
   instruction: string;
 }
 
-export const DEFAULT_AI_EXPORT_PRESET_ID: AiExportStylePresetId = 'refine_flow';
+export const DEFAULT_AI_EXPORT_PRESET_ID: AiExportStylePresetId = 'creative_brief';
 
 export const AI_EXPORT_STYLE_PRESETS: readonly AiExportStylePreset[] = [
+  {
+    id: 'creative_brief',
+    label: 'Brief',
+    description:
+      'Full Script: reverse-engineers the script into a spontaneous 3-paragraph first-person prompt ("I want to...") as an everyday user pitching an idea.',
+    sourceMode: 'full_script',
+    instruction:
+      'Reverse-engineer this Auteur Script into a spontaneous, conversational 3-paragraph prompt written in first person ("I want to...") as if an everyday non-filmmaker just got struck with an idea and is typing it out naturally. Paragraph 1: start with "I want to..." and pitch the core idea, mood, setting, and main action or emotional turn broadly and loosely. Paragraph 2: casually share rough thoughts on the visual vibe, lighting feel, wardrobe, character look (keep any `@handle` if present, otherwise keep details general), and overall audio/music feel without spec-sheet precision. Paragraph 3: loosely describe how you picture it playing out and any rough pacing or camera ideas in plain everyday language (for example, "the whole thing in one slow pull-back" or "maybe around 8 quick, dynamic shots, with one top-down view") instead of exact shot lists or beat-by-beat choreography. Keep the script\'s core intention intact, let it flow naturally without section headings or bullet lists, and avoid technical filmmaking jargon.',
+  },
   {
     id: 'refine_flow',
     label: 'Refine',
@@ -42,15 +51,6 @@ export const AI_EXPORT_STYLE_PRESETS: readonly AiExportStylePreset[] = [
     sourceMode: 'full_script',
     instruction:
       'Rewrite the scene into 1-2 cohesive present-tense narrative paragraphs without section headers, bullet lists, or raw tags/brackets, preserving all concrete visual, spatial, continuity, character, and timing details faithfully. Lead with camera framing and movement, weave lookbook lighting, location, and character appearance naturally, attribute spoken dialogue with double quotes, and fold sound/score cues into smooth sentences.',
-  },
-  {
-    id: 'creative_brief',
-    label: 'Brief',
-    description:
-      'Full Script: reverse-engineers the script into a spontaneous 3-paragraph first-person prompt ("I want to...") as an everyday user pitching an idea.',
-    sourceMode: 'full_script',
-    instruction:
-      'Reverse-engineer this Auteur Script into a spontaneous, conversational 3-paragraph prompt written in first person ("I want to...") as if an everyday non-filmmaker just got struck with an idea and is typing it out naturally. Paragraph 1: start with "I want to..." and pitch the core idea, mood, setting, and main action or emotional turn broadly and loosely. Paragraph 2: casually share rough thoughts on the visual vibe, lighting feel, wardrobe, character look (keep any `@handle` if present, otherwise keep details general), and overall audio/music feel without spec-sheet precision. Paragraph 3: loosely describe how you picture it playing out and any rough pacing or camera ideas in plain everyday language (for example, "the whole thing in one slow pull-back" or "maybe around 8 quick, dynamic shots, with one top-down view") instead of exact shot lists or beat-by-beat choreography. Keep the script\'s core intention intact, let it flow naturally without section headings or bullet lists, and avoid technical filmmaking jargon.',
   },
 ] as const;
 

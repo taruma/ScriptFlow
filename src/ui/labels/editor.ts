@@ -949,7 +949,7 @@ export const EDITOR_LABELS = {
     tabAi: 'AI Rewrite',
     tabAiBadge: 'Prose',
     recipesHeading: 'Recipes',
-    defaultRecipeButton: 'Default',
+    defaultRecipeButton: 'Split by Type',
     defaultRecipeTitle:
       'GOAL → AESTHETIC → SEQUENCE (First Frame merged), split by type with Seq 1: prefixes, CAM slots, and Additional Notes',
     saveRecipeButton: '+ Save',
@@ -1152,7 +1152,7 @@ export const EDITOR_LABELS = {
       'Rule-based recipes work offline without a key. Add your BYOK Gemini API key in the AI Assistant to enable AI prose rewriting.',
     aiOpenSettingsButton: 'Open AI Assistant',
     aiEmptyPreviewHint:
-      'Pick a preset (Refine, Prose, Brief, or saved), adjust Input Source or Rewrite Instructions, and click Rewrite Prompt.',
+      'Pick a preset (Brief, Refine, Prose, or saved), adjust Input Source or Rewrite Instructions, and click Rewrite Prompt.',
     emptyScriptHint: 'Your script is currently empty. Add Staging or Execution lines to export.',
     previewHeading: 'Export Preview',
     previewAria: 'Exported prompt preview',

@@ -260,12 +260,12 @@ describe('promptExportPrefs, recipe CRUD & legacy v1 migration', () => {
     expect(migrated.deterministicOptions.excludedSubStateTags).toEqual(['BLOCK', 'LIGHT']);
     expect(migrated.deterministicOptions.blockRules.INTENT?.included).toBe(false);
     expect(migrated.savedRecipes).toEqual([]);
-    expect(migrated.aiSourceMode).toBe('rule_based');
+    expect(migrated.aiSourceMode).toBe('full_script');
     expect(migrated.aiPresetId).toBe('cinematic_prose');
     expect(migrated.aiModel).toBe('gemini-4-hydrogen');
     expect(migrated.aiReasoningLevel).toBe('low');
     expect(migrated.aiRewriteInstructions).toBe('Keep under 350 chars.');
-    expect(migrated.aiSystemContext).toContain('Source Format (Pre-Formatted Rule-Based Draft)');
+    expect(migrated.aiSystemContext).toContain('Source Format (Auteur Script v0.4.0)');
     expect(GEMINI_4_EXPORT_MODEL_OPTIONS.every((m) => m.family === 'gemini-4')).toBe(true);
     expect(GEMINI_4_EXPORT_MODEL_OPTIONS.map((m) => m.id)).toEqual([
       'gemini-4-hydrogen',
@@ -544,12 +544,13 @@ describe('geminiPromptExport AI rewrite service', () => {
     expect(ruleBasedPrompt.systemInstruction).not.toContain('Auteur Script v0.4.0');
     expect(ruleBasedPrompt.input).toContain('Refine this curated prompt draft');
     expect(AI_EXPORT_STYLE_PRESETS.map((p) => [p.id, p.label, p.sourceMode])).toEqual([
+      ['creative_brief', 'Brief', 'full_script'],
       ['refine_flow', 'Refine', 'rule_based'],
       ['cinematic_prose', 'Prose', 'full_script'],
-      ['creative_brief', 'Brief', 'full_script'],
     ]);
-    expect(AI_EXPORT_STYLE_PRESETS[2]?.instruction).toContain('3-paragraph');
-    expect(AI_EXPORT_STYLE_PRESETS[2]?.instruction).toContain('I want to...');
+    expect(DEFAULT_AI_REWRITE_CONFIG.templateId).toBe('creative_brief');
+    expect(AI_EXPORT_STYLE_PRESETS[0]?.instruction).toContain('3-paragraph');
+    expect(AI_EXPORT_STYLE_PRESETS[0]?.instruction).toContain('I want to...');
   });
 
   it('fails fast with missing_api_key when no API key is configured', async () => {
@@ -724,11 +725,11 @@ describe('geminiPromptExport AI rewrite service', () => {
     expect(loadExportViewUiPrefs(storage)).toEqual(DEFAULT_EXPORT_VIEW_UI_PREFS);
   });
 
-  it('ships Default, Shot List, and Chronological built-in Rule-Based recipes with distinct outputs', () => {
-    expect(BUILTIN_EXPORT_RECIPES.map((r) => r.id)).toEqual([
-      'default',
-      'shot_list',
-      'chronological',
+  it('ships Split by Type, Shot List, and Chronological built-in Rule-Based recipes with distinct outputs', () => {
+    expect(BUILTIN_EXPORT_RECIPES.map((r) => [r.id, r.label])).toEqual([
+      ['default', 'Split by Type'],
+      ['shot_list', 'Shot List'],
+      ['chronological', 'Chronological'],
     ]);
 
     const defaultOut = exportPromptDeterministic(SAMPLE_SCRIPT, getBuiltinExportRecipe('default').options).text;
