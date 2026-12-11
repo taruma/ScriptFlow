@@ -4,7 +4,7 @@
 
   # ScriptFlow
 
-  **Auteur Script Editor & Scene Blueprint**
+  **Auteur Script Editor & Scene Blueprint Studio**
 
   *Draft the World. Direct Every Beat.*
 </div>
@@ -13,126 +13,159 @@
   <a href="docs/release/v1.4.0.md"><img src="https://img.shields.io/badge/version-1.4.0-blue.svg?style=flat-square" alt="ScriptFlow v1.4.0" /></a>
   <a href="docs/GRAMMAR_CONTRACT.md"><img src="https://img.shields.io/badge/Auteur_Script-v0.4.0-emerald.svg?style=flat-square" alt="Auteur Script v0.4.0" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-yellow.svg?style=flat-square" alt="License MIT" /></a>
-  <a href="#available-commands"><img src="https://img.shields.io/badge/tests-513%20passed-brightgreen.svg?style=flat-square" alt="Vitest 513 Passed" /></a>
-  <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-7.0-blue.svg?style=flat-square" alt="TypeScript 7.0" /></a>
-  <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-19-61dafb.svg?style=flat-square" alt="React 19" /></a>
-  <a href="https://reactflow.dev/"><img src="https://img.shields.io/badge/React_Flow-13-ff0072.svg?style=flat-square" alt="React Flow 13" /></a>
+  <a href="#for-developers--contributors"><img src="https://img.shields.io/badge/tests-516%20passed-brightgreen.svg?style=flat-square" alt="Vitest 516 Passed" /></a>
 </p>
 
 <p align="center">
-  <a href="docs/release/v1.4.0.md"><strong>🚀 v1.4.0 Release Notes</strong></a> •
-  <a href="docs/GRAMMAR_CONTRACT.md"><strong>📐 Grammar Contract</strong></a> •
-  <a href="docs/GRAPH_VIEW.md"><strong>🗺️ Graph View</strong></a> •
-  <a href="docs/SCRIPT_SUPERVISOR_AUDIT_RULES.md"><strong>🎬 Audit Rules</strong></a> •
-  <a href="docs/JSON_IR_SPEC.md"><strong>🧩 JSON IR Spec</strong></a> •
-  <a href="docs/AI_ASSISTANT_WALKTHROUGH.md"><strong>✨ AI Walkthrough</strong></a>
+  <a href="#why-auteur-script"><strong>✨ Why Auteur Script</strong></a> •
+  <a href="#your-first-auteur-script-in-60-seconds"><strong>✍️ 60-Second Guide</strong></a> •
+  <a href="#how-scriptflow-brings-auteur-script-to-life"><strong>🎛️ The 5 Views</strong></a> •
+  <a href="#take-auteur-script-everywhere-agent-skill"><strong>🤖 Agent Skill</strong></a> •
+  <a href="#quickstart"><strong>🚀 Quickstart</strong></a>
 </p>
 
 ---
 
 ## What is ScriptFlow?
 
-**ScriptFlow** (`v1.4.0`) is a local-first, Plain-Text-as-Truth editor and Scene Blueprint studio for authoring, visualizing, auditing, and exporting **Auteur Script (`v0.4.0`)**—a 100% platform- and model-agnostic canonical inline screenplay grammar designed for spatial, optical, temporal, and acoustic precision.
+**ScriptFlow** is a browser-local studio built around **Auteur Script (`v0.4.0`)**—a plain-text, 100% platform- and model-agnostic scene language designed so anyone can turn a story idea into a clear, directable scene, even if you've never written a screenplay before.
 
-Live Mode, Graph View, Timeline View, Source Mode, Export Studio, deterministic Script Supervisor diagnostics, and programmatic JSON IR all derive synchronously from a single canonical plain-text buffer—never from a parallel mutable UI document tree.
+Everything in ScriptFlow—from the guided editor to the visual map, timeline simulator, continuity checks, and exports—lives inside a single **Auteur Script** text file that you own. No account, no server, and no lock-in.
 
-> **Version Separation Note**
-> - **ScriptFlow Application (`v1.4.0`):** Tracks the editor UI, Scene Blueprint Graph View, Temporal Score Timeline View, 3-Column Prompt Export Studio, multi-script library & lineage, version history, and optional browser-local BYOK AI Assistant in `package.json`, [`CHANGELOG.md`](CHANGELOG.md), and [`docs/release/v1.4.0.md`](docs/release/v1.4.0.md).
-> - **Auteur Script Specification (`v0.4.0` — Locked):** Tracks the canonical inline syntax, deterministic Script Supervisor linter, and programmatic JSON IR schema (`AUTEUR_IR_SCHEMA_VERSION = "0.4.0"`) separately in [`docs/SPEC_CHANGELOG.md`](docs/SPEC_CHANGELOG.md).
+https://github.com/user-attachments/assets/03c9c92b-c7dd-4d50-a036-ba8be47fe767
 
----
-
-## Key Capabilities
-
-1. **Asymmetric `40/60` Live Mode & Source Mode**
-   - Independently scrollable **Phase 1 — Staging (`S0`)** and **Phase 2 — Execution (`S1` → `SN`)** columns on desktop (`lg:`) with a draggable split divider (`25%`–`60%`), collapsible cards/Macro-States, and a structured 2-column `[AESTHETIC]` Lookbook editor.
-   - Always-formatted `↳` Waterfall Sub-State editing with toggleable 1-based `S#.#` badges, live `->` / `Enter` splitting, `Backspace` merging, `ArrowUp`/`ArrowDown` navigation, `Alt+↑`/`Alt+↓` keyboard Sub-State reordering, hover `+` seams, `@dnd-kit` drag-and-drop reordering, global Paste-and-Hydrate, and active-draft document Undo/Redo (`Cmd/Ctrl+Z`, `Cmd/Ctrl+Shift+Z` / `Ctrl+Y`).
-   - Centered single-document **Source Mode** (`~820px` in `JetBrains Mono`) with **Find & Replace** (case, whole-word, Regex with `$1`/`$2` backreferences, phase scope), **Safe Symbol Rename** (characters, `@ref`s, tokens, `[CAM ##]` slots), direct `.txt`/`.md`/`.json` file drop, non-destructive **Format Script**, timestamped/content-hashed exports (`Canonical .txt`, `Tagless .txt`, `JSON Envelope`), and automatic read-only reader mode on narrow `< 640px` viewports.
-
-2. **Read-Only Spatial Graph View (`[ Live | Graph | Timeline | Source | Export ]`)**
-   - Lazy-loaded `@xyflow/react` pan-anywhere blueprint canvas (`>= 640px`, locked cards for smooth desktop & touch panning) visualizing **Phase 1 — Staging (`MB#`)**, an intermediate **Inferred Objects** rail (Characters, `[AESTHETIC]` Tokens + `@ref`, Staging-only Visual Refs, Camera Setups), and **Phase 2 — Execution (`S1 → SN`)** wrapped in **Shot Chambers** with curved **`RECALL`** arcs.
-   - Dual-axis **`L → R` / `T ↓ B`** auto-layout (`L → R` starts folded; `T ↓ B` starts unfolded), `[AESTHETIC]` Lookbook key-value expansion (`Keys`/`Fold`), perpendicular Sub-State splitting (`Split`/`Fold`), opposite-side **`Source`** provenance branches, cascading **`Threads`** orthogonal blueprint pipes, a scene-aware **Sub-State Isolator Dock** (`Ghost` vs. `Compact` with gliding pulse-dot animation), a read-only **Object Inspector** with Call Site `fitView` focus, always-ready **`Reset`**, and 4-theme parity. See [`docs/GRAPH_VIEW.md`](docs/GRAPH_VIEW.md).
-
-3. **Read-Only Temporal Score & Pacing Simulator (`Timeline` View)**
-   - Lazy-loaded `[EXECUTION]` timeline & pacing workspace (`>= 640px`, zero third-party dependencies) pairing **`Audio | Natural | Equal`** timing distribution, sparse/explicit timestamp resolution, compact NLE track clips (merged 1-row `Camera` `HOLD` / `MOVE` / `CUT` / `RECALL` bars + 8-color multi-speaker `{Dialogue}` pace meters), dot-endpoint SVG flow connectors, and sticky track solo/mute controls.
-   - Synchronized 60fps playhead transport (`0.5x | 1.0x | 1.5x`, Web Audio **Pacing Audio** metronome & `S#`/`CUT` chimes, `Fit | Normal` zoom, and `Reset View`) connected to an auto-scrolling **`Dialogue | Action`** Outline sidebar, a draggable vertical split for the **Cue Card Filmstrip Carousel**, and an optional session-only docked **Reference Video** player with **`Video Only`** mode and automatic duration locking.
-
-4. **Collapsible 3-Column Prompt Export Studio (`Export` View)**
-   - Lazy-loaded `[ Rule-Based | AI Rewrite | Source ]` workspace pairing a deterministic blueprint transformer (**`Split by Type`**, **`Shot List`**, **`Chronological`**, and custom **Saved Recipes** across 5 collapsible rule groups) with streaming BYOK Gemini **`AI Rewrite`** (**`Brief`**, **`Refine`**, **`Prose`** presets + live `Thinking` reasoning and decoupled Gemini 4 `Model` / `Thinking` pills).
-   - Includes **`[ Raw | Markdown ]`** previewing, collapsible **`Input to Send`** payload transparency, portable `.json` **`Export Pack`** / **`Import Pack`** sharing, and IndexedDB `v5` read-only **AI Rewrite History** with `.txt`/`.md`/`.json` downloads, scoped backups, and preset recovery.
-
-5. **Deterministic Script Supervisor Linter & 6 Worked Example Families**
-   - 4 pure, synchronous linter rules spanning `Lens 1`, `Lens 4`, and `Lens 5` (`viewport-coordinate-purity`, `camera-redefinition-guard`, `macro-state-resolution`, `multimodal-reference-isolation` with Declare-Once-in-Staging) with persisted per-rule `'off' | 'warning' | 'error'` overrides in Settings and zero-shift `DiagnosticDot` popovers.
-   - 6 bundled read-only verbatim JSON example families (10 scripts total, defaulting to *The Grand Continental* alongside *Simit and River Pebbles*, *Cappadocia Balloon Panic*, *Robert's Machu Picchu Trail Dispatch*, and branched `@video1` continuation series *Three Years Late* and *Frequency Over Force*) covering all scene topologies with one-click **Fork to Edit**.
-
-6. **Local-First Script & Asset Libraries, URL Deep-Linking, Import Pre-Flight, Branching & Version History**
-   - Browser-local IndexedDB `v5` persistence (`scripts`, `snapshots`, detached `aiSessions`, SHA-256 deduplicated `referenceAssets` Asset Library, and `promptExportHistory` stores) with `localStorage` fallback & automatic mid-session reconciliation, crash-recovery mirror, debounced + immediate unload flushes, auto-pruning of untouched blank drafts on switch, and mutually exclusive URL deep-linking (`/?example=`, `/?url=`, `/?agents=`).
-   - Three-pane editorial **Script Library** (`ScriptLibraryModal`) with a slim Navigation Rail (`All Active`, `Pinned`, `Unfiled`, dynamic `Folders` with inline rename/merge, `Archived`, `Examples`), Compact/Comfortable row density with theme-calibrated color-coded **Scene Topology** badges, multi-tag AND filtering, `Recent` / `Created` / `A–Z` / `Macro-States` natural numeric sorting, `Shift+Click` bulk organization (`LibraryBulkBar`), connected-family **Archive / Unarchive**, tag autocomplete, full-library JSON backup, and global **`Cmd/Ctrl+K` Quick Switcher** (`QuickSwitcherModal`).
-   - Unified pre-flight **Import / Restore** modal (`ScriptImportModal`) evaluating `v0.4.0` structural fit, lint diagnostics, and `#snapshotHash` duplicates before saving, alongside **Project & Version History** (`VersionHistoryModal`) with automatic pre/post-AI and `Pre-Restore` checkpoints, permanent manual **Milestones**, `branchNote` tracking, and interactive **`Lineage Map`** (`ScriptLineageTree`).
-
-7. **Optional Browser-Local BYOK AI Assistant, Session History & Layer 2.5 Quick Scan**
-   - Lazy-loaded right-side AI Canvas Sidebar (`@google/genai` Interactions API streaming across Gemini 4 `Hydrogen` / `Neon` / `Carbon`, `Gemini 3.8 Flash`, and `Gemini 3.5 Flash-Lite`, with `Low` / `Medium` / `High` reasoning, cache-stable 3-Zone prompt prefixing, and `localStorage` or `sessionStorage` BYOK key storage).
-   - Action-oriented **`Plan` / `Write` / `Audit`** focus bar keeping all 7 strictly read-only/staging text-first browser tools cache-frozen in Zone 1 (`Plan` read-only brainstorming with 1-click **`Proceed to Write →`**, `Write` drafting/editing + phase-level Scope selector, `Audit` Script Supervisor reviews), delta-only turn context & recent-edit diff tracking (`Pacing ledger` + round-boundary `readGuard`), 11 extension skills (`0.4.0-k10`, including `draft_craft`, `execution_craft`, `first_person_pov`, `drone_pov`, `timed_execution`, and default-pinned `production_guardrails`), default-on stepped `1 / N` pause-and-resume clarifying interviews (`ask_question` with batch-independence), compact collapsible Layer 2.5 **Quick Scan** in `Audit` (`gemini-decision-1` on `v1beta`, `0.4.0-qs4`, 15 atomic rules), detached **AI Session History** & **AI / Studio Usage Dashboard** (`AiSessionHistoryModal` with `[ Sessions | Usage ]` analytics, session forking, `<prior_session_recap>` expired-chain bridging, scoped backup/preflight import/cleanup modals, and `.md` / evaluation-ready Full Conversation `.json` / Full Payload `.json` exports), multimodal **Scene Brief & References** modal (with `Asset Library` picker & opt-in Save), per-turn composer **`+`** attachments (`Files API`, `Gemini Cloud Files (48h)…`, `YouTube URL…`, XML `<tag>` text sections), collapsible turn thinking/activity timeline, Markdown-driven **AI Assistant Guide** (`?`), 5-tab **Context Inspector** with bundled Context Profiles (`Cinema` / `Audio Auteur`) and unified JSON pack Export/Import, Live Mode hover-to-diff margin indicators, prompt cache hit/miss telemetry & USD cost tracking, and opt-in sanitized **Trace Inspector**.
-
-8. **Programmatic JSON IR, Debug Inspector & 4-Mode Themes**
-   - Pure TypeScript + Zod `AuteurScriptIR`, `AuteurEnvelope`, transactional `applyAuteurPatch()`, `projectAuteurPatchPreview()`, Composable Lens Slicer (`AUDIT_LENS_PRESETS`), `getAuteurJsonSchemas()`, and zero-cost-when-closed 5-tab `JsonIrDebugDrawer`.
-   - 4-mode semantic theme system (**Light** default, **Warm**, **Dark**, **Pure Black** OLED), text-size presets (`13px`–`16px`), toggleable clause underlines and `S#.#` IDs, `ConfirmDialog`, and `ErrorBoundary` crash recovery.
+<p align="center"><sub>Workspace tour — switching between Live, Graph, Timeline, Source, and Export from one Auteur Script.</sub></p>
 
 ---
 
-## Auteur Script (`v0.4.0`) at a Glance
+## Why Auteur Script?
 
-Every script is plain text partitioned into a strict three-level hierarchy:
+Have a vivid scene in your head, but freeze when you stare at a blank screenplay page?
 
-1. **Macro-Block (`MB#`)** — Document-level sections separated by blank lines across **Phase 1 — Staging (`S0`)** (`[INTENT]`, `[LOGIC]`, `[AESTHETIC]`, `[OPENING]`, `[CONTINUITY PROTOCOL]`, custom Staging blocks) and **Phase 2 — Execution (`[EXECUTION]`)**.
-2. **Macro-State (`S#`)** — A single non-empty line inside `[EXECUTION]` (`S1`, `S2`, …) representing one atomic stretch of screen time.
-3. **Sub-State (`S#.#`)** — Each `->`-chained, single-dimension unit inside a Macro-State line, led by a **Sub-State Tag** (`[CAM 01]`, `[ACT]`, `[BLOCK]`, `[LIGHT]`, `[STATE IN]`, `[STATE OUT]`, Tier-2 tags) or inline syntax (`Speaker says (delivery) {line}`, `<foley>`, `(score)`, `【on-screen text】`).
+Traditional screenwriting mixes camera angles, body movement, lighting, dialogue, and sound into dense paragraphs and rigid Hollywood margins. **Auteur Script** solves that with a simple, human-readable **two-phase blueprint**:
+
+1. **Phase 1 — Staging (Set the World Before Camera Rolls):** Lock *why* the scene exists, the physical rules of the space, the visual & acoustic mood, and the motionless opening frame.
+2. **Phase 2 — Execution (Direct Moment by Moment):** Write each moment on its own line (**Macro-State**), and use `->` to separate camera, physical action, spoken lines, and sound (**Sub-States**) so nothing gets lost or tangled.
+
+Because every dimension stays cleanly separated, **Auteur Script** is easy for beginners to read, easy for directors to verify continuity, and portable across any creative tool or workflow.
+
+---
+
+## Your First Auteur Script in 60 Seconds
+
+You don't need screenplay jargon to read or write an **Auteur Script**. Here is a complete two-line scene:
 
 ```text
 [INTENT]
-Create a tense quiet handoff in a dim diner featuring @image1 as Miller (voice: @audio1).
+Create a tense quiet handoff in a late-night diner, featuring @image1 as Miller (voice: @audio1) as he passes a brass locker key across the counter without drawing attention.
 
 [LOGIC]
-Keep the counter as the 180-degree axis with Miller frame-left facing screen-right. No subtitles appear on screen.
+Keep the diner counter as the 180-degree axis with Miller positioned frame-left facing screen-right and the brass key held in his right hand before resting on the laminate. Ground all sound strictly in physical movement, quiet speech, and diner ambience.
 
 [AESTHETIC]
-Medium: 35mm film, natural tungsten practicals
-Location: late-night chrome diner -> LOC01
-Audio: soft refrigerator hum, distant rain on glass
+Location: late-night chrome-and-formica diner with a scratched laminate counter and rain-streaked front window -> LOC01
+Wardrobe: Miller in a damp charcoal wool coat over a rumpled grey flannel shirt
+Lighting: warm overhead tungsten pendant above the counter, cool blue neon reflection on wet glass
+Palette: warm amber, muted slate, brushed chrome, deep charcoal
+Audio: soft refrigerator hum, distant rain pattering on window glass
 
 [OPENING]
-MS at eye level across the laminate counter in LOC01. Frame-left, Miller sits facing screen-right with a brass key resting flat under his right palm.
+[CAM 01] MS at eye level across the laminate counter in LOC01. Frame-left, Miller sits facing screen-right with a brass key resting flat under his right palm.
 
 [EXECUTION]
-[CAM 01] MS across counter -> [ACT] Miller slides the brass key forward with his right hand -> <metal scrape>
-[CAM 01] -> Miller says (low, steady) {Check the locker before dawn.} -> [ACT] Miller folds his right hand back onto his lap
+[CAM 01] -> [ACT] Miller slides the brass key forward across the counter with his right hand -> <metal scraping softly on laminate>
+[CAM 01] PUSHING IN slightly -> [ACT] Miller keeps his eyes fixed toward screen-right -> Miller says (low, steady) {Check the locker before dawn.} -> [ACT] Miller folds his right hand calmly back into his lap
 ```
 
-> 📖 For locked syntax regexes, Tagless export rules, and all 4 linter contracts, see the [**Grammar Contract**](docs/GRAMMAR_CONTRACT.md) and [**Glossary**](docs/GLOSSARY.md).
+### How It's Structured
+
+| Phase | Sections (**Macro-Blocks**) | What You Write Here |
+|---|---|---|
+| **Phase 1 — Staging** *(Before motion begins)* | `[INTENT]` `[LOGIC]` `[AESTHETIC]` `[OPENING]` | **Why** the scene exists, the **physical rules** of the room, the **look & sound** (plus optional shorthand like `LOC01`), and the **opening still frame**. |
+| **Phase 2 — Execution** *(Rolling timeline)* | `[EXECUTION]` | Each line is one moment (**Macro-State**). Inside a line, `->` chains single-focus **Sub-States** so camera, action, dialogue, and sound never collide. |
+
+### The 6 Building Blocks Inside `[EXECUTION]`
+
+| What You Want to Direct | Auteur Script Syntax | Quick Example |
+|---|---|---|
+| **Camera** | `[CAM 01] ...` or `[CAM] ...` | `[CAM 01] PUSHING IN slightly` *(or `[CAM 01] ->` to hold, `[CAM 02] CU ...` to cut)* |
+| **Physical Action** | `[ACT] ...` | `[ACT] Miller slides the brass key forward with his right hand` |
+| **Spoken / Sung Line** | `Name says (tone) {line}` | `Miller says (low, steady) {Check the locker before dawn.}` |
+| **Sound Effect (Foley)** | `<sound>` | `<metal scraping softly on laminate>` |
+| **Optional Music** | `(music cue)` | `(warm solo cello)` |
+| **Optional On-Screen Text** | `【text】` | `【3:14 AM】` |
+
+> Don't worry about memorizing tags—**Live Mode** gives you structured cards, inline highlighting, and `->` / `Enter` shortcuts as you type, plus **6 built-in example scripts** you can fork and learn from. When you want the complete specification, see the [**Glossary**](docs/GLOSSARY.md) and [**Grammar Contract**](docs/GRAMMAR_CONTRACT.md).
 
 ---
 
-## Editor Shortcuts & Navigation
+## How ScriptFlow Brings Auteur Script to Life
 
-| Shortcut | Action | Context |
-| :--- | :--- | :--- |
-| `⌘K` / `Ctrl+K` | **Quick Switch** | Open Spotlight script switcher across active, archived, and example scripts |
-| `⌘Z` / `Ctrl+Z` | **Undo** | Document edits (Live & Source modes) |
-| `⇧⌘Z` / `Ctrl+Y` | **Redo** | Document edits (Live & Source modes) |
-| `->` / `Enter` | **Chain Sub-State** | Focused Sub-State in Live Execution |
-| `Alt + ↑` / `↓` | **Move Sub-State** | Reorder focused Sub-State inside its Macro-State |
-| `Backspace` | **Merge Sub-State** | At column `0` of an indented `↳` Sub-State |
-| `↑` / `↓` | **Navigate** | Sub-State boundaries in Live Mode, or rows in Library / History |
-| `Esc` | **Dismiss / Blur** | Close active modal/popover, clear Graph trace, or blur Sub-State |
+Switch freely between **5 views** at the top of the workspace—every view reads directly from your **Auteur Script** plain text and updates in real time:
+
+### 1. `Live` — Guided Staging & Execution Editor
+Write **Staging** on the left and **Execution** on the right with a resizable split divider. Break Macro-State lines into indented `↳` Sub-States, reorder with drag-and-drop, and hover subtle margin dots for instant continuity hints.
+
+<p align="center"><img src="public/preview-live.jpg" alt="ScriptFlow Live split editor showing Phase 1 Staging and Phase 2 Execution" width="880" /></p>
+
+### 2. `Graph` — Visual Story & Camera Map
+See your **Auteur Script** as a spatial blueprint: characters, `[AESTHETIC]` lookbook tokens, camera setups, and every Macro-State grouped into **Shot Chambers** with curved `RECALL` lines whenever you return to an earlier camera.
+
+<p align="center"><img src="public/preview-graph.jpg" alt="ScriptFlow Graph view showing Shot Chambers, RECALL arcs, and Object Inspector" width="880" /></p>
+
+### 3. `Timeline` — Pacing & Rhythm Simulator
+Preview how your `[EXECUTION]` lines play out in real time. Watch a 60fps playhead sweep across **Visual** (`Camera`, `Action`, `Blocking`) and **Audio** (`Dialogue`, `Foley`, `Score`) tracks, turn on an optional pacing metronome or cut chimes, scrub through a cue-card filmstrip, or dock a local reference video to check timing side by side.
+
+https://github.com/user-attachments/assets/107d08d1-5c53-4d19-b0e9-99c3f8517afd
+
+<p align="center"><sub>Timeline view — 60fps playback across Visual and Audio lanes synced with the Cue Card strip.</sub></p>
+
+### 4. `Source` — Clean Plain-Text Editor
+Prefer editing your **Auteur Script** as pure text? Switch to a centered, distraction-free editor with **Find & Replace** (including Regex), **Safe Symbol Rename** (rename a character, `@ref`, or `[CAM 01]` everywhere at once), drag-and-drop `.txt`/`.md`/`.json` import, and one-click formatting.
+
+### 5. `Export` — Prompt & Prose Studio
+Turn your **Auteur Script** into ready-to-use outputs:
+- **Rule-Based Recipes:** Switch between **Split by Type**, **Shot List**, **Chronological**, or your own custom saved rules—with live word/character/token counts and tag-free text export.
+- **Optional AI Rewrite:** Turn your script into a natural **Brief** (a 3-paragraph story pitch), **Refine** rule-based output, or convert it into flowing **Prose**.
+- **Portable Packs & History:** Share export recipes as `.json` packs and revisit past AI rewrites anytime.
+
+<p align="center"><img src="public/preview-export.jpg" alt="ScriptFlow Export Studio showing Rules sidebar and formatted Markdown preview" width="880" /></p>
+
+---
+
+## Built-In Safety Nets & Optional Extras
+
+- **6 Forkable Example Scripts:** Explore *The Grand Continental*, *Simit and River Pebbles*, *Cappadocia Balloon Panic*, *Robert's Machu Picchu Trail Dispatch*, *Three Years Late*, and *Frequency Over Force*—click **Fork to Edit** to remix any scene.
+- **Deterministic Continuity Linter:** Quietly flags common pitfalls like confusing screen directions (`stage-left` vs. `frame-left`), camera redefinition drift, or unresolved dialogue lines before you export.
+- **Local Script Library & Version History:** Organize drafts into folders and tags, press `⌘K` / `Ctrl+K` to jump between scripts, and inspect automatic snapshots or a visual **Lineage Map** whenever you branch a scene.
+- **Optional AI Co-Writer (Bring Your Own Gemini Key):** Connect your own Gemini API key (stored strictly in your browser) to brainstorm in **Plan** (with interactive clarifying questions), draft or edit in **Write** (with hover-to-diff margin previews), and run fast **Quick Scan** or deep reviews in **Audit**.
+- **4 Reading Themes:** Switch between **Light**, **Warm**, **Dark**, and **Pure Black (OLED)**, adjust text size, and toggle inline guides in Settings.
+
+---
+
+## Take `auteur-script` Everywhere (Agent Skill)
+
+ScriptFlow ships with the standalone **`auteur-script`** skill inside [`.agents/skills/auteur-script/`](.agents/skills/auteur-script/SKILL.md), packaged with the release so external AI coding or writing agents know **Auteur Script** out of the box.
+
+What's inside the skill bundle:
+- **[`SKILL.md`](.agents/skills/auteur-script/SKILL.md) & Craft References:** Teaches agents the exact `v0.4.0` syntax, beginner-friendly clarifying interviews, camera/blocking craft, POV/drone scenes, and 5-Lens continuity audits.
+- **Worked Examples:** Ready-to-study Auteur Script templates in [`.agents/skills/auteur-script/examples/`](.agents/skills/auteur-script/examples/).
+- **Zero-Dependency CLI (`scripts/auteur-cli.mjs`):** Inspect, lint, slice for review, patch, format, and export tag-free prose directly with Node.js:
+
+```bash
+node .agents/skills/auteur-script/scripts/auteur-cli.mjs inspect path/to/script.txt --annotate
+node .agents/skills/auteur-script/scripts/auteur-cli.mjs lint path/to/script.txt
+node .agents/skills/auteur-script/scripts/auteur-cli.mjs tagless path/to/script.txt
+```
 
 ---
 
 ## Quickstart
 
 ### Prerequisites
-* [Node.js](https://nodejs.org/) (v18+ recommended) and npm
+* [Node.js](https://nodejs.org/) (`v18+` recommended) and `npm`
 
-### Installation & Development
+### Run ScriptFlow Locally
 ```bash
 # 1. Clone the repository
 git clone https://github.com/taruma/ScriptFlow.git
@@ -141,31 +174,54 @@ cd ScriptFlow
 # 2. Install dependencies
 npm install
 
-# 3. Start local development server
+# 3. Start the local studio
 npm run dev
 ```
 
-Open `http://localhost:3000` in your browser.
+Open `http://localhost:3000` in your browser, open any of the **6 example scripts** (or start a fresh scene), and start writing.
 
-### Browser-Local Privacy & BYOK Note
-
-ScriptFlow runs **100% client-side in your browser**—no backend server or proxy is required. All scripts, version snapshots, display preferences, and custom skills stay strictly local in browser IndexedDB and `localStorage`. The AI Assistant is completely optional: if enabled, your BYOK Gemini API key is stored locally in `localStorage` (or tab-scoped `sessionStorage` when **Session only** is enabled) and sent directly from your browser to the Gemini API only when you submit a prompt, run a Quick Scan, or manage Brief Files API attachments.
+### Privacy & Backups
+- **100% browser-local:** Your scripts, snapshots, reference assets, and preferences stay in browser `IndexedDB` and `localStorage`—no backend required.
+- **Optional AI key:** If you connect a Gemini API key, it stays in `localStorage` (or tab-only `sessionStorage`) and is only sent directly to the Gemini API when you submit a prompt, run a Quick Scan, or upload reference media.
+- **Back up anytime:** Use `File ▾ → Backup All Scripts` to export a portable `.json` backup of your library.
 
 ---
 
-## Available Commands
+## Essential Keyboard Shortcuts
+
+| Shortcut | Action | Where |
+| :--- | :--- | :--- |
+| `⌘K` / `Ctrl+K` | **Quick Switch** | Jump across active, archived, and example scripts |
+| `⌘Z` / `Ctrl+Z` | **Undo** | Document edits (`Live` & `Source` modes) |
+| `⇧⌘Z` / `Ctrl+Y` | **Redo** | Document edits (`Live` & `Source` modes) |
+| `->` / `Enter` | **Split Sub-State** | Start the next `↳` Sub-State in `Live` Execution |
+| `Alt + ↑` / `↓` | **Reorder Sub-State** | Move the focused Sub-State up or down |
+| `Backspace` | **Merge Sub-State** | At the start of an indented `↳` Sub-State |
+| `↑` / `↓` | **Navigate** | Move between Sub-States, or Library/History rows |
+| `Esc` | **Close / Blur** | Dismiss popups, clear Graph focus, or exit field |
+
+---
+
+## For Developers & Contributors
+
+<details>
+<summary><strong>🛠️ Expand technical details, commands, architecture, JSON IR, and full documentation map</strong></summary>
+
+### Version Separation
+- **ScriptFlow Application (`v1.4.0`):** Tracks the editor UI, Graph View, Timeline View, Prompt Export Studio, local Library & Version History, and BYOK AI Assistant in `package.json`, [`CHANGELOG.md`](CHANGELOG.md), and [`docs/release/v1.4.0.md`](docs/release/v1.4.0.md).
+- **Auteur Script Specification (`v0.4.0` — Locked):** Tracks the canonical inline syntax, deterministic Script Supervisor linter, and programmatic JSON IR schema (`AUTEUR_IR_SCHEMA_VERSION = "0.4.0"`) separately in [`docs/SPEC_CHANGELOG.md`](docs/SPEC_CHANGELOG.md).
+
+### Available Commands
 
 | Command | Task | Description |
 | :--- | :--- | :--- |
 | `npm run dev` | **Local Studio** | Starts Vite development server at `http://localhost:3000` |
-| `npm test` | **Unit Test Suite** | Runs `513` deterministic tests across `43` files via Vitest |
+| `npm test` | **Unit Test Suite** | Runs `516` deterministic tests across `43` files via Vitest |
 | `npm run lint` | **Type Check** | Runs strict TypeScript type-checking (`tsc --noEmit`) |
 | `npm run build` | **Typecheck & Bundle** | Runs `tsc --noEmit && vite build` to emit `dist/` |
 | `npm run preview` | **Preview Build** | Serves the production Vite build locally |
 
----
-
-## Architecture & Living Documentation Suite
+### Architecture & Programmatic IR
 
 ScriptFlow enforces a strict pure-core boundary: **`src/core/` contains zero React, zero DOM, and zero `localStorage` dependencies**, deriving AST, extracted metadata, diagnostics, highlights, and JSON envelopes synchronously from `rawText`.
 
@@ -175,13 +231,22 @@ graph TD
   L2 --> L3["Presentational React Shell (src/components/: Live 40/60, Graph View, Timeline View, Source, Export Studio, Library, History, AI Canvas, Debug)"]
 ```
 
-### Documentation Sitemap
+- **Programmatic IR & Patch Engine:** Pure TypeScript + Zod `AuteurScriptIR`, `AuteurEnvelope`, transactional `applyAuteurPatch()`, `projectAuteurPatchPreview()`, Composable Lens Slicer (`AUDIT_LENS_PRESETS`), `getAuteurJsonSchemas()`, and a zero-cost-when-closed 5-tab Debug Drawer.
+
+### Tech Stack
+* **Pure Core & Schema Engine:** TypeScript (`7.0`), [Zod](https://zod.dev/) (`v4`)
+* **UI & Styling:** [React 19](https://react.dev/), [Tailwind CSS v4](https://tailwindcss.com/), [Lucide React](https://lucide.dev/), [Vite 8](https://vite.dev/)
+* **Graph View & Drag-and-Drop:** [React Flow (`@xyflow/react`)](https://reactflow.dev/) (`v13`), [`@dnd-kit`](https://dndkit.com/)
+* **Optional AI Runtime (BYOK):** [`@google/genai`](https://github.com/googleapis/js-genai) (Interactions API, `v1beta` Decisions API, Files API)
+* **Local Persistence & Testing:** Browser IndexedDB + `localStorage`, [Vitest](https://vitest.dev/) (`516` tests across `43` files)
+
+### Full Documentation Sitemap
 
 | Document | Purpose |
 |---|---|
-| [`docs/release/v1.4.0.md`](docs/release/v1.4.0.md) | **ScriptFlow `v1.4.0`** release notes (3-Column Prompt Export Studio, Library Created Sort/Topology/Family Archive, Untouched Blank Auto-Prune, `drone_pov`, Craft Pack `0.4.0-k10`). |
-| [`docs/release/v1.3.0.md`](docs/release/v1.3.0.md) | **ScriptFlow `v1.3.0`** release notes (Temporal Score Timeline View, AI & Studio Usage Dashboard, Context Profiles, Timestamps, Named Cameras, `0.4.0-k8` & `0.4.0-qs4`). |
-| [`docs/release/v1.2.0.md`](docs/release/v1.2.0.md) | **ScriptFlow `v1.2.0`** release notes (3-Pane Library & Archive, IndexedDB `v4` Asset Library, `Plan · Write · Audit`, 7-Tool Harness, Composer Attachments & Cache Telemetry). |
+| [`docs/release/v1.4.0.md`](docs/release/v1.4.0.md) | **ScriptFlow `v1.4.0`** release notes (3-Column Prompt Export Studio, Library Topology & Family Archive, `drone_pov`, Craft Pack `0.4.0-k10`). |
+| [`docs/release/v1.3.0.md`](docs/release/v1.3.0.md) | **ScriptFlow `v1.3.0`** release notes (Temporal Score Timeline View, AI & Studio Usage Dashboard, Context Profiles, Timestamps, Named Cameras). |
+| [`docs/release/v1.2.0.md`](docs/release/v1.2.0.md) | **ScriptFlow `v1.2.0`** release notes (3-Pane Library & Archive, Asset Library, `Plan · Write · Audit`, 7-Tool Harness, Attachments & Cache Telemetry). |
 | [`docs/release/v1.1.0.md`](docs/release/v1.1.0.md) | **ScriptFlow `v1.1.0`** release notes (AI Session History, Cache-Stable 3-Zone Prompts, Stepped `ask_question`, URL Deep-Linking). |
 | [`docs/release/v1.0.0.md`](docs/release/v1.0.0.md) | **ScriptFlow `v1.0.0`** initial release notes, feature overview, and verification summary. |
 | [`CHANGELOG.md`](CHANGELOG.md) | Keep-a-Changelog application release history (`v1.4.0`). |
@@ -198,15 +263,7 @@ graph TD
 | [`docs/AI_ASSISTANT_WALKTHROUGH.md`](docs/AI_ASSISTANT_WALKTHROUGH.md) | End-to-end guide to BYOK setup, `Plan`/`Write`/`Audit` focus, `Proceed to Write`, all 7 local AI tools, Quick Scan, Brief modal, Context Inspector, and Trace Inspector. |
 | [`docs/AI_SKILLS_GUIDE.md`](docs/AI_SKILLS_GUIDE.md) | User & developer SSOT for authoring, evaluating, and cataloging Markdown AI skills (plus when to build a custom Function Tool). |
 
----
-
-## Tech Stack
-
-* **Pure Core & Schema Engine**: TypeScript (`7.0`), [Zod](https://zod.dev/) (`v4`)
-* **UI & Styling**: [React 19](https://react.dev/), [Tailwind CSS v4](https://tailwindcss.com/), [Lucide React](https://lucide.dev/), [Vite 8](https://vite.dev/)
-* **Graph View & Drag-and-Drop**: [React Flow (`@xyflow/react`)](https://reactflow.dev/) (`v13`), [`@dnd-kit`](https://dndkit.com/)
-* **Optional AI Runtime (BYOK)**: [`@google/genai`](https://github.com/googleapis/js-genai) (Interactions API, `v1beta` Decisions API, Files API)
-* **Local Persistence & Testing**: Browser IndexedDB + `localStorage`, [Vitest](https://vitest.dev/) (`513` tests across `43` files)
+</details>
 
 ---
 
@@ -219,7 +276,7 @@ graph TD
 * **Attribution**: If ScriptFlow inspires your writing, toolmaking, or cinema study, a shout-out or link back to [github.com/taruma/ScriptFlow](https://github.com/taruma/ScriptFlow) is always appreciated!
 
 > [!WARNING]
-> **Vibe-Coded Disclaimer**: This software was built through exploratory AI-assisted pair programming and rapid iterations. While backed by 513 unit tests and strict TypeScript checks, always back up important scripts (via `File ▾ → Backup All Scripts`).
+> **Vibe-Coded Disclaimer**: This software was built through exploratory AI-assisted pair programming and rapid iterations. While backed by 516 unit tests and strict TypeScript checks, always back up important scripts (via `File ▾ → Backup All Scripts`).
 
 ---
 
