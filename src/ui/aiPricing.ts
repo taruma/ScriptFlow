@@ -1,8 +1,8 @@
 import type {QuickScanTrace} from '../services/geminiDecisions.ts';
 import type {AgentTurnTrace} from '../services/geminiInteractions.ts';
-import type {GeminiModelId} from './aiSettings.ts';
+import type {KnownGeminiModelId} from './aiSettings.ts';
 
-export type PricingModelId = GeminiModelId | 'gemini-decision-1';
+export type PricingModelId = KnownGeminiModelId | 'gemini-decision-1';
 
 /**
  * Timestamp (UTC) when `gemini-4-carbon` introductory promotional pricing ends

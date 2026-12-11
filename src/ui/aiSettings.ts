@@ -6,9 +6,9 @@ export type {QuickScanSensitivity};
 export type GeminiModelId =
   | 'gemini-4-hydrogen'
   | 'gemini-4-neon'
-  | 'gemini-4-carbon'
-  | 'gemini-3.8-flash'
-  | 'gemini-3.5-flash-lite';
+  | 'gemini-4-carbon';
+export type LegacyGeminiModelId = 'gemini-3.8-flash' | 'gemini-3.5-flash-lite';
+export type KnownGeminiModelId = GeminiModelId | LegacyGeminiModelId;
 export type ReasoningLevel = 'low' | 'medium' | 'high';
 
 export interface QuickScanSensitivityOption {
@@ -37,14 +37,20 @@ export const QUICK_SCAN_SENSITIVITY_OPTIONS: readonly QuickScanSensitivityOption
   },
 ] as const;
 
-export interface GeminiModelOption {
-  id: GeminiModelId;
+export interface KnownGeminiModelOption {
+  id: KnownGeminiModelId;
   label: string;
   shortLabel: string;
   compactDesc: string;
   description: string;
   tier: 'lite' | 'flash' | 'fast' | 'balanced' | 'deep';
   family: 'gemini-4' | 'gemini-3-flash';
+}
+
+export interface GeminiModelOption extends KnownGeminiModelOption {
+  id: GeminiModelId;
+  tier: 'fast' | 'balanced' | 'deep';
+  family: 'gemini-4';
 }
 
 export interface ReasoningLevelOption {
@@ -87,6 +93,13 @@ export const GEMINI_MODEL_OPTIONS: readonly GeminiModelOption[] = [
     tier: 'deep',
     family: 'gemini-4',
   },
+] as const;
+
+/**
+ * Retired Gemini 3.x model metadata retained strictly for rendering historical
+ * sessions, turn traces, export history, and Usage Analytics without fallback mislabeling.
+ */
+export const LEGACY_GEMINI_MODEL_OPTIONS: readonly KnownGeminiModelOption[] = [
   {
     id: 'gemini-3.8-flash',
     label: 'Gemini 3.8 Flash',
@@ -128,6 +141,10 @@ export const REASONING_LEVEL_OPTIONS: readonly ReasoningLevelOption[] = [
 ] as const;
 
 const VALID_MODELS = new Set<string>(GEMINI_MODEL_OPTIONS.map((m) => m.id));
+const VALID_KNOWN_MODELS = new Set<string>([
+  ...GEMINI_MODEL_OPTIONS.map((m) => m.id),
+  ...LEGACY_GEMINI_MODEL_OPTIONS.map((m) => m.id),
+]);
 const VALID_REASONING_LEVELS = new Set<string>(REASONING_LEVEL_OPTIONS.map((r) => r.id));
 const VALID_QUICK_SCAN_SENSITIVITIES = new Set<string>(
   QUICK_SCAN_SENSITIVITY_OPTIONS.map((s) => s.id)
@@ -236,6 +253,10 @@ export function isGeminiModelId(value: unknown): value is GeminiModelId {
   return typeof value === 'string' && VALID_MODELS.has(value);
 }
 
+export function isKnownGeminiModelId(value: unknown): value is KnownGeminiModelId {
+  return typeof value === 'string' && VALID_KNOWN_MODELS.has(value);
+}
+
 export function isReasoningLevel(value: unknown): value is ReasoningLevel {
   return typeof value === 'string' && VALID_REASONING_LEVELS.has(value);
 }
@@ -244,9 +265,11 @@ export function isQuickScanSensitivity(value: unknown): value is QuickScanSensit
   return typeof value === 'string' && VALID_QUICK_SCAN_SENSITIVITIES.has(value);
 }
 
-export function getGeminiModelOption(model: GeminiModelId): GeminiModelOption {
+export function getGeminiModelOption(model: KnownGeminiModelId): KnownGeminiModelOption {
   return (
-    GEMINI_MODEL_OPTIONS.find((option) => option.id === model) ?? GEMINI_MODEL_OPTIONS[0]
+    GEMINI_MODEL_OPTIONS.find((option) => option.id === model) ??
+    LEGACY_GEMINI_MODEL_OPTIONS.find((option) => option.id === model) ??
+    GEMINI_MODEL_OPTIONS[0]
   );
 }
 
@@ -277,6 +300,7 @@ function sanitizePersistedPrefs(input: unknown): PersistedAiPrefs {
     };
   }
   const record = input as Record<string, unknown>;
+  // Retired Gemini 3.x selections (gemini-3.8-flash, gemini-3.5-flash-lite) fall through to DEFAULT_AI_SETTINGS.model (gemini-4-hydrogen).
   const resolvedModel: GeminiModelId = isGeminiModelId(record.model)
     ? record.model
     : record.model === 'gemini-4-argon'

@@ -555,7 +555,6 @@ export const AI_LABELS = {
       modelLabel: 'Gemini Model',
       modelMetaHint: '1M context · in / out per 1M',
       modelPromoBadge: 'promo',
-      modelLiteBadge: 'budget',
       modelGroupAria: 'Gemini model selection',
       reasoningLabel: 'Reasoning Level',
       reasoningGroupAria: 'Reasoning level selection',

@@ -1026,7 +1026,7 @@ describe('geminiInteractions streaming agent client', () => {
     try {
       await runGeminiAgentTurn({
         apiKey: 'AIza-test',
-        model: 'gemini-3.5-flash-lite',
+        model: 'gemini-4-hydrogen',
         reasoningLevel: 'high',
         mode: 'draft',
         focus: 'write',

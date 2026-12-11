@@ -1,5 +1,5 @@
 import type {LintRuleOverrides} from '../../core/index.ts';
-import type {GeminiModelId, ReasoningLevel} from '../../ui/aiSettings.ts';
+import type {GeminiModelId, KnownGeminiModelId, ReasoningLevel} from '../../ui/aiSettings.ts';
 import type {
   AskQuestionMode,
   AssistantFocus,
@@ -39,7 +39,7 @@ export interface AgentToolCallTrace {
 }
 
 export interface AgentRoundRequestTrace {
-  model: GeminiModelId;
+  model: KnownGeminiModelId;
   previous_interaction_id: string | null;
   generation_config: {
     thinking_level: ReasoningLevel;
@@ -68,7 +68,7 @@ export interface AgentRoundTrace {
 }
 
 export interface AgentTurnTrace {
-  model: GeminiModelId;
+  model: KnownGeminiModelId;
   reasoningLevel: ReasoningLevel;
   mode: AssistantMode;
   focus: AssistantFocus;

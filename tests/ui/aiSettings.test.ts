@@ -7,8 +7,12 @@ import {
   DEFAULT_GEMINI_MODEL,
   DEFAULT_REASONING_LEVEL,
   GEMINI_MODEL_OPTIONS,
+  getGeminiModelOption,
   hasConfiguredApiKey,
   isDefaultAiPreferences,
+  isGeminiModelId,
+  isKnownGeminiModelId,
+  LEGACY_GEMINI_MODEL_OPTIONS,
   loadStoredAiSettings,
   REASONING_LEVEL_OPTIONS,
   resetAiPreferencesToDefault,
@@ -23,6 +27,8 @@ describe('aiSettings BYOK persistence and Gemini model catalog', () => {
       'gemini-4-hydrogen',
       'gemini-4-neon',
       'gemini-4-carbon',
+    ]);
+    expect(LEGACY_GEMINI_MODEL_OPTIONS.map((m) => m.id)).toEqual([
       'gemini-3.8-flash',
       'gemini-3.5-flash-lite',
     ]);
@@ -128,10 +134,19 @@ describe('aiSettings BYOK persistence and Gemini model catalog', () => {
       'gemini-4-neon'
     );
 
-    // Gemini 3.8 Flash is accepted as a valid persisted model selection
+    // Retired Gemini 3.x selections migrate cleanly to gemini-4-hydrogen while remaining known for historical display
     expect(sanitizeAiSettings({model: 'gemini-3.8-flash', reasoningLevel: 'medium'}).model).toBe(
-      'gemini-3.8-flash'
+      'gemini-4-hydrogen'
     );
+    expect(
+      sanitizeAiSettings({model: 'gemini-3.5-flash-lite', reasoningLevel: 'low'}).model
+    ).toBe('gemini-4-hydrogen');
+    expect(isGeminiModelId('gemini-3.8-flash')).toBe(false);
+    expect(isGeminiModelId('gemini-3.5-flash-lite')).toBe(false);
+    expect(isKnownGeminiModelId('gemini-3.8-flash')).toBe(true);
+    expect(isKnownGeminiModelId('gemini-3.5-flash-lite')).toBe(true);
+    expect(getGeminiModelOption('gemini-3.8-flash').label).toBe('Gemini 3.8 Flash');
+    expect(getGeminiModelOption('gemini-3.5-flash-lite').label).toBe('Gemini 3.5 Flash-Lite');
 
     expect(
       sanitizeAiSettings({

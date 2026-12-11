@@ -4,10 +4,10 @@ import {formatBackupByteSize} from './aiSessions.ts';
 import {
   DEFAULT_GEMINI_MODEL,
   DEFAULT_REASONING_LEVEL,
-  GEMINI_MODEL_OPTIONS,
   REASONING_LEVEL_OPTIONS,
   getGeminiModelOption,
-  type GeminiModelId,
+  isKnownGeminiModelId,
+  type KnownGeminiModelId,
   type ReasoningLevel,
 } from './aiSettings.ts';
 import {
@@ -52,7 +52,7 @@ export interface PromptExportHistoryRecord {
   presetId?: string;
   presetName?: string;
   presetWasModified?: boolean;
-  model?: GeminiModelId;
+  model?: KnownGeminiModelId;
   reasoningLevel?: ReasoningLevel;
   config: AiRewriteConfig;
   inputText: string;
@@ -200,10 +200,9 @@ export function sanitizePromptExportHistoryRecord(raw: unknown): PromptExportHis
       ? (rec.config as Record<string, unknown>)
       : {};
   const rawModel = typeof rec.model === 'string' ? rec.model : legacyConfigObj.model;
-  const model: GeminiModelId =
-    typeof rawModel === 'string' && GEMINI_MODEL_OPTIONS.some((m) => m.id === rawModel)
-      ? (rawModel as GeminiModelId)
-      : DEFAULT_GEMINI_MODEL;
+  const model: KnownGeminiModelId = isKnownGeminiModelId(rawModel)
+    ? rawModel
+    : DEFAULT_GEMINI_MODEL;
   const rawReasoning =
     typeof rec.reasoningLevel === 'string'
       ? rec.reasoningLevel

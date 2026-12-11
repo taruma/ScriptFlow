@@ -11,7 +11,7 @@ import {
   formatCacheHitPercent,
   formatUsdBreakdown,
 } from '../aiPricing.ts';
-import type {GeminiModelId} from '../aiSettings.ts';
+import type {KnownGeminiModelId} from '../aiSettings.ts';
 import type {ScriptRecord} from '../library/dbTypes.ts';
 import {formatExportTimestamp, slugifyFilename} from '../scriptLibraryCodec.ts';
 import {
@@ -80,7 +80,7 @@ export interface AiSessionRecord {
   scriptTitleSnapshot: string;
   focus: AssistantFocus;
   selectedTargetKey: string;
-  model: GeminiModelId;
+  model: KnownGeminiModelId;
   messageCount: number;
   turnCount: number;
   estimatedCostUsd: number;
@@ -937,7 +937,7 @@ export interface AiSessionJsonExportPayload {
     scriptStatus?: AiSessionScriptStatus;
     focus: AssistantFocus;
     selectedTargetKey: string;
-    model: GeminiModelId;
+    model: KnownGeminiModelId;
     messageCount: number;
     turnCount: number;
     estimatedCostUsd: number;
@@ -1239,7 +1239,7 @@ export interface AiSessionConversationJsonPayload {
     resolvedScriptTitle?: string;
     scriptStatus?: AiSessionScriptStatus;
     focus: AssistantFocus;
-    model: GeminiModelId;
+    model: KnownGeminiModelId;
     turnCount: number;
     estimatedCostUsd: number;
     cacheHitRate?: number | null;

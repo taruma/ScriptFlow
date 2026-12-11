@@ -18,6 +18,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - **Mid-Line `CUT` / `RECALL` / `MOVE` Dashed Hairlines & Cue Carousel Headers (`TimelineScoreCanvas.tsx`, `TimelineCueCarousel.tsx`)**: Added vertical mid-line dashed hairlines with `CUT` / `RECALL` (rose) and `MOVE` (sky) sticky badges at intra-Macro-State split boundaries, and updated Cue Carousel badges to display collapsed multi-camera sequences (`CAM 01 → CAM 02 → CAM 03`).
 
 ### Changed
+- **Retire Gemini 3.x Models from Active Selection (`src/ui/aiSettings.ts`, `src/components/AiSettingsModal.tsx`, `src/ui/aiPricing.ts`, `src/ui/ai/sessionStore.ts`, `src/ui/promptExportHistory.ts`)**:
+  - Removed `gemini-3.8-flash` and `gemini-3.5-flash-lite` from active model selection (`GeminiModelId`, `GEMINI_MODEL_OPTIONS`, and the AI Settings modal) and automatically migrated persisted `localStorage` selections of retired 3.x models to `gemini-4-hydrogen`.
+  - Preserved `LEGACY_GEMINI_MODEL_OPTIONS`, `KnownGeminiModelId`, and historical `PricingModelId` rate cards so previously saved AI chat sessions, turn traces, Prompt Export history runs, and Usage Dashboard analytics continue to display accurate `"Gemini 3.8 Flash"` / `"Gemini 3.5 Flash-Lite"` labels and USD cost totals.
 - **Multi-`[CAM]` Camera Continuity & Topology Extraction (`src/core/extractor.ts`, `src/ui/scriptLibraryView.ts`)**: Updated `extractCameraContinuity()` to register every mid-line `[CAM ##]` slot in `cameraSlots` and carry the beat's **exiting** camera slot into subsequent beats (`HOLD` / `CUT` / `RECALL`), and aligned `inferSceneTopologyFromDocument()` and `scanExecutionMetricsFast()` to detect numbered mid-line slots when inferring `multi_camera_coverage`.
 
 ---

@@ -310,6 +310,12 @@ describe('promptExportHistory preset add/replace & downloads/backup', () => {
     expect(compactBackup.payload.includesInputText).toBe(false);
     expect(compactBackup.payload.runs[1]?.thoughtSummary).toBe('');
     expect(compactBackup.payload.runs[1]?.inputText).toBe('');
+
+    const legacyRun = makeRun({
+      id: 'pxh-legacy-3x',
+      model: 'gemini-3.8-flash',
+    });
+    expect(legacyRun.model).toBe('gemini-3.8-flash');
   });
 });
 
