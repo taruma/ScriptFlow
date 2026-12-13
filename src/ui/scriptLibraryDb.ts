@@ -15,6 +15,7 @@ import {
   type PromptExportHistoryRecord,
 } from './promptExportHistory.ts';
 import {
+  getQuickSnapshotSkipReason,
   MAX_AUTO_SNAPSHOTS_PER_SCRIPT,
   selectSnapshotsToPrune,
   shouldSkipAutoSnapshot,
@@ -210,6 +211,13 @@ export function createScriptLibraryStore(
   let hasPendingFallbackData = false;
   let hasWarnedFallback = false;
   let reconcilePromise: Promise<FallbackReconcileResult> | null = null;
+  const snapshotListeners = new Set<() => void>();
+
+  const notifySnapshotsChanged = () => {
+    for (const listener of snapshotListeners) {
+      listener();
+    }
+  };
 
   const warnFallbackOnce = (reason: unknown): void => {
     if (hasWarnedFallback) return;
@@ -548,7 +556,7 @@ export function createScriptLibraryStore(
     async delete(id: string): Promise<void> {
       const cleanId = id.trim();
       if (!cleanId) return;
-      return runWithFallback(
+      await runWithFallback(
         (db) => idbDelete(db, cleanId),
         (map) => {
           map.delete(cleanId);
@@ -556,12 +564,13 @@ export function createScriptLibraryStore(
           deleteFallbackSnapshotsForScripts(new Set([cleanId]));
         }
       );
+      notifySnapshotsChanged();
     },
 
     async bulkDelete(ids: readonly string[]): Promise<void> {
       const cleanIds = Array.from(new Set(ids.map((id) => id.trim()).filter((id) => id.length > 0)));
       if (cleanIds.length === 0) return;
-      return runWithFallback(
+      await runWithFallback(
         (db) => idbBulkDelete(db, cleanIds),
         (map) => {
           for (const id of cleanIds) {
@@ -571,10 +580,11 @@ export function createScriptLibraryStore(
           deleteFallbackSnapshotsForScripts(new Set(cleanIds));
         }
       );
+      notifySnapshotsChanged();
     },
 
     async clearAll(): Promise<void> {
-      return runWithFallback(
+      await runWithFallback(
         (db) => idbClearAll(db),
         (map) => {
           map.clear();
@@ -585,6 +595,7 @@ export function createScriptLibraryStore(
           hasPendingFallbackData = false;
         }
       );
+      notifySnapshotsChanged();
     },
 
     async listSnapshots(scriptId: string): Promise<ScriptSnapshot[]> {
@@ -625,6 +636,9 @@ export function createScriptLibraryStore(
       if (shouldSkipAutoSnapshot(existing[0], input.rawText, input.trigger)) {
         return null;
       }
+      if (input.skipIfUnchanged && getQuickSnapshotSkipReason(existing[0], input.rawText) !== null) {
+        return null;
+      }
 
       const latestCreatedAt = existing[0]?.createdAt ?? 0;
       const resolvedCreatedAt =
@@ -647,7 +661,7 @@ export function createScriptLibraryStore(
         input.maxAuto ?? MAX_AUTO_SNAPSHOTS_PER_SCRIPT
       );
 
-      return runWithFallback(
+      const saved = await runWithFallback(
         (db) => idbPutSnapshotAndPrune(db, candidate, pruneIds),
         () => {
           const snapMap = ensureFallbackSnapshotsMap();
@@ -660,6 +674,8 @@ export function createScriptLibraryStore(
           return {...candidate};
         }
       );
+      notifySnapshotsChanged();
+      return saved;
     },
 
     async updateSnapshot(
@@ -668,7 +684,7 @@ export function createScriptLibraryStore(
     ): Promise<ScriptSnapshot | null> {
       const cleanId = id.trim();
       if (!cleanId) return null;
-      return runWithFallback(
+      const updated = await runWithFallback(
         (db) => idbUpdateSnapshot(db, cleanId, patch),
         () => {
           const snapMap = ensureFallbackSnapshotsMap();
@@ -688,12 +704,16 @@ export function createScriptLibraryStore(
           return {...next};
         }
       );
+      if (updated) {
+        notifySnapshotsChanged();
+      }
+      return updated;
     },
 
     async deleteSnapshot(id: string): Promise<void> {
       const cleanId = id.trim();
       if (!cleanId) return;
-      return runWithFallback(
+      await runWithFallback(
         (db) => idbDeleteSnapshot(db, cleanId),
         () => {
           const snapMap = ensureFallbackSnapshotsMap();
@@ -702,17 +722,26 @@ export function createScriptLibraryStore(
           }
         }
       );
+      notifySnapshotsChanged();
     },
 
     async clearSnapshotsForScript(scriptId: string): Promise<void> {
       const cleanScriptId = scriptId.trim();
       if (!cleanScriptId) return;
-      return runWithFallback(
+      await runWithFallback(
         (db) => idbClearSnapshotsForScript(db, cleanScriptId),
         () => {
           deleteFallbackSnapshotsForScripts(new Set([cleanScriptId]));
         }
       );
+      notifySnapshotsChanged();
+    },
+
+    subscribeSnapshots(listener: () => void): () => void {
+      snapshotListeners.add(listener);
+      return () => {
+        snapshotListeners.delete(listener);
+      };
     },
 
     async listAiSessions(): Promise<AiSessionRecord[]> {
@@ -1120,7 +1149,11 @@ export function createScriptLibraryStore(
         return {mergedScripts: 0, mergedSnapshots: 0, mergedAiSessions: 0};
       }
       try {
-        return await runMergeFallbackIntoDb(db);
+        const result = await runMergeFallbackIntoDb(db);
+        if (result.mergedSnapshots > 0) {
+          notifySnapshotsChanged();
+        }
+        return result;
       } catch (error) {
         warnFallbackOnce(error);
         return {mergedScripts: 0, mergedSnapshots: 0, mergedAiSessions: 0};

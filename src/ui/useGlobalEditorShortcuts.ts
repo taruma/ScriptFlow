@@ -1,7 +1,7 @@
 import {useEffect} from 'react';
 import {isMultiBlockAuteurScript} from '../core/index.ts';
 import type {ViewMode} from '../components/TopSlateBar.tsx';
-import {matchHistoryShortcut} from './historyShortcuts.ts';
+import {matchHistoryShortcut, matchSaveSnapshotShortcut} from './historyShortcuts.ts';
 import {UI_LABELS} from './labels.ts';
 import type {ReadOnlyReason} from './scriptLibraryView.ts';
 import type {UseScriptLibraryResult} from './useScriptLibrary.ts';
@@ -33,6 +33,7 @@ export interface UseGlobalEditorShortcutsOptions {
   onSwitchToLive: () => void;
   onUndo: () => void;
   onRedo: () => void;
+  onSaveSnapshot?: () => void;
   onToggleQuickSwitcher?: () => void;
   onToast: (message: string) => void;
 }
@@ -54,6 +55,7 @@ export function useGlobalEditorShortcuts({
   onSwitchToLive,
   onUndo,
   onRedo,
+  onSaveSnapshot,
   onToggleQuickSwitcher,
   onToast,
 }: UseGlobalEditorShortcutsOptions): void {
@@ -185,4 +187,31 @@ export function useGlobalEditorShortcuts({
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [viewMode, isReadOnly, isModalOpen, onUndo, onRedo]);
+
+  // Quick Save Snapshot shortcut (Cmd/Ctrl+S)
+  useEffect(() => {
+    if (!onSaveSnapshot) return;
+
+    const handleSaveSnapshotKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (!matchSaveSnapshotShortcut(event)) return;
+      if (isNarrowReadOnly || isModalOpen) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+
+      event.preventDefault();
+      if (isReadOnly) {
+        onToast(
+          readOnlyReason === 'archived'
+            ? UI_LABELS.toasts.snapshotBlockedArchived
+            : UI_LABELS.toasts.snapshotBlockedReadOnly
+        );
+        return;
+      }
+
+      onSaveSnapshot();
+    };
+
+    document.addEventListener('keydown', handleSaveSnapshotKeyDown);
+    return () => document.removeEventListener('keydown', handleSaveSnapshotKeyDown);
+  }, [isReadOnly, readOnlyReason, isNarrowReadOnly, isModalOpen, onSaveSnapshot, onToast]);
 }

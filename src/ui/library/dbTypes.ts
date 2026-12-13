@@ -28,6 +28,7 @@ export interface SaveSnapshotInput {
   createdAt?: number;
   id?: string;
   maxAuto?: number;
+  skipIfUnchanged?: boolean;
 }
 
 export interface ScriptRecord {
@@ -141,6 +142,7 @@ export interface ScriptLibraryStore {
   ): Promise<ScriptSnapshot | null>;
   deleteSnapshot(id: string): Promise<void>;
   clearSnapshotsForScript(scriptId: string): Promise<void>;
+  subscribeSnapshots(listener: () => void): () => void;
   listAiSessions(): Promise<AiSessionRecord[]>;
   getAiSession(id: string): Promise<AiSessionRecord | null>;
   saveAiSession(

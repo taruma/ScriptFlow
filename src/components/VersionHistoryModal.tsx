@@ -42,6 +42,7 @@ import {ScriptLineageTree} from './library/ScriptLineageTree.tsx';
 
 export interface VersionHistoryModalProps {
   isOpen: boolean;
+  initialTab?: 'snapshots' | 'lineage';
   onClose: () => void;
   activeScript: ActiveScriptRef;
   scriptId: string;
@@ -90,6 +91,7 @@ export function VersionHistoryModal(props: VersionHistoryModalProps) {
 }
 
 function VersionHistoryModalContent({
+  initialTab,
   onClose,
   activeScript,
   scriptId,
@@ -144,8 +146,8 @@ function VersionHistoryModalContent({
         ? allLineageNodes.length
         : 1;
 
-  const [activeTab, setActiveTab] = useState<ModalTab>(() =>
-    familyMemberCount > 1 ? 'lineage' : 'snapshots'
+  const [activeTab, setActiveTab] = useState<ModalTab>(
+    () => initialTab ?? (familyMemberCount > 1 ? 'lineage' : 'snapshots')
   );
   const [snapshots, setSnapshots] = useState<ScriptSnapshot[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(activeScript.kind === 'custom');

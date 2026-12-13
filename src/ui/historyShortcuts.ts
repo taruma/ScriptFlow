@@ -32,3 +32,13 @@ export function matchHistoryShortcut(event: HistoryKeyEventLike): HistoryShortcu
 
   return null;
 }
+
+/**
+ * Matches the cross-platform Save Snapshot shortcut (`Cmd+S` / `Ctrl+S` without Shift, Alt, or IME composition).
+ */
+export function matchSaveSnapshotShortcut(event: HistoryKeyEventLike): boolean {
+  if (event.isComposing || event.altKey || event.shiftKey) {
+    return false;
+  }
+  return (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's';
+}

@@ -12,6 +12,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Top-Bar Snapshot Count Button & `Cmd/Ctrl+S` Quick Snapshot Shortcut (`TopSlateBar.tsx`, `VersionHistoryModal.tsx`, `useGlobalEditorShortcuts.ts`, `useLibrarySnapshots.ts`, `scriptSnapshots.ts`, `scriptLibraryDb.ts`, `historyShortcuts.ts`)**:
+  - Added a live Snapshot counter button (`<History /> N`) beside the clickable `<GitFork /> N` Lineage button in `TopSlateBar` (opening `VersionHistoryModal` directly to the `Snapshots` or `Lineage Map` tab via `initialTab`) kept synchronously updated via `scriptLibraryDb.subscribeSnapshots()`.
+  - Added global `Cmd/Ctrl+S` (`matchSaveSnapshotShortcut()`) to save a manual snapshot outside modals (and block read-only examples/archived scripts cleanly with targeted toasts), skipping empty or unchanged scripts (`getQuickSnapshotSkipReason()` / `skipIfUnchanged`) so consecutive identical snapshots are never saved and notify `"No changes since last snapshot"`.
+
+### Changed
+- **Direct Inline Scene Title Editing in Top Bar (`TopSlateBar.tsx`, `App.tsx`, `src/ui/labels/editor.ts`)**: Replaced the clickable Scene Title modal button with a direct inline editable title field (`data-native-undo="true"`, `Enter` commits, `Escape` reverts, blur trims or restores `Untitled Scene`; static text when read-only) while moving modal access onto the dedicated Lineage and Snapshot count buttons.
+
 ### Fixed
 - **Hardened `ask_question` Tool Invocation, Focus Directives & Pause/Resume Recovery (`src/services/knowledge/protocol.ts`, `src/services/tools/declarations.ts`, `src/services/auteurKnowledge.ts`, `src/services/geminiInteractions.ts`, `src/ui/ai/messageReducers.ts`, `src/components/ai/sidebar/useAiChatOrchestrator.ts`)**:
   - Updated `ask_question` description and protocol guidance (plus bundled Audio Context Packs) so the model emits `ask_question` directly—placing any brief context inside `intro` instead of writing a prose lead-in beforehand that can end a turn without calling the tool—and aligned `buildFocusDirectiveText()` with per-tool `Always On` / `Disabled` overrides.

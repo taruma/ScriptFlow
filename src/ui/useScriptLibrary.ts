@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useRef,
   useState,
   type ChangeEvent,
@@ -93,6 +94,7 @@ export interface UseScriptLibraryResult {
   isReadOnly: boolean;
   sceneTitle: string;
   customScripts: ScriptRecord[];
+  activeSnapshotCount: number;
   importFileInputRef: RefObject<HTMLInputElement | null>;
   restoreBackupInputRef: RefObject<HTMLInputElement | null>;
   commitRawText: (
@@ -130,6 +132,7 @@ export interface UseScriptLibraryResult {
     rawText?: string;
     scriptId?: string;
   }) => Promise<ScriptSnapshot | null>;
+  handleSaveQuickSnapshot: () => Promise<ScriptSnapshot | null>;
   handleRestoreSnapshot: (snapshot: ScriptSnapshot) => Promise<boolean>;
   handleForkSnapshotAsNewScript: (snapshot: ScriptSnapshot) => Promise<ScriptRecord | null>;
   handleNewBlank: () => Promise<void>;
@@ -229,6 +232,7 @@ export function useScriptLibrary({
   const [activeScript, setActiveScript] = useState<ActiveScriptRef>(initial.activeScript);
   const [sceneTitle, setSceneTitle] = useState<string>(initial.title);
   const [customScripts, setCustomScripts] = useState<ScriptRecord[]>([]);
+  const [activeSnapshotCount, setActiveSnapshotCount] = useState<number>(0);
 
   const activeCustomRecord =
     activeScript.kind === 'custom'
@@ -323,6 +327,7 @@ export function useScriptLibrary({
 
   const {
     handleCreateSnapshot,
+    handleSaveQuickSnapshot,
     handleRestoreSnapshot,
     handleForkSnapshotAsNewScript,
   } = useLibrarySnapshots({
@@ -337,6 +342,29 @@ export function useScriptLibrary({
     activateCustomScript,
     onToast,
   });
+
+  useEffect(() => {
+    if (!isHydrated || activeScript.kind !== 'custom') {
+      setActiveSnapshotCount(0);
+      return;
+    }
+
+    let cancelled = false;
+    const refreshCount = () => {
+      void scriptLibraryDb.listSnapshots(activeScript.id).then((items) => {
+        if (!cancelled) {
+          setActiveSnapshotCount(items.length);
+        }
+      });
+    };
+
+    refreshCount();
+    const unsubscribe = scriptLibraryDb.subscribeSnapshots(refreshCount);
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [isHydrated, activeScript.kind, activeScript.id]);
 
   const {
     importFileInputRef,
@@ -1140,6 +1168,7 @@ export function useScriptLibrary({
     isReadOnly,
     sceneTitle,
     customScripts,
+    activeSnapshotCount,
     importFileInputRef,
     restoreBackupInputRef,
     commitRawText,
@@ -1154,6 +1183,7 @@ export function useScriptLibrary({
     handleForkCurrentExample,
     handleForkCurrentExampleWithContent,
     handleCreateSnapshot,
+    handleSaveQuickSnapshot,
     handleRestoreSnapshot,
     handleForkSnapshotAsNewScript,
     handleNewBlank,

@@ -1,9 +1,14 @@
 export const EDITOR_LABELS = {
   topBar: {
     sceneTitleAria: 'Scene title',
-    sceneTitleButtonAria: 'Open project lineage, title & version history',
-    sceneTitleButtonTitle: 'Project lineage, title & version history',
-    familyBranchBadgeTitle: (count: number) => `${count} connected scripts in this branch family`,
+    sceneTitleEditTitle: 'Click to edit scene title',
+    familyBranchBadgeTitle: (count: number) =>
+      `${count} connected scripts in this branch family — click to view Lineage Map`,
+    familyBranchButtonAria: (count: number) =>
+      `Open Lineage Map (${count} connected scripts in this branch family)`,
+    snapshotsButtonTitle: (count: number) =>
+      `${count} saved ${count === 1 ? 'snapshot' : 'snapshots'} — click to view Version History (⌘S / Ctrl+S to save)`,
+    snapshotsButtonAria: (count: number) => `Open Snapshots (${count} saved)`,
     beatUnit: (count: number) => (count === 1 ? 'Macro-State' : 'Macro-States'),
     errorShort: (count: number) => `${count} err`,
     warningShort: (count: number) => `${count} warn`,
@@ -461,6 +466,10 @@ export const EDITOR_LABELS = {
     aiFixesBatchApplied: (count: number) => `Applied ${count} AI fixes — press Undo to revert`,
     aiForkedAndApplied: (title: string) => `Forked "${title}" and applied AI suggestion`,
     snapshotSaved: (label: string) => `Saved milestone "${label}"`,
+    snapshotNoChanges: 'No changes since last snapshot',
+    snapshotEmpty: 'Nothing to snapshot — script is empty',
+    snapshotBlockedReadOnly: 'Read-only example — click Fork to Edit to save snapshots',
+    snapshotBlockedArchived: 'This script is archived — unarchive it first to save snapshots',
     snapshotRestored: 'Snapshot restored — press Undo or open Version History to revert',
     snapshotForked: (title: string) => `Forked snapshot to "${title}"`,
     snapshotDeleted: 'Deleted snapshot',
@@ -927,6 +936,7 @@ export const EDITOR_LABELS = {
       stageflowTag: 'Sister App',
     } as const,
     shortcuts: [
+      {key: '⌘S / Ctrl+S', desc: 'Save snapshot (when changed)'},
       {key: '⌘K / Ctrl+K', desc: 'Quick Switch between scripts'},
       {key: '⌘Z / Ctrl+Z', desc: 'Undo document edit'},
       {key: '⇧⌘Z / Ctrl+Y', desc: 'Redo document edit'},

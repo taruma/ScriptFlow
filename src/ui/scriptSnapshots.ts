@@ -65,6 +65,8 @@ export function selectSnapshotsToPrune(
   return autoSnapshots.slice(limit).map((snapshot) => snapshot.id);
 }
 
+export type QuickSnapshotSkipReason = 'empty' | 'unchanged';
+
 /**
  * Skips empty/whitespace-only and consecutive identical automatic snapshots
  * while allowing manual milestones to always be recorded when explicitly requested.
@@ -78,6 +80,23 @@ export function shouldSkipAutoSnapshot(
   if (candidateRawText.trim().length === 0) return true;
   if (!latestSnapshot) return false;
   return latestSnapshot.rawText === candidateRawText;
+}
+
+/**
+ * Evaluates whether a quick-save manual snapshot (e.g. Cmd/Ctrl+S) should be skipped
+ * because the script is identical to the previous snapshot or still completely empty.
+ */
+export function getQuickSnapshotSkipReason(
+  latestSnapshot: ScriptSnapshot | undefined,
+  candidateRawText: string
+): QuickSnapshotSkipReason | null {
+  if (latestSnapshot && latestSnapshot.rawText === candidateRawText) {
+    return 'unchanged';
+  }
+  if (candidateRawText.trim().length === 0) {
+    return 'empty';
+  }
+  return null;
 }
 
 /**

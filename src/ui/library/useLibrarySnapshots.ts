@@ -1,9 +1,13 @@
-import {useCallback, type Dispatch, type RefObject, type SetStateAction} from 'react';
+import {useCallback, useRef, type Dispatch, type RefObject, type SetStateAction} from 'react';
 import type {HistoryCommitOptions} from '../../core/index.ts';
 import {APP_META, UI_LABELS} from '../labels.ts';
 import {createScriptId, scriptLibraryDb, type ScriptRecord} from '../scriptLibraryDb.ts';
 import {createCopyTitle, type ActiveScriptRef} from '../scriptLibraryView.ts';
-import type {ScriptSnapshot, SnapshotTrigger} from '../scriptSnapshots.ts';
+import {
+  getQuickSnapshotSkipReason,
+  type ScriptSnapshot,
+  type SnapshotTrigger,
+} from '../scriptSnapshots.ts';
 import {upsertSortedScript, type PersistCurrentCustomOverride} from './useLibraryPersistence.ts';
 
 export interface UseLibrarySnapshotsOptions {
@@ -32,6 +36,7 @@ export interface UseLibrarySnapshotsResult {
     rawText?: string;
     scriptId?: string;
   }) => Promise<ScriptSnapshot | null>;
+  handleSaveQuickSnapshot: () => Promise<ScriptSnapshot | null>;
   handleUpdateSnapshot: (
     id: string,
     patch: {label?: string; pinned?: boolean}
@@ -57,6 +62,8 @@ export function useLibrarySnapshots({
   activateCustomScript,
   onToast,
 }: UseLibrarySnapshotsOptions): UseLibrarySnapshotsResult {
+  const isQuickSnapshotSavingRef = useRef<boolean>(false);
+
   const handleListSnapshots = useCallback(
     async (scriptId?: string): Promise<ScriptSnapshot[]> => {
       const targetScriptId =
@@ -181,9 +188,53 @@ export function useLibrarySnapshots({
     ]
   );
 
+  const handleSaveQuickSnapshot = useCallback(async (): Promise<ScriptSnapshot | null> => {
+    const current = activeScriptRef.current;
+    if (current.kind !== 'custom' || isActiveArchivedRef?.current) {
+      return null;
+    }
+    if (isQuickSnapshotSavingRef.current) {
+      return null;
+    }
+
+    isQuickSnapshotSavingRef.current = true;
+    try {
+      const textToSave = rawTextRef.current;
+      const existing = await scriptLibraryDb.listSnapshots(current.id);
+      const skipReason = getQuickSnapshotSkipReason(existing[0], textToSave);
+      if (skipReason === 'unchanged') {
+        onToast(UI_LABELS.toasts.snapshotNoChanges);
+        return null;
+      }
+      if (skipReason === 'empty') {
+        onToast(UI_LABELS.toasts.snapshotEmpty);
+        return null;
+      }
+
+      const saved = await scriptLibraryDb.saveSnapshot({
+        scriptId: current.id,
+        trigger: 'manual',
+        label: UI_LABELS.versionHistory.saveMilestoneDefaultLabel,
+        rawText: textToSave,
+        skipIfUnchanged: true,
+      });
+      await persistCurrentCustomIfDirty();
+
+      if (!saved) {
+        onToast(UI_LABELS.toasts.snapshotNoChanges);
+        return null;
+      }
+      onToast(UI_LABELS.toasts.snapshotSaved(saved.label));
+      return saved;
+    } finally {
+      isQuickSnapshotSavingRef.current = false;
+    }
+  }, [activeScriptRef, isActiveArchivedRef, rawTextRef, persistCurrentCustomIfDirty, onToast]);
+
   return {
     handleListSnapshots,
     handleCreateSnapshot,
+    handleSaveQuickSnapshot,
     handleUpdateSnapshot,
     handleDeleteSnapshot,
     handleRestoreSnapshot,

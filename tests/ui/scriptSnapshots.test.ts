@@ -6,6 +6,7 @@ import {
   buildCompactDiffRows,
   computeRestoreDiff,
   formatSnapshotTimestamp,
+  getQuickSnapshotSkipReason,
   getSnapshotOrigin,
   isProtectedSnapshot,
   selectSnapshotsToPrune,
@@ -72,6 +73,24 @@ describe('scriptSnapshots pure helpers', () => {
     expect(shouldSkipAutoSnapshot(latest, '', 'ai_fix')).toBe(true);
     expect(shouldSkipAutoSnapshot(latest, '  ', 'pre_restore')).toBe(true);
     expect(shouldSkipAutoSnapshot(undefined, '', 'manual')).toBe(false);
+  });
+
+  it('skips quick-save manual snapshots when script is empty or unchanged from previous snapshot', () => {
+    const latest: ScriptSnapshot = {
+      id: 's1',
+      scriptId: 'doc-1',
+      trigger: 'manual',
+      label: 'Manual Milestone',
+      rawText: '[EXECUTION]\n[CAM 01] MS',
+      createdAt: 1000,
+    };
+
+    expect(getQuickSnapshotSkipReason(undefined, '')).toBe('empty');
+    expect(getQuickSnapshotSkipReason(undefined, '   \n\t ')).toBe('empty');
+    expect(getQuickSnapshotSkipReason(undefined, '[EXECUTION]\n[CAM 01] MS')).toBeNull();
+    expect(getQuickSnapshotSkipReason(latest, '[EXECUTION]\n[CAM 01] MS')).toBe('unchanged');
+    expect(getQuickSnapshotSkipReason(latest, '[EXECUTION]\n[CAM 01] CU')).toBeNull();
+    expect(getQuickSnapshotSkipReason(latest, '')).toBe('empty');
   });
 
   it('builds concise before & after AI snapshot labels and computes restore diffs accurately', () => {
@@ -385,6 +404,74 @@ describe('scriptLibraryDb snapshot persistence & cascade lifecycle', () => {
     const loaded = await store.get('forked-from-snap');
     expect(loaded?.forkedFromId).toBe('parent-script');
     expect(loaded?.branchNote).toBe('Branched from snapshot: AI Patch: Tighten opening');
+  });
+
+  it('skips quick-save duplicates when skipIfUnchanged is true and notifies snapshot subscribers', async () => {
+    const store = createScriptLibraryStore({indexedDB: null, fallbackStorageKey: null});
+    let notifications = 0;
+    const unsubscribe = store.subscribeSnapshots(() => {
+      notifications += 1;
+    });
+
+    await store.put({
+      id: 'script-quick',
+      title: 'Quick Save Test',
+      rawText: '[EXECUTION]\n[CAM 01] MS',
+      createdAt: 100,
+      updatedAt: 100,
+    });
+
+    // Empty quick-save is skipped without notifying
+    const emptySkip = await store.saveSnapshot({
+      scriptId: 'script-quick',
+      trigger: 'manual',
+      label: 'Manual Milestone',
+      rawText: '   ',
+      skipIfUnchanged: true,
+    });
+    expect(emptySkip).toBeNull();
+    expect(notifications).toBe(0);
+
+    // First valid quick-save persists and notifies
+    const first = await store.saveSnapshot({
+      scriptId: 'script-quick',
+      trigger: 'manual',
+      label: 'Manual Milestone',
+      rawText: '[EXECUTION]\n[CAM 01] MS',
+      skipIfUnchanged: true,
+    });
+    expect(first).not.toBeNull();
+    expect(notifications).toBe(1);
+
+    // Identical follow-up quick-save does not save or notify
+    const duplicate = await store.saveSnapshot({
+      scriptId: 'script-quick',
+      trigger: 'manual',
+      label: 'Manual Milestone',
+      rawText: '[EXECUTION]\n[CAM 01] MS',
+      skipIfUnchanged: true,
+    });
+    expect(duplicate).toBeNull();
+    expect((await store.listSnapshots('script-quick')).length).toBe(1);
+    expect(notifications).toBe(1);
+
+    // Edited content saves and notifies; deleting also notifies
+    const second = await store.saveSnapshot({
+      scriptId: 'script-quick',
+      trigger: 'manual',
+      label: 'Manual Milestone',
+      rawText: '[EXECUTION]\n[CAM 01] CU',
+      skipIfUnchanged: true,
+    });
+    expect(second).not.toBeNull();
+    expect(notifications).toBe(2);
+
+    await store.deleteSnapshot(first!.id);
+    expect(notifications).toBe(3);
+
+    unsubscribe();
+    await store.clearSnapshotsForScript('script-quick');
+    expect(notifications).toBe(3);
   });
 });
 

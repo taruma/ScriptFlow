@@ -156,6 +156,9 @@ export default function App() {
   const [remoteImportReport, setRemoteImportReport] = useState<ImportPreflightResult | null>(null);
   const [pendingAgentImport, setPendingAgentImport] = useState<PendingAgentUrlImport | null>(null);
   const [isVersionHistoryOpen, setIsVersionHistoryOpen] = useState<boolean>(false);
+  const [versionHistoryInitialTab, setVersionHistoryInitialTab] = useState<
+    'snapshots' | 'lineage' | undefined
+  >(undefined);
   const [aiHistoryModalTab, setAiHistoryModalTab] = useState<'sessions' | 'usage' | null>(null);
   const [aiHistoryRefreshNonce, setAiHistoryRefreshNonce] = useState<number>(0);
   const [pendingAiSessionLoad, setPendingAiSessionLoad] =
@@ -452,11 +455,13 @@ export default function App() {
     isReadOnly,
     sceneTitle,
     customScripts,
+    activeSnapshotCount,
     commitRawText,
     handleTitleChange,
     handleUndo,
     handleRedo,
     breakCoalescing,
+    handleSaveQuickSnapshot,
   } = library;
 
   const [aiScriptSessionKey, setAiScriptSessionKey] = useState<string>(
@@ -529,6 +534,15 @@ export default function App() {
     setIsQuickSwitcherOpen((prev) => !prev);
   }, []);
 
+  const handleOpenVersionHistory = useCallback((initialTab?: 'snapshots' | 'lineage') => {
+    setVersionHistoryInitialTab(initialTab);
+    setIsVersionHistoryOpen(true);
+  }, []);
+
+  const resolvedVersionHistoryTab = isVersionHistoryOpen
+    ? (versionHistoryInitialTab ?? (activeFamilyCount > 1 ? 'lineage' : 'snapshots'))
+    : null;
+
   const isModalOpen =
     isDebugOpen ||
     confirmRequest !== null ||
@@ -550,6 +564,7 @@ export default function App() {
     onSwitchToLive: handleSwitchToLive,
     onUndo: handleUndo,
     onRedo: handleRedo,
+    onSaveSnapshot: isNarrow ? undefined : () => void handleSaveQuickSnapshot(),
     onToggleQuickSwitcher: isNarrow ? undefined : handleToggleQuickSwitcher,
     onToast: setToastMessage,
   });
@@ -740,11 +755,14 @@ export default function App() {
     <div className="min-h-screen lg:h-dvh lg:overflow-hidden bg-app text-text-main flex flex-col">
       <TopSlateBar
         title={sceneTitle}
+        onTitleChange={handleTitleChange}
         readOnly={isReadOnly}
         readOnlyReason={readOnlyReason}
         isNarrow={isNarrow}
         familyBranchCount={activeFamilyCount}
+        snapshotCount={activeSnapshotCount}
         isVersionHistoryOpen={isVersionHistoryOpen}
+        activeVersionHistoryTab={resolvedVersionHistoryTab}
         onForkExample={library.handleForkCurrentExample}
         onUnarchiveActive={() => void library.handleUnarchiveActiveScript()}
         diagnostics={diagnostics}
@@ -755,7 +773,7 @@ export default function App() {
         onDuplicateScript={() => void library.handleDuplicateActiveScript()}
         onImportFile={handleOpenManualImportModal}
         onFormatScript={mutations.handleFormatScript}
-        onOpenVersionHistory={() => setIsVersionHistoryOpen(true)}
+        onOpenVersionHistory={handleOpenVersionHistory}
         onOpenAiHistory={isNarrow ? undefined : handleOpenAiHistory}
         onOpenUsageDashboard={isNarrow ? undefined : handleOpenUsageDashboard}
         onDownloadCanonical={library.handleDownloadCanonical}
@@ -984,6 +1002,7 @@ export default function App() {
         <Suspense fallback={null}>
           <VersionHistoryModal
             isOpen={isVersionHistoryOpen}
+            initialTab={versionHistoryInitialTab}
             onClose={() => setIsVersionHistoryOpen(false)}
             activeScript={activeScript}
             scriptId={activeScript.id}

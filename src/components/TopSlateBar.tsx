@@ -15,6 +15,7 @@ import {
   FileText,
   GanttChart,
   GitFork,
+  History,
   Info,
   Redo2,
   Search,
@@ -36,11 +37,14 @@ export type CopyFormatKind = 'plain' | 'tagless' | 'json';
 
 interface TopSlateBarProps {
   title: string;
+  onTitleChange?: (nextTitle: string) => void;
   readOnly?: boolean;
   readOnlyReason?: ReadOnlyReason;
   isNarrow?: boolean;
   familyBranchCount?: number;
+  snapshotCount?: number;
   isVersionHistoryOpen?: boolean;
+  activeVersionHistoryTab?: 'snapshots' | 'lineage' | null;
   onForkExample?: () => void;
   onUnarchiveActive?: () => void;
   diagnostics: LintDiagnostic[];
@@ -51,7 +55,7 @@ interface TopSlateBarProps {
   onDuplicateScript: () => void;
   onImportFile: () => void;
   onFormatScript: () => void;
-  onOpenVersionHistory: () => void;
+  onOpenVersionHistory: (initialTab?: 'snapshots' | 'lineage') => void;
   onOpenAiHistory?: () => void;
   onOpenUsageDashboard?: () => void;
   onDownloadCanonical: () => void;
@@ -85,11 +89,14 @@ type OpenMenu = 'file' | 'settings' | 'copy' | null;
 
 export function TopSlateBar({
   title,
+  onTitleChange,
   readOnly = false,
   readOnlyReason,
   isNarrow = false,
   familyBranchCount = 0,
+  snapshotCount = 0,
   isVersionHistoryOpen = false,
+  activeVersionHistoryTab = null,
   onForkExample,
   onUnarchiveActive,
   diagnostics,
@@ -131,6 +138,8 @@ export function TopSlateBar({
 }: TopSlateBarProps) {
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const barRef = useRef<HTMLElement | null>(null);
+  const titleBeforeEditRef = useRef<string>(title);
+  const cancelledTitleEditRef = useRef<boolean>(false);
 
   useEffect(() => {
     if (!openMenu) return;
@@ -196,7 +205,7 @@ export function TopSlateBar({
               onDuplicateScript={onDuplicateScript}
               onImportFile={onImportFile}
               onFormatScript={onFormatScript}
-              onVersionHistory={onOpenVersionHistory}
+              onVersionHistory={() => onOpenVersionHistory()}
               onAiChatHistory={onOpenAiHistory}
               onUsageDashboard={onOpenUsageDashboard}
               onDownloadCanonical={onDownloadCanonical}
@@ -213,31 +222,105 @@ export function TopSlateBar({
 
             <span aria-hidden="true" className="h-3.5 w-px bg-border-main shrink-0" />
 
-            <button
-              type="button"
-              onClick={() => {
-                setOpenMenu(null);
-                onOpenVersionHistory();
-              }}
-              aria-label={UI_LABELS.topBar.sceneTitleButtonAria}
-              aria-expanded={isVersionHistoryOpen}
-              title={UI_LABELS.topBar.sceneTitleButtonTitle}
-              className={`group flex min-w-0 max-w-[300px] items-center gap-1.5 rounded-lg px-2 py-1 text-left transition-colors cursor-pointer ${
-                isVersionHistoryOpen ? 'bg-surface-muted' : 'hover:bg-surface-subtle'
-              }`}
-            >
-              <span className="min-w-0 truncate font-serif text-sm font-bold tracking-tight text-text-main">
-                {title || APP_META.untitledScene}
-              </span>
-              {familyBranchCount > 1 && (
+            <div className="flex min-w-0 items-center gap-1.5">
+              {!readOnly && onTitleChange ? (
+                <div
+                  title={UI_LABELS.topBar.sceneTitleEditTitle}
+                  className="relative inline-grid min-w-[48px] max-w-[200px] xl:max-w-[260px] items-center shrink"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="invisible col-start-1 row-start-1 whitespace-pre truncate px-2 py-1 font-serif text-sm font-bold tracking-tight"
+                  >
+                    {title || APP_META.untitledScene}
+                  </span>
+                  <input
+                    type="text"
+                    data-native-undo="true"
+                    value={title}
+                    onFocus={() => {
+                      setOpenMenu(null);
+                      titleBeforeEditRef.current = title;
+                      cancelledTitleEditRef.current = false;
+                    }}
+                    onChange={(e) => onTitleChange(e.target.value)}
+                    onBlur={() => {
+                      if (cancelledTitleEditRef.current) {
+                        cancelledTitleEditRef.current = false;
+                        return;
+                      }
+                      const trimmed = title.trim();
+                      if (!trimmed) {
+                        onTitleChange(APP_META.untitledScene);
+                      } else if (trimmed !== title) {
+                        onTitleChange(trimmed);
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        e.currentTarget.blur();
+                      } else if (e.key === 'Escape') {
+                        e.preventDefault();
+                        cancelledTitleEditRef.current = true;
+                        onTitleChange(titleBeforeEditRef.current);
+                        e.currentTarget.blur();
+                      }
+                    }}
+                    aria-label={UI_LABELS.topBar.sceneTitleAria}
+                    placeholder={APP_META.untitledScene}
+                    className="col-start-1 row-start-1 w-full min-w-0 truncate rounded-lg border border-transparent bg-transparent px-2 py-1 font-serif text-sm font-bold tracking-tight text-text-main placeholder:text-text-faint hover:bg-surface-subtle focus:border-border-main focus:bg-surface-subtle focus:outline-none transition-colors cursor-text"
+                  />
+                </div>
+              ) : (
                 <span
+                  title={title || APP_META.untitledScene}
+                  className="min-w-0 max-w-[200px] xl:max-w-[260px] truncate px-2 py-1 font-serif text-sm font-bold tracking-tight text-text-main"
+                >
+                  {title || APP_META.untitledScene}
+                </span>
+              )}
+
+              {familyBranchCount > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    onOpenVersionHistory('lineage');
+                  }}
+                  aria-label={UI_LABELS.topBar.familyBranchButtonAria(familyBranchCount)}
+                  aria-expanded={isVersionHistoryOpen && activeVersionHistoryTab === 'lineage'}
                   title={UI_LABELS.topBar.familyBranchBadgeTitle(familyBranchCount)}
-                  className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border-main bg-surface-subtle px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums text-text-muted group-hover:bg-surface"
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-md border border-border-main px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums transition-colors cursor-pointer ${
+                    isVersionHistoryOpen && activeVersionHistoryTab === 'lineage'
+                      ? 'bg-surface-muted text-text-main'
+                      : 'bg-surface-subtle text-text-muted hover:bg-surface hover:text-text-main'
+                  }`}
                 >
                   <GitFork className="h-3 w-3 text-sky-500 shrink-0" />
                   <span>{familyBranchCount}</span>
-                </span>
+                </button>
               )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenMenu(null);
+                  onOpenVersionHistory('snapshots');
+                }}
+                aria-label={UI_LABELS.topBar.snapshotsButtonAria(snapshotCount)}
+                aria-expanded={isVersionHistoryOpen && activeVersionHistoryTab === 'snapshots'}
+                title={UI_LABELS.topBar.snapshotsButtonTitle(snapshotCount)}
+                className={`inline-flex shrink-0 items-center gap-1 rounded-md border border-border-main px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums transition-colors cursor-pointer ${
+                  isVersionHistoryOpen && activeVersionHistoryTab === 'snapshots'
+                    ? 'bg-surface-muted text-text-main'
+                    : 'bg-surface-subtle text-text-muted hover:bg-surface hover:text-text-main'
+                }`}
+              >
+                <History className="h-3 w-3 text-amber-500 shrink-0" />
+                <span>{snapshotCount}</span>
+              </button>
+
               {isArchived ? (
                 <span
                   title={UI_LABELS.topBar.archivedBadgeTitle}
@@ -255,7 +338,7 @@ export function TopSlateBar({
                   </span>
                 )
               )}
-            </button>
+            </div>
 
             {diagnostics.length > 0 && (
               <button

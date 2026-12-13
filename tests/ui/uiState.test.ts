@@ -13,7 +13,7 @@ import {
   reconcileStepFocusOnDelete,
 } from '../../src/ui/beatFocus.ts';
 import {DEFAULT_EDITOR_SETTINGS} from '../../src/ui/editorSettings.ts';
-import {matchHistoryShortcut} from '../../src/ui/historyShortcuts.ts';
+import {matchHistoryShortcut, matchSaveSnapshotShortcut} from '../../src/ui/historyShortcuts.ts';
 import {
   areLintRuleOverridesEqual,
   countCustomLintRules,
@@ -290,6 +290,26 @@ describe('matchHistoryShortcut', () => {
     expect(
       matchHistoryShortcut({...base, key: 'z', metaKey: true, isComposing: true})
     ).toBeNull();
+  });
+});
+
+describe('matchSaveSnapshotShortcut', () => {
+  const base = {key: '', metaKey: false, ctrlKey: false, shiftKey: false, altKey: false};
+
+  it('matches Cmd+S and Ctrl+S (case-insensitive)', () => {
+    expect(matchSaveSnapshotShortcut({...base, key: 's', metaKey: true})).toBe(true);
+    expect(matchSaveSnapshotShortcut({...base, key: 'S', ctrlKey: true})).toBe(true);
+  });
+
+  it('ignores bare S, Shift+Cmd/Ctrl+S, Alt combinations, and IME composition events', () => {
+    expect(matchSaveSnapshotShortcut({...base, key: 's'})).toBe(false);
+    expect(matchSaveSnapshotShortcut({...base, key: 's', metaKey: true, shiftKey: true})).toBe(
+      false
+    );
+    expect(matchSaveSnapshotShortcut({...base, key: 's', ctrlKey: true, altKey: true})).toBe(false);
+    expect(
+      matchSaveSnapshotShortcut({...base, key: 's', metaKey: true, isComposing: true})
+    ).toBe(false);
   });
 });
 
