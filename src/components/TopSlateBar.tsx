@@ -16,9 +16,7 @@ import {
   GanttChart,
   GitFork,
   History,
-  Info,
   Redo2,
-  Search,
   Sparkles,
   Undo2,
   Workflow,
@@ -67,7 +65,6 @@ interface TopSlateBarProps {
   onOpenAssetLibrary?: () => void;
   isLibraryOpen?: boolean;
   onOpenQuickSwitcher?: () => void;
-  isQuickSwitcherOpen?: boolean;
   settings: EditorSettings;
   onUpdateSettings: (patch: Partial<EditorSettings>) => void;
   onCopyPlainText: () => void;
@@ -78,7 +75,6 @@ interface TopSlateBarProps {
   onToggleAi?: () => void;
   isAiOpen?: boolean;
   onOpenInfo?: () => void;
-  isInfoOpen?: boolean;
   canUndo: boolean;
   canRedo: boolean;
   onUndo: () => void;
@@ -119,7 +115,6 @@ export function TopSlateBar({
   onOpenAssetLibrary,
   isLibraryOpen = false,
   onOpenQuickSwitcher,
-  isQuickSwitcherOpen = false,
   settings,
   onUpdateSettings,
   onCopyPlainText,
@@ -130,7 +125,6 @@ export function TopSlateBar({
   onToggleAi,
   isAiOpen = false,
   onOpenInfo,
-  isInfoOpen = false,
   canUndo,
   canRedo,
   onUndo,
@@ -177,22 +171,33 @@ export function TopSlateBar({
           <>
             <div
               title={UI_LABELS.topBar.brandLogoTitle}
-              className="-ml-0.5 mr-0.5 flex items-center shrink-0"
+              className="flex items-center shrink-0"
             >
-              <img
-                src="/SCRIPTFLOW - BLACK.png"
-                alt={UI_LABELS.topBar.brandLogoAlt}
-                width={5371}
-                height={1200}
-                className="block dark:hidden h-7 md:h-8 lg:h-9 w-auto aspect-[5371/1200] object-contain select-none pointer-events-none shrink-0"
-              />
-              <img
-                src="/SCRIPTFLOW - WHITE.png"
-                alt={UI_LABELS.topBar.brandLogoAlt}
-                width={5371}
-                height={1200}
-                className="hidden dark:block h-7 md:h-8 lg:h-9 w-auto aspect-[5371/1200] object-contain select-none pointer-events-none shrink-0"
-              />
+              <span className="inline-flex lg:hidden h-[30px] w-[30px] items-center justify-center rounded-xl border border-border-main bg-surface-subtle p-1 shadow-2xs shrink-0">
+                <img
+                  src="/android-chrome-192x192.png"
+                  alt={APP_META.name}
+                  width={192}
+                  height={192}
+                  className="h-full w-full object-contain invert dark:invert-0 select-none pointer-events-none"
+                />
+              </span>
+              <div className="hidden lg:flex items-center -ml-0.5 mr-0.5 shrink-0">
+                <img
+                  src="/SCRIPTFLOW - BLACK.png"
+                  alt={UI_LABELS.topBar.brandLogoAlt}
+                  width={5371}
+                  height={1200}
+                  className="block dark:hidden h-8 lg:h-9 w-auto aspect-[5371/1200] object-contain select-none pointer-events-none shrink-0"
+                />
+                <img
+                  src="/SCRIPTFLOW - WHITE.png"
+                  alt={UI_LABELS.topBar.brandLogoAlt}
+                  width={5371}
+                  height={1200}
+                  className="hidden dark:block h-8 lg:h-9 w-auto aspect-[5371/1200] object-contain select-none pointer-events-none shrink-0"
+                />
+              </div>
             </div>
 
             <FileMenuDropdown
@@ -218,6 +223,7 @@ export function TopSlateBar({
               onOpenQuickSwitcher={onOpenQuickSwitcher}
               onOpenDebug={onOpenDebug}
               onOpenSettings={() => setOpenMenu('settings')}
+              onOpenInfo={onOpenInfo}
             />
 
             <span aria-hidden="true" className="h-3.5 w-px bg-border-main shrink-0" />
@@ -226,7 +232,7 @@ export function TopSlateBar({
               {!readOnly && onTitleChange ? (
                 <div
                   title={UI_LABELS.topBar.sceneTitleEditTitle}
-                  className="relative inline-grid min-w-[48px] max-w-[200px] xl:max-w-[260px] items-center shrink"
+                  className="relative inline-grid min-w-[48px] max-w-[220px] xl:max-w-[260px] items-center shrink"
                 >
                   <span
                     aria-hidden="true"
@@ -367,7 +373,7 @@ export function TopSlateBar({
         )}
       </div>
 
-      {/* Center Zone: [ Live | Graph | Source ] Segmented Toggle (Hidden in Narrow Live-Only Mode) */}
+      {/* Center Zone: [ Live | Graph | Timeline | Source | Export ] Segmented Toggle (Hidden in Narrow Live-Only Mode) */}
       {!isNarrow && (
         <div className="flex items-center justify-center shrink-0">
           <div
@@ -375,86 +381,74 @@ export function TopSlateBar({
             aria-label={UI_LABELS.topBar.viewModeAria}
             className={UI_TOKENS.button.segmentedGroup}
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === 'live'}
-              onClick={() => onViewModeChange('live')}
-              className={
-                viewMode === 'live'
-                  ? UI_TOKENS.button.segmentedItemActive
-                  : UI_TOKENS.button.segmentedItem
-              }
-            >
-              <Eye className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-              <span>{UI_LABELS.topBar.liveMode}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === 'graph'}
-              onClick={() => onViewModeChange('graph')}
-              className={
-                viewMode === 'graph'
-                  ? UI_TOKENS.button.segmentedItemActive
-                  : UI_TOKENS.button.segmentedItem
-              }
-            >
-              <Workflow className="h-3.5 w-3.5 text-sky-500 shrink-0" />
-              <span>{UI_LABELS.topBar.graphMode}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === 'timeline'}
-              onClick={() => onViewModeChange('timeline')}
-              className={
-                viewMode === 'timeline'
-                  ? UI_TOKENS.button.segmentedItemActive
-                  : UI_TOKENS.button.segmentedItem
-              }
-            >
-              <GanttChart className="h-3.5 w-3.5 text-rose-500 shrink-0" />
-              <span>{UI_LABELS.topBar.timelineMode}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === 'source'}
-              onClick={() => onViewModeChange('source')}
-              className={
-                viewMode === 'source'
-                  ? UI_TOKENS.button.segmentedItemActive
-                  : UI_TOKENS.button.segmentedItem
-              }
-            >
-              <Code2 className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-              <span>{UI_LABELS.topBar.sourceMode}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === 'export'}
-              onClick={() => onViewModeChange('export')}
-              className={
-                viewMode === 'export'
-                  ? UI_TOKENS.button.segmentedItemActive
-                  : UI_TOKENS.button.segmentedItem
-              }
-            >
-              <FileOutput className="h-3.5 w-3.5 text-teal-500 shrink-0" />
-              <span>{UI_LABELS.topBar.exportMode}</span>
-            </button>
+            {(
+              [
+                {
+                  mode: 'live',
+                  label: UI_LABELS.topBar.liveMode,
+                  Icon: Eye,
+                  iconClass: 'text-emerald-500',
+                },
+                {
+                  mode: 'graph',
+                  label: UI_LABELS.topBar.graphMode,
+                  Icon: Workflow,
+                  iconClass: 'text-sky-500',
+                },
+                {
+                  mode: 'timeline',
+                  label: UI_LABELS.topBar.timelineMode,
+                  Icon: GanttChart,
+                  iconClass: 'text-rose-500',
+                },
+                {
+                  mode: 'source',
+                  label: UI_LABELS.topBar.sourceMode,
+                  Icon: Code2,
+                  iconClass: 'text-amber-500',
+                },
+                {
+                  mode: 'export',
+                  label: UI_LABELS.topBar.exportMode,
+                  Icon: FileOutput,
+                  iconClass: 'text-teal-500',
+                },
+              ] as const
+            ).map(({mode, label, Icon, iconClass}) => {
+              const isSelected = viewMode === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  aria-label={label}
+                  onClick={() => onViewModeChange(mode)}
+                  className={
+                    isSelected
+                      ? UI_TOKENS.button.segmentedCompactItemActive
+                      : UI_TOKENS.button.segmentedCompactItem
+                  }
+                >
+                  <Icon className={`h-3.5 w-3.5 ${iconClass} shrink-0`} />
+                  <span className="auteur-top-view-tab-label">
+                    <span className="auteur-top-view-tab-label-inner">
+                      <span className="inline-block pl-1.5">{label}</span>
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
 
-      {/* Right Zone: Wide (Undo/Redo, Library, Settings, AI, Split Copy, Info) | Narrow (Library, Settings, 1-Tap Copy Icon) */}
+      {/* Right Zone: Wide (Undo/Redo, Library, Settings, AI, Split Copy) | Narrow (Library, Settings, 1-Tap Copy Icon) */}
       <div
         className={
           isNarrow
             ? 'flex items-center justify-end gap-1.5 pl-2 shrink-0'
-            : 'flex flex-1 items-center justify-end gap-1.5 pl-2'
+            : 'flex shrink-0 xl:flex-1 items-center justify-end gap-1.5 pl-2'
         }
       >
         {!isNarrow && (
@@ -520,34 +514,15 @@ export function TopSlateBar({
           </>
         )}
 
-        {/* Quiet Quick Switcher Trigger (Cmd/Ctrl+K) */}
-        {!isNarrow && onOpenQuickSwitcher && (
-          <button
-            type="button"
-            onClick={() => {
-              setOpenMenu(null);
-              onOpenQuickSwitcher();
-            }}
-            title={UI_LABELS.topBar.quickSwitchTitle}
-            aria-label={UI_LABELS.topBar.quickSwitchAria}
-            aria-expanded={isQuickSwitcherOpen}
-            className={
-              isQuickSwitcherOpen ? UI_TOKENS.button.iconPillActive : UI_TOKENS.button.iconPill
-            }
-          >
-            <Search className="h-3.5 w-3.5 text-text-muted shrink-0" />
-          </button>
-        )}
-
-        {/* Standalone Library Button (StageFlow amber Book icon) */}
+        {/* Unified Library Button (⌘K triggers Quick Switcher globally) */}
         <button
           type="button"
           onClick={() => {
             setOpenMenu(null);
             onOpenLibrary();
           }}
-          title={UI_LABELS.topBar.libraryButton}
-          aria-label={UI_LABELS.topBar.libraryAria}
+          title={isNarrow ? UI_LABELS.topBar.libraryButton : UI_LABELS.topBar.libraryTitle}
+          aria-label={isNarrow ? UI_LABELS.topBar.libraryButton : UI_LABELS.topBar.libraryAria}
           aria-expanded={isLibraryOpen}
           className={isLibraryOpen ? UI_TOKENS.button.iconPillActive : UI_TOKENS.button.iconPill}
         >
@@ -562,9 +537,10 @@ export function TopSlateBar({
           onToggle={() => setOpenMenu((prev) => (prev === 'settings' ? null : 'settings'))}
           onClose={() => setOpenMenu(null)}
           onOpenDebug={isNarrow ? undefined : onOpenDebug}
+          onOpenInfo={isNarrow ? undefined : onOpenInfo}
         />
 
-        {/* Quiet AI Assistant Sidebar Toggle (Hidden in Narrow Mode) */}
+        {/* Quiet AI Assistant Sidebar Toggle (Icon-only < lg, Pill + Label >= lg; Hidden in Narrow Mode) */}
         {!isNarrow && onToggleAi && (
           <button
             type="button"
@@ -575,10 +551,14 @@ export function TopSlateBar({
             title={UI_LABELS.topBar.aiTitle}
             aria-label={UI_LABELS.topBar.aiAria}
             aria-expanded={isAiOpen}
-            className={isAiOpen ? UI_TOKENS.button.filePillActive : UI_TOKENS.button.filePill}
+            className={
+              isAiOpen
+                ? UI_TOKENS.button.responsiveFilePillActive
+                : UI_TOKENS.button.responsiveFilePill
+            }
           >
             <Sparkles className="h-3.5 w-3.5 text-purple-500 shrink-0" />
-            <span>{UI_LABELS.topBar.aiButton}</span>
+            <span className="hidden lg:inline">{UI_LABELS.topBar.aiButton}</span>
           </button>
         )}
 
@@ -620,7 +600,9 @@ export function TopSlateBar({
                 title={UI_LABELS.topBar.copyDefaultTitle}
                 aria-label={UI_LABELS.topBar.copyDefaultAria}
                 className={
-                  copiedKind ? UI_TOKENS.button.splitPrimaryActive : UI_TOKENS.button.splitPrimary
+                  copiedKind
+                    ? UI_TOKENS.button.splitPrimaryCompactActive
+                    : UI_TOKENS.button.splitPrimaryCompact
                 }
               >
                 {copiedKind ? (
@@ -628,7 +610,7 @@ export function TopSlateBar({
                 ) : (
                   <Copy className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
                 )}
-                <span>
+                <span className="hidden lg:inline">
                   {copiedKind === 'plain'
                     ? UI_LABELS.topBar.copiedPlain
                     : copiedKind === 'tagless'
@@ -745,23 +727,6 @@ export function TopSlateBar({
               </div>
             )}
           </div>
-        )}
-
-        {/* Standalone About / Info Modal Button (Hidden in Narrow Mode) */}
-        {!isNarrow && onOpenInfo && (
-          <button
-            type="button"
-            onClick={() => {
-              setOpenMenu(null);
-              onOpenInfo();
-            }}
-            title={UI_LABELS.topBar.infoTitle}
-            aria-label={UI_LABELS.topBar.infoAria}
-            aria-expanded={isInfoOpen}
-            className={isInfoOpen ? UI_TOKENS.button.iconPillActive : UI_TOKENS.button.iconPill}
-          >
-            <Info className="h-3.5 w-3.5 text-sky-500 shrink-0" />
-          </button>
         )}
       </div>
     </header>

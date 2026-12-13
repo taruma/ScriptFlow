@@ -18,6 +18,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Added global `Cmd/Ctrl+S` (`matchSaveSnapshotShortcut()`) to save a manual snapshot outside modals (and block read-only examples/archived scripts cleanly with targeted toasts), skipping empty or unchanged scripts (`getQuickSnapshotSkipReason()` / `skipIfUnchanged`) so consecutive identical snapshots are never saved and notify `"No changes since last snapshot"`.
 
 ### Changed
+- **Decluttered & Responsive Top Title Bar (`TopSlateBar.tsx`, `FileMenuDropdown.tsx`, `SettingsPopover.tsx`, `src/ui/tokens/ui.ts`, `src/ui/labels/editor.ts`, `src/index.css`)**:
+  - Moved `About & Shortcuts...` (`AppInfoModal`) off the top bar into the bottom of both `File ▾ → Tools & Settings` and `SettingsPopover`.
+  - Unified the right-zone `Quick Switch` + `Library` buttons into a single `Library` trigger referencing `⌘K` Quick Switch (keeping global `Cmd/Ctrl+K` and `File ▾ → Quick Switch...` intact).
+  - Compacted `AI` (`Sparkles`) and `Copy | ▾` (`[Copy|▾]`) to icon-only pills below `1024px`, swapped the horizontal `SCRIPTFLOW` banner for the `30×30px` clapboard mark below `1024px`, and let the right zone shrink-to-fit below `1280px` (`shrink-0 xl:flex-1`) so the Scene Title retains breathing room on laptops, tablets, and zoomed windows.
+- **Responsive Hover-Expand 5-Tab View Switcher (`TopSlateBar.tsx`, `src/ui/tokens/ui.ts`, `src/index.css`)**: Below `1280px` (`< xl`), the top-bar `[ Live | Graph | Timeline | Source | Export ]` switcher keeps only the active tab label expanded while collapsing inactive tabs to icon-only pills that smoothly slide open their labels on hover (`@media (hover: hover)`) or keyboard focus (`:focus-visible`) via pure CSS (`prefers-reduced-motion` and `.disable-theme-transitions` aware); `>= 1280px` keeps all 5 labels open.
 - **Direct Inline Scene Title Editing in Top Bar (`TopSlateBar.tsx`, `App.tsx`, `src/ui/labels/editor.ts`)**: Replaced the clickable Scene Title modal button with a direct inline editable title field (`data-native-undo="true"`, `Enter` commits, `Escape` reverts, blur trims or restores `Untitled Scene`; static text when read-only) while moving modal access onto the dedicated Lineage and Snapshot count buttons.
 
 ### Fixed

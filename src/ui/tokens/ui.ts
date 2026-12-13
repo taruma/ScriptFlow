@@ -57,6 +57,10 @@ export const UI_TOKENS = {
       'flex items-center gap-1.5 px-2.5 py-1.5 bg-surface hover:bg-surface-subtle text-text-body hover:text-text-main rounded-xl text-xs font-semibold transition-all active:scale-95 border border-border-main shadow-2xs cursor-pointer whitespace-nowrap shrink-0',
     filePillActive:
       'flex items-center gap-1.5 px-2.5 py-1.5 bg-surface-muted text-text-main rounded-xl text-xs font-semibold transition-all active:scale-95 border border-border-main shadow-inner cursor-pointer whitespace-nowrap shrink-0',
+    responsiveFilePill:
+      'inline-flex items-center justify-center h-[30px] w-[30px] lg:w-auto lg:gap-1.5 lg:px-2.5 bg-surface hover:bg-surface-subtle text-text-body hover:text-text-main rounded-xl text-xs font-semibold transition-all active:scale-95 border border-border-main shadow-2xs cursor-pointer whitespace-nowrap shrink-0',
+    responsiveFilePillActive:
+      'inline-flex items-center justify-center h-[30px] w-[30px] lg:w-auto lg:gap-1.5 lg:px-2.5 bg-surface-muted text-text-main rounded-xl text-xs font-semibold transition-all active:scale-95 border border-border-main shadow-inner cursor-pointer whitespace-nowrap shrink-0',
     iconPill:
       'inline-flex items-center justify-center h-[30px] w-[30px] bg-surface hover:bg-surface-subtle text-text-muted hover:text-text-main rounded-xl transition-all active:scale-95 border border-border-main shadow-2xs cursor-pointer shrink-0',
     iconPillActive:
@@ -69,6 +73,10 @@ export const UI_TOKENS = {
       'inline-flex items-center gap-1.5 pl-2.5 pr-2 text-xs font-medium text-text-body hover:text-text-main hover:bg-surface-subtle transition-colors active:bg-surface-muted cursor-pointer whitespace-nowrap',
     splitPrimaryActive:
       'inline-flex items-center gap-1.5 pl-2.5 pr-2 text-xs font-medium text-btn-primary-text hover:bg-btn-primary-hover transition-colors cursor-pointer whitespace-nowrap',
+    splitPrimaryCompact:
+      'inline-flex items-center lg:gap-1.5 pl-2 pr-1.5 lg:pl-2.5 lg:pr-2 text-xs font-medium text-text-body hover:text-text-main hover:bg-surface-subtle transition-colors active:bg-surface-muted cursor-pointer whitespace-nowrap',
+    splitPrimaryCompactActive:
+      'inline-flex items-center lg:gap-1.5 pl-2 pr-1.5 lg:pl-2.5 lg:pr-2 text-xs font-medium text-btn-primary-text hover:bg-btn-primary-hover transition-colors cursor-pointer whitespace-nowrap',
     splitChevron:
       'inline-flex items-center justify-center px-1.5 border-l border-border-main text-text-faint hover:text-text-main hover:bg-surface-subtle transition-colors cursor-pointer',
     splitChevronOpen:
@@ -83,6 +91,10 @@ export const UI_TOKENS = {
       'flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-text-muted hover:text-text-main hover:bg-surface/60 transition-colors active:scale-95 cursor-pointer whitespace-nowrap shrink-0',
     segmentedItemActive:
       'flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-surface text-text-main shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0',
+    segmentedCompactItem:
+      'auteur-top-view-tab flex items-center py-1 rounded-lg text-xs font-medium text-text-muted hover:text-text-main hover:bg-surface/60 active:scale-95 cursor-pointer whitespace-nowrap shrink-0',
+    segmentedCompactItemActive:
+      'auteur-top-view-tab flex items-center py-1 rounded-lg text-xs font-semibold bg-surface text-text-main shadow-xs cursor-pointer whitespace-nowrap shrink-0',
     iconClose:
       'p-1.5 hover:bg-surface-muted rounded-full transition-colors active:scale-90 text-text-faint hover:text-text-main cursor-pointer',
     iconGhost:

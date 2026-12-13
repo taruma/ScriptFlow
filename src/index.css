@@ -864,13 +864,84 @@
   }
 }
 
+/* Responsive top-bar view switcher (< xl / < 1280px): active tab stays expanded
+   while inactive tabs stay icon-only and glide open smoothly on hover or focus. */
+.auteur-top-view-tab {
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+  transition:
+    color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    padding-left 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    padding-right 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.auteur-top-view-tab-label {
+  display: inline-grid;
+  grid-template-columns: 0fr;
+  opacity: 0;
+  transform: translateX(-3px);
+  transition:
+    grid-template-columns 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.auteur-top-view-tab-label-inner {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.auteur-top-view-tab[aria-selected='true'],
+.auteur-top-view-tab:focus-visible {
+  padding-left: 0.625rem;
+  padding-right: 0.625rem;
+}
+
+.auteur-top-view-tab[aria-selected='true'] .auteur-top-view-tab-label,
+.auteur-top-view-tab:focus-visible .auteur-top-view-tab-label {
+  grid-template-columns: 1fr;
+  opacity: 1;
+  transform: translateX(0);
+}
+
+@media (hover: hover) {
+  .auteur-top-view-tab:hover {
+    padding-left: 0.625rem;
+    padding-right: 0.625rem;
+  }
+
+  .auteur-top-view-tab:hover .auteur-top-view-tab-label {
+    grid-template-columns: 1fr;
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (min-width: 1280px) {
+  .auteur-top-view-tab {
+    padding-left: 0.625rem;
+    padding-right: 0.625rem;
+  }
+
+  .auteur-top-view-tab-label {
+    grid-template-columns: 1fr;
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 /* Gliding pulse dot along active isolated Dimension Threads & single-object traces
    (native SVG <animateMotion>; automatically hidden when reduced motion is requested) */
 @media (prefers-reduced-motion: reduce) {
   .auteur-graph-pulse-dot {
     display: none;
   }
-  .auteur-timeline-playhead {
+  .auteur-timeline-playhead,
+  .auteur-top-view-tab,
+  .auteur-top-view-tab-label {
     transition: none !important;
   }
 }

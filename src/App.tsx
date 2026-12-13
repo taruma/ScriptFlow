@@ -784,7 +784,6 @@ export default function App() {
         onOpenAssetLibrary={isNarrow ? undefined : () => setIsAssetLibraryOpen(true)}
         isLibraryOpen={isLibraryOpen}
         onOpenQuickSwitcher={isNarrow ? undefined : () => setIsQuickSwitcherOpen(true)}
-        isQuickSwitcherOpen={isQuickSwitcherOpen}
         settings={settings}
         onUpdateSettings={updateSettings}
         onCopyPlainText={mutations.handleCopyPlainText}
@@ -795,7 +794,6 @@ export default function App() {
         onToggleAi={isNarrow ? undefined : handleToggleAi}
         isAiOpen={isAiOpen}
         onOpenInfo={isNarrow ? undefined : () => setIsInfoOpen(true)}
-        isInfoOpen={isInfoOpen}
         canUndo={canUndo}
         canRedo={canRedo}
         onUndo={handleUndo}

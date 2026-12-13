@@ -5,6 +5,7 @@ import {
   Braces,
   Check,
   ChevronRight,
+  Info,
   RotateCcw,
   Settings,
 } from 'lucide-react';
@@ -35,6 +36,7 @@ interface SettingsPopoverProps {
   onToggle: () => void;
   onClose: () => void;
   onOpenDebug?: () => void;
+  onOpenInfo?: () => void;
 }
 
 type SettingsPanel = 'main' | 'rules';
@@ -62,6 +64,7 @@ export function SettingsPopover({
   onToggle,
   onClose,
   onOpenDebug,
+  onOpenInfo,
 }: SettingsPopoverProps) {
   const [panel, setPanel] = useState<SettingsPanel>('main');
 
@@ -333,6 +336,32 @@ export function SettingsPopover({
                       </span>
                       <span className="text-[10.5px] text-text-faint leading-tight mt-0.5 truncate">
                         {UI_LABELS.topBar.settingsJsonIrDesc}
+                      </span>
+                    </div>
+                  </div>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-text-faint shrink-0" />
+                </button>
+              )}
+
+              {/* About & Shortcuts Action Row */}
+              {onOpenInfo && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenInfo();
+                  }}
+                  aria-label={UI_LABELS.topBar.settingsAboutOpenAria}
+                  className="w-full px-3 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-surface-subtle transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Info className="h-3.5 w-3.5 text-sky-500 shrink-0" />
+                    <div className="flex flex-col min-w-0">
+                      <span className="text-xs font-medium text-text-body">
+                        {UI_LABELS.topBar.settingsAboutLabel}
+                      </span>
+                      <span className="text-[10.5px] text-text-faint leading-tight mt-0.5 truncate">
+                        {UI_LABELS.topBar.settingsAboutDesc}
                       </span>
                     </div>
                   </div>

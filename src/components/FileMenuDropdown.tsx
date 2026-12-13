@@ -14,6 +14,7 @@ import {
   FolderArchive,
   History,
   Image as ImageIcon,
+  Info,
   Search,
   Settings,
   Upload,
@@ -45,6 +46,7 @@ export interface FileMenuDropdownProps {
   onOpenQuickSwitcher?: () => void;
   onOpenDebug?: () => void;
   onOpenSettings: () => void;
+  onOpenInfo?: () => void;
 }
 
 function SectionHeading({title}: {title: string}) {
@@ -140,6 +142,7 @@ export function FileMenuDropdown({
   onOpenQuickSwitcher,
   onOpenDebug,
   onOpenSettings,
+  onOpenInfo,
 }: FileMenuDropdownProps) {
   const [isDownloadOpen, setIsDownloadOpen] = useState(false);
   const hoverCloseTimerRef = useRef<number | null>(null);
@@ -361,6 +364,13 @@ export function FileMenuDropdown({
                 onOpenSettings();
               }}
             />
+            {onOpenInfo && (
+              <MenuRow
+                icon={<Info className="h-3.5 w-3.5 text-sky-500 shrink-0" />}
+                label={UI_LABELS.topBar.fileMenuAbout}
+                onClick={runAndClose(onOpenInfo)}
+              />
+            )}
           </div>
         </div>
       )}
