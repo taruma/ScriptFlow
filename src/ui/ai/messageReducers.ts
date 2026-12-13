@@ -329,6 +329,34 @@ export function markQuestionAnsweredInMessages(
   });
 }
 
+export function revertQuestionResponseInMessages(
+  messages: AiChatMessage[],
+  messageId: string,
+  suggestionId: string
+): AiChatMessage[] {
+  return updateMessageById(messages, messageId, (msg) => {
+    const nextApplied = (msg.appliedSuggestionIds ?? []).filter((id) => id !== suggestionId);
+    const nextDismissed = (msg.dismissedSuggestionIds ?? []).filter((id) => id !== suggestionId);
+    const nextMsg: AiChatMessage = {
+      ...msg,
+      appliedSuggestionIds: nextApplied,
+      dismissedSuggestionIds: nextDismissed,
+    };
+
+    if (msg.questionResponses && suggestionId in msg.questionResponses) {
+      const rest = {...msg.questionResponses};
+      delete rest[suggestionId];
+      if (Object.keys(rest).length > 0) {
+        nextMsg.questionResponses = rest;
+      } else {
+        delete nextMsg.questionResponses;
+      }
+    }
+
+    return nextMsg;
+  });
+}
+
 export function dismissQuickScanInMessages(
   messages: AiChatMessage[],
   messageId: string

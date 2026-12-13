@@ -957,10 +957,29 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
 
     // Static ask_question protocol rule teaches mechanics in toolProtocol; follow-up directives travel in turnContext
     expect(customCtx.sections.toolProtocol.text).toContain('available by default in `Plan` and `Write`');
+    expect(customCtx.sections.toolProtocol.text).toContain('Emit `ask_question` directly whenever asking');
     expect(customCtx.sections.toolProtocol.text).toContain('MUST be mutually independent');
     expect(customCtx.sections.toolProtocol.text).toContain('free-text comment/custom-answer input');
     expect(customCtx.sections.toolProtocol.text).not.toContain('[Ask First: ON]');
     expect(customCtx.turnContext.askDirectiveText).toBe('');
+
+    // Focus directive stays aligned when ask_question is forced Always On in Audit or Disabled in Plan
+    const forcedAuditAskCtx = composeAgentContext({
+      focus: 'audit',
+      rawText: INTERROGATION_SCRIPT,
+      toolOverrides: {ask_question: {activationMode: 'enabled'}},
+    });
+    expect(forcedAuditAskCtx.focusPermittedToolNames).toContain('ask_question');
+    expect(forcedAuditAskCtx.turnContext.focusDirectiveText).not.toContain('ask_question` on this turn');
+
+    const disabledPlanAskCtx = composeAgentContext({
+      focus: 'plan',
+      rawText: '',
+      toolOverrides: {ask_question: {activationMode: 'disabled'}},
+    });
+    expect(disabledPlanAskCtx.focusPermittedToolNames).not.toContain('ask_question');
+    expect(disabledPlanAskCtx.turnContext.focusDirectiveText).toContain('Do NOT call');
+    expect(disabledPlanAskCtx.turnContext.focusDirectiveText).toContain('`ask_question`');
 
     const forcedWithFollowup = composeAgentContext({
       focus: 'write',

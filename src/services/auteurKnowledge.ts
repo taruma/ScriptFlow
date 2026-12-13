@@ -423,18 +423,57 @@ function buildFocusDirectiveText(
     return '';
   }
 
+  const permittedSet = new Set<ScriptToolName>(focusPermittedToolNames);
   const permittedList =
     focusPermittedToolNames.length > 0
       ? focusPermittedToolNames.map((t) => `\`${t}\``).join(', ')
       : 'none';
+  const formatDisallowedClause = (candidates: readonly ScriptToolName[]) => {
+    const blocked = candidates.filter((name) => !permittedSet.has(name));
+    if (blocked.length === 0) return '';
+    if (blocked.length === 1) return `Do NOT call \`${blocked[0]}\`.`;
+    const head = blocked
+      .slice(0, -1)
+      .map((name) => `\`${name}\``)
+      .join(', ');
+    const tail = `\`${blocked[blocked.length - 1]}\``;
+    return `Do NOT call ${head}, or ${tail} on this turn.`;
+  };
 
   switch (focus) {
-    case 'plan':
-      return `[Focus: Plan] Brainstorm, discuss craft, clarify open choices via \`ask_question\` when genuinely helpful, and converge on a concise Markdown scene plan. Do NOT call \`propose_script_draft\`, \`propose_script_patch\`, or \`report_audit_review\`. Permitted tools this turn: ${permittedList}.`;
-    case 'write':
-      return `[Focus: Write] Draft a complete canonical v0.4.0 script via \`propose_script_draft\` (on empty scripts or explicit full rewrites) or stage targeted edits via \`propose_script_patch\` (on existing scripts); call \`ask_question\` only when genuine ambiguity would materially change the result. Do NOT call \`report_audit_review\`. Permitted tools this turn: ${permittedList}.`;
-    case 'audit':
-      return `[Focus: Audit] Inspect the script via \`inspect_lens_slice\` / \`get_script_source\` and report structured findings via \`report_audit_review\`. Permitted tools this turn: ${permittedList}. Do not call \`propose_script_patch\`, \`propose_script_draft\`, or \`ask_question\` on this turn.`;
+    case 'plan': {
+      const askClause = permittedSet.has('ask_question')
+        ? 'clarify open choices directly via `ask_question` (using `intro` instead of a prose lead-in) when genuinely helpful, '
+        : '';
+      const disallowed = formatDisallowedClause([
+        'propose_script_draft',
+        'propose_script_patch',
+        'report_audit_review',
+        'ask_question',
+      ]);
+      return `[Focus: Plan] Brainstorm, discuss craft, ${askClause}and converge on a concise Markdown scene plan. ${disallowed} Permitted tools this turn: ${permittedList}.`.replace(
+        /\s{2,}/g,
+        ' '
+      );
+    }
+    case 'write': {
+      const askClause = permittedSet.has('ask_question')
+        ? '; call `ask_question` directly (using `intro` instead of a prose lead-in) only when genuine ambiguity would materially change the result'
+        : '';
+      const disallowed = formatDisallowedClause(['report_audit_review', 'ask_question']);
+      return `[Focus: Write] Draft a complete canonical v0.4.0 script via \`propose_script_draft\` (on empty scripts or explicit full rewrites) or stage targeted edits via \`propose_script_patch\` (on existing scripts)${askClause}. ${disallowed} Permitted tools this turn: ${permittedList}.`.replace(
+        /\s{2,}/g,
+        ' '
+      );
+    }
+    case 'audit': {
+      const disallowed = formatDisallowedClause([
+        'propose_script_patch',
+        'propose_script_draft',
+        'ask_question',
+      ]);
+      return `[Focus: Audit] Inspect the script via \`inspect_lens_slice\` / \`get_script_source\` and report structured findings via \`report_audit_review\`. Permitted tools this turn: ${permittedList}.${disallowed ? ` ${disallowed}` : ''}`;
+    }
   }
 }
 

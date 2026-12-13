@@ -628,32 +628,44 @@ export async function runGeminiAgentTurn(options: RunAgentTurnOptions): Promise<
           arguments: call.arguments,
         });
 
-        const execResult: ScriptToolExecutionResult = executeScriptToolCall(
-          {
-            name: call.name,
-            arguments: call.arguments,
-          },
-          {
-            mode: options.mode,
-            rawText: options.rawText,
-            sceneTitle: options.sceneTitle,
-            ruleOverrides: options.ruleOverrides,
-            askQuestionMode: options.askQuestionMode,
-            composedContext,
-            readState: turnReadState,
-            createSuggestionId: options.createSuggestionId,
-            onStageSuggestion: (suggestion) => {
-              stagedSuggestions = upsertStagedSuggestion(stagedSuggestions, suggestion);
-              options.callbacks?.onSuggestionStaged?.(suggestion);
-            },
-            onSkillLoaded: (event) => {
-              if (!loadedSkillIds.includes(event.id)) {
-                loadedSkillIds.push(event.id);
+        const execResult: ScriptToolExecutionResult =
+          pausedQuestion && call.name === 'ask_question'
+            ? {
+                ok: false,
+                toolName: 'ask_question',
+                result: {
+                  ok: false,
+                  error: 'Only one ask_question card can pause a turn at a time.',
+                  repairHint:
+                    'Wait for the user to respond to the active clarifying question card before calling ask_question again.',
+                },
               }
-              options.callbacks?.onSkillLoaded?.(event);
-            },
-          }
-        );
+            : executeScriptToolCall(
+                {
+                  name: call.name,
+                  arguments: call.arguments,
+                },
+                {
+                  mode: options.mode,
+                  rawText: options.rawText,
+                  sceneTitle: options.sceneTitle,
+                  ruleOverrides: options.ruleOverrides,
+                  askQuestionMode: options.askQuestionMode,
+                  composedContext,
+                  readState: turnReadState,
+                  createSuggestionId: options.createSuggestionId,
+                  onStageSuggestion: (suggestion) => {
+                    stagedSuggestions = upsertStagedSuggestion(stagedSuggestions, suggestion);
+                    options.callbacks?.onSuggestionStaged?.(suggestion);
+                  },
+                  onSkillLoaded: (event) => {
+                    if (!loadedSkillIds.includes(event.id)) {
+                      loadedSkillIds.push(event.id);
+                    }
+                    options.callbacks?.onSkillLoaded?.(event);
+                  },
+                }
+              );
 
         if (execResult.ok) {
           if (call.name === 'get_script_source') {

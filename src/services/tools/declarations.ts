@@ -260,7 +260,8 @@ function buildStaticToolDeclarationsMap(): Record<
         properties: {
           intro: {
             type: 'string',
-            description: 'Optional brief one-line context sentence shown above the questions.',
+            description:
+              'Optional brief one-line context sentence shown above the questions (use this instead of writing a prose lead-in before calling the tool).',
           },
           questions: {
             type: 'array',

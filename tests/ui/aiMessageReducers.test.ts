@@ -28,6 +28,7 @@ import {
   recordSkillLoadedInMessages,
   recordToolCallResultInMessages,
   recordToolCallStartInMessages,
+  revertQuestionResponseInMessages,
   stageSuggestionInMessages,
 } from '../../src/ui/ai/messageReducers.ts';
 
@@ -363,6 +364,23 @@ describe('ai messageReducers', () => {
     });
     expect(afterDismissedQuestion[0].dismissedSuggestionIds).toEqual(['sug-a', 'q-3']);
     expect(afterDismissedQuestion[0].questionResponses?.['q-3']?.status).toBe('dismissed');
+
+    // Rollback on resume failure restores card to unresolved without disturbing other receipts
+    const afterRevertAnswered = revertQuestionResponseInMessages(
+      afterRecordedAnswer,
+      'msg-1',
+      'q-2'
+    );
+    expect(afterRevertAnswered[0].appliedSuggestionIds).toEqual(['sug-b']);
+    expect(afterRevertAnswered[0].questionResponses).toBeUndefined();
+
+    const afterRevertDismissed = revertQuestionResponseInMessages(
+      afterDismissedQuestion,
+      'msg-1',
+      'q-3'
+    );
+    expect(afterRevertDismissed[0].dismissedSuggestionIds).toEqual(['sug-a']);
+    expect(afterRevertDismissed[0].questionResponses).toBeUndefined();
 
     // Unknown message ID preserves reference stability
     expect(markSuggestionDismissedInMessages(afterQuestion, 'missing', 'sug-z')).toBe(

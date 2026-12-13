@@ -888,6 +888,80 @@ describe('geminiInteractions streaming agent client', () => {
     expect(resumedTurn.text).toBe('Proceeding with single continuous take.');
   });
 
+  it('rejects duplicate ask_question calls in the same round without staging a second card', async () => {
+    const fakeClient: InteractionsClientLike = {
+      interactions: {
+        create: async () =>
+          asAsyncStream([
+            {
+              event_type: 'interaction.created',
+              interaction: {id: 'int-dup-ask-1', status: 'in_progress'},
+            },
+            {
+              event_type: 'step.start',
+              index: 0,
+              step: {
+                type: 'function_call',
+                id: 'call-ask-first',
+                name: 'ask_question',
+                arguments: {
+                  questions: [
+                    {
+                      question: 'First question?',
+                      options: ['Option A', 'Option B'],
+                    },
+                  ],
+                },
+              },
+            },
+            {
+              event_type: 'step.start',
+              index: 1,
+              step: {
+                type: 'function_call',
+                id: 'call-ask-second',
+                name: 'ask_question',
+                arguments: {
+                  questions: [
+                    {
+                      question: 'Duplicate question?',
+                      options: ['Option C', 'Option D'],
+                    },
+                  ],
+                },
+              },
+            },
+            {
+              event_type: 'interaction.completed',
+              interaction: {id: 'int-dup-ask-1', status: 'requires_action'},
+            },
+          ]),
+      },
+    };
+
+    const result = await runGeminiAgentTurn({
+      apiKey: 'AIza-dup-ask-test',
+      model: 'gemini-4-hydrogen',
+      reasoningLevel: 'medium',
+      mode: 'draft',
+      focus: 'plan',
+      prompt: 'Plan a rooftop confrontation.',
+      rawText: '',
+      askQuestionMode: 'auto',
+      createClient: () => fakeClient,
+    });
+
+    expect(result.stagedSuggestions).toHaveLength(1);
+    expect(result.pendingQuestion?.callId).toBe('call-ask-first');
+    expect(result.pendingQuestion?.siblingFunctionResults).toHaveLength(1);
+    expect(result.pendingQuestion?.siblingFunctionResults[0]).toMatchObject({
+      type: 'function_result',
+      name: 'ask_question',
+      call_id: 'call-ask-second',
+      is_error: true,
+    });
+  });
+
   it('classifies expired previous_interaction_id errors as interaction_expired without affecting model_not_found', () => {
     const expiredErr = classifyGeminiError(
       Object.assign(new Error('Interaction int-old-123 not found'), {status: 404}),

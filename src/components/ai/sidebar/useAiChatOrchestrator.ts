@@ -69,6 +69,7 @@ import {
   recordToolCallResultInMessages,
   recordToolCallStartInMessages,
   resetAssistantTurnForRetryInMessages,
+  revertQuestionResponseInMessages,
   stageSuggestionInMessages,
 } from '../../../ui/ai/messageReducers.ts';
 import type {GeminiModelId, QuickScanSensitivity, ReasoningLevel} from '../../../ui/aiSettings.ts';
@@ -613,6 +614,8 @@ export function useAiChatOrchestrator({
     briefAttachments: readonly AgentMediaAttachment[];
     composerAttachments?: readonly AgentMediaAttachment[];
     onRestoreAttachmentsOnFailure?: () => void;
+    onRestoreQuestionOnFailure?: () => void;
+    priorMessagesOverride?: readonly AiChatMessage[];
     previousInteractionId?: string;
     resumeFunctionResults?: readonly PendingToolResultStep[];
   }
@@ -628,6 +631,8 @@ export function useAiChatOrchestrator({
       briefAttachments,
       composerAttachments = [],
       onRestoreAttachmentsOnFailure,
+      onRestoreQuestionOnFailure,
+      priorMessagesOverride,
       previousInteractionId,
       resumeFunctionResults,
     }: ExecuteAgentTurnParams) => {
@@ -637,7 +642,7 @@ export function useAiChatOrchestrator({
       const turnSceneTitle = sceneTitle;
       const turnDiagnosticsFingerprint = currentDiagnosticsFingerprint;
       const turnBriefContext = activeBriefContext ?? '';
-      const priorMessagesForRecap = messagesRef.current;
+      const priorMessagesForRecap = priorMessagesOverride ?? messagesRef.current;
 
       const initialAssistantMessage: AiChatMessage = {
         id: assistantMessageId,
@@ -825,6 +830,7 @@ export function useAiChatOrchestrator({
             ];
             lastInteractionIdRef.current = undefined;
             pendingQuestionRef.current = null;
+            needsRecapBridgeRef.current = priorMessagesForRecap.length > 0;
             sentAttachmentFingerprintsRef.current.clear();
             onHasActiveInteractionChange(false);
             setMessages((prev) => resetAssistantTurnForRetryInMessages(prev, assistantMessageId));
@@ -907,6 +913,7 @@ export function useAiChatOrchestrator({
       } catch (err) {
         if (activeRunIdRef.current !== runId) return;
         onRestoreAttachmentsOnFailure?.();
+        onRestoreQuestionOnFailure?.();
         const serviceErr =
           err instanceof GeminiServiceError
             ? err
@@ -1013,9 +1020,21 @@ export function useAiChatOrchestrator({
       // Safe composer escape hatch: resolve any paused/dismissed ask_question call_id cleanly
       let previousInteractionId = lastInteractionIdRef.current;
       let resumeFunctionResults: PendingToolResultStep[] | undefined;
+      let priorMessagesOverride: AiChatMessage[] | undefined;
+      let onRestoreQuestionOnFailure: (() => void) | undefined;
       const pending = pendingQuestionRef.current;
       if (pending) {
         pendingQuestionRef.current = null;
+        const dismissedMessages = markQuestionAnsweredInMessages(
+          messagesRef.current,
+          pending.messageId,
+          pending.suggestionId,
+          {
+            status: 'dismissed',
+            answers: {},
+          }
+        );
+        priorMessagesOverride = dismissedMessages;
         setMessages((prev) =>
           markQuestionAnsweredInMessages(prev, pending.messageId, pending.suggestionId, {
             status: 'dismissed',
@@ -1041,8 +1060,19 @@ export function useAiChatOrchestrator({
               result: dismissPayload,
             },
           ];
+          onRestoreQuestionOnFailure = () => {
+            if (lastInteractionIdRef.current === pending.interactionId) {
+              pendingQuestionRef.current = pending;
+            }
+            setMessages((prev) =>
+              revertQuestionResponseInMessages(prev, pending.messageId, pending.suggestionId)
+            );
+          };
         } else {
           previousInteractionId = undefined;
+          if (dismissedMessages.length > 0) {
+            needsRecapBridgeRef.current = true;
+          }
         }
       }
 
@@ -1055,6 +1085,8 @@ export function useAiChatOrchestrator({
         briefAttachments: pendingBriefAttachments,
         composerAttachments: composerAgentAttachments,
         onRestoreAttachmentsOnFailure: options?.composerAttachments?.onRestoreOnFailure,
+        onRestoreQuestionOnFailure,
+        priorMessagesOverride,
         previousInteractionId,
         resumeFunctionResults,
       });
@@ -1243,6 +1275,15 @@ export function useAiChatOrchestrator({
       status: 'answered' | 'skipped'
     ) => {
       if (isStreaming) return;
+      const updatedMessagesForRecap = markQuestionAnsweredInMessages(
+        messagesRef.current,
+        messageId,
+        suggestion.id,
+        {
+          status,
+          answers,
+        }
+      );
       setMessages((prev) =>
         markQuestionAnsweredInMessages(prev, messageId, suggestion.id, {
           status,
@@ -1279,6 +1320,15 @@ export function useAiChatOrchestrator({
           legacyMode: focusToLegacyMode(focus, isEmpty),
           effectiveAskMode: followupAskMode,
           briefAttachments: [],
+          priorMessagesOverride: updatedMessagesForRecap,
+          onRestoreQuestionOnFailure: () => {
+            if (lastInteractionIdRef.current === pending.interactionId) {
+              pendingQuestionRef.current = pending;
+            }
+            setMessages((prev) =>
+              revertQuestionResponseInMessages(prev, messageId, suggestion.id)
+            );
+          },
           previousInteractionId: pending.interactionId,
           resumeFunctionResults,
         });

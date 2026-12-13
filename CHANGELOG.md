@@ -12,6 +12,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- **Hardened `ask_question` Tool Invocation, Focus Directives & Pause/Resume Recovery (`src/services/knowledge/protocol.ts`, `src/services/tools/declarations.ts`, `src/services/auteurKnowledge.ts`, `src/services/geminiInteractions.ts`, `src/ui/ai/messageReducers.ts`, `src/components/ai/sidebar/useAiChatOrchestrator.ts`)**:
+  - Updated `ask_question` description and protocol guidance (plus bundled Audio Context Packs) so the model emits `ask_question` directly—placing any brief context inside `intro` instead of writing a prose lead-in beforehand that can end a turn without calling the tool—and aligned `buildFocusDirectiveText()` with per-tool `Always On` / `Disabled` overrides.
+  - Guarded against duplicate `ask_question` calls in the same round inside `runGeminiAgentTurn()`, added `revertQuestionResponseInMessages()` rollback in `resumeQuestionResponse` / `submitPrompt` if a resume request fails or is aborted (preserving `pendingQuestionRef` and user picks for retry), and ensured composer override turns with new attachments bridge conversation history via `<prior_session_recap>`.
+
 ### Added
 - **`scene_continuation` Built-In On-Demand Skill (`0.4.0-k11`, `src/data/knowledge/skills/scene_continuation.md`, `catalog.json`, `.agents/skills/auteur-script/references/scene-continuation.md`)**: Split `[CONTINUITY PROTOCOL]` and clip continuation out of `video_reference` into the `12`th built-in skill—covering forward `@videoX` extensions, **Boundary Image + Ground-Truth Audio Continuation** (keeping `[AESTHETIC]` and `[OPENING]` mandatory to avoid world drift while cutting freely to new angles), prequel lead-ins, multi-cam opening/closing stitch buffers, and diegetic `[EXECUTION]` geometry—while staying gated off for standalone style, blockout, and reverse-engineering `@video` workflows.
 - **Multi-`[CAM]` Macro-State Support in Timeline View (`src/ui/timeline/`, `src/components/timeline/`, `src/core/extractor.ts`, `src/ui/scriptLibraryView.ts`)**:
