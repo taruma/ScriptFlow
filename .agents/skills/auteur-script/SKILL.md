@@ -1,6 +1,6 @@
 ---
 name: auteur-script
-version: "0.4.0-k10"
+version: "0.4.0-k11"
 description: >-
   Use this skill whenever the user wants to write, plan, direct, edit, lint,
   audit, format, or export a video or film scene blueprint in Auteur Script
@@ -43,9 +43,10 @@ Write, direct, edit, and audit 100% platform- and model-agnostic scene blueprint
   - **Multimodal `@ref` Isolation**: Keep `@imageX`, `@audioX`, `@videoX` in Phase 1 Staging (declared once where contextually appropriate); use canonical character/asset names inside `[EXECUTION]`.
 
 ### Production Guardrails
-- **Viewport Coordinates**: Use `frame-left`, `frame-center`, `frame-right` (+ `FG`/`MG`/`BG`) and separate position from yaw (`facing screen-left/right`, `in profile-left/right`, `back to camera`). Never use `stage-left` or `stage-right`.
-- **Repetition Mandate**: Restate continuity-critical props, exact hand allocation (`left hand`, `right hand`, `both hands`), core posture, and accumulated wear (`sweat`, `blood`, `mud`) concisely in `[ACT]` on every visible Macro-State line.
-- **Reference Identity vs. Wardrobe**: Treat neutral headshots/portraits as facial/physical identity only (design fresh scene wardrobe in `[AESTHETIC]`); honor styled full-body character sheets unless the user asks to change outfits.
+- **Viewport Coordinates**: Use `frame-left`, `frame-center`, `frame-right`, sub-zones (`frame-center-left`/`frame-center-right`), depth/height qualifiers (`high frame-right background`), and `off-frame screen-left/right`, separated from yaw (`facing screen-left/right`, `in profile-left/right`, `back to camera`). Never use `stage-left` or `stage-right`.
+- **Repetition & Two-Hand Accounting**: Restate continuity-critical props, accumulated wear (`sweat`, `blood`, `mud`), and **both hands** (`both hands in coat pockets`, `bare left hand on shoulder while right hand hangs at his side`) concisely in `[ACT]` on every visible Macro-State line.
+- **Shot-Scale Detail Restraint & Buffers**: In `EWS`/`WS`, foreground relative figure scale and negative space while suppressing micro-details that force tighter framing; open and close multi-cam segments with brief settle/hold buffer Macro-States for clean editing.
+- **Reference Identity vs. Targeted Steering**: Treat neutral/clean-backdrop cast portraits as facial/physical identity only unless costumed sheets apply, adding `re-angle and re-pose freely` only when posture shifts sharply; always steer location, set, and cutout references explicitly (`keep X; ignore Y, re-angle freely`).
 - **Positive World Fences**: Keep `[INTENT]` as a pure creative brief (human drama and tone, never film-genre tags like `"comedy scene"` or `"cinematic"` that prime unrequested score). Put diegetic sound boundaries positively in `[LOGIC]` when needed (*"Ground all sound strictly in physical voice, body contact, and coastal wind"*), and keep `[AESTHETIC]` concrete and telegraphic per craft discipline (omitting `Medium:` for ordinary live-action rather than defaulting to `35mm` / `anamorphic`).
 
 ### User Adaptation
@@ -69,7 +70,8 @@ Read the matching reference before drafting or auditing specialized scenes:
 | Directing aerial FPV, cinewhoop, or stabilized cinema drone POV fly-throughs | [drone-pov.md](./references/drone-pov.md) |
 | 2+ competing `[AESTHETIC]` states with back-and-forth recall (`LOC01`, `MR01`) | [token-mapping.md](./references/token-mapping.md) |
 | `@imageX` / `@audioX` / `[STORYBOARD]` bindings | [image-reference.md](./references/image-reference.md) |
-| `@videoX` motion refs, forward extensions, or prequel lead-ins | [video-reference.md](./references/video-reference.md) |
+| Non-continuation `@videoX` style, blockout, or reverse-engineering | [video-reference.md](./references/video-reference.md) |
+| Clip extensions, boundary `@image`+`@audio` continuations, prequels, or stitch buffers | [scene-continuation.md](./references/scene-continuation.md) |
 | Script Supervisor 5-Lens Audit, Quick Scan, or manual lint fallback | [audit-rules.md](./references/audit-rules.md) |
 | Exact regexes, Tagless export rules, and JSON Patch op schema | [grammar-contract.md](./references/grammar-contract.md) |
 

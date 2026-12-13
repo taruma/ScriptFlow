@@ -9,44 +9,32 @@ Directing playbook for writing and refining `[EXECUTION]` Macro-States—breakin
   - Unnumbered `[CAM]` = **Discontinuous Montage** (independent cuts with no camera memory).
   - Single `[CAM 01]` = **Continuous Oner** (one unbroken lens; hold via `[CAM 01] ->` or move with operator verbs).
   - Multiple `[CAM 01]`, `[CAM 02]`, … = **Multi-Cam Coverage / Cross-Cut** (persistent setups recalled later via bare `[CAM 01] ->` without angle drift).
-- **Directorial Intent & Creative Freedom**: Use any standard or expressive cinematography language (framing scale, angle, lens height, camera movement) that serves the moment—hold to let tension sit, move to follow momentum or tighten pressure, cut to shift power or reveal new information.
+- **Directorial Intent & Breaking Reference Lock**: Use expressive framing, elevation, and angle shifts (`angled slightly from below`, `high-angle WS from the landing`) that serve the moment. When cutting to a new `[CAM ##]` angle off a reference image (`@imageX`), **explicitly state what stays visible in the new frame and what landmarks leave it** (`with no archway in frame`, `upper edge of the clocktower in BG`, `only open pavement filling BG`)—repeating shared reference landmarks pulls the shot back into a copy of the source image.
 - **Mid-Line Reactive `[CAM]`**: Place a `[CAM]` Sub-State mid-line right after an `[ACT]` when the camera reacts or reframes to follow that movement, keeping one continuous cause-and-effect moment on a single line instead of breaking to a new Macro-State.
 - **180-Degree Axis**: Stay on one side of the line of action unless motivated by a visible arcing/tracking move, a neutral head-on buffer (`POV` or frontal `CU`), or a character physically crossing the space.
 
-### `[ACT]` — Performance
-- **Visible, Performed & Economical**: Direct strictly what can be seen or heard—never prose or hidden intent. Keep phrasing plain, punchy, and easy to read (`Subject + Action + Physical Impact + Reaction`) unless the user asks for technical specificity.
-- **Frame Visibility**: Only direct performance the active `[CAM]` frame actually sees—never direct hand or foot actions during a tight facial close-up. In close-ups, favor clearly visible micro-movements (eye flick, hard blink, swallow, parting lips then stopping, chin tilt) over subtle or abstract clichés; in wide shots, direct posture, stride, silhouette, and distance.
-- **Simultaneous vs. Sequential (`->` = Next in Time)**:
-  - Keep **simultaneous** actions or immediate action-and-reaction inside **one** `[ACT]` Sub-State (e.g., crying while slapping as the other character's head snaps back).
-  - Use `->` (or a new line) only when the next action happens **after** the current one.
-- **Spatial Marks (Frame Geography)**: For 1–2 subjects on stable marks, keep it simple—only mention viewport placement (such as `frame-left` or `frame-right`) in `[ACT]` when someone enters, moves, or changes mark. Reserve `[BLOCK]` (`spatial-fences.md`) for 3+ subjects or mark swaps—never repeat `[BLOCK]` on unchanged lines.
+### `[ACT]` — Performance & Shot-Scale Calibration
+- **Visible, Performed & Economical**: Direct strictly what can be seen or heard—never prose or hidden intent. Keep phrasing plain, punchy, and easy to read (`Subject + Action + Physical Impact + Reaction`) unless technical specificity is needed.
+- **Frame Visibility (Close vs. Wide Restraint)**: Only direct what the active `[CAM]` scale actually supports:
+  - **Close (`CU`/`MCU`)**: Favor clear micro-movements (eye flick, swallow, chin dip, gaze shift off-frame); never direct off-frame feet or hands.
+  - **Wide (`EWS`/`WS`)**: Suppress fine facial, collar, and prop micro-details (like ID badges or eye shifts) that cause framing to pull tighter; instead direct **relative figure scale, silhouette, posture, and negative space** (`small solitary figure dwarfed by the empty concrete plaza`, `two small figures against the vast flat salt pan`).
+- **Simultaneous vs. Sequential (`->` = Next in Time)**: Keep simultaneous action-and-reaction inside **one** `[ACT]` Sub-State; use `->` (or a new line) only when the next beat happens **after** the current one.
+- **Spatial Marks & Sub-Zones**: Place subjects/landmarks cleanly using `frame-left`, `frame-center`, `frame-right`, sub-zones (`frame-center-left`, `frame-center-right`), vertical/depth planes (`high frame-right background`, `far below frame-left`), and `off-frame screen-left/right`. Mention stable marks on entry, movement, or mark swaps; reserve `[BLOCK]` (`spatial-fences.md`) for 3+ subjects or mark swaps.
 
 ### `{dialogue}` — Spoken Performance
 - **Explicit Language Anchor**: Always write `Speaker says in English {line}` by default (or `in <Language>` when another language is requested) to prevent multilingual speech drift.
-- **Optional Vocal Delivery, Breath & Acoustic Filter Cues**: Add concise parentheticals for vocal delivery (tone, pace), breath cues (sighs, exhales), or acoustic filters (muffled through a door, tinny over radio, echoing) only when shifting tone or when the voice passes through a physical barrier or device—omit delivery cues whenever tone carries over from the prior line or is already clear from `[ACT]` and punctuation.
-- **Spatial Voice (`(O.S.)` vs. `(V.O.)`)**: Use `(O.S.)` for **diegetic** off-frame speech (the character is physically in the scene space, just outside the current `[CAM]` frame). Reserve `(V.O.)` strictly for **non-diegetic** narration or internal monologue (opt-in only).
-- **Punctuation as Delivery Control & Vocalizations**: Shape spoken timing, pauses, and inflection directly with punctuation inside `{line}` (`...` for hesitation/trailing off, `—` for cut-offs, `!`/`?` for sharp emphasis or rising pitch). Keep non-word vocalizations (such as `Argh`, `Mmm-hmm`, `Tch`) inside `{dialogue}`, not `<foley>`.
-- **Break Long Lines with Physical Beats**: Avoid long, unbroken speeches—split longer dialogue into short spoken phrases interleaved with `[ACT]` beats (`{short phrase} -> [ACT] physical beat -> {next phrase} -> [ACT] reaction`) so delivery breathes naturally and triggers visible reactions.
+- **Optional Delivery, Breath & Spatial Voice**: Add concise delivery/acoustic cues only when shifting tone or speaking through a barrier/off-screen. Use `(O.S.)` for diegetic off-frame speech in the same space; reserve `(V.O.)` strictly for non-diegetic narration or internal thought.
+- **Punctuation & Split Clauses**: Use punctuation (`...`, `—`, `!`, `?`) for pauses, cut-offs, and emphasis, keep non-word vocalizations inside `{dialogue}`, and split longer lines into short spoken phrases interleaved with visible `[ACT]` beats (`{short phrase} -> [ACT] glance or breath -> {next phrase} -> [ACT] reaction`) so delivery feels natural rather than read off a page.
 
 ### `<foley>` — Tactile Sound
-- **Narrative Intent Over Triad-Filling**: Never add `<foley>` just to complete the Core Triad. `[AESTHETIC]` `Audio:` sets the overall sonic character of the space, while every `<foley>` Sub-State in `[EXECUTION]` should serve clear dramatic or sensory intent—a physical impact, reveal, off-screen trigger, active ambient texture when it needs to be heard on-screen, or grounding a still emotional hold / VFX moment.
-- **Material-Grounded & Placed at Impact**: Anchor `<foley>` to concrete physical materials (`<sharp metallic latch click>`, `<wet boot squelching mud>`) immediately after the motivating action.
-- **Selective Economy & Persistence**: Skip trivial incidental sounds—especially when keeping scripts lean or under a character budget. Restate a discrete non-ambient sound (`<low growl continues>`) on subsequent lines where it remains active.
-
-## Line Composition & Rhythm
-- **Flexible Sub-State Count**: A Macro-State can hold as many Sub-States as belong to one cohesive rhythmic moment—break to a new line on a camera cut, a shift in dramatic intention, or whenever the chain stops reading cleanly at a glance.
-- **Cause-and-Effect & Pacing Contrast**: Order Sub-States by cause-and-effect or cinematic emphasis, varying density deliberately between crisp 2-Sub-State punches and fuller compound chains.
+- **Narrative Intent Over Triad-Filling**: Never add `<foley>` just to complete the Core Triad. `[AESTHETIC]` `Audio:` sets overall sonic character; place concrete material cues (`<sharp metallic latch click>`) or intentional timed silences (`<two seconds of quiet room hum>`) immediately after the motivating beat. Skip trivial sounds and restate persistent discrete cues only while active.
 
 ## Pattern Micro-Examples
-- **Mid-line reactive `[CAM]`**: `[CAM 01] -> [ACT] Subject acts... -> [CAM 01] REACTIVE MOVE / REFRAME -> ...`
-- **Simultaneous performance & reaction (one `[ACT]`)**: `[CAM 01] -> [ACT] Subject A acts while reacting; Subject B reacts in the same moment`
-- **Sequential actions (`->` = next in time) + salient `<foley>`**: `[CAM 01] -> [ACT] First action... -> [ACT] Next action... -> <salient material sound>`
-- **Frame-visible `CU` + interwoven `{dialogue}`**: `[CAM 02] CU on Mara -> Mara says in English {Leave the key.} -> [ACT] Mara blinks hard and flicks her eyes toward the door`
+- **New-angle exclusion + split dialogue**: `[CAM 02] MCU on Devon frame-center-right angled from below, blank ceiling in BG -> [ACT] Devon glances aside -> Devon says in English (dry) {Not that door...} -> [ACT] Devon shifts eyes back screen-left -> Devon says in English {The lower lock.} -> [ACT] Devon holds his gaze off-frame screen-left`
+- **Wide-shot scale & negative space**: `[CAM 04] high-angle WS across the empty courtyard, archway out of frame behind camera -> [ACT] Mara frame-left and Devon frame-right stand as two small figures separated by wide sunlit flagstones -> <faint breeze across dry leaves>`
 
 ## Common Pitfalls
-- Avoid repeating static `frame-left` coordinates or `[BLOCK]` on every line when nobody moved -> Prefer stating spatial marks only on entry, movement, or mark swaps.
-- Avoid splitting simultaneous actions with `->` (which registers them sequentially) -> Prefer combining simultaneous action and reaction inside one concise `[ACT]`.
-- Avoid directing invisible off-frame limbs in a tight `CU` or abstract clichés (`jaw tightens`) -> Prefer clearly visible physical movement matched to the active frame.
-- Avoid adding `<foley>` for trivial motion or just to complete the Core Triad -> Prefer tagging only sounds with clear narrative or dramatic intent and staying lean when character count matters.
-- Avoid long unbroken speeches or forcing a delivery parenthetical onto every `{dialogue}` line -> Prefer breaking long lines with `[ACT]` beats and letting punctuation and prior tone carry delivery.
-- Avoid crossing the 180-degree axis on an unmotivated cut -> Prefer an arcing move, neutral frontal buffer, or physical re-blocking.
+- Avoid describing full reference landmarks on cutaway angles -> State what leaves frame (`with no archway in frame`) so cuts do not copy-paste the anchor image.
+- Avoid cramming costume/facial micro-details into `EWS`/`WS` -> Anchor relative figure scale and surrounding negative space so wide shots stay wide.
+- Avoid unbroken speeches or splitting simultaneous reactions with `->` -> Break long lines with visible `[ACT]` eyeline/breath beats and keep simultaneous impact in one `[ACT]`.
+- Avoid crossing the 180-degree axis unmotivated -> Motivate via arcing track, neutral buffer, or physical crossing.

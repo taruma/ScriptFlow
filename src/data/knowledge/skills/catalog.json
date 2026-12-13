@@ -24,17 +24,48 @@
       "temporal_calibration",
       "production_guardrails"
     ],
-    "triggerHint": "Load when refining [EXECUTION] lines or directing complex blocking and performance: Core Triad mechanisms ([CAM] intent & 180-degree axis, clean [ACT] scope & CU/WS calibration, selective {dialogue}/<foley> economy) and line composition rhythm.",
+    "triggerHint": "Load when refining [EXECUTION] lines or directing complex blocking and performance: Core Triad mechanisms ([CAM] intent, breaking reference lock via excluded landmarks & 180-degree axis, CU vs. EWS/WS scale restraint & negative space, finer viewport sub-zones, split-clause {dialogue}, selective <foley>) and line composition rhythm.",
     "file": "execution_craft.md"
   },
   {
     "id": "video_reference",
-    "name": "Video References & Continuation",
+    "name": "Video References (Style, Blockout & Reverse)",
     "category": "module",
-    "owns": ["[CONTINUITY PROTOCOL]", "@video"],
-    "relatedSkills": ["draft_craft", "image_reference", "production_guardrails"],
-    "triggerHint": "Load when @video references appear in the script or Scene Brief: distinguishes general non-continuation video references (motion/lighting/rhythm steering without [CONTINUITY PROTOCOL]), forward clip extensions ([INTENT] -> [CONTINUITY PROTOCOL] -> [EXECUTION] with optional delta [AESTHETIC]/[OPENING]), and prequel lead-ins converging into @video1's first frame.",
+    "owns": [
+      "@video",
+      "video_style_reference",
+      "video_blockout_reference",
+      "video_reverse_engineer"
+    ],
+    "relatedSkills": [
+      "draft_craft",
+      "image_reference",
+      "scene_continuation",
+      "execution_craft"
+    ],
+    "triggerHint": "Load when @video is used for non-continuation work—style, lighting, or camera rhythm steering, choreography/staging blockouts, or reverse-engineering an attached video into a standalone script (zero [CONTINUITY PROTOCOL]). For extending or preceding a clip, load scene_continuation instead.",
     "file": "video_reference.md"
+  },
+  {
+    "id": "scene_continuation",
+    "name": "Scene Continuation & Stitch Buffers",
+    "category": "module",
+    "owns": [
+      "[CONTINUITY PROTOCOL]",
+      "clip_extension",
+      "prequel_lead_in",
+      "boundary_frame_continuation",
+      "multicam_stitch_buffers"
+    ],
+    "relatedSkills": [
+      "draft_craft",
+      "image_reference",
+      "video_reference",
+      "execution_craft",
+      "production_guardrails"
+    ],
+    "triggerHint": "Load ONLY when extending after a prior clip, writing a prequel/lead-in before an existing clip, or stitching multi-part coverage (via @video, boundary still @image + ground-truth @audio, or [CONTINUITY PROTOCOL]). Do NOT load for standalone style/blockout @video refs or reverse-engineering.",
+    "file": "scene_continuation.md"
   },
   {
     "id": "token_mapping",
@@ -61,9 +92,10 @@
       "draft_craft",
       "token_mapping",
       "video_reference",
+      "scene_continuation",
       "production_guardrails"
     ],
-    "triggerHint": "Load when @image or @audio references appear in the script or Scene Brief: open-ended roles (cast, location, lighting, wardrobe, palette, prop, staging map), variable-style assignment, context steering, declare-once placement across Phase 1 Staging ([INTENT]/[LOGIC]/[AESTHETIC]/[REFERENCES]), and [UNUSED MATERIALS].",
+    "triggerHint": "Load when @image or @audio references appear in the script or Scene Brief: inline [INTENT] placement by default regardless of count vs. selective-steering [REFERENCES] trigger, explicit location/cutout steering vs. light cast portraits, single-use inline [AESTHETIC] prop refs, collision-free labels, and [UNUSED MATERIALS]. (Also load scene_continuation if bridging an adjacent clip.)",
     "file": "image_reference.md"
   },
   {
@@ -144,10 +176,12 @@
       "numbered_cam_continuity",
       "diegetic_sound_default",
       "acoustic_hygiene",
-      "explicit_dialogue_language"
+      "explicit_dialogue_language",
+      "two_hand_accounting",
+      "shot_scale_detail_restraint"
     ],
-    "relatedSkills": ["spatial_fences", "draft_craft"],
-    "triggerHint": "Battle-tested writing and execution habits across camera, performance, continuity/wardrobe defaults, and diegetic dialogue/sound. Pinned by default.",
+    "relatedSkills": ["spatial_fences", "draft_craft", "scene_continuation"],
+    "triggerHint": "Battle-tested writing and execution habits across camera, sub-zone viewport placement, EWS/WS scale restraint, two-hand accounting, multi-cam stitch buffers, pose/angle freedom, and diegetic dialogue/sound. Pinned by default.",
     "file": "production_guardrails.md"
   },
   {

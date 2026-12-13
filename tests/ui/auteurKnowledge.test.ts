@@ -1012,7 +1012,16 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
     expect(pureChatCtx.allowedToolNames).toEqual([]);
     expect(buildToolDeclarationsForContext(pureChatCtx)).toEqual([]);
     expect(pureChatCtx.sections.toolProtocol.text).toContain('pure conversation mode');
-    expect(BUILTIN_AUTEUR_SKILLS).toHaveLength(11);
+    expect(BUILTIN_AUTEUR_SKILLS).toHaveLength(12);
+    const continuationSkill = BUILTIN_AUTEUR_SKILLS.find(
+      (skill) => skill.id === 'scene_continuation'
+    );
+    expect(continuationSkill).toBeDefined();
+    expect(continuationSkill?.body).toContain('Boundary Image + Ground-Truth Audio Continuation');
+    expect(continuationSkill?.body).toContain('Opening & Closing Edit Buffers');
+    const videoRefSkill = BUILTIN_AUTEUR_SKILLS.find((skill) => skill.id === 'video_reference');
+    expect(videoRefSkill?.triggerHint).toContain('non-continuation');
+    expect(videoRefSkill?.body).toContain('Reverse-Engineering a Clip Into Standalone Script');
     const droneSkill = BUILTIN_AUTEUR_SKILLS.find((skill) => skill.id === 'drone_pov');
     expect(droneSkill).toBeDefined();
     expect(droneSkill?.defaultPinMode).toBe('auto');
@@ -1029,7 +1038,7 @@ describe('Phase 1 Unified Auteur Agent: Knowledge Registry, Context Composer & D
     expect(customCtx.sections.toolProtocol.text).toContain('never include an "Other" option');
     expect(customCtx.sections.toolProtocol.text).toContain('plain-language options');
     expect(customCtx.sections.toolProtocol.text).not.toContain('clarifying_interview');
-    expect(AUTEUR_KNOWLEDGE_VERSION).toBe('0.4.0-k10');
+    expect(AUTEUR_KNOWLEDGE_VERSION).toBe('0.4.0-k11');
     expect(customCtx.systemInstruction).not.toContain('get_script_overview');
     expect(customCtx.systemInstruction).not.toContain('propose_text_replace');
     expect(customCtx.systemInstruction).not.toContain('propose_script_title');
