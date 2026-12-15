@@ -280,8 +280,11 @@ export function getPricingModelLabels(model: PricingModelId): {
   label: string;
   shortLabel: string;
 } {
+  if (model === 'gemini-decision-2') {
+    return {label: 'Quick Scan (Decision 2)', shortLabel: 'Decision 2'};
+  }
   if (model === 'gemini-decision-1') {
-    return {label: 'Quick Scan (Decisions)', shortLabel: 'Quick Scan'};
+    return {label: 'Quick Scan (Decision 1)', shortLabel: 'Decision 1'};
   }
   const opt = getGeminiModelOption(model);
   return {label: opt.label, shortLabel: opt.shortLabel};

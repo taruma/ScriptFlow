@@ -22,6 +22,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Added global `Cmd/Ctrl+S` (`matchSaveSnapshotShortcut()`) to save a manual snapshot outside modals (and block read-only examples/archived scripts cleanly with targeted toasts), skipping empty or unchanged scripts (`getQuickSnapshotSkipReason()` / `skipIfUnchanged`) so consecutive identical snapshots are never saved and notify `"No changes since last snapshot"`.
 
 ### Changed
+- **Upgrade Layer 2.5 Decisions API Quick Scan to `gemini-decision-2` (`src/services/decisions/types.ts`, `src/ui/aiPricing.ts`, `src/ui/ai/usageAnalytics.ts`, `src/components/ai/usage/chartPalette.ts`, `src/components/ai/sidebar/AiThreadMessage.tsx`, `src/ui/labels/ai.ts`)**:
+  - Updated `GEMINI_DECISION_MODEL_ID` to `'gemini-decision-2'` on the `v1beta` Decisions API (`$0.10 / $0` per 1M tokens) and updated AI Settings, Quick Scan Rules descriptions, and dynamic per-turn cost tooltips.
+  - Retained `'gemini-decision-1'` pricing, trace typing, Usage Dashboard labels (`Quick Scan (Decision 1)` vs. `Quick Scan (Decision 2)`), and chart palette entries so historical Quick Scan sessions and traces remain readable.
 - **Collapsible Family Grouping in `Unfiled` & Folder Views (`scriptLibraryView.ts`)**: Extended `buildLibraryRows()` (`buildScopedSubFamilies()`) so **`Unfiled`** and individual **`Folder`** views preserve the same collapsible branch-family hierarchy as **`All Active`** when browsing without search or `#Tags` filters—promoting matching branches whose parent is archived or outside the scope with `↳ from Parent` breadcrumbs.
 - **Decluttered & Responsive Top Title Bar (`TopSlateBar.tsx`, `FileMenuDropdown.tsx`, `SettingsPopover.tsx`, `src/ui/tokens/ui.ts`, `src/ui/labels/editor.ts`, `src/index.css`)**:
   - Moved `About & Shortcuts...` (`AppInfoModal`) off the top bar into the bottom of both `File ▾ → Tools & Settings` and `SettingsPopover`.

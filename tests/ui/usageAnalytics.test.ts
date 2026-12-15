@@ -11,6 +11,7 @@ import {
   formatCompactDurationMs,
   formatCompactTokens,
   formatExactTokens,
+  getPricingModelLabels,
   resolveSessionScriptStatus,
   stripTracesFromSession,
   type AiSessionRecord,
@@ -47,7 +48,7 @@ function makeTrace(overrides: Partial<AgentTurnTrace> = {}): AgentTurnTrace {
 function makeQuickScanTrace(overrides: Partial<QuickScanTrace> = {}): QuickScanTrace {
   return {
     kind: 'quick_scan',
-    model: 'gemini-decision-1',
+    model: 'gemini-decision-2',
     apiVersion: 'v1beta',
     sensitivity: 'balanced',
     snapshotHash: 'hash-1',
@@ -284,8 +285,16 @@ describe('usageAnalytics', () => {
     expect(report7d.models.map((m) => m.model)).toEqual([
       'gemini-4-hydrogen',
       'gemini-4-neon',
-      'gemini-decision-1',
+      'gemini-decision-2',
     ]);
+    expect(getPricingModelLabels('gemini-decision-2')).toEqual({
+      label: 'Quick Scan (Decision 2)',
+      shortLabel: 'Decision 2',
+    });
+    expect(getPricingModelLabels('gemini-decision-1')).toEqual({
+      label: 'Quick Scan (Decision 1)',
+      shortLabel: 'Decision 1',
+    });
     expect(report7d.topTools.find((t) => t.name === 'propose_script_patch')?.errorCount).toBe(1);
     expect(report7d.topSkills[0]).toMatchObject({id: 'execution_craft', count: 2});
 

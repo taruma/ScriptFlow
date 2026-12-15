@@ -263,7 +263,14 @@ describe('aiPricing Gemini 4 & 3.x Flash rate table & cost estimation', () => {
     expect(formatUsdBreakdown(2.5)).toBe('$2.50');
   });
 
-  it('prices gemini-decision-1 at $0.10/1M input and $0 output and rolls Quick Scan turns into session totals', () => {
+  it('prices gemini-decision-2 (and legacy gemini-decision-1) at $0.10/1M input and $0 output and rolls Quick Scan turns into session totals', () => {
+    expect(getGeminiModelPricing('gemini-decision-2', NOV_21_2026)).toEqual({
+      model: 'gemini-decision-2',
+      inputPer1M: 0.1,
+      cachedInputPer1M: 0.1,
+      outputPer1M: 0,
+      isPromoRate: false,
+    });
     expect(getGeminiModelPricing('gemini-decision-1', NOV_21_2026)).toEqual({
       model: 'gemini-decision-1',
       inputPer1M: 0.1,
@@ -273,7 +280,7 @@ describe('aiPricing Gemini 4 & 3.x Flash rate table & cost estimation', () => {
     });
 
     const quickScanEstimate = estimateTurnCost(
-      'gemini-decision-1',
+      'gemini-decision-2',
       {
         total_input_tokens: 3_000,
         total_output_tokens: 0,
@@ -289,7 +296,7 @@ describe('aiPricing Gemini 4 & 3.x Flash rate table & cost estimation', () => {
         {
           role: 'assistant',
           quickScanTrace: {
-            model: 'gemini-decision-1',
+            model: 'gemini-decision-2',
             startedAt: '2026-11-21T10:00:00.000Z',
             usage: {total_input_tokens: 4_000, total_output_tokens: 0, total_tokens: 4_000},
           },
@@ -357,7 +364,7 @@ describe('aiPricing Gemini 4 & 3.x Flash rate table & cost estimation', () => {
 
     // Quick Scan has equal cached/non-cached rate and 0 cached tokens -> cacheHitRate: null
     const scanTurn = estimateTurnCost(
-      'gemini-decision-1',
+      'gemini-decision-2',
       {total_input_tokens: 5_000, total_output_tokens: 0},
       NOV_21_2026
     );
@@ -370,7 +377,7 @@ describe('aiPricing Gemini 4 & 3.x Flash rate table & cost estimation', () => {
         {
           role: 'assistant',
           quickScanTrace: {
-            model: 'gemini-decision-1',
+            model: 'gemini-decision-2',
             startedAt: '2026-11-21T10:00:00.000Z',
             usage: {total_input_tokens: 5_000, total_output_tokens: 0},
           },

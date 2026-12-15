@@ -44,6 +44,7 @@ export {
   QUICK_SCAN_THRESHOLDS,
   type BuiltQuickScanPayload,
   type CustomQuickScanRule,
+  type GeminiDecisionModelId,
   type DecisionNoulAnswerLike,
   type DecisionResponseLike,
   type DecisionsClientLike,

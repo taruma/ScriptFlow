@@ -265,7 +265,7 @@ export const AiThreadMessage = memo(function AiThreadMessage({
             <div className="flex items-center justify-end gap-1.5">
               {showEstimatedCost && quickScanCost && (
                 <span
-                  title={`gemini-decision-1 · ${quickScanCost.usage.inputTokens.toLocaleString()} input tok · 0 output tok`}
+                  title={`${quickScanCost.model} · ${quickScanCost.usage.inputTokens.toLocaleString()} input tok · 0 output tok`}
                   className="inline-flex items-center rounded-md border border-border-subtle bg-surface-subtle px-1.5 py-0.5 font-mono text-[10px] text-text-muted tabular-nums"
                 >
                   {formatEstimatedUsd(quickScanCost.totalCostUsd)}

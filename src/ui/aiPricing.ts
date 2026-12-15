@@ -1,8 +1,8 @@
-import type {QuickScanTrace} from '../services/geminiDecisions.ts';
+import type {GeminiDecisionModelId, QuickScanTrace} from '../services/geminiDecisions.ts';
 import type {AgentTurnTrace} from '../services/geminiInteractions.ts';
 import type {KnownGeminiModelId} from './aiSettings.ts';
 
-export type PricingModelId = KnownGeminiModelId | 'gemini-decision-1';
+export type PricingModelId = KnownGeminiModelId | GeminiDecisionModelId;
 
 /**
  * Timestamp (UTC) when `gemini-4-carbon` introductory promotional pricing ends
@@ -100,6 +100,7 @@ export function getGeminiModelPricing(
   nowMs: number = Date.now()
 ): GeminiModelPricing {
   switch (model) {
+    case 'gemini-decision-2':
     case 'gemini-decision-1':
       return {
         model,

@@ -37,7 +37,7 @@ const LENS_PRESET_HUMAN_NAMES: Record<AuteurLensPresetId, string> = {
 
 /**
  * Builds an enriched script text with explicit `S#` labels and deterministically resolved
- * camera framing notes on hold/recall lines so `gemini-decision-1` evaluates framing accurately.
+ * camera framing notes on hold/recall lines so `gemini-decision-2` evaluates framing accurately.
  */
 export function buildEnrichedQuickScanText(
   envelope: AuteurEnvelope,

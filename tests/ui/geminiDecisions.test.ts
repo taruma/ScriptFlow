@@ -214,6 +214,7 @@ describe('runQuickScan execution, Layer 2 merge, escalation prompt & Live Mode i
     });
 
     expect(calls).toHaveLength(1);
+    expect(GEMINI_DECISION_MODEL_ID).toBe('gemini-decision-2');
     expect(calls[0].model).toBe(GEMINI_DECISION_MODEL_ID);
     expect(result.deterministicCount).toBe(1);
     expect(result.flaggedCount).toBe(2); // S1 deterministic error + S2 cam_visibility (91%)

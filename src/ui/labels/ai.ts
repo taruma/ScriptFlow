@@ -560,7 +560,7 @@ export const AI_LABELS = {
       reasoningGroupAria: 'Reasoning level selection',
       quickScanSensitivityLabel: 'Quick Scan Sensitivity',
       quickScanSensitivityGroupAria: 'Quick Scan sensitivity selection',
-      quickScanSensitivityMeta: 'gemini-decision-1 · $0.10 / $0 per 1M',
+      quickScanSensitivityMeta: 'gemini-decision-2 · $0.10 / $0 per 1M',
       thinkingSummaryLabel: 'Show reasoning summary',
       thinkingSummaryDesc: 'Streamed thought summaries in the Thinking accordion',
       thinkingSummaryAria: 'Toggle reasoning summary display',
@@ -678,7 +678,7 @@ export const AI_LABELS = {
             ? `${enabled}/${total} enabled · ${custom} custom`
             : `${enabled}/${total} enabled`,
         description:
-          'Atomic binary checks run in a single Decisions API pass (gemini-decision-1). Per-Macro-State rules fan out over S# lines ({{STATE_ID}}) and Per-Sub-State rules fan out over individual S#.# units ({{SUB_STATE_ID}}).',
+          'Atomic binary checks run in a single Decisions API pass (gemini-decision-2). Per-Macro-State rules fan out over S# lines ({{STATE_ID}}) and Per-Sub-State rules fan out over individual S#.# units ({{SUB_STATE_ID}}).',
         addCustomRuleButton: 'Add Custom Rule',
         enableAllRulesButton: 'Enable all',
         disableAllRulesButton: 'Disable all',

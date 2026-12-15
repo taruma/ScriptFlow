@@ -70,7 +70,7 @@ When adding a new tool, wire it cleanly across the services boundary (zero React
 4. Implement a pure handler under `src/services/tools/handlers/` and dispatch it in [`src/services/scriptTools.ts`](../src/services/scriptTools.ts).
 
 > [!NOTE]
-> **Layer 2.5 Quick Scan (`gemini-decision-1`)**: Quick Scan intentionally remains a fast UI-triggered layer (escalating flagged items to chat on click) rather than an exposed agent Function Tool, avoiding audit-tool routing ambiguity alongside `inspect_lens_slice` while we finalize the craft knowledge layer.
+> **Layer 2.5 Quick Scan (`gemini-decision-2`)**: Quick Scan intentionally remains a fast UI-triggered layer (escalating flagged items to chat on click) rather than an exposed agent Function Tool, avoiding audit-tool routing ambiguity alongside `inspect_lens_slice` while we finalize the craft knowledge layer.
 
 ---
 

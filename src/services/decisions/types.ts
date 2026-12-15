@@ -16,7 +16,8 @@ import type {
   AgentTraceError,
 } from '../geminiInteractions.ts';
 
-export const GEMINI_DECISION_MODEL_ID = 'gemini-decision-1' as const;
+export const GEMINI_DECISION_MODEL_ID = 'gemini-decision-2' as const;
+export type GeminiDecisionModelId = typeof GEMINI_DECISION_MODEL_ID | 'gemini-decision-1';
 export const MAX_DECISIONS_PER_BATCH = 1000;
 
 export type QuickScanSensitivity = 'strict' | 'balanced' | 'lenient';
@@ -175,7 +176,7 @@ export interface QuickScanResult {
 
 export interface QuickScanTrace {
   kind: 'quick_scan';
-  model: typeof GEMINI_DECISION_MODEL_ID;
+  model: GeminiDecisionModelId;
   apiVersion: 'v1beta';
   sensitivity: QuickScanSensitivity;
   snapshotHash: string;

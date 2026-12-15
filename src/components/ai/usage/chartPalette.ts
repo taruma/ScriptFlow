@@ -32,7 +32,8 @@ export const MODEL_SERIES_COLOR: Record<PricingModelId, string> = {
   'gemini-4-carbon': 'var(--phase-continuity-text)',
   'gemini-3.8-flash': 'var(--phase-intent-text)',
   'gemini-3.5-flash-lite': 'var(--phase-opening-text)',
-  'gemini-decision-1': 'var(--phase-execution-text)',
+  'gemini-decision-2': 'var(--phase-execution-text)',
+  'gemini-decision-1': 'var(--phase-slate-text)',
 };
 
 export const FOCUS_SERIES_COLOR: Record<AssistantFocus, string> = {
