@@ -2621,7 +2621,7 @@ describe('Library Scale Upgrade: Archive Lifecycle, Slim Rail, Bulk Organization
       'old-root',
     ]);
 
-    // Flat scoped view (e.g. search or unfiled) sorts individual rows by createdAt desc
+    // Flat scoped view (e.g. search or pinned) sorts individual rows by createdAt desc
     const flatMatched = buildLibraryRows(scripts, [], 'custom', 'Created', {
       railScope: 'all-active',
       sortBy: 'created',
@@ -3043,6 +3043,88 @@ describe('folder styles registry, persistence, and backup sync', () => {
     expect(parsed.backup.folderStyles).toEqual({
       montage: {icon: 'scissors', color: 'amber'},
     });
+  });
+});
+
+describe('scoped family grouping for Unfiled and Folder views', () => {
+  const makeScopedScript = (
+    id: string,
+    title: string,
+    updatedAt: number,
+    extra: Partial<ScriptRecord> = {}
+  ): ScriptRecord => ({
+    id,
+    title,
+    rawText: `[INTENT]\n${title}\n\n[EXECUTION]\n[CAM 01] WS`,
+    createdAt: updatedAt - 100,
+    updatedAt,
+    ...extra,
+  });
+
+  it('groups unfiled branch families cleanly, promotes cross-folder children, and groups Folder views', () => {
+    const scripts: ScriptRecord[] = [
+      // Family A: entirely unfiled -> collapses under root-u in Unfiled
+      makeScopedScript('root-u', 'Alley Blackout', 1000),
+      makeScopedScript('child-u', 'Alley Blackout — Alt', 4000, {forkedFromId: 'root-u'}),
+      // Family B: root is in folder 'Extras', child & grandchild are unfiled -> child-b promoted in Unfiled
+      makeScopedScript('root-f', 'Harbor Root', 2000, {folder: 'Extras'}),
+      makeScopedScript('child-f', 'Harbor Root — Extras Cut', 2500, {
+        forkedFromId: 'root-f',
+        folder: 'Extras',
+      }),
+      makeScopedScript('child-b', 'Harbor Unfiled Cut', 3500, {forkedFromId: 'root-f'}),
+      makeScopedScript('grand-b', 'Harbor Unfiled Beat', 5000, {forkedFromId: 'child-b'}),
+    ];
+
+    // 1. Unfiled collapsed: shows root-u (1 branch) and promoted child-b (1 branch), ordered by familyMaxUpdatedAt
+    const unfiledCollapsed = buildLibraryRows(scripts, [], 'custom', '', {
+      railScope: 'unfiled',
+      expandedRootIds: new Set(),
+    });
+    expect(unfiledCollapsed.map((r) => r.id)).toEqual(['child-b', 'root-u']);
+    if (unfiledCollapsed[0].kind === 'custom' && unfiledCollapsed[1].kind === 'custom') {
+      expect(unfiledCollapsed[0].depth).toBe(0);
+      expect(unfiledCollapsed[0].branchCount).toBe(1);
+      expect(unfiledCollapsed[0].parentTitle).toBe('Harbor Root');
+      expect(unfiledCollapsed[0].parentArchived).toBeUndefined();
+
+      expect(unfiledCollapsed[1].depth).toBe(0);
+      expect(unfiledCollapsed[1].branchCount).toBe(1);
+    }
+
+    // 2. Unfiled expanded: reveals nested children under their respective roots
+    const unfiledExpanded = buildLibraryRows(scripts, [], 'custom', '', {
+      railScope: 'unfiled',
+      expandedRootIds: new Set(['child-b', 'root-u']),
+    });
+    expect(unfiledExpanded.map((r) => `${r.id}:${r.depth}`)).toEqual([
+      'child-b:0',
+      'grand-b:1',
+      'root-u:0',
+      'child-u:1',
+    ]);
+
+    // 3. Folder view ('Extras') also collapses folder-mates under their root
+    const folderCollapsed = buildLibraryRows(scripts, [], 'custom', '', {
+      railScope: {kind: 'folder', name: 'Extras'},
+      expandedRootIds: new Set(),
+    });
+    expect(folderCollapsed.map((r) => r.id)).toEqual(['root-f']);
+    if (folderCollapsed[0].kind === 'custom') {
+      expect(folderCollapsed[0].branchCount).toBe(1);
+    }
+
+    const folderExpanded = buildLibraryRows(scripts, [], 'custom', '', {
+      railScope: {kind: 'folder', name: 'Extras'},
+      expandedRootIds: new Set(['root-f']),
+    });
+    expect(folderExpanded.map((r) => `${r.id}:${r.depth}`)).toEqual(['root-f:0', 'child-f:1']);
+
+    // 4. Search inside Unfiled still flattens matching scripts directly
+    const unfiledSearch = buildLibraryRows(scripts, [], 'custom', 'Harbor', {
+      railScope: 'unfiled',
+    });
+    expect(unfiledSearch.map((r) => r.id)).toEqual(['grand-b', 'child-b']);
   });
 });
 

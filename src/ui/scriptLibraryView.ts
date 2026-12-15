@@ -674,39 +674,42 @@ interface ActiveSubFamily {
 }
 
 /**
- * Projects full custom lineage into active-only families.
- * If an archived root still has active descendants, promotes each top-most active descendant
- * into its own visible family root while preserving `parentTitle` and `parentArchived: true`
- * so active branches never vanish from All Active view.
+ * Projects full custom lineage into scoped active families (e.g. All Active, Unfiled, or a Folder).
+ * If a parent is outside the scope (e.g. archived or in another folder) while descendants match,
+ * promotes each top-most matching descendant into its own visible family root while preserving
+ * `parentTitle` and `parentArchived` so matching branches never vanish.
  */
-function buildActiveSubFamilies(lineage: ScriptLineageIndex): ActiveSubFamily[] {
+function buildScopedSubFamilies(
+  lineage: ScriptLineageIndex,
+  includeRecord: (record: ScriptRecord) => boolean
+): ActiveSubFamily[] {
   const result: ActiveSubFamily[] = [];
 
   for (const family of lineage.families) {
-    const activeSet = new Set<string>();
+    const scopedSet = new Set<string>();
     for (const node of family.nodes) {
-      if (node.record.archived !== true) {
-        activeSet.add(node.id);
+      if (includeRecord(node.record)) {
+        scopedSet.add(node.id);
       }
     }
-    if (activeSet.size === 0) continue;
+    if (scopedSet.size === 0) continue;
 
-    // Identify top-most active roots in this family (active nodes whose direct parent is absent or archived)
+    // Identify top-most matching roots in this family (matching nodes whose direct parent is absent or excluded)
     const promotedRoots: ScriptLineageNode[] = [];
     for (const node of family.nodes) {
-      if (!activeSet.has(node.id)) continue;
-      if (!node.parentId || !activeSet.has(node.parentId)) {
+      if (!scopedSet.has(node.id)) continue;
+      if (!node.parentId || !scopedSet.has(node.parentId)) {
         promotedRoots.push(node);
       }
     }
 
-    const activeChildrenByParent = new Map<string, ScriptLineageNode[]>();
+    const scopedChildrenByParent = new Map<string, ScriptLineageNode[]>();
     for (const node of family.nodes) {
-      if (!activeSet.has(node.id)) continue;
-      if (node.parentId && activeSet.has(node.parentId)) {
-        const list = activeChildrenByParent.get(node.parentId) ?? [];
+      if (!scopedSet.has(node.id)) continue;
+      if (node.parentId && scopedSet.has(node.parentId)) {
+        const list = scopedChildrenByParent.get(node.parentId) ?? [];
         list.push(node);
-        activeChildrenByParent.set(node.parentId, list);
+        scopedChildrenByParent.set(node.parentId, list);
       }
     }
 
@@ -721,7 +724,7 @@ function buildActiveSubFamilies(lineage: ScriptLineageIndex): ActiveSubFamily[] 
           maxUpdated = current.record.updatedAt;
         }
         collected.push({node: current, depth: relDepth, parentArchived: isParentArchived});
-        const children = activeChildrenByParent.get(current.id) ?? [];
+        const children = scopedChildrenByParent.get(current.id) ?? [];
         for (const child of children) {
           visit(child, relDepth + 1, false);
         }
@@ -779,10 +782,10 @@ function matchesAllRequiredTags(
 
 /**
  * Filters and orders library rows across titles, branch notes, folders, tags, example metadata, and full script bodies.
- * - Unfiltered browsing groups active custom script families under their root with collapsible branch rows,
- *   bubbling recently edited families by `familyMaxUpdatedAt` and promoting active children of archived roots.
- * - Active search, multi-tag filters, or scoped rail views (Pinned, Unfiled, Folder, Archived) flatten and surface
- *   every matching script with its parent breadcrumb.
+ * - Unfiltered browsing in All Active, Unfiled, and Folder views groups matching custom script families under their root
+ *   with collapsible branch rows, bubbling recently edited families by `familyMaxUpdatedAt` and promoting matching
+ *   children whose parent is archived or outside the active scope.
+ * - Active search, multi-tag filters, Pinned, or Archived views flatten and surface every matching script with its parent breadcrumb.
  */
 export function buildLibraryRows(
   customScripts: readonly ScriptRecord[],
@@ -808,15 +811,15 @@ export function buildLibraryRows(
   const includeExamples =
     railScope !== undefined ? railScope === 'examples' : filter === 'all' || filter === 'examples';
 
-  const isScopedCustomSlice =
-    railScope === 'pinned' ||
+  const isFamilyGroupedScope =
+    railScope === undefined ||
+    railScope === 'all-active' ||
     railScope === 'unfiled' ||
-    railScope === 'archived' ||
-    (railScope !== undefined && typeof railScope === 'object');
-
-  const hasCustomFacetFilter =
-    effectiveFolderFilter !== null || requiredTags.length > 0 || isScopedCustomSlice;
-  const isUnfilteredBrowse = normalizedQuery.length === 0 && !hasCustomFacetFilter;
+    (typeof railScope === 'object' && railScope.kind === 'folder');
+  const useFamilyGrouping =
+    normalizedQuery.length === 0 &&
+    requiredTags.length === 0 &&
+    (railScope !== undefined ? isFamilyGroupedScope : effectiveFolderFilter === null);
   const isUnfilteredExamplesBrowse =
     normalizedQuery.length === 0 && effectiveFolderFilter === null && requiredTags.length === 0;
 
@@ -836,8 +839,18 @@ export function buildLibraryRows(
   if (includeCustom) {
     const lineage = resolveScriptLineage(customScripts, examples);
 
-    if (isUnfilteredBrowse) {
-      const activeFamilies = buildActiveSubFamilies(lineage);
+    if (useFamilyGrouping) {
+      const includeRecord = (record: ScriptRecord): boolean => {
+        if (record.archived === true) return false;
+        if (railScope === 'unfiled') {
+          return (record.folder?.trim().length ?? 0) === 0;
+        }
+        if (effectiveFolderFilter !== null) {
+          return (record.folder?.trim().toLowerCase() ?? '') === effectiveFolderFilter;
+        }
+        return true;
+      };
+      const activeFamilies = buildScopedSubFamilies(lineage, includeRecord);
       const activeFamilyRootByScriptId = new Map<string, string>();
       for (const fam of activeFamilies) {
         for (const entry of fam.nodes) {

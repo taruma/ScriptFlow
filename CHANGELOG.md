@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Added global `Cmd/Ctrl+S` (`matchSaveSnapshotShortcut()`) to save a manual snapshot outside modals (and block read-only examples/archived scripts cleanly with targeted toasts), skipping empty or unchanged scripts (`getQuickSnapshotSkipReason()` / `skipIfUnchanged`) so consecutive identical snapshots are never saved and notify `"No changes since last snapshot"`.
 
 ### Changed
+- **Collapsible Family Grouping in `Unfiled` & Folder Views (`scriptLibraryView.ts`)**: Extended `buildLibraryRows()` (`buildScopedSubFamilies()`) so **`Unfiled`** and individual **`Folder`** views preserve the same collapsible branch-family hierarchy as **`All Active`** when browsing without search or `#Tags` filters—promoting matching branches whose parent is archived or outside the scope with `↳ from Parent` breadcrumbs.
 - **Decluttered & Responsive Top Title Bar (`TopSlateBar.tsx`, `FileMenuDropdown.tsx`, `SettingsPopover.tsx`, `src/ui/tokens/ui.ts`, `src/ui/labels/editor.ts`, `src/index.css`)**:
   - Moved `About & Shortcuts...` (`AppInfoModal`) off the top bar into the bottom of both `File ▾ → Tools & Settings` and `SettingsPopover`.
   - Unified the right-zone `Quick Switch` + `Library` buttons into a single `Library` trigger referencing `⌘K` Quick Switch (keeping global `Cmd/Ctrl+K` and `File ▾ → Quick Switch...` intact).
