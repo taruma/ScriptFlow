@@ -3,27 +3,34 @@ import {
   Archive,
   BookOpen,
   Check,
-  Folder,
-  FolderOpen,
   Inbox,
   Layers,
+  Palette,
   Pencil,
   Pin,
   X,
 } from 'lucide-react';
 import {UI_LABELS} from '../../ui/labels.ts';
 import {
+  DEFAULT_FOLDER_STYLE,
   isSameLibraryRailScope,
+  resolveFolderStyle,
+  type FolderStyle,
+  type FolderStyleMap,
   type LibraryRailCounts,
   type LibraryRailScope,
 } from '../../ui/scriptLibraryView.ts';
+import {FolderIcon} from './FolderIcon.tsx';
+import {FolderStylePopover} from './FolderStylePopover.tsx';
 
 export interface LibraryNavRailProps {
   railScope: LibraryRailScope;
   onSelectScope: (scope: LibraryRailScope) => void;
   counts: LibraryRailCounts;
   readOnly?: boolean;
+  folderStyles?: Readonly<FolderStyleMap>;
   onRenameFolder?: (sourceFolder: string, nextFolder: string) => void;
+  onUpdateFolderStyle?: (folderName: string, patch: Partial<FolderStyle>) => void;
 }
 
 interface StaticRailItem {
@@ -45,19 +52,26 @@ export function LibraryNavRail({
   onSelectScope,
   counts,
   readOnly = false,
+  folderStyles,
   onRenameFolder,
+  onUpdateFolderStyle,
 }: LibraryNavRailProps) {
   const [renamingFolder, setRenamingFolder] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState<string>('');
+  const [stylingFolder, setStylingFolder] = useState<{
+    name: string;
+    anchorEl: HTMLElement | null;
+  } | null>(null);
   const renameInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!renamingFolder) return;
+    setStylingFolder(null);
     renameInputRef.current?.focus();
     renameInputRef.current?.select();
   }, [renamingFolder]);
 
-  // Cancel rename if the folder disappears from counts
+  // Cancel rename or style picker if the folder disappears from counts
   useEffect(() => {
     if (
       renamingFolder &&
@@ -65,7 +79,13 @@ export function LibraryNavRail({
     ) {
       setRenamingFolder(null);
     }
-  }, [counts.folders, renamingFolder]);
+    if (
+      stylingFolder &&
+      !counts.folders.some((f) => f.name.toLowerCase() === stylingFolder.name.toLowerCase())
+    ) {
+      setStylingFolder(null);
+    }
+  }, [counts.folders, renamingFolder, stylingFolder]);
 
   const primaryItems: StaticRailItem[] = [
     {
@@ -256,6 +276,10 @@ export function LibraryNavRail({
                   const scope: LibraryRailScope = {kind: 'folder', name: folder.name};
                   const isSelected = isSameLibraryRailScope(railScope, scope);
                   const isRenaming = renamingFolder === folder.name;
+                  const isStyling = stylingFolder?.name === folder.name;
+                  const style = resolveFolderStyle(folderStyles, folder.name);
+                  const canCustomizeStyle = !readOnly && Boolean(onUpdateFolderStyle);
+                  const canRename = !readOnly && Boolean(onRenameFolder);
 
                   if (isRenaming) {
                     return (
@@ -309,42 +333,115 @@ export function LibraryNavRail({
                           : 'border-transparent text-text-body hover:bg-surface/70 hover:text-text-main'
                       }`}
                     >
-                      <button
-                        type="button"
-                        aria-current={isSelected ? 'page' : undefined}
-                        onClick={() => onSelectScope(scope)}
-                        className="flex-1 min-w-0 flex items-center justify-between gap-1.5 px-2.5 py-1.5 text-[12px] cursor-pointer text-left"
-                      >
-                        <span className="flex items-center gap-2 min-w-0">
-                          {isSelected ? (
-                            <FolderOpen className="h-3.5 w-3.5 shrink-0 text-text-main" />
-                          ) : (
-                            <Folder className="h-3.5 w-3.5 shrink-0 text-text-faint" />
-                          )}
-                          <span
-                            className={`truncate ${isSelected ? 'font-semibold' : 'font-medium'}`}
-                          >
-                            {folder.name}
-                          </span>
-                        </span>
-                        <span className="font-mono text-[10.5px] text-text-faint tabular-nums shrink-0 group-hover:opacity-0 transition-opacity">
-                          {folder.count}
-                        </span>
-                      </button>
-                      {!readOnly && onRenameFolder && (
+                      {canCustomizeStyle ? (
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            setRenameDraft(folder.name);
-                            setRenamingFolder(folder.name);
+                            const rowEl = e.currentTarget.parentElement;
+                            setStylingFolder((prev) =>
+                              prev?.name === folder.name
+                                ? null
+                                : {name: folder.name, anchorEl: rowEl}
+                            );
                           }}
-                          title={UI_LABELS.library.folderRenameTitle}
-                          aria-label={UI_LABELS.library.folderRenameAria(folder.name)}
-                          className="absolute right-1.5 opacity-0 group-hover:opacity-100 focus:opacity-100 rounded p-1 text-text-faint hover:bg-surface-muted hover:text-text-main transition-opacity cursor-pointer"
+                          title={UI_LABELS.library.folderStyleTitle}
+                          aria-label={UI_LABELS.library.folderStyleAria(folder.name)}
+                          aria-expanded={isStyling}
+                          className="ml-1.5 rounded p-1 hover:bg-surface-muted transition-colors cursor-pointer shrink-0"
                         >
-                          <Pencil className="h-2.5 w-2.5" />
+                          <FolderIcon
+                            iconId={style.icon}
+                            colorId={style.color}
+                            open={isSelected}
+                            active={isSelected}
+                            className="h-3.5 w-3.5 shrink-0"
+                          />
                         </button>
+                      ) : (
+                        <span className="ml-2.5 shrink-0">
+                          <FolderIcon
+                            iconId={style.icon}
+                            colorId={style.color}
+                            open={isSelected}
+                            active={isSelected}
+                            className="h-3.5 w-3.5 shrink-0"
+                          />
+                        </span>
+                      )}
+
+                      <button
+                        type="button"
+                        aria-current={isSelected ? 'page' : undefined}
+                        onClick={() => onSelectScope(scope)}
+                        className="flex-1 min-w-0 flex items-center justify-between gap-1.5 pl-1 pr-2.5 py-1.5 text-[12px] cursor-pointer text-left"
+                      >
+                        <span
+                          className={`truncate ${isSelected ? 'font-semibold' : 'font-medium'}`}
+                        >
+                          {folder.name}
+                        </span>
+                        <span
+                          className={`font-mono text-[10.5px] text-text-faint tabular-nums shrink-0 transition-opacity ${
+                            canCustomizeStyle || canRename
+                              ? isStyling
+                                ? 'opacity-0'
+                                : 'group-hover:opacity-0'
+                              : ''
+                          }`}
+                        >
+                          {folder.count}
+                        </span>
+                      </button>
+
+                      {(canCustomizeStyle || canRename) && (
+                        <div
+                          className={`absolute right-1.5 flex items-center gap-0.5 transition-opacity ${
+                            isStyling
+                              ? 'opacity-100'
+                              : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
+                          }`}
+                        >
+                          {canCustomizeStyle && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const rowEl = e.currentTarget.closest('.group') as HTMLElement | null;
+                                setStylingFolder((prev) =>
+                                  prev?.name === folder.name
+                                    ? null
+                                    : {name: folder.name, anchorEl: rowEl ?? e.currentTarget}
+                                );
+                              }}
+                              title={UI_LABELS.library.folderStyleTitle}
+                              aria-label={UI_LABELS.library.folderStyleAria(folder.name)}
+                              aria-expanded={isStyling}
+                              className={`rounded p-1 transition-colors cursor-pointer ${
+                                isStyling
+                                  ? 'bg-surface-muted text-text-main'
+                                  : 'text-text-faint hover:bg-surface-muted hover:text-text-main'
+                              }`}
+                            >
+                              <Palette className="h-2.5 w-2.5" />
+                            </button>
+                          )}
+                          {canRename && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setRenameDraft(folder.name);
+                                setRenamingFolder(folder.name);
+                              }}
+                              title={UI_LABELS.library.folderRenameTitle}
+                              aria-label={UI_LABELS.library.folderRenameAria(folder.name)}
+                              className="rounded p-1 text-text-faint hover:bg-surface-muted hover:text-text-main transition-colors cursor-pointer"
+                            >
+                              <Pencil className="h-2.5 w-2.5" />
+                            </button>
+                          )}
+                        </div>
                       )}
                     </div>
                   );
@@ -387,6 +484,17 @@ export function LibraryNavRail({
           })}
         </div>
       </nav>
+
+      {stylingFolder && onUpdateFolderStyle && (
+        <FolderStylePopover
+          folderName={stylingFolder.name}
+          style={resolveFolderStyle(folderStyles, stylingFolder.name)}
+          anchorEl={stylingFolder.anchorEl}
+          onChange={(patch) => onUpdateFolderStyle(stylingFolder.name, patch)}
+          onReset={() => onUpdateFolderStyle(stylingFolder.name, DEFAULT_FOLDER_STYLE)}
+          onClose={() => setStylingFolder(null)}
+        />
+      )}
     </>
   );
 }

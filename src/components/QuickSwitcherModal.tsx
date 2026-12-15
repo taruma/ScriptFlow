@@ -3,7 +3,6 @@ import {
   Archive,
   BookOpen,
   CornerDownLeft,
-  Folder,
   Pin,
   Search,
   X,
@@ -14,16 +13,20 @@ import type {ScriptRecord} from '../ui/scriptLibraryDb.ts';
 import {
   buildQuickSwitcherItems,
   formatRelativeUpdatedTime,
+  resolveFolderStyle,
   stepLibrarySelectionIndex,
   type ActiveScriptRef,
+  type FolderStyleMap,
   type QuickSwitcherItem,
 } from '../ui/scriptLibraryView.ts';
 import {UI_TOKENS} from '../ui/tokens/ui.ts';
+import {FolderIcon} from './library/FolderIcon.tsx';
 
 export interface QuickSwitcherModalProps {
   isOpen: boolean;
   onClose: () => void;
   customScripts: readonly ScriptRecord[];
+  folderStyles?: Readonly<FolderStyleMap>;
   examples: readonly BundledExample[];
   activeScript: ActiveScriptRef;
   onOpenCustomScript: (record: ScriptRecord) => void;
@@ -51,6 +54,7 @@ export function QuickSwitcherModal(props: QuickSwitcherModalProps) {
 function QuickSwitcherModalContent({
   onClose,
   customScripts,
+  folderStyles,
   examples,
   activeScript,
   onOpenCustomScript,
@@ -341,12 +345,19 @@ function QuickSwitcherModalContent({
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0 text-[10.5px] text-text-faint">
-                        {item.folder && (
-                          <span className="hidden sm:inline-flex items-center gap-1 max-w-[120px] truncate">
-                            <Folder className="h-3 w-3 shrink-0" />
-                            <span className="truncate">{item.folder}</span>
-                          </span>
-                        )}
+                        {item.folder && (() => {
+                          const folderStyle = resolveFolderStyle(folderStyles, item.folder);
+                          return (
+                            <span className="hidden sm:inline-flex items-center gap-1 max-w-[120px] truncate">
+                              <FolderIcon
+                                iconId={folderStyle.icon}
+                                colorId={folderStyle.color}
+                                className="h-3 w-3 shrink-0"
+                              />
+                              <span className="truncate">{item.folder}</span>
+                            </span>
+                          );
+                        })()}
                         {item.kind === 'custom' ? (
                           <span className="font-mono tabular-nums">
                             {formatRelativeUpdatedTime(item.updatedAt, openedAt)}

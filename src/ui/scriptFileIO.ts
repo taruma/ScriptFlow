@@ -8,6 +8,7 @@ import {
   type ParsedImportResult,
 } from './scriptLibraryCodec.ts';
 import type {ScriptRecord} from './scriptLibraryDb.ts';
+import type {FolderStyleMap} from './library/folderStyles.ts';
 
 export {
   AUTEUR_LIBRARY_BACKUP_FORMAT,
@@ -113,7 +114,11 @@ export function downloadJsonEnvelope(
 
 export function downloadLibraryBackup(
   scripts: readonly ScriptRecord[],
-  options?: {activeScriptId?: string | null; exportedAt?: string}
+  options?: {
+    activeScriptId?: string | null;
+    exportedAt?: string;
+    folderStyles?: Readonly<FolderStyleMap>;
+  }
 ): boolean {
   const file = buildLibraryBackupExport(scripts, options);
   return triggerTextFileDownload(file.filename, file.content, file.mimeType);

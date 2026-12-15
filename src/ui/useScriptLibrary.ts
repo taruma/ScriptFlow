@@ -37,10 +37,17 @@ import {
   buildDuplicatedScriptRecord,
   collectConnectedFamilyIds,
   createCopyTitle,
+  loadFolderStyles,
+  mergeFolderStyleMaps,
   planFolderRename,
   planSingleArchiveAction,
+  renameFolderStyleInMap,
   repairLineageOnDelete,
+  saveFolderStyles,
+  setFolderStyleInMap,
   type ActiveScriptRef,
+  type FolderStyle,
+  type FolderStyleMap,
   type ReadOnlyReason,
 } from './scriptLibraryView.ts';
 import type {ScriptSnapshot, SnapshotTrigger} from './scriptSnapshots.ts';
@@ -94,6 +101,7 @@ export interface UseScriptLibraryResult {
   isReadOnly: boolean;
   sceneTitle: string;
   customScripts: ScriptRecord[];
+  folderStyles: FolderStyleMap;
   activeSnapshotCount: number;
   importFileInputRef: RefObject<HTMLInputElement | null>;
   restoreBackupInputRef: RefObject<HTMLInputElement | null>;
@@ -176,6 +184,7 @@ export interface UseScriptLibraryResult {
     nextFolder: string,
     onApplied?: (targetFolder: string) => void
   ) => Promise<void>;
+  handleUpdateFolderStyle: (folderName: string, patch: Partial<FolderStyle>) => void;
   handleExportScriptTxt: (record: ScriptRecord) => Promise<void>;
   handleBulkExportScripts: (records: readonly ScriptRecord[]) => Promise<void>;
   handleRequestDeleteScript: (record: ScriptRecord) => void;
@@ -191,7 +200,8 @@ export interface UseScriptLibraryResult {
   handleCommitSingleScriptImport: (options: SingleScriptImportCommitOptions) => Promise<void>;
   handleCommitLibraryBackupImport: (
     items: readonly AnalyzedBackupScriptItem[],
-    selectedIds: ReadonlySet<string>
+    selectedIds: ReadonlySet<string>,
+    backupFolderStyles?: FolderStyleMap
   ) => Promise<void>;
   handleTriggerImportFile: () => void;
   handleTriggerRestoreBackup: () => void;
@@ -232,6 +242,7 @@ export function useScriptLibrary({
   const [activeScript, setActiveScript] = useState<ActiveScriptRef>(initial.activeScript);
   const [sceneTitle, setSceneTitle] = useState<string>(initial.title);
   const [customScripts, setCustomScripts] = useState<ScriptRecord[]>([]);
+  const [folderStyles, setFolderStyles] = useState<FolderStyleMap>(() => loadFolderStyles());
   const [activeSnapshotCount, setActiveSnapshotCount] = useState<number>(0);
 
   const activeCustomRecord =
@@ -255,12 +266,37 @@ export function useScriptLibrary({
   const rawTextRef = useRef<string>(rawText);
   const sceneTitleRef = useRef<string>(sceneTitle);
   const customScriptsRef = useRef<ScriptRecord[]>(customScripts);
+  const folderStylesRef = useRef<FolderStyleMap>(folderStyles);
 
   activeScriptRef.current = activeScript;
   isActiveArchivedRef.current = isActiveArchived;
   rawTextRef.current = rawText;
   sceneTitleRef.current = sceneTitle;
   customScriptsRef.current = customScripts;
+  folderStylesRef.current = folderStyles;
+
+  const getFolderStyles = useCallback(() => folderStylesRef.current, []);
+
+  const handleUpdateFolderStyle = useCallback(
+    (folderName: string, patch: Partial<FolderStyle>) => {
+      setFolderStyles((prev) => {
+        const next = setFolderStyleInMap(prev, folderName, patch);
+        folderStylesRef.current = next;
+        saveFolderStyles(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const handleMergeFolderStyles = useCallback((incoming: FolderStyleMap) => {
+    setFolderStyles((prev) => {
+      const next = mergeFolderStyleMaps(prev, incoming);
+      folderStylesRef.current = next;
+      saveFolderStyles(next);
+      return next;
+    });
+  }, []);
 
   const {
     isHydrated,
@@ -397,6 +433,8 @@ export function useScriptLibrary({
     persistCurrentCustomIfDirty,
     flushOrPruneBeforeSwitch,
     activateCustomScript,
+    getFolderStyles,
+    onMergeFolderStyles: handleMergeFolderStyles,
     onToast,
   });
 
@@ -924,6 +962,12 @@ export function useScriptLibrary({
         );
         if (changed.length === 0) return;
         await commitBulkRecordUpdates(changed);
+        setFolderStyles((prev) => {
+          const next = renameFolderStyleInMap(prev, plan.sourceFolder, plan.targetFolder);
+          folderStylesRef.current = next;
+          saveFolderStyles(next);
+          return next;
+        });
         onApplied?.(plan.targetFolder);
         onToast(
           isMerge
@@ -1142,6 +1186,9 @@ export function useScriptLibrary({
             await scriptLibraryDb.clearAll();
             setCustomScripts([]);
             customScriptsRef.current = [];
+            setFolderStyles({});
+            folderStylesRef.current = {};
+            saveFolderStyles({});
 
             if (activeScriptRef.current.kind === 'custom') {
               activateExample(DEFAULT_PRESET);
@@ -1168,6 +1215,7 @@ export function useScriptLibrary({
     isReadOnly,
     sceneTitle,
     customScripts,
+    folderStyles,
     activeSnapshotCount,
     importFileInputRef,
     restoreBackupInputRef,
@@ -1200,6 +1248,7 @@ export function useScriptLibrary({
     handleBulkSetArchived,
     handleBulkSetPinned,
     handleRenameFolder,
+    handleUpdateFolderStyle,
     handleExportScriptTxt,
     handleBulkExportScripts,
     handleRequestDeleteScript,

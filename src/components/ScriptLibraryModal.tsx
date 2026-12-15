@@ -11,7 +11,11 @@ import {
 import type {BundledExample} from '../data/examples/index.ts';
 import {UI_LABELS} from '../ui/labels.ts';
 import type {ScriptRecord} from '../ui/scriptLibraryDb.ts';
-import type {ActiveScriptRef} from '../ui/scriptLibraryView.ts';
+import type {
+  ActiveScriptRef,
+  FolderStyle,
+  FolderStyleMap,
+} from '../ui/scriptLibraryView.ts';
 import {UI_TOKENS} from '../ui/tokens/ui.ts';
 import {LibraryPreviewPane} from './LibraryPreviewPane.tsx';
 import {LibraryBulkBar} from './library/LibraryBulkBar.tsx';
@@ -27,6 +31,7 @@ export interface ScriptLibraryModalProps {
   onClose: () => void;
   readOnly?: boolean;
   customScripts: readonly ScriptRecord[];
+  folderStyles?: Readonly<FolderStyleMap>;
   examples: readonly BundledExample[];
   activeScript: ActiveScriptRef;
   isConfirmDialogOpen: boolean;
@@ -57,6 +62,7 @@ export interface ScriptLibraryModalProps {
     nextFolder: string,
     onApplied?: (targetFolder: string) => void
   ) => void;
+  onUpdateFolderStyle?: (folderName: string, patch: Partial<FolderStyle>) => void;
   onExportScriptTxt: (record: ScriptRecord) => void;
   onBulkExportScripts: (records: readonly ScriptRecord[]) => void;
   onRequestDeleteScript: (record: ScriptRecord) => void;
@@ -79,6 +85,7 @@ function ScriptLibraryModalContent({
   onClose,
   readOnly = false,
   customScripts,
+  folderStyles,
   examples,
   activeScript,
   isConfirmDialogOpen,
@@ -98,6 +105,7 @@ function ScriptLibraryModalContent({
   onBulkSetPinned,
   onBulkSetArchived,
   onRenameFolder,
+  onUpdateFolderStyle,
   onExportScriptTxt,
   onBulkExportScripts,
   onRequestDeleteScript,
@@ -270,6 +278,8 @@ function ScriptLibraryModalContent({
             onSelectScope={nav.setRailScope}
             counts={nav.railCounts}
             readOnly={readOnly}
+            folderStyles={folderStyles}
+            onUpdateFolderStyle={onUpdateFolderStyle}
             onRenameFolder={(source, next) =>
               onRenameFolder(source, next, (targetFolder) => {
                 if (
@@ -328,6 +338,7 @@ function ScriptLibraryModalContent({
                 query={nav.query}
                 hasTagFilters={nav.hasTagFilters}
                 railScope={nav.railScope}
+                folderStyles={folderStyles}
                 registerRowRef={nav.registerRowRef}
                 onSelectKey={nav.setSelectedKey}
                 onToggleExpandFamily={nav.toggleExpandFamily}
@@ -344,6 +355,7 @@ function ScriptLibraryModalContent({
                 visibleCount={nav.paginated.visible.length}
                 totalFilteredCount={nav.filteredRows.length}
                 existingFolders={nav.existingFolders}
+                folderStyles={folderStyles}
                 existingTags={nav.existingTags}
                 tagCounts={nav.existingTagCounts}
                 onToggleSelectAllVisible={nav.toggleSelectAllVisible}
@@ -370,6 +382,7 @@ function ScriptLibraryModalContent({
                 readOnly={readOnly}
                 openedAt={nav.openedAt}
                 existingFolders={nav.existingFolders}
+                folderStyles={folderStyles}
                 existingTags={nav.existingTags}
                 existingTagCounts={nav.existingTagCounts}
                 customScripts={customScripts}

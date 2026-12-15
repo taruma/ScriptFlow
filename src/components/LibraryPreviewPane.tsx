@@ -14,7 +14,6 @@ import {
   Code2,
   Download,
   Eye,
-  Folder,
   GitFork,
   MessageSquareText,
   Pencil,
@@ -31,11 +30,14 @@ import {
   extractLibraryScriptPreview,
   formatRelativeUpdatedTime,
   getScriptFamilyTree,
+  resolveFolderStyle,
   resolveTopologyTone,
   type ActiveScriptRef,
+  type FolderStyleMap,
   type LibraryRowItem,
 } from '../ui/scriptLibraryView.ts';
 import {UI_TOKENS} from '../ui/tokens/ui.ts';
+import {FolderIcon} from './library/FolderIcon.tsx';
 import {LibraryFolderCombobox} from './library/LibraryFolderCombobox.tsx';
 import {LibraryTagCombobox} from './library/LibraryTagCombobox.tsx';
 import {ScriptLineageTree} from './library/ScriptLineageTree.tsx';
@@ -46,6 +48,7 @@ export interface LibraryPreviewPaneProps {
   readOnly?: boolean;
   openedAt: number;
   existingFolders: readonly string[];
+  folderStyles?: Readonly<FolderStyleMap>;
   existingTags: readonly string[];
   existingTagCounts?: Readonly<Record<string, number>>;
   customScripts: readonly ScriptRecord[];
@@ -80,6 +83,7 @@ export const LibraryPreviewPane = memo(function LibraryPreviewPane({
   readOnly = false,
   openedAt,
   existingFolders,
+  folderStyles,
   existingTags,
   existingTagCounts,
   customScripts,
@@ -524,6 +528,7 @@ export const LibraryPreviewPane = memo(function LibraryPreviewPane({
                 )}
                 <PreviewMetadataPills
                   folder={row.folder}
+                  folderStyles={folderStyles}
                   tags={currentTags}
                   activeFolder={activeFolder}
                   activeTags={activeTags}
@@ -555,6 +560,7 @@ export const LibraryPreviewPane = memo(function LibraryPreviewPane({
                   rowKey={rowKey ?? row.id}
                   currentFolder={rowFolder}
                   existingFolders={existingFolders}
+                  folderStyles={folderStyles}
                   onCommitFolder={(nextFolder) =>
                     onUpdateMetadata(row.record, {folder: nextFolder})
                   }
@@ -628,6 +634,7 @@ export const LibraryPreviewPane = memo(function LibraryPreviewPane({
                 )}
                 <PreviewMetadataPills
                   folder={row.folder}
+                  folderStyles={folderStyles}
                   tags={row.tags}
                   activeFolder={activeFolder}
                   activeTags={activeTags}
@@ -872,6 +879,7 @@ export const LibraryPreviewPane = memo(function LibraryPreviewPane({
 
 interface PreviewMetadataPillsProps {
   folder?: string;
+  folderStyles?: Readonly<FolderStyleMap>;
   tags?: readonly string[];
   activeFolder: string | null;
   activeTags: readonly string[];
@@ -881,6 +889,7 @@ interface PreviewMetadataPillsProps {
 
 function PreviewMetadataPills({
   folder,
+  folderStyles,
   tags,
   activeFolder,
   activeTags,
@@ -891,10 +900,12 @@ function PreviewMetadataPills({
 
   const isFolderOn =
     folder !== undefined && activeFolder?.toLowerCase() === folder.toLowerCase();
+  const folderStyle = folder ? resolveFolderStyle(folderStyles, folder) : null;
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {folder &&
+        folderStyle &&
         (onToggleFolderFilter ? (
           <button
             type="button"
@@ -908,12 +919,21 @@ function PreviewMetadataPills({
                 : 'border-border-main bg-surface-subtle text-text-muted hover:border-text-muted/60 hover:text-text-main'
             }`}
           >
-            <Folder className="h-2.5 w-2.5 shrink-0" />
+            <FolderIcon
+              iconId={folderStyle.icon}
+              colorId={folderStyle.color}
+              inheritColor={isFolderOn}
+              className="h-2.5 w-2.5 shrink-0"
+            />
             <span>{folder}</span>
           </button>
         ) : (
           <span className="inline-flex items-center gap-1 rounded-md border border-border-main bg-surface-subtle px-1.5 py-0.5 text-[10.5px] text-text-muted">
-            <Folder className="h-2.5 w-2.5 shrink-0" />
+            <FolderIcon
+              iconId={folderStyle.icon}
+              colorId={folderStyle.color}
+              className="h-2.5 w-2.5 shrink-0"
+            />
             <span>{folder}</span>
           </span>
         ))}

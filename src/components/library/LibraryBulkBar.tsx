@@ -17,8 +17,11 @@ import type {ScriptRecord} from '../../ui/scriptLibraryDb.ts';
 import {
   buildTagPickerOptions,
   compareNaturalText,
+  resolveFolderStyle,
+  type FolderStyleMap,
   type LibraryRailScope,
 } from '../../ui/scriptLibraryView.ts';
+import {FolderIcon} from './FolderIcon.tsx';
 
 export interface LibraryBulkBarProps {
   isBulkMode: boolean;
@@ -28,6 +31,7 @@ export interface LibraryBulkBarProps {
   visibleCount: number;
   totalFilteredCount: number;
   existingFolders: readonly string[];
+  folderStyles?: Readonly<FolderStyleMap>;
   existingTags: readonly string[];
   tagCounts: Readonly<Record<string, number>>;
   onToggleSelectAllVisible: () => void;
@@ -59,6 +63,7 @@ export function LibraryBulkBar({
   visibleCount,
   totalFilteredCount,
   existingFolders,
+  folderStyles,
   existingTags,
   tagCounts,
   onToggleSelectAllVisible,
@@ -312,20 +317,27 @@ export function LibraryBulkBar({
           </div>
 
           <div className="max-h-44 overflow-y-auto auteur-pane-scroll py-1">
-            {matchingFolders.map((folder) => (
-              <button
-                key={folder}
-                type="button"
-                onClick={() => {
-                  onBulkSetFolder(selectedBulkRecords, folder);
-                  setOpenPopover(null);
-                }}
-                className="w-full flex items-center gap-2 px-3 py-1.5 text-left text-[11.5px] text-text-body hover:bg-surface-subtle hover:text-text-main cursor-pointer"
-              >
-                <Folder className="h-3 w-3 text-text-faint shrink-0" />
-                <span className="truncate">{folder}</span>
-              </button>
-            ))}
+            {matchingFolders.map((folder) => {
+              const folderStyle = resolveFolderStyle(folderStyles, folder);
+              return (
+                <button
+                  key={folder}
+                  type="button"
+                  onClick={() => {
+                    onBulkSetFolder(selectedBulkRecords, folder);
+                    setOpenPopover(null);
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-1.5 text-left text-[11.5px] text-text-body hover:bg-surface-subtle hover:text-text-main cursor-pointer"
+                >
+                  <FolderIcon
+                    iconId={folderStyle.icon}
+                    colorId={folderStyle.color}
+                    className="h-3 w-3 shrink-0"
+                  />
+                  <span className="truncate">{folder}</span>
+                </button>
+              );
+            })}
 
             {canCreateFolder && (
               <button

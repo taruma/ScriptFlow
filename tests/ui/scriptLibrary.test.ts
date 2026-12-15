@@ -90,22 +90,35 @@ import {
   extractLibraryScriptPreview,
   filterAndSortLibraryFacets,
   formatRelativeUpdatedTime,
+  getFolderColorOption,
   getScriptFamilyTree,
+  isDefaultFolderStyle,
   isDefaultUntitledSceneTitle,
   isUntouchedBlankScriptRecord,
   LIBRARY_PAGE_SIZE,
+  loadFolderStyles,
   loadLibraryPreferences,
+  mergeFolderStyleMaps,
+  normalizeFolderStyleKey,
   paginateLibraryRows,
   planFolderRename,
   planSingleArchiveAction,
+  renameFolderStyleInMap,
   repairLineageOnDelete,
   resolveExampleLineage,
+  resolveFolderStyle,
   resolveScriptLineage,
   resolveTopologyTone,
   resolveValidLibraryScope,
+  saveFolderStyles,
   saveLibraryPreferences,
+  sanitizeFolderStyleMap,
   scanExecutionMetricsFast,
+  setFolderStyleInMap,
   stepLibrarySelectionIndex,
+  DEFAULT_FOLDER_STYLE,
+  FOLDER_COLOR_OPTIONS,
+  FOLDER_ICON_OPTIONS,
 } from '../../src/ui/scriptLibraryView.ts';
 import {createMemoryStorage} from './aiTestFixtures.ts';
 
@@ -2906,6 +2919,130 @@ describe('Library Scale Upgrade: Archive Lifecycle, Slim Rail, Bulk Organization
         store: failingStore,
       })
     ).toBe(false);
+  });
+});
+
+describe('folder styles registry, persistence, and backup sync', () => {
+  it('provides a rich icon & color catalog and resolves defaults cleanly', () => {
+    expect(FOLDER_ICON_OPTIONS.length).toBeGreaterThanOrEqual(24);
+    expect(FOLDER_COLOR_OPTIONS.length).toBeGreaterThanOrEqual(12);
+    expect(isDefaultFolderStyle(DEFAULT_FOLDER_STYLE)).toBe(true);
+    expect(resolveFolderStyle({}, 'Montage')).toEqual(DEFAULT_FOLDER_STYLE);
+    expect(getFolderColorOption('amber').textClass).toContain('text-amber-');
+  });
+
+  it('normalizes folder keys, updates/resets styles, and migrates styles on rename/merge', () => {
+    let styles = setFolderStyleInMap({}, '  Montage   Shots ', {
+      icon: 'scissors',
+      color: 'amber',
+    });
+    expect(normalizeFolderStyleKey('  Montage   Shots ')).toBe('montage shots');
+    expect(resolveFolderStyle(styles, 'MONTAGE SHOTS')).toEqual({
+      icon: 'scissors',
+      color: 'amber',
+    });
+
+    // Updating just color preserves existing icon
+    styles = setFolderStyleInMap(styles, 'Montage Shots', {color: 'rose'});
+    expect(resolveFolderStyle(styles, 'montage shots')).toEqual({
+      icon: 'scissors',
+      color: 'rose',
+    });
+
+    // Renaming moves the style to the new key
+    styles = renameFolderStyleInMap(styles, 'Montage Shots', 'Action Cuts');
+    expect(resolveFolderStyle(styles, 'Montage Shots')).toEqual(DEFAULT_FOLDER_STYLE);
+    expect(resolveFolderStyle(styles, 'Action Cuts')).toEqual({
+      icon: 'scissors',
+      color: 'rose',
+    });
+
+    // Merging into a folder that already has a custom style preserves the target's style
+    styles = setFolderStyleInMap(styles, 'Existing Target', {icon: 'film', color: 'sky'});
+    styles = renameFolderStyleInMap(styles, 'Action Cuts', 'Existing Target');
+    expect(resolveFolderStyle(styles, 'Action Cuts')).toEqual(DEFAULT_FOLDER_STYLE);
+    expect(resolveFolderStyle(styles, 'Existing Target')).toEqual({
+      icon: 'film',
+      color: 'sky',
+    });
+
+    // Resetting back to default removes the entry completely
+    styles = setFolderStyleInMap(styles, 'Existing Target', DEFAULT_FOLDER_STYLE);
+    expect(Object.keys(styles)).toHaveLength(0);
+  });
+
+  it('persists folder styles to storage and merges backup styles non-destructively', () => {
+    const storage = createMemoryStorage();
+    const savedMap = setFolderStyleInMap(
+      setFolderStyleInMap({}, 'Generated', {icon: 'sparkles', color: 'purple'}),
+      'Extras',
+      {icon: 'box', color: 'teal'}
+    );
+    saveFolderStyles(savedMap, storage);
+    expect(loadFolderStyles(storage)).toEqual({
+      generated: {icon: 'sparkles', color: 'purple'},
+      extras: {icon: 'box', color: 'teal'},
+    });
+
+    // Sanitizer drops invalid/default entries and falls back unknown icon/color fields safely
+    expect(
+      sanitizeFolderStyleMap({
+        '  My   Folder ': {icon: 'unknown-future-icon', color: 'emerald'},
+        DefaultOnly: {icon: 'folder', color: 'default'},
+      })
+    ).toEqual({
+      'my folder': {icon: 'folder', color: 'emerald'},
+    });
+
+    // Clearing removes empty storage
+    saveFolderStyles({}, storage);
+    expect(loadFolderStyles(storage)).toEqual({});
+
+    // Non-destructive backup merge keeps local customizations and adds missing folders
+    const merged = mergeFolderStyleMaps(
+      {generated: {icon: 'wand', color: 'indigo'}},
+      {
+        generated: {icon: 'sparkles', color: 'purple'},
+        montage: {icon: 'scissors', color: 'orange'},
+      }
+    );
+    expect(merged).toEqual({
+      generated: {icon: 'wand', color: 'indigo'},
+      montage: {icon: 'scissors', color: 'orange'},
+    });
+  });
+
+  it('round-trips folderStyles in library backup payloads while staying optional when empty', () => {
+    const scripts: ScriptRecord[] = [
+      {
+        id: 's1',
+        title: 'Scene 1',
+        rawText: '[INTENT]\nTest',
+        createdAt: 1000,
+        updatedAt: 2000,
+        folder: 'Montage',
+      },
+    ];
+
+    const plainExport = buildLibraryBackupExport(scripts, {
+      exportedAt: '2026-12-15T12:00:00.000Z',
+    });
+    expect(plainExport.backup.folderStyles).toBeUndefined();
+
+    const styledExport = buildLibraryBackupExport(scripts, {
+      exportedAt: '2026-12-15T12:00:00.000Z',
+      folderStyles: {montage: {icon: 'scissors', color: 'amber'}},
+    });
+    expect(styledExport.backup.folderStyles).toEqual({
+      montage: {icon: 'scissors', color: 'amber'},
+    });
+
+    const parsed = parseLibraryBackup(styledExport.content);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.backup.folderStyles).toEqual({
+      montage: {icon: 'scissors', color: 'amber'},
+    });
   });
 });
 

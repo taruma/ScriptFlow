@@ -3,7 +3,6 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  Folder,
   GitFork,
   Pin,
   Square,
@@ -11,15 +10,19 @@ import {
 import {UI_LABELS} from '../../ui/labels.ts';
 import {
   formatRelativeUpdatedTime,
+  getFolderColorOption,
+  resolveFolderStyle,
   resolveTopologyTone,
   type ActiveScriptRef,
   type FastExecutionMetrics,
+  type FolderStyleMap,
   type LibraryListDensity,
   type LibraryRailScope,
   type LibraryRowItem,
   type PaginatedLibraryRows,
 } from '../../ui/scriptLibraryView.ts';
 import {UI_TOKENS} from '../../ui/tokens/ui.ts';
+import {FolderIcon} from './FolderIcon.tsx';
 import {getLibraryRowKey} from './useLibraryModalNavigation.ts';
 
 export interface LibraryRowListProps {
@@ -34,6 +37,7 @@ export interface LibraryRowListProps {
   query: string;
   hasTagFilters: boolean;
   railScope: LibraryRailScope;
+  folderStyles?: Readonly<FolderStyleMap>;
   registerRowRef: (index: number, el: HTMLDivElement | null) => void;
   onSelectKey: (rowKey: string) => void;
   onToggleExpandFamily: (rootId: string) => void;
@@ -92,6 +96,7 @@ export function LibraryRowList({
   query,
   hasTagFilters,
   railScope,
+  folderStyles,
   registerRowRef,
   onSelectKey,
   onToggleExpandFamily,
@@ -135,6 +140,13 @@ export function LibraryRowList({
               row.depth === 0 &&
               row.rootId !== undefined &&
               (row.branchCount ?? 0) > 0;
+            const rowFolderStyle =
+              row.folder && typeof railScope !== 'object'
+                ? resolveFolderStyle(folderStyles, row.folder)
+                : null;
+            const rowFolderColor = rowFolderStyle
+              ? getFolderColorOption(rowFolderStyle.color)
+              : null;
 
             return (
               <div
@@ -222,6 +234,19 @@ export function LibraryRowList({
                             aria-label={UI_LABELS.library.archivedBadge}
                             className="h-3 w-3 text-text-faint shrink-0"
                           />
+                        )}
+                        {row.folder && rowFolderStyle && rowFolderColor && typeof railScope !== 'object' && (
+                          <span
+                            title={UI_LABELS.library.folderIndicatorTitle(row.folder)}
+                            aria-label={UI_LABELS.library.folderIndicatorTitle(row.folder)}
+                            className={`inline-flex h-4 w-4 items-center justify-center rounded border ${rowFolderColor.badgeBgClass} ${rowFolderColor.badgeBorderClass} shrink-0`}
+                          >
+                            <FolderIcon
+                              iconId={rowFolderStyle.icon}
+                              colorId={rowFolderStyle.color}
+                              className="h-2.5 w-2.5 shrink-0"
+                            />
+                          </span>
                         )}
                         <span
                           className={`truncate font-serif text-[12.5px] font-bold tracking-tight ${
@@ -392,11 +417,18 @@ export function LibraryRowList({
                               </span>
                             </>
                           )}
-                          {row.folder && typeof railScope !== 'object' && (
+                          {row.folder && rowFolderStyle && typeof railScope !== 'object' && (
                             <>
                               <span aria-hidden="true">·</span>
-                              <span className="inline-flex items-center gap-0.5 text-text-muted truncate max-w-[110px]">
-                                <Folder className="h-2.5 w-2.5 shrink-0" />
+                              <span
+                                title={UI_LABELS.library.folderIndicatorTitle(row.folder)}
+                                className="inline-flex items-center gap-1 text-text-muted truncate max-w-[120px]"
+                              >
+                                <FolderIcon
+                                  iconId={rowFolderStyle.icon}
+                                  colorId={rowFolderStyle.color}
+                                  className="h-2.5 w-2.5 shrink-0"
+                                />
                                 <span className="truncate">{row.folder}</span>
                               </span>
                             </>

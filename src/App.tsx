@@ -942,6 +942,7 @@ export default function App() {
           onClose={() => setIsLibraryOpen(false)}
           readOnly={isNarrow}
           customScripts={customScripts}
+          folderStyles={library.folderStyles}
           examples={BUNDLED_EXAMPLES}
           activeScript={activeScript}
           isConfirmDialogOpen={confirmRequest !== null}
@@ -975,6 +976,7 @@ export default function App() {
           onRenameFolder={(sourceFolder, nextFolder, onApplied) =>
             void library.handleRenameFolder(sourceFolder, nextFolder, onApplied)
           }
+          onUpdateFolderStyle={library.handleUpdateFolderStyle}
           onExportScriptTxt={(record) => void library.handleExportScriptTxt(record)}
           onBulkExportScripts={(records) => void library.handleBulkExportScripts(records)}
           onRequestDeleteScript={library.handleRequestDeleteScript}
@@ -988,6 +990,7 @@ export default function App() {
           isOpen={isQuickSwitcherOpen}
           onClose={() => setIsQuickSwitcherOpen(false)}
           customScripts={customScripts}
+          folderStyles={library.folderStyles}
           examples={BUNDLED_EXAMPLES}
           activeScript={activeScript}
           onOpenCustomScript={(record) => void library.handleOpenCustomScript(record)}

@@ -6,17 +6,21 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
-import {Check, ChevronDown, Folder, FolderPlus, X} from 'lucide-react';
+import {Check, ChevronDown, FolderPlus, X} from 'lucide-react';
 import {UI_LABELS} from '../../ui/labels.ts';
 import {
   buildFolderPickerOptions,
+  resolveFolderStyle,
   type FolderPickerOption,
+  type FolderStyleMap,
 } from '../../ui/scriptLibraryView.ts';
+import {FolderIcon} from './FolderIcon.tsx';
 
 export interface LibraryFolderComboboxProps {
   rowKey: string;
   currentFolder: string;
   existingFolders: readonly string[];
+  folderStyles?: Readonly<FolderStyleMap>;
   onCommitFolder: (nextFolder: string | null) => void;
 }
 
@@ -29,6 +33,7 @@ export function LibraryFolderCombobox({
   rowKey,
   currentFolder,
   existingFolders,
+  folderStyles,
   onCommitFolder,
 }: LibraryFolderComboboxProps) {
   const [draft, setDraft] = useState<string>(currentFolder);
@@ -167,13 +172,18 @@ export function LibraryFolderCombobox({
   const showToggleButton = existingFolders.length > 0 || currentFolder.length > 0;
   const showMenu = isOpen && options.items.length > 0;
   const hasExistingBeforeClear = options.hasExistingMatches;
+  const currentStyle = resolveFolderStyle(folderStyles, currentFolder || null);
 
   return (
     <div
       ref={containerRef}
       className="relative inline-flex items-center gap-1.5 min-w-[150px] max-w-[220px]"
     >
-      <Folder className="h-3 w-3 text-text-faint shrink-0" />
+      <FolderIcon
+        iconId={currentStyle.icon}
+        colorId={currentStyle.color}
+        className="h-3 w-3 shrink-0"
+      />
       <div
         className={`relative flex flex-1 min-w-0 items-center rounded-md transition-colors ${
           isOpen
@@ -264,6 +274,7 @@ export function LibraryFolderCombobox({
             const isHighlighted = idx === highlightedIndex;
 
             if (option.kind === 'existing') {
+              const optionStyle = resolveFolderStyle(folderStyles, option.folder);
               return (
                 <button
                   key={`existing:${option.folder}`}
@@ -284,7 +295,11 @@ export function LibraryFolderCombobox({
                   }`}
                 >
                   <span className="inline-flex items-center gap-1.5 min-w-0">
-                    <Folder className="h-3 w-3 text-text-faint shrink-0" />
+                    <FolderIcon
+                      iconId={optionStyle.icon}
+                      colorId={optionStyle.color}
+                      className="h-3 w-3 shrink-0"
+                    />
                     <span className="truncate">{option.folder}</span>
                   </span>
                   {option.isCurrent && <Check className="h-3 w-3 text-text-main shrink-0" />}

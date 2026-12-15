@@ -20,6 +20,10 @@ import {
   sortScriptRecords,
   type ScriptRecord,
 } from './scriptLibraryDb.ts';
+import {
+  sanitizeFolderStyleMap,
+  type FolderStyleMap,
+} from './library/folderStyles.ts';
 
 export const AUTEUR_LIBRARY_BACKUP_FORMAT = 'auteur-script-library-backup' as const;
 export const AUTEUR_LIBRARY_BACKUP_VERSION = 1 as const;
@@ -38,6 +42,11 @@ const BackupScriptRecordSchema = z.object({
   tags: z.array(z.string()).optional(),
 });
 
+const BackupFolderStyleSchema = z.object({
+  icon: z.string().optional(),
+  color: z.string().optional(),
+});
+
 export const AuteurLibraryBackupSchema = z.object({
   format: z.literal(AUTEUR_LIBRARY_BACKUP_FORMAT),
   backupVersion: z.literal(AUTEUR_LIBRARY_BACKUP_VERSION),
@@ -45,6 +54,10 @@ export const AuteurLibraryBackupSchema = z.object({
   exportedAt: z.string().trim().min(1),
   activeScriptId: z.string().trim().min(1).nullable().optional(),
   scripts: z.array(BackupScriptRecordSchema),
+  folderStyles: z
+    .record(z.string(), BackupFolderStyleSchema)
+    .transform((val) => sanitizeFolderStyleMap(val))
+    .optional(),
 });
 
 export type AuteurLibraryBackup = z.infer<typeof AuteurLibraryBackupSchema>;
@@ -268,10 +281,17 @@ export function buildJsonEnvelopeExport(
 
 export function createLibraryBackup(
   scripts: readonly ScriptRecord[],
-  options: {activeScriptId?: string | null; exportedAt?: string} = {}
+  options: {
+    activeScriptId?: string | null;
+    exportedAt?: string;
+    folderStyles?: Readonly<FolderStyleMap>;
+  } = {}
 ): AuteurLibraryBackup {
   const exportedAt = options.exportedAt ?? new Date().toISOString();
   const normalizedScripts = sortScriptRecords(scripts.map(sanitizeScriptRecord));
+  const cleanFolderStyles = options.folderStyles
+    ? sanitizeFolderStyleMap(options.folderStyles)
+    : {};
 
   return {
     format: AUTEUR_LIBRARY_BACKUP_FORMAT,
@@ -280,12 +300,17 @@ export function createLibraryBackup(
     exportedAt,
     ...(options.activeScriptId !== undefined ? {activeScriptId: options.activeScriptId} : {}),
     scripts: normalizedScripts,
+    ...(Object.keys(cleanFolderStyles).length > 0 ? {folderStyles: cleanFolderStyles} : {}),
   };
 }
 
 export function buildLibraryBackupExport(
   scripts: readonly ScriptRecord[],
-  options: {activeScriptId?: string | null; exportedAt?: string} = {}
+  options: {
+    activeScriptId?: string | null;
+    exportedAt?: string;
+    folderStyles?: Readonly<FolderStyleMap>;
+  } = {}
 ): BuiltFileExport & {backup: AuteurLibraryBackup} {
   const backup = createLibraryBackup(scripts, options);
   const stamp = formatExportTimestamp(options.exportedAt ?? new Date());
@@ -322,11 +347,17 @@ export function parseLibraryBackup(input: unknown): ParseLibraryBackupResult {
     };
   }
 
+  const cleanFolderStyles = parsed.data.folderStyles
+    ? sanitizeFolderStyleMap(parsed.data.folderStyles)
+    : {};
+  const {folderStyles: _rawFolderStyles, ...rest} = parsed.data;
+
   return {
     ok: true,
     backup: {
-      ...parsed.data,
+      ...rest,
       scripts: parsed.data.scripts.map(sanitizeScriptRecord),
+      ...(Object.keys(cleanFolderStyles).length > 0 ? {folderStyles: cleanFolderStyles} : {}),
     },
   };
 }

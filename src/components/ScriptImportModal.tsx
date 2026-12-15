@@ -10,6 +10,7 @@ import {
 } from '../ui/scriptFileIO.ts';
 import type {ScriptRecord} from '../ui/scriptLibraryDb.ts';
 import type {ActiveScriptRef} from '../ui/scriptLibraryView.ts';
+import type {FolderStyleMap} from '../ui/scriptLibraryView.ts';
 import {UI_TOKENS} from '../ui/tokens/ui.ts';
 import {
   LibraryBackupImportView,
@@ -37,7 +38,8 @@ export interface ScriptImportModalProps {
   }) => Promise<void>;
   onCommitLibraryBackup: (
     items: readonly AnalyzedBackupScriptItem[],
-    selectedIds: ReadonlySet<string>
+    selectedIds: ReadonlySet<string>,
+    folderStyles?: FolderStyleMap
   ) => Promise<void>;
 }
 
@@ -193,7 +195,7 @@ function ScriptImportModalContent({
       }
 
       if (selectedBackupIds.size === 0) return;
-      await onCommitLibraryBackup(report.items, selectedBackupIds);
+      await onCommitLibraryBackup(report.items, selectedBackupIds, report.backup.folderStyles);
       onClose();
     } finally {
       setIsSubmitting(false);
