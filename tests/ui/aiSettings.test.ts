@@ -1,4 +1,7 @@
+import {createElement} from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
 import {describe, expect, it} from 'vitest';
+import {AiSettingsModal} from '../../src/components/AiSettingsModal.tsx';
 import {
   AI_API_KEY_STORAGE_KEY,
   AI_SETTINGS_STORAGE_KEY,
@@ -22,6 +25,7 @@ import {
   MEDIA_RESOLUTION_OPTIONS,
   REASONING_LEVEL_OPTIONS,
   resetAiPreferencesToDefault,
+  resolveTwoClickConfirm,
   resolveWireMediaResolution,
   sanitizeAiSettings,
   saveStoredAiSettings,
@@ -305,5 +309,104 @@ describe('aiSettings BYOK persistence and Gemini model catalog', () => {
     expect(fp1).not.toBe(fp2);
     expect(fp1).not.toContain('AIza');
     expect(computeApiKeyFingerprint('  AIza-key-one  ')).toBe(fp1);
+  });
+
+  it('renders Chat and Scan routing selectors alongside compact key cards and requires two clicks for inline key deletion', () => {
+    // First click arms deletion without confirming
+    const step1 = resolveTwoClickConfirm(null, 'key-1');
+    expect(step1).toEqual({nextArmedId: 'key-1', confirmed: false});
+
+    // Clicking a different row moves arming to the new row without confirming
+    const switched = resolveTwoClickConfirm(step1.nextArmedId, 'key-2');
+    expect(switched).toEqual({nextArmedId: 'key-2', confirmed: false});
+
+    // Second click on the same armed row confirms deletion and clears armed state
+    const confirmed = resolveTwoClickConfirm(switched.nextArmedId, 'key-2');
+    expect(confirmed).toEqual({nextArmedId: null, confirmed: true});
+
+    const html = renderToStaticMarkup(
+      createElement(AiSettingsModal, {
+        isOpen: true,
+        onClose: () => {},
+        settings: {
+          ...DEFAULT_AI_SETTINGS,
+          savedKeys: [
+            {id: 'key-1', label: 'Paid', apiKey: 'AIza-paid-1234'},
+            {id: 'key-2', label: 'Free', apiKey: 'AIza-free-5678'},
+          ],
+          primaryKeyId: 'key-1',
+          quickScanKeyId: 'key-2',
+        },
+        hasApiKey: true,
+        onUpdateSettings: () => {},
+        onSetApiKey: () => {},
+        onSetSessionOnly: () => {},
+        onClearApiKey: () => {},
+        onResetDefaults: () => {},
+      })
+    );
+
+    expect(html).toContain('AI Settings');
+    expect(html).toContain('Chat Model &amp; Token Quality');
+    expect(html).toContain('Scan &amp; Eval');
+    expect(html).toContain('Chat, Export &amp; Uploads');
+    expect(html).toContain('Quick Scan (Decisions 2)');
+    expect(html).toContain('Same as Chat (Paid)');
+    expect(html).toContain('via Free');
+    expect(html).toContain('••••1234');
+    expect(html).toContain('••••5678');
+    expect(html).toContain('Display &amp; Diagnostics');
+    expect(html).toContain('Input Media Quality');
+    expect(html).toContain('Clear All');
+    expect(html).toContain('Reset to defaults');
+    expect(html).toContain('Scan routed to &quot;Free&quot;');
+
+    // Multiple unedited empty slots stay compact without prematurely claiming live split routing
+    const emptyMultiHtml = renderToStaticMarkup(
+      createElement(AiSettingsModal, {
+        isOpen: true,
+        onClose: () => {},
+        settings: {
+          ...DEFAULT_AI_SETTINGS,
+          savedKeys: [
+            {id: 'key-1', label: 'Primary Key', apiKey: ''},
+            {id: 'key-2', label: 'Key 2', apiKey: ''},
+            {id: 'key-3', label: 'Key 3', apiKey: ''},
+            {id: 'key-4', label: 'Key 4', apiKey: ''},
+          ],
+          primaryKeyId: 'key-3',
+          quickScanKeyId: 'key-4',
+        },
+        hasApiKey: false,
+        onUpdateSettings: () => {},
+        onSetApiKey: () => {},
+        onSetSessionOnly: () => {},
+        onClearApiKey: () => {},
+        onResetDefaults: () => {},
+      })
+    );
+
+    expect(emptyMultiHtml).toContain('Key 3');
+    expect(emptyMultiHtml).toContain('Key 4');
+    expect(emptyMultiHtml).toContain('empty');
+    expect(emptyMultiHtml).toContain('min-h-[132px]');
+    expect(emptyMultiHtml).not.toContain('Scan routed to');
+
+    // Starter mode renders an unobstructed key input ready for first-time paste
+    const starterHtml = renderToStaticMarkup(
+      createElement(AiSettingsModal, {
+        isOpen: true,
+        onClose: () => {},
+        settings: DEFAULT_AI_SETTINGS,
+        hasApiKey: false,
+        onUpdateSettings: () => {},
+        onSetApiKey: () => {},
+        onSetSessionOnly: () => {},
+        onClearApiKey: () => {},
+        onResetDefaults: () => {},
+      })
+    );
+    expect(starterHtml).toContain('AIza...');
+    expect(starterHtml).toContain('min-h-[132px]');
   });
 });

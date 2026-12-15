@@ -994,3 +994,17 @@ export function useAiSettings(): {
     resetPreferencesToDefault,
   };
 }
+
+/**
+ * Pure two-click confirmation state transition for inline destructive buttons
+ * (first click arms the target ID; second click on the same target confirms).
+ */
+export function resolveTwoClickConfirm(
+  armedId: string | null,
+  targetId: string
+): {nextArmedId: string | null; confirmed: boolean} {
+  if (armedId === targetId) {
+    return {nextArmedId: null, confirmed: true};
+  }
+  return {nextArmedId: targetId, confirmed: false};
+}
