@@ -371,4 +371,71 @@ describe('runQuickScan execution, Layer 2 merge, escalation prompt & Live Mode i
       })
     ).rejects.toMatchObject({code: 'aborted'});
   });
+
+  it('applies mediaResolution to image/video blocks and skips mismatched-key or expired Files API refs in Quick Scan', async () => {
+    let capturedInput: unknown = null;
+    const mockClient: DecisionsClientLike = {
+      decisions: {
+        async create(params) {
+          capturedInput = params.input;
+          const answers: Record<string, {type: 'noul'; noul: number; confidence: number}> = {};
+          for (const key of Object.keys(params.questions)) {
+            answers[key] = {type: 'noul', noul: 0.05, confidence: 0.95};
+          }
+          return {answers};
+        },
+      },
+    };
+
+    const {result, trace} = await runQuickScan({
+      apiKey: 'AIza-free-tier-decision-key',
+      rawText: INTERROGATION_SCRIPT,
+      sensitivity: 'balanced',
+      mediaResolution: 'low',
+      now: () => Date.parse('2026-12-16T05:00:00.000Z'),
+      attachments: [
+        {
+          handle: '@image1',
+          label: 'Mood',
+          kind: 'image',
+          source: 'inline',
+          mimeType: 'image/jpeg',
+          inlineBase64: 'C'.repeat(120),
+          fingerprint: 'img-low',
+        },
+        {
+          handle: '@video1',
+          label: 'Uploaded With Key 1',
+          kind: 'video',
+          source: 'files_api',
+          mimeType: 'video/mp4',
+          uri: 'https://generativelanguage.googleapis.com/v1beta/files/key1_clip',
+          uploadedByKeyFingerprint: 'key_different123456',
+          expirationTime: '2026-12-17T05:00:00.000Z',
+          fingerprint: 'vid-other-key',
+        },
+        {
+          handle: '@doc1',
+          label: 'Expired Script PDF',
+          kind: 'document',
+          source: 'files_api',
+          mimeType: 'application/pdf',
+          uri: 'https://generativelanguage.googleapis.com/v1beta/files/expired_doc',
+          expirationTime: '2026-12-16T04:00:00.000Z',
+          fingerprint: 'doc-expired',
+        },
+      ],
+      createClient: () => mockClient,
+    });
+
+    const inputBlocks = capturedInput as Array<Record<string, unknown>>;
+    expect(inputBlocks.find((b) => b.type === 'image')?.resolution).toBe('low');
+    expect(inputBlocks.some((b) => b.type === 'video')).toBe(false);
+    expect(inputBlocks.some((b) => b.type === 'document')).toBe(false);
+    expect(result.skippedCloudFiles).toEqual([
+      {handle: '@video1', label: 'Uploaded With Key 1', reason: 'different_key'},
+      {handle: '@doc1', label: 'Expired Script PDF', reason: 'expired'},
+    ]);
+    expect(trace.skippedCloudFiles).toEqual(result.skippedCloudFiles);
+  });
 });

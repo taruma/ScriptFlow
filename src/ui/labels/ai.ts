@@ -125,6 +125,20 @@ export const AI_LABELS = {
         `Hide ${count} passed ${count === 1 ? 'check' : 'checks'}`,
       youtubeNotice: (handles: readonly string[]) =>
         `YouTube ${handles.join(', ')} evaluated via text labels only (Decisions API omits YouTube streams).`,
+      cloudFilesSkippedNotice: (
+        items: ReadonlyArray<{handle?: string; label: string; reason: 'different_key' | 'expired'}>
+      ) => {
+        const diffCount = items.filter((i) => i.reason === 'different_key').length;
+        const expCount = items.filter((i) => i.reason === 'expired').length;
+        const names = items.map((i) => i.handle || i.label).join(', ');
+        if (diffCount > 0 && expCount > 0) {
+          return `Cloud files skipped (${names}) — ${diffCount} uploaded with another key, ${expCount} expired (48h). Evaluated from text labels only.`;
+        }
+        if (diffCount > 0) {
+          return `Cloud ${diffCount === 1 ? 'file' : 'files'} (${names}) uploaded with another API key — skipped for Quick Scan and evaluated via text labels only.`;
+        }
+        return `Expired cloud ${expCount === 1 ? 'file' : 'files'} (${names}) skipped — re-upload via Files API if visual/audio analysis is needed.`;
+      },
       checksSummary: (count: number) => `${count} ${count === 1 ? 'check' : 'checks'}`,
       statusFlagged: 'Flagged',
       statusBorderline: 'Borderline',
@@ -535,22 +549,36 @@ export const AI_LABELS = {
     settingsModal: {
       dialogAria: 'AI Settings',
       title: 'AI Settings',
-      subtitle: 'Configure your browser-local Gemini API key, model, and reasoning depth.',
+      subtitle: 'Configure browser-local Gemini keys, routing, model, reasoning, and media quality.',
       closeAria: 'Close AI Settings',
-      apiKeyLabel: 'Gemini API Key (BYOK)',
+      apiKeyLabel: 'Gemini API Keys (BYOK)',
       apiKeyPlaceholder: 'AIza...',
       apiKeyAria: 'Gemini API Key',
+      keyNamePlaceholder: 'Key name',
+      keyNameAria: (index: number) => `Name for saved API key ${index + 1}`,
+      keyValueAria: (label: string) => `API key value for ${label}`,
+      addKeyButton: 'Add key',
+      addKeyAria: 'Add another named Gemini API key',
+      removeKeyAria: (label: string) => `Remove saved key ${label}`,
+      routingHeading: 'Key Routing',
+      chatKeyLabel: 'Chat, Export & Uploads',
+      chatKeyAria: 'Select saved key for Chat, Blueprint Export, and Files API uploads',
+      quickScanKeyLabel: 'Quick Scan (Decisions 2)',
+      quickScanKeyAria: 'Select saved key for Quick Scan Decisions API calls',
+      quickScanSameAsChat: (chatLabel: string) => `Same as Chat (${chatLabel})`,
+      quickScanFreeTierTip: 'Tip: You can route Quick Scan to a separate free-tier key; Files API media uploaded with Chat key stays scoped to that key.',
       showKeyAria: 'Show API key',
       hideKeyAria: 'Hide API key',
       privacyNote:
         'Stays in this browser only and is sent directly to the Gemini API. Never read from server environment variables.',
       privacyNoteShort: 'Browser-local only · sent directly to Gemini API',
       sessionOnlyLabel: 'Session only',
-      sessionOnlyDesc: 'Keep key in sessionStorage (clears when this tab closes)',
-      sessionOnlyAria: 'Store API key for this browser session only',
-      clearKeyButton: 'Clear Key',
-      clearKeyAria: 'Clear stored Gemini API key',
+      sessionOnlyDesc: 'Keep keys in sessionStorage (clears when this tab closes)',
+      sessionOnlyAria: 'Store API keys for this browser session only',
+      clearKeyButton: 'Clear All',
+      clearKeyAria: 'Clear all stored Gemini API keys',
       keyConfiguredBadge: 'Key saved',
+      keysConfiguredBadge: (count: number) => `${count} keys saved`,
       keyMissingBadge: 'Not set',
       modelLabel: 'Gemini Model',
       modelMetaHint: '1M context · in / out per 1M',
@@ -561,6 +589,9 @@ export const AI_LABELS = {
       quickScanSensitivityLabel: 'Quick Scan Sensitivity',
       quickScanSensitivityGroupAria: 'Quick Scan sensitivity selection',
       quickScanSensitivityMeta: 'gemini-decision-2 · $0.10 / $0 per 1M',
+      mediaResolutionLabel: 'Input Media Quality',
+      mediaResolutionGroupAria: 'Default input media token resolution',
+      mediaResolutionHint: 'Controls Gemini token budget vs. visual/PDF detail on attached media',
       thinkingSummaryLabel: 'Show reasoning summary',
       thinkingSummaryDesc: 'Streamed thought summaries in the Thinking accordion',
       thinkingSummaryAria: 'Toggle reasoning summary display',
@@ -572,8 +603,8 @@ export const AI_LABELS = {
       debugTraceAria: 'Toggle AI debug trace inspector',
       resetDefaultsButton: 'Reset to defaults',
       resetDefaultsTitle:
-        'Restore default model, reasoning level, and display toggles without clearing your API key',
-      resetDefaultsAria: 'Reset AI preferences to defaults without clearing API key',
+        'Restore default model, reasoning, media quality, and display toggles without clearing your API keys',
+      resetDefaultsAria: 'Reset AI preferences to defaults without clearing API keys',
       doneButton: 'Done',
     },
     contextInspector: {
@@ -1071,6 +1102,37 @@ export const AI_LABELS = {
       dismissBannerAria: 'Dismiss loaded session notice',
       bridgedExpiredBadge: 'Continued via local recap · previous Gemini chain expired',
       bridgedCrossScriptBadge: 'Continued via local recap · adapted from another script',
+      bridgedKeySwitchBadge: 'Continued via local recap · API key switched',
+      keySwitchPreSendWarning:
+        'Chat key changed — previous Gemini history ID belongs to another key. Your next turn will bridge automatically via local recap.',
+      skippedCloudPreSendWarning: (
+        items: ReadonlyArray<{handle?: string; label: string; reason: 'different_key' | 'expired'}>
+      ) => {
+        const diffCount = items.filter((i) => i.reason === 'different_key').length;
+        const expCount = items.filter((i) => i.reason === 'expired').length;
+        const names = items.map((i) => i.handle || i.label).join(', ');
+        if (diffCount > 0 && expCount > 0) {
+          return `Cloud media (${names}) will be skipped on Send (${diffCount} from another key, ${expCount} expired).`;
+        }
+        if (diffCount > 0) {
+          return `Cloud media (${names}) uploaded under another key will be skipped for Chat.`;
+        }
+        return `Expired cloud media (${names}) will be skipped on Send.`;
+      },
+      skippedCloudTurnNotice: (
+        items: ReadonlyArray<{handle?: string; label: string; reason: 'different_key' | 'expired'}>
+      ) => {
+        const names = items.map((i) => i.handle || i.label).join(', ');
+        const hasDiff = items.some((i) => i.reason === 'different_key');
+        const hasExp = items.some((i) => i.reason === 'expired');
+        if (hasDiff && hasExp) {
+          return `Skipped cloud media (${names}) — uploaded under another key or expired (48h).`;
+        }
+        if (hasDiff) {
+          return `Skipped cloud media (${names}) — uploaded under a different API key.`;
+        }
+        return `Skipped expired cloud media (${names}).`;
+      },
       omittedMediaNotice: 'Media not saved in history — re-attach if starting a fresh chain',
       copyUserPromptTitle: 'Copy prompt',
       copyUserPromptAria: 'Copy user prompt to clipboard',

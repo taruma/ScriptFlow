@@ -2,19 +2,23 @@ import {describe, expect, it} from 'vitest';
 import {
   chatAttachmentToPreviewEntry,
   chatAttachmentToStaged,
+  collectIncompatibleCloudAttachmentsForUi,
   collectReadyComposerAttachments,
   formatChatAttachmentSummary,
   getUtf8ByteLength,
   hasAnyOmittedOrExpiredMessageAttachments,
   isPersistableRemotePreviewUrl,
   normalizeSectionTag,
+  partitionAgentAttachmentsForKey,
   sanitizeChatAttachmentForStorage,
   toAgentMediaAttachmentFromChat,
   validateSectionTag,
   type AiChatMessage,
   type ChatMessageAttachment,
+  type ReferenceEntry,
   type StagedComposerAttachment,
 } from '../../src/ui/aiAssistant.ts';
+import type {AgentMediaAttachment} from '../../src/services/geminiInteractions.ts';
 import {
   AI_SESSION_SCHEMA_VERSION,
   buildAiSessionConversationJsonExport,
@@ -402,5 +406,86 @@ describe('chatAttachments pure helpers', () => {
       sectionTag: 'screenplay',
       content: sectionBody,
     });
+  });
+
+  it('partitions mismatched-key and expired Files API attachments for safe Chat & preflight warnings', () => {
+    const nowMs = Date.parse('2026-12-16T05:00:00.000Z');
+    const attachments: AgentMediaAttachment[] = [
+      {
+        handle: '@image1',
+        label: 'Inline Ref',
+        kind: 'image',
+        source: 'inline',
+        mimeType: 'image/jpeg',
+        inlineBase64: 'AAA',
+        fingerprint: 'fp-inline',
+      },
+      {
+        handle: '@video1',
+        label: 'Same Key Clip',
+        kind: 'video',
+        source: 'files_api',
+        mimeType: 'video/mp4',
+        uri: 'https://generativelanguage.googleapis.com/v1beta/files/same',
+        expirationTime: '2026-12-17T05:00:00.000Z',
+        uploadedByKeyFingerprint: 'key_1111111111111111',
+        fingerprint: 'fp-same',
+      },
+      {
+        handle: '@video2',
+        label: 'Other Key Clip',
+        kind: 'video',
+        source: 'files_api',
+        mimeType: 'video/mp4',
+        uri: 'https://generativelanguage.googleapis.com/v1beta/files/other',
+        expirationTime: '2026-12-17T05:00:00.000Z',
+        uploadedByKeyFingerprint: 'key_2222222222222222',
+        fingerprint: 'fp-other',
+      },
+      {
+        handle: '@doc1',
+        label: 'Expired PDF',
+        kind: 'document',
+        source: 'files_api',
+        mimeType: 'application/pdf',
+        uri: 'https://generativelanguage.googleapis.com/v1beta/files/exp',
+        expirationTime: '2026-12-16T04:00:00.000Z',
+        uploadedByKeyFingerprint: 'key_1111111111111111',
+        fingerprint: 'fp-exp',
+      },
+    ];
+
+    const partitioned = partitionAgentAttachmentsForKey(
+      attachments,
+      'key_1111111111111111',
+      nowMs
+    );
+    expect(partitioned.validAttachments.map((a) => a.fingerprint)).toEqual([
+      'fp-inline',
+      'fp-same',
+    ]);
+    expect(partitioned.skippedCloudFiles).toEqual([
+      {handle: '@video2', label: 'Other Key Clip', reason: 'different_key'},
+      {handle: '@doc1', label: 'Expired PDF', reason: 'expired'},
+    ]);
+
+    const briefRefs: ReferenceEntry[] = [
+      {
+        id: 'ref-1',
+        handle: '@video2',
+        kind: 'video',
+        label: 'Other Key Clip',
+        attachment: {
+          source: 'files_api',
+          mimeType: 'video/mp4',
+          uri: 'https://generativelanguage.googleapis.com/v1beta/files/other',
+          uploadedByKeyFingerprint: 'key_2222222222222222',
+          fingerprint: 'fp-other',
+        },
+      },
+    ];
+    expect(
+      collectIncompatibleCloudAttachmentsForUi(briefRefs, [], 'key_1111111111111111', nowMs)
+    ).toEqual([{handle: '@video2', label: 'Other Key Clip', reason: 'different_key'}]);
   });
 });

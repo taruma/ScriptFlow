@@ -440,7 +440,8 @@ export async function runGeminiAgentTurn(options: RunAgentTurnOptions): Promise<
     : buildInitialInteractionInput(
         options.prompt,
         options.attachments,
-        round1Preamble
+        round1Preamble,
+        options.mediaResolution
       );
   let accumulatedText = '';
   let accumulatedThought = '';

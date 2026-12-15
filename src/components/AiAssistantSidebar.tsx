@@ -11,6 +11,7 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from 'react';
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowRightLeft,
   HelpCircle,
@@ -35,6 +36,7 @@ import type {DraftSuggestion, PatchSuggestion, TitleSuggestion} from '../service
 import {
   buildAiTargetOptions,
   chatAttachmentToPreviewEntry,
+  collectIncompatibleCloudAttachmentsForUi,
   isNearScrollBottom,
   reconcileTargetScope,
   type ChatMessageAttachment,
@@ -46,6 +48,8 @@ import {
   formatEstimatedUsd,
 } from '../ui/aiPricing.ts';
 import {
+  computeApiKeyFingerprint,
+  getActiveQuickScanApiKey,
   getGeminiModelOption,
   REASONING_LEVEL_OPTIONS,
   useAiSettings,
@@ -182,7 +186,9 @@ export function AiAssistantSidebar({
     storageKey: contextProfile.storageKeys.quickScanStorageKey,
     defaultState: contextProfile.baselineStates.quickScanRules,
   });
-  const {settings, hasApiKey} = aiSettings;
+  const {settings, hasApiKey, hasQuickScanApiKey} = aiSettings;
+  const quickScanApiKey = getActiveQuickScanApiKey(settings);
+  const activeChatKeyFingerprint = computeApiKeyFingerprint(settings.apiKey);
 
   const totalCustomizationCount = aiSkills.customizationCount + quickScanRules.customizationCount;
   const hasAnyUpstreamUpdate = aiSkills.hasUpstreamUpdate || quickScanRules.hasUpstreamUpdate;
@@ -196,6 +202,9 @@ export function AiAssistantSidebar({
   const [contextInitialTab, setContextInitialTab] = useState<ContextInspectorTabId>('preview');
   const [inspectedTrace, setInspectedTrace] = useState<AiInspectableTrace | null>(null);
   const [hasActiveInteraction, setHasActiveInteraction] = useState<boolean>(false);
+  const [lastInteractionKeyFingerprint, setLastInteractionKeyFingerprint] = useState<
+    string | undefined
+  >(undefined);
   const [lastTurnSnapshotHash, setLastTurnSnapshotHash] = useState<string | undefined>(undefined);
   const [lastTurnRawText, setLastTurnRawText] = useState<string | undefined>(undefined);
   const [lastTurnSceneTitle, setLastTurnSceneTitle] = useState<string | undefined>(undefined);
@@ -237,6 +246,13 @@ export function AiAssistantSidebar({
   const effectivePreviewAskMode: AskQuestionMode =
     focus === 'audit' || isAskQuestionToolDisabled ? 'off' : 'auto';
 
+  const isPreviewChainKeyMismatch = Boolean(
+    hasActiveInteraction &&
+      lastInteractionKeyFingerprint &&
+      activeChatKeyFingerprint &&
+      lastInteractionKeyFingerprint !== activeChatKeyFingerprint
+  );
+
   // Compose live agent context lazily only while sidebar is open so closed typing incurs zero composition cost
   const previewComposedContext = useMemo(
     () =>
@@ -246,7 +262,7 @@ export function AiAssistantSidebar({
             rawText,
             sceneTitle,
             ruleOverrides,
-            hasPreviousInteraction: hasActiveInteraction,
+            hasPreviousInteraction: hasActiveInteraction && !isPreviewChainKeyMismatch,
             previousSnapshotHash: lastTurnSnapshotHash,
             previousRawText: lastTurnRawText,
             previousSceneTitle: lastTurnSceneTitle,
@@ -270,6 +286,7 @@ export function AiAssistantSidebar({
       sceneTitle,
       ruleOverrides,
       hasActiveInteraction,
+      isPreviewChainKeyMismatch,
       lastTurnSnapshotHash,
       lastTurnRawText,
       lastTurnSceneTitle,
@@ -383,9 +400,12 @@ export function AiAssistantSidebar({
     activeBriefContext: briefCtrl.activeBriefContext,
     hasApiKey,
     apiKey: settings.apiKey,
+    hasQuickScanApiKey,
+    quickScanApiKey,
     model: settings.model,
     reasoningLevel: settings.reasoningLevel,
     quickScanSensitivity: settings.quickScanSensitivity,
+    mediaResolution: settings.mediaResolution,
     skillsState: aiSkills.skillsState,
     quickScanRulesState: quickScanRules.rulesState,
     onApplyPatchSuggestion,
@@ -395,6 +415,7 @@ export function AiAssistantSidebar({
     onActiveQuickScanChange,
     onRegisterLivePatchActions,
     onHasActiveInteractionChange: setHasActiveInteraction,
+    onLastInteractionKeyFingerprintChange: setLastInteractionKeyFingerprint,
     onLastTurnSnapshotHashChange: setLastTurnSnapshotHash,
     onLastTurnRawTextChange: setLastTurnRawText,
     onLastTurnSceneTitleChange: setLastTurnSceneTitle,
@@ -530,7 +551,25 @@ export function AiAssistantSidebar({
       }
     };
     document.addEventListener('keydown', handleKeyDown, {capture: true});
-    return () => document.removeEventListener('keydown', handleKeyDown, {capture: true});
+    const skippedCloudPreSendFiles = useMemo(
+    () =>
+      isOpen
+        ? collectIncompatibleCloudAttachmentsForUi(
+            briefCtrl.briefIsActive ? briefCtrl.brief.references : [],
+            composerAttach.stagedAttachments,
+            activeChatKeyFingerprint
+          )
+        : [],
+    [
+      isOpen,
+      briefCtrl.briefIsActive,
+      briefCtrl.brief.references,
+      composerAttach.stagedAttachments,
+      activeChatKeyFingerprint,
+    ]
+  );
+
+  return () => document.removeEventListener('keydown', handleKeyDown, {capture: true});
   }, [inspectedChatAttachment]);
 
   const handleComposerSend = useCallback(() => {
@@ -592,6 +631,24 @@ export function AiAssistantSidebar({
   if (!isOpen || !previewComposedContext) {
     return null;
   }
+
+  const skippedCloudPreSendFiles = useMemo(
+    () =>
+      isOpen
+        ? collectIncompatibleCloudAttachmentsForUi(
+            briefCtrl.briefIsActive ? briefCtrl.brief.references : [],
+            composerAttach.stagedAttachments,
+            activeChatKeyFingerprint
+          )
+        : [],
+    [
+      isOpen,
+      briefCtrl.briefIsActive,
+      briefCtrl.brief.references,
+      composerAttach.stagedAttachments,
+      activeChatKeyFingerprint,
+    ]
+  );
 
   return (
     <>
@@ -829,7 +886,25 @@ export function AiAssistantSidebar({
                     !msg.error &&
                     !chat.isStreaming &&
                     !hasUnresolvedQuestion;
-                  return (
+                  const skippedCloudPreSendFiles = useMemo(
+    () =>
+      isOpen
+        ? collectIncompatibleCloudAttachmentsForUi(
+            briefCtrl.briefIsActive ? briefCtrl.brief.references : [],
+            composerAttach.stagedAttachments,
+            activeChatKeyFingerprint
+          )
+        : [],
+    [
+      isOpen,
+      briefCtrl.briefIsActive,
+      briefCtrl.brief.references,
+      composerAttach.stagedAttachments,
+      activeChatKeyFingerprint,
+    ]
+  );
+
+  return (
                     <AiThreadMessage
                       key={msg.id}
                       msg={msg}
@@ -881,6 +956,23 @@ export function AiAssistantSidebar({
               </div>
             )}
           </div>
+
+          {(chat.isChatChainKeyMismatch || skippedCloudPreSendFiles.length > 0) && (
+            <div className="border-t border-border-subtle bg-amber-500/5 px-3 py-1.5 space-y-1 text-[10.5px] text-amber-700 dark:text-amber-300 shrink-0">
+              {chat.isChatChainKeyMismatch && (
+                <div className="flex items-start gap-1.5 leading-snug">
+                  <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" />
+                  <span>{UI_LABELS.ai.history.keySwitchPreSendWarning}</span>
+                </div>
+              )}
+              {skippedCloudPreSendFiles.length > 0 && (
+                <div className="flex items-start gap-1.5 leading-snug">
+                  <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" />
+                  <span>{UI_LABELS.ai.history.skippedCloudPreSendWarning(skippedCloudPreSendFiles)}</span>
+                </div>
+              )}
+            </div>
+          )}
 
           <AiComposerDock
             composerRef={composerRef}
@@ -969,6 +1061,11 @@ export function AiAssistantSidebar({
             hasApiKey={hasApiKey}
             onUpdateSettings={aiSettings.updateSettings}
             onSetApiKey={aiSettings.setApiKey}
+            onAddSavedKey={aiSettings.addSavedKey}
+            onUpdateSavedKey={aiSettings.updateSavedKey}
+            onRemoveSavedKey={aiSettings.removeSavedKey}
+            onSetPrimaryKey={aiSettings.setPrimaryKey}
+            onSetQuickScanKey={aiSettings.setQuickScanKey}
             onSetSessionOnly={aiSettings.setSessionOnly}
             onClearApiKey={aiSettings.clearStoredApiKey}
             onResetDefaults={aiSettings.resetPreferencesToDefault}

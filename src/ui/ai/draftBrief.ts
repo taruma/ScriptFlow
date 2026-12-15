@@ -233,6 +233,10 @@ export function collectPendingBriefAttachments(
       ...(att.inlineBase64 ? {inlineBase64: att.inlineBase64} : {}),
       ...(typeof att.inlineText === 'string' ? {inlineText: att.inlineText} : {}),
       ...(att.uri ? {uri: att.uri} : {}),
+      ...(att.expirationTime ? {expirationTime: att.expirationTime} : {}),
+      ...(att.uploadedByKeyFingerprint
+        ? {uploadedByKeyFingerprint: att.uploadedByKeyFingerprint}
+        : {}),
       ...(att.processingMode ? {processingMode: att.processingMode} : {}),
       fingerprint: att.fingerprint,
     });

@@ -15,6 +15,7 @@ import type {
   AgentMediaAttachment,
   AgentTraceError,
 } from '../geminiInteractions.ts';
+import type {MediaResolutionSetting} from '../../ui/aiSettings.ts';
 
 export const GEMINI_DECISION_MODEL_ID = 'gemini-decision-2' as const;
 export type GeminiDecisionModelId = typeof GEMINI_DECISION_MODEL_ID | 'gemini-decision-1';
@@ -155,6 +156,12 @@ export interface QuickScanSuspectBeat {
   items: QuickScanFindingItem[];
 }
 
+export interface SkippedQuickScanCloudFile {
+  handle?: string;
+  label: string;
+  reason: 'different_key' | 'expired';
+}
+
 export interface QuickScanResult {
   snapshotHash: string;
   rulesVersion: string;
@@ -168,6 +175,7 @@ export interface QuickScanResult {
   cleanCount: number;
   deterministicCount: number;
   skippedYoutubeHandles: string[];
+  skippedCloudFiles?: SkippedQuickScanCloudFile[];
   lensSummaries: QuickScanLensSummary[];
   suspectBeats: QuickScanSuspectBeat[];
   allItems: QuickScanFindingItem[];
@@ -186,6 +194,7 @@ export interface QuickScanTrace {
   totalQuestions: number;
   batchCount: number;
   skippedYoutubeHandles: string[];
+  skippedCloudFiles?: SkippedQuickScanCloudFile[];
   input: unknown;
   questions: Record<string, NoulDecisionQuestionPayload>;
   answers: Record<string, {noul: number; confidence: number; status: QuickScanStatus}>;
@@ -197,6 +206,8 @@ export interface RunQuickScanOptions {
   apiKey: string;
   rawText: string;
   sensitivity: QuickScanSensitivity;
+  mediaResolution?: MediaResolutionSetting;
+  targetKeyFingerprint?: string;
   lintRuleOverrides?: LintRuleOverrides;
   ruleOverrides?: Record<string, QuickScanRuleOverride>;
   customRules?: readonly CustomQuickScanRule[];
@@ -218,6 +229,7 @@ export interface BuiltQuickScanPayload {
   questions: Record<string, NoulDecisionQuestionPayload>;
   questionMeta: Record<string, QuickScanQuestionMeta>;
   skippedYoutubeHandles: string[];
+  skippedCloudFiles: SkippedQuickScanCloudFile[];
   hasBriefText: boolean;
   hasBriefMedia: boolean;
 }

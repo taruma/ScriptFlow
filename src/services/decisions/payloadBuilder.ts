@@ -7,6 +7,7 @@ import {
   type LintRuleOverrides,
 } from '../../core/index.ts';
 import type {QuickScanRuleLens} from '../../data/knowledge/index.ts';
+import {resolveWireMediaResolution, type MediaResolutionSetting} from '../../ui/aiSettings.ts';
 import type {AgentMediaAttachment} from '../geminiInteractions.ts';
 import {
   interpolateTokens,
@@ -23,6 +24,7 @@ import {
   type QuickScanQuestionMeta,
   type QuickScanResult,
   type QuickScanRuleOverride,
+  type SkippedQuickScanCloudFile,
 } from './types.ts';
 
 const MAX_DECISION_QUESTION_KEY_LEN = 64;
@@ -126,6 +128,9 @@ export function buildDecisionQuestionKey(
  */
 export function buildQuickScanPayload(options: {
   rawText: string;
+  mediaResolution?: MediaResolutionSetting;
+  targetKeyFingerprint?: string;
+  nowMs?: number;
   lintRuleOverrides?: LintRuleOverrides;
   ruleOverrides?: Record<string, QuickScanRuleOverride>;
   customRules?: readonly CustomQuickScanRule[];
@@ -150,10 +155,13 @@ export function buildQuickScanPayload(options: {
     ms.subStates.some((sub) => sub.dimension === 'dialogue')
   );
 
-  // Build shared input blocks (text + supported multimodal Brief attachments; downgrade YouTube gracefully)
+  // Build shared input blocks (text + supported multimodal Brief attachments; downgrade YouTube & mismatched/expired Files API gracefully)
   const enrichedScriptText = buildEnrichedQuickScanText(envelope, options.briefContext);
   const mediaBlocks: Array<Record<string, unknown>> = [];
   const skippedYoutubeHandles: string[] = [];
+  const skippedCloudFiles: SkippedQuickScanCloudFile[] = [];
+  const nowMs = options.nowMs ?? Date.now();
+  const targetFp = options.targetKeyFingerprint?.trim() || '';
   let hasBriefMedia = false;
 
   for (const att of options.attachments ?? []) {
@@ -186,22 +194,54 @@ export function buildQuickScanPayload(options: {
     }
 
     if (att.source === 'inline' && att.inlineBase64) {
+      const resolution = resolveWireMediaResolution(options.mediaResolution, att.kind, 'decisions');
       mediaBlocks.push({type: 'text', text: `[Reference ${labelText}]`});
       mediaBlocks.push({
         type: att.kind === 'image' ? 'image' : att.kind,
         data: att.inlineBase64,
         mime_type: att.mimeType,
+        ...(resolution ? {resolution} : {}),
       });
       hasBriefMedia = true;
       continue;
     }
 
     if (att.source === 'files_api' && att.uri) {
+      const expiresAtMs =
+        typeof att.expirationTime === 'string' && att.expirationTime.trim().length > 0
+          ? Date.parse(att.expirationTime)
+          : NaN;
+      const isExpired = Number.isFinite(expiresAtMs) && expiresAtMs <= nowMs;
+      const isKeyMismatch = Boolean(
+        att.uploadedByKeyFingerprint &&
+          targetFp &&
+          att.uploadedByKeyFingerprint !== targetFp
+      );
+      if (isExpired || isKeyMismatch) {
+        const displayLabel = att.label.trim() || att.fileName?.trim() || att.handle || `@${att.kind}`;
+        const reason = isExpired ? 'expired' : 'different_key';
+        skippedCloudFiles.push({
+          ...(att.handle ? {handle: att.handle} : {}),
+          label: displayLabel,
+          reason,
+        });
+        mediaBlocks.push({
+          type: 'text',
+          text:
+            reason === 'expired'
+              ? `[Reference ${labelText} — Files API media expired (48h) and skipped for Quick Scan; evaluated via text descriptor only]`
+              : `[Reference ${labelText} — Files API media uploaded with another API key and skipped for Quick Scan; evaluated via text descriptor only]`,
+        });
+        continue;
+      }
+
+      const resolution = resolveWireMediaResolution(options.mediaResolution, att.kind, 'decisions');
       mediaBlocks.push({type: 'text', text: `[Reference ${labelText}]`});
       mediaBlocks.push({
         type: att.kind === 'image' ? 'image' : att.kind,
         uri: att.uri,
         mime_type: att.mimeType,
+        ...(resolution ? {resolution} : {}),
       });
       hasBriefMedia = true;
     }
@@ -323,6 +363,7 @@ export function buildQuickScanPayload(options: {
     questions,
     questionMeta,
     skippedYoutubeHandles,
+    skippedCloudFiles,
     hasBriefText,
     hasBriefMedia,
   };

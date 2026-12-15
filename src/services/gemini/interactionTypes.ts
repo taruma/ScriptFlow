@@ -1,5 +1,10 @@
 import type {LintRuleOverrides} from '../../core/index.ts';
-import type {GeminiModelId, KnownGeminiModelId, ReasoningLevel} from '../../ui/aiSettings.ts';
+import type {
+  GeminiModelId,
+  KnownGeminiModelId,
+  MediaResolutionSetting,
+  ReasoningLevel,
+} from '../../ui/aiSettings.ts';
 import type {
   AskQuestionMode,
   AssistantFocus,
@@ -142,6 +147,8 @@ export interface AgentMediaAttachment {
   /** Normalized XML section tag when this message attachment represents a pasted text section (`<tag>...</tag>`). */
   sectionTag?: string;
   uri?: string;
+  expirationTime?: string;
+  uploadedByKeyFingerprint?: string;
   processingMode?: 'static' | 'agentic';
   fingerprint: string;
 }
@@ -150,6 +157,7 @@ export interface RunAgentTurnOptions {
   apiKey: string;
   model: GeminiModelId;
   reasoningLevel: ReasoningLevel;
+  mediaResolution?: MediaResolutionSetting;
   mode: AssistantMode;
   focus?: AssistantFocus;
   prompt: string;

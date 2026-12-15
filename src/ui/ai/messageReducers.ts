@@ -12,6 +12,7 @@ import {
   type AiChatMessage,
   type AiLoadedSkillItem,
   type QuestionResponseRecord,
+  type SkippedCloudFileNotice,
 } from '../aiAssistant.ts';
 
 function updateMessageById(
@@ -138,7 +139,8 @@ export function completeAssistantTurnInMessages(
     thoughtSummary: string;
     hitToolRoundLimit?: boolean;
     trace?: AgentTurnTrace;
-    bridgedFromHistory?: 'expired_chain' | 'cross_script';
+    bridgedFromHistory?: 'expired_chain' | 'cross_script' | 'key_switch';
+    skippedCloudFiles?: SkippedCloudFileNotice[];
   }
 ): AiChatMessage[] {
   return updateMessageById(messages, messageId, (msg) => ({
@@ -149,6 +151,9 @@ export function completeAssistantTurnInMessages(
     hitToolRoundLimit: completion.hitToolRoundLimit,
     trace: completion.trace,
     ...(completion.bridgedFromHistory ? {bridgedFromHistory: completion.bridgedFromHistory} : {}),
+    ...(completion.skippedCloudFiles && completion.skippedCloudFiles.length > 0
+      ? {skippedCloudFiles: completion.skippedCloudFiles}
+      : {}),
   }));
 }
 

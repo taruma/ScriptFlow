@@ -37,13 +37,19 @@ import {
   hasAnyOmittedOrExpiredMessageAttachments,
   isReferenceAttachmentExpired,
   isSuggestionStale,
+  partitionAgentAttachmentsForKey,
   type AiChatMessage,
   type AiTargetScope,
   type AuditQuickCheckId,
   type ChatMessageAttachment,
   type DraftBriefState,
   type QuestionAnswerDraft,
+  type SkippedCloudFileNotice,
 } from '../../../ui/aiAssistant.ts';
+import {
+  computeApiKeyFingerprint,
+  type MediaResolutionSetting,
+} from '../../../ui/aiSettings.ts';
 import {
   AI_SESSION_SCHEMA_VERSION,
   compactSessionForStorage,
@@ -124,9 +130,12 @@ export interface UseAiChatOrchestratorOptions {
   activeBriefContext: string | undefined;
   hasApiKey: boolean;
   apiKey: string;
+  hasQuickScanApiKey?: boolean;
+  quickScanApiKey?: string;
   model: GeminiModelId;
   reasoningLevel: ReasoningLevel;
   quickScanSensitivity: QuickScanSensitivity;
+  mediaResolution?: MediaResolutionSetting;
   skillsState: AiSkillsState;
   quickScanRulesState: QuickScanRulesState;
   onApplyPatchSuggestion: (
@@ -140,6 +149,7 @@ export interface UseAiChatOrchestratorOptions {
   onActiveQuickScanChange?: (quickScan: QuickScanResult | null) => void;
   onRegisterLivePatchActions?: (actions: AiLivePatchActionHandlers | null) => void;
   onHasActiveInteractionChange: (active: boolean) => void;
+  onLastInteractionKeyFingerprintChange?: (fingerprint: string | undefined) => void;
   onLastTurnSnapshotHashChange: (hash: string | undefined) => void;
   onLastTurnRawTextChange: (rawText: string | undefined) => void;
   onLastTurnSceneTitleChange: (sceneTitle: string | undefined) => void;
@@ -163,6 +173,7 @@ export interface AiChatOrchestrator {
   isStreaming: boolean;
   activeSessionId: string | null;
   crossScriptSource: CrossScriptSourceInfo | null;
+  isChatChainKeyMismatch: boolean;
   dismissCrossScriptSource: () => void;
   hydrateSession: (session: AiSessionRecord, options: {isCrossScript: boolean}) => void;
   submitPrompt: (rawUserPrompt: string, options?: SubmitPromptOptions) => Promise<void>;
@@ -216,9 +227,12 @@ export function useAiChatOrchestrator({
   activeBriefContext,
   hasApiKey,
   apiKey,
+  hasQuickScanApiKey,
+  quickScanApiKey,
   model,
   reasoningLevel,
   quickScanSensitivity,
+  mediaResolution = 'default',
   skillsState,
   quickScanRulesState,
   onApplyPatchSuggestion,
@@ -228,6 +242,7 @@ export function useAiChatOrchestrator({
   onActiveQuickScanChange,
   onRegisterLivePatchActions,
   onHasActiveInteractionChange,
+  onLastInteractionKeyFingerprintChange,
   onLastTurnSnapshotHashChange,
   onLastTurnRawTextChange,
   onLastTurnSceneTitleChange,
@@ -266,6 +281,11 @@ export function useAiChatOrchestrator({
   const skipNextBriefPersistRef = useRef<boolean>(false);
 
   const lastInteractionIdRef = useRef<string | undefined>(undefined);
+  const lastInteractionKeyFingerprintRef = useRef<string | undefined>(undefined);
+  const [lastInteractionIdState, setLastInteractionIdState] = useState<string | undefined>(undefined);
+  const [lastInteractionKeyFingerprintState, setLastInteractionKeyFingerprintState] = useState<
+    string | undefined
+  >(undefined);
   const lastTurnSnapshotHashRef = useRef<string | undefined>(undefined);
   const lastTurnRawTextRef = useRef<string | undefined>(undefined);
   const lastTurnSceneTitleRef = useRef<string | undefined>(undefined);
@@ -343,6 +363,9 @@ export function useAiChatOrchestrator({
         continuity: {
           ...(lastInteractionIdRef.current
             ? {lastInteractionId: lastInteractionIdRef.current}
+            : {}),
+          ...(lastInteractionKeyFingerprintRef.current
+            ? {lastInteractionKeyFingerprint: lastInteractionKeyFingerprintRef.current}
             : {}),
           ...(lastTurnSnapshotHashRef.current !== undefined
             ? {lastTurnSnapshotHash: lastTurnSnapshotHashRef.current}
@@ -457,6 +480,9 @@ export function useAiChatOrchestrator({
     setCrossScriptSource(null);
     pendingQuestionRef.current = null;
     lastInteractionIdRef.current = undefined;
+    lastInteractionKeyFingerprintRef.current = undefined;
+    setLastInteractionIdState(undefined);
+    setLastInteractionKeyFingerprintState(undefined);
     lastTurnSnapshotHashRef.current = undefined;
     lastTurnRawTextRef.current = undefined;
     lastTurnSceneTitleRef.current = undefined;
@@ -465,6 +491,7 @@ export function useAiChatOrchestrator({
     lastAppliedAssistantRef.current = null;
     sentAttachmentFingerprintsRef.current.clear();
     onHasActiveInteractionChange(false);
+    onLastInteractionKeyFingerprintChange?.(undefined);
     onLastTurnSnapshotHashChange(undefined);
     onLastTurnRawTextChange(undefined);
     onLastTurnSceneTitleChange(undefined);
@@ -476,6 +503,7 @@ export function useAiChatOrchestrator({
   }, [
     flushPersistIfNeeded,
     onHasActiveInteractionChange,
+    onLastInteractionKeyFingerprintChange,
     onLastTurnSnapshotHashChange,
     onLastTurnRawTextChange,
     onLastTurnSceneTitleChange,
@@ -521,6 +549,9 @@ export function useAiChatOrchestrator({
 
         pendingQuestionRef.current = null;
         lastInteractionIdRef.current = undefined;
+        lastInteractionKeyFingerprintRef.current = undefined;
+        setLastInteractionIdState(undefined);
+        setLastInteractionKeyFingerprintState(undefined);
         lastTurnSnapshotHashRef.current = undefined;
         lastTurnRawTextRef.current = undefined;
         lastTurnSceneTitleRef.current = undefined;
@@ -529,6 +560,7 @@ export function useAiChatOrchestrator({
         lastAppliedAssistantRef.current = null;
         sentAttachmentFingerprintsRef.current.clear();
         onHasActiveInteractionChange(false);
+        onLastInteractionKeyFingerprintChange?.(undefined);
         onLastTurnSnapshotHashChange(undefined);
         onLastTurnRawTextChange(undefined);
         onLastTurnSceneTitleChange(undefined);
@@ -554,6 +586,9 @@ export function useAiChatOrchestrator({
 
         pendingQuestionRef.current = c.pendingQuestion ?? null;
         lastInteractionIdRef.current = c.lastInteractionId;
+        lastInteractionKeyFingerprintRef.current = c.lastInteractionKeyFingerprint;
+        setLastInteractionIdState(c.lastInteractionId);
+        setLastInteractionKeyFingerprintState(c.lastInteractionKeyFingerprint);
         lastTurnSnapshotHashRef.current = c.lastTurnSnapshotHash;
         lastTurnRawTextRef.current = c.lastTurnRawText;
         lastTurnSceneTitleRef.current = c.lastTurnSceneTitle;
@@ -563,6 +598,7 @@ export function useAiChatOrchestrator({
         sentAttachmentFingerprintsRef.current = new Set(c.sentAttachmentFingerprints ?? []);
 
         onHasActiveInteractionChange(Boolean(c.lastInteractionId));
+        onLastInteractionKeyFingerprintChange?.(c.lastInteractionKeyFingerprint);
         onLastTurnSnapshotHashChange(c.lastTurnSnapshotHash);
         onLastTurnRawTextChange(c.lastTurnRawText);
         onLastTurnSceneTitleChange(c.lastTurnSceneTitle);
@@ -580,6 +616,7 @@ export function useAiChatOrchestrator({
       flushPersistIfNeeded,
       onHasActiveInteractionChange,
       onHydrateUiState,
+      onLastInteractionKeyFingerprintChange,
       onLastTurnBriefContextChange,
       onLastTurnDiagnosticsFingerprintChange,
       onLastTurnRawTextChange,
@@ -693,6 +730,7 @@ export function useAiChatOrchestrator({
           apiKey,
           model,
           reasoningLevel,
+          mediaResolution,
           mode: legacyMode,
           focus: activeFocus,
           prompt: attemptPrompt,
@@ -758,14 +796,16 @@ export function useAiChatOrchestrator({
         });
       };
 
-      const initialAttachments: readonly AgentMediaAttachment[] = [
+      const activeChatKeyFingerprint = computeApiKeyFingerprint(apiKey);
+      const initialRawAttachments: readonly AgentMediaAttachment[] = [
         ...briefAttachments,
         ...composerAttachments,
       ];
       let sentBriefAttachmentsForAttempt: readonly AgentMediaAttachment[] = briefAttachments;
+      let skippedCloudFilesForTurn: SkippedCloudFileNotice[] = [];
 
       try {
-        let bridgedKind: 'expired_chain' | 'cross_script' | undefined;
+        let bridgedKind: 'expired_chain' | 'cross_script' | 'key_switch' | undefined;
         let attemptPrevId = previousInteractionId;
         let attemptResumeResults = resumeFunctionResults;
         let attemptPrompt = prompt;
@@ -777,6 +817,15 @@ export function useAiChatOrchestrator({
         const hasExpiredOrOmittedMessageMedia =
           hasAnyOmittedOrExpiredMessageAttachments(priorMessagesForRecap);
 
+        const isKeySwitchBridge = Boolean(
+          attemptPrevId &&
+            lastInteractionKeyFingerprintRef.current &&
+            activeChatKeyFingerprint &&
+            lastInteractionKeyFingerprintRef.current !== activeChatKeyFingerprint
+        );
+
+        let candidateAttachments: readonly AgentMediaAttachment[] = initialRawAttachments;
+
         if (needsRecapBridgeRef.current && priorMessagesForRecap.length > 0) {
           attemptPrevId = undefined;
           attemptResumeResults = undefined;
@@ -784,18 +833,72 @@ export function useAiChatOrchestrator({
             attemptPrompt = fallbackPromptOnExpired;
           }
           const isCrossScriptBridge = Boolean(crossScriptSourceRef.current);
+          const partitioned = partitionAgentAttachmentsForKey(
+            candidateAttachments,
+            activeChatKeyFingerprint
+          );
+          candidateAttachments = partitioned.validAttachments;
+          skippedCloudFilesForTurn = partitioned.skippedCloudFiles;
+          const validFp = new Set(candidateAttachments.map((a) => a.fingerprint));
+          sentBriefAttachmentsForAttempt = briefAttachments.filter((b) => validFp.has(b.fingerprint));
+
           attemptRecap = buildPriorSessionRecap(priorMessagesForRecap, {
             originalScriptTitle:
               crossScriptSourceRef.current?.originalScriptTitle ??
               activeSessionMetaRef.current?.forkedFromScriptTitle,
             currentScriptTitle: sceneTitle,
             isCrossScript: isCrossScriptBridge,
+            bridgeReason: isCrossScriptBridge ? 'cross_script' : 'expired_chain',
             hasOmittedMedia:
               Boolean(activeSessionMetaRef.current?.hasOmittedMedia) ||
               hasExpiredBriefFiles ||
-              hasExpiredOrOmittedMessageMedia,
+              hasExpiredOrOmittedMessageMedia ||
+              skippedCloudFilesForTurn.length > 0,
           });
           bridgedKind = isCrossScriptBridge ? 'cross_script' : 'expired_chain';
+        } else if (isKeySwitchBridge && priorMessagesForRecap.length > 0) {
+          attemptPrevId = undefined;
+          attemptResumeResults = undefined;
+          if (!attemptPrompt.trim() && fallbackPromptOnExpired) {
+            attemptPrompt = fallbackPromptOnExpired;
+          }
+          const fullBriefAttachments = collectPendingBriefAttachments(
+            latestContextRef.current.brief,
+            new Set(),
+            false
+          );
+          const partitioned = partitionAgentAttachmentsForKey(
+            [...fullBriefAttachments, ...composerAttachments],
+            activeChatKeyFingerprint
+          );
+          candidateAttachments = partitioned.validAttachments;
+          skippedCloudFilesForTurn = partitioned.skippedCloudFiles;
+          const validFp = new Set(candidateAttachments.map((a) => a.fingerprint));
+          sentBriefAttachmentsForAttempt = fullBriefAttachments.filter((b) =>
+            validFp.has(b.fingerprint)
+          );
+
+          attemptRecap = buildPriorSessionRecap(priorMessagesForRecap, {
+            originalScriptTitle: sceneTitle,
+            currentScriptTitle: sceneTitle,
+            isCrossScript: false,
+            bridgeReason: 'key_switch',
+            hasOmittedMedia:
+              Boolean(activeSessionMetaRef.current?.hasOmittedMedia) ||
+              hasExpiredBriefFiles ||
+              hasExpiredOrOmittedMessageMedia ||
+              skippedCloudFilesForTurn.length > 0,
+          });
+          bridgedKind = 'key_switch';
+        } else {
+          const partitioned = partitionAgentAttachmentsForKey(
+            candidateAttachments,
+            activeChatKeyFingerprint
+          );
+          candidateAttachments = partitioned.validAttachments;
+          skippedCloudFilesForTurn = partitioned.skippedCloudFiles;
+          const validFp = new Set(candidateAttachments.map((a) => a.fingerprint));
+          sentBriefAttachmentsForAttempt = briefAttachments.filter((b) => validFp.has(b.fingerprint));
         }
 
         let result;
@@ -805,10 +908,10 @@ export function useAiChatOrchestrator({
             attemptResumeResults,
             attemptRecap,
             attemptPrompt,
-            initialAttachments
+            candidateAttachments
           );
         } catch (firstErr) {
-          const sentFilesApiThisAttempt = initialAttachments.some(
+          const sentFilesApiThisAttempt = candidateAttachments.some(
             (att) => att.source === 'files_api'
           );
           const canRecoverViaRecap =
@@ -824,15 +927,21 @@ export function useAiChatOrchestrator({
               new Set(),
               false
             );
-            const retryAttachments: readonly AgentMediaAttachment[] = [
-              ...retryBriefAttachments,
-              ...composerAttachments,
-            ];
+            const retryPartitioned = partitionAgentAttachmentsForKey(
+              [...retryBriefAttachments, ...composerAttachments],
+              activeChatKeyFingerprint
+            );
+            const retryAttachments = retryPartitioned.validAttachments;
+            skippedCloudFilesForTurn = retryPartitioned.skippedCloudFiles;
             lastInteractionIdRef.current = undefined;
+            lastInteractionKeyFingerprintRef.current = undefined;
+            setLastInteractionIdState(undefined);
+            setLastInteractionKeyFingerprintState(undefined);
             pendingQuestionRef.current = null;
             needsRecapBridgeRef.current = priorMessagesForRecap.length > 0;
             sentAttachmentFingerprintsRef.current.clear();
             onHasActiveInteractionChange(false);
+            onLastInteractionKeyFingerprintChange?.(undefined);
             setMessages((prev) => resetAssistantTurnForRetryInMessages(prev, assistantMessageId));
             bridgedKind = 'expired_chain';
 
@@ -840,16 +949,21 @@ export function useAiChatOrchestrator({
               originalScriptTitle: sceneTitle,
               currentScriptTitle: sceneTitle,
               isCrossScript: false,
+              bridgeReason: 'expired_chain',
               hasOmittedMedia:
                 Boolean(activeSessionMetaRef.current?.hasOmittedMedia) ||
                 hasExpiredBriefFiles ||
                 hasExpiredOrOmittedMessageMedia ||
+                skippedCloudFilesForTurn.length > 0 ||
                 firstErr.code === 'file_unavailable',
             });
             const retryPrompt = attemptPrompt.trim()
               ? attemptPrompt
               : (fallbackPromptOnExpired ?? 'Continue from our previous discussion.');
-            sentBriefAttachmentsForAttempt = retryBriefAttachments;
+            const retryValidFp = new Set(retryAttachments.map((a) => a.fingerprint));
+            sentBriefAttachmentsForAttempt = retryBriefAttachments.filter((b) =>
+              retryValidFp.has(b.fingerprint)
+            );
             result = await runSingleAttempt(
               undefined,
               undefined,
@@ -867,8 +981,15 @@ export function useAiChatOrchestrator({
         needsRecapBridgeRef.current = false;
 
         if (result.interactionId) {
+          if (bridgedKind) {
+            sentAttachmentFingerprintsRef.current.clear();
+          }
           lastInteractionIdRef.current = result.interactionId;
+          lastInteractionKeyFingerprintRef.current = activeChatKeyFingerprint;
+          setLastInteractionIdState(result.interactionId);
+          setLastInteractionKeyFingerprintState(activeChatKeyFingerprint);
           onHasActiveInteractionChange(true);
+          onLastInteractionKeyFingerprintChange?.(activeChatKeyFingerprint);
           for (const att of sentBriefAttachmentsForAttempt) {
             sentAttachmentFingerprintsRef.current.add(att.fingerprint);
           }
@@ -907,6 +1028,9 @@ export function useAiChatOrchestrator({
             hitToolRoundLimit: result.hitToolRoundLimit,
             trace: result.trace,
             bridgedFromHistory: bridgedKind,
+            ...(skippedCloudFilesForTurn.length > 0
+              ? {skippedCloudFiles: skippedCloudFilesForTurn}
+              : {}),
           })
         );
         markDirtyForPersist();
@@ -944,8 +1068,10 @@ export function useAiChatOrchestrator({
       currentDiagnosticsFingerprint,
       currentSnapshotHash,
       markDirtyForPersist,
+      mediaResolution,
       model,
       onHasActiveInteractionChange,
+      onLastInteractionKeyFingerprintChange,
       onLastTurnBriefContextChange,
       onLastTurnDiagnosticsFingerprintChange,
       onLastTurnRawTextChange,
@@ -1123,7 +1249,9 @@ export function useAiChatOrchestrator({
   const handleQuickScan = useCallback(async () => {
     if (isStreaming || isEmpty) return;
 
-    if (!hasApiKey) {
+    const resolvedQuickScanKey = (quickScanApiKey ?? apiKey).trim();
+    const quickScanKeyReady = hasQuickScanApiKey ?? hasApiKey;
+    if (!quickScanKeyReady || resolvedQuickScanKey.length === 0) {
       onOpenSettings();
       return;
     }
@@ -1164,9 +1292,11 @@ export function useAiChatOrchestrator({
 
     try {
       const {result, trace} = await runQuickScan({
-        apiKey,
+        apiKey: resolvedQuickScanKey,
         rawText,
         sensitivity: quickScanSensitivity,
+        mediaResolution,
+        targetKeyFingerprint: computeApiKeyFingerprint(resolvedQuickScanKey),
         lintRuleOverrides: ruleOverrides,
         ruleOverrides: quickScanRulesState.ruleOverrides,
         customRules: quickScanRulesState.customRules,
@@ -1212,7 +1342,10 @@ export function useAiChatOrchestrator({
     brief,
     briefSummaryLabel,
     apiKey,
+    hasQuickScanApiKey,
+    quickScanApiKey,
     quickScanSensitivity,
+    mediaResolution,
     rawText,
     ruleOverrides,
     quickScanRulesState.ruleOverrides,
@@ -1499,11 +1632,20 @@ export function useAiChatOrchestrator({
     [onApplyTitleSuggestion, markSuggestionApplied]
   );
 
+  const activeChatKeyFingerprint = computeApiKeyFingerprint(apiKey);
+  const isChatChainKeyMismatch = Boolean(
+    lastInteractionIdState &&
+      lastInteractionKeyFingerprintState &&
+      activeChatKeyFingerprint &&
+      lastInteractionKeyFingerprintState !== activeChatKeyFingerprint
+  );
+
   return {
     messages,
     isStreaming,
     activeSessionId,
     crossScriptSource,
+    isChatChainKeyMismatch,
     dismissCrossScriptSource,
     hydrateSession,
     submitPrompt,

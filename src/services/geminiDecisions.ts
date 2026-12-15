@@ -29,6 +29,7 @@ import {
   type RunQuickScanOptions,
   type RunQuickScanOutput,
 } from './decisions/types.ts';
+import {computeApiKeyFingerprint} from '../ui/aiSettings.ts';
 import {
   classifyGeminiError,
   GeminiServiceError,
@@ -92,6 +93,9 @@ export async function runQuickScan(options: RunQuickScanOptions): Promise<RunQui
 
   const payload = buildQuickScanPayload({
     rawText: options.rawText,
+    mediaResolution: options.mediaResolution,
+    targetKeyFingerprint: options.targetKeyFingerprint ?? computeApiKeyFingerprint(apiKey),
+    nowMs: startedMs,
     lintRuleOverrides: options.lintRuleOverrides,
     ruleOverrides: options.ruleOverrides,
     customRules: options.customRules,
@@ -118,6 +122,9 @@ export async function runQuickScan(options: RunQuickScanOptions): Promise<RunQui
     totalQuestions: questionKeys.length,
     batchCount: batches.length,
     skippedYoutubeHandles: [...payload.skippedYoutubeHandles],
+    ...(payload.skippedCloudFiles.length > 0
+      ? {skippedCloudFiles: [...payload.skippedCloudFiles]}
+      : {}),
     input: sanitizeTraceInput(payload.input),
     questions: payload.questions,
     answers: answersMap,
@@ -352,6 +359,9 @@ export async function runQuickScan(options: RunQuickScanOptions): Promise<RunQui
     cleanCount,
     deterministicCount,
     skippedYoutubeHandles: [...payload.skippedYoutubeHandles],
+    ...(payload.skippedCloudFiles.length > 0
+      ? {skippedCloudFiles: [...payload.skippedCloudFiles]}
+      : {}),
     lensSummaries,
     suspectBeats,
     allItems: [...allItems].sort(sortFindings),

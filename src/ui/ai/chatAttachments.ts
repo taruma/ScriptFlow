@@ -6,6 +6,7 @@ import type {
   ChatMessageAttachment,
   ReferenceAttachment,
   ReferenceEntry,
+  SkippedCloudFileNotice,
   StagedComposerAttachment,
 } from './types.ts';
 
@@ -103,9 +104,110 @@ export function toAgentMediaAttachmentFromChat(
     ...(typeof att.inlineText === 'string' ? {inlineText: att.inlineText} : {}),
     ...(sectionTag ? {sectionTag} : {}),
     ...(att.uri ? {uri: att.uri} : {}),
+    ...(att.expirationTime ? {expirationTime: att.expirationTime} : {}),
+    ...(att.uploadedByKeyFingerprint
+      ? {uploadedByKeyFingerprint: att.uploadedByKeyFingerprint}
+      : {}),
     ...(att.processingMode ? {processingMode: att.processingMode} : {}),
     fingerprint: att.fingerprint,
   };
+}
+
+export function isAgentAttachmentExpired(
+  att: Pick<AgentMediaAttachment, 'source' | 'expirationTime'>,
+  nowMs: number = Date.now()
+): boolean {
+  if (att.source !== 'files_api') return false;
+  if (typeof att.expirationTime !== 'string' || att.expirationTime.trim().length === 0) {
+    return false;
+  }
+  const expiresAtMs = Date.parse(att.expirationTime);
+  return Number.isFinite(expiresAtMs) && expiresAtMs <= nowMs;
+}
+
+/**
+ * Splits outgoing `AgentMediaAttachment` payloads into cloud-compatible items for
+ * `targetKeyFingerprint` and skipped `files_api` notices (expired or uploaded with another key).
+ */
+export function partitionAgentAttachmentsForKey(
+  attachments: readonly AgentMediaAttachment[],
+  targetKeyFingerprint: string,
+  nowMs: number = Date.now()
+): {
+  validAttachments: AgentMediaAttachment[];
+  skippedCloudFiles: SkippedCloudFileNotice[];
+} {
+  const validAttachments: AgentMediaAttachment[] = [];
+  const skippedCloudFiles: SkippedCloudFileNotice[] = [];
+  const targetFp = targetKeyFingerprint.trim();
+
+  for (const att of attachments) {
+    if (att.source === 'files_api') {
+      const expired = isAgentAttachmentExpired(att, nowMs);
+      const keyMismatch = Boolean(
+        att.uploadedByKeyFingerprint &&
+          targetFp &&
+          att.uploadedByKeyFingerprint !== targetFp
+      );
+      if (expired || keyMismatch) {
+        const displayLabel =
+          att.label.trim() || att.fileName?.trim() || att.handle || `@${att.kind}`;
+        skippedCloudFiles.push({
+          ...(att.handle ? {handle: att.handle} : {}),
+          label: displayLabel,
+          reason: expired ? 'expired' : 'different_key',
+        });
+        continue;
+      }
+    }
+    validAttachments.push(att);
+  }
+
+  return {validAttachments, skippedCloudFiles};
+}
+
+/**
+ * Inspects active Scene Brief references + ready Composer attachments against a target API
+ * key fingerprint for non-blocking pre-send UI warnings.
+ */
+export function collectIncompatibleCloudAttachmentsForUi(
+  briefReferences: readonly ReferenceEntry[],
+  stagedAttachments: readonly StagedComposerAttachment[],
+  targetKeyFingerprint: string,
+  nowMs: number = Date.now()
+): SkippedCloudFileNotice[] {
+  const notices: SkippedCloudFileNotice[] = [];
+  const targetFp = targetKeyFingerprint.trim();
+
+  const checkAttachment = (
+    att: ReferenceAttachment | undefined,
+    label: string,
+    handle?: string
+  ) => {
+    if (!att || att.source !== 'files_api') return;
+    const expired = isReferenceAttachmentExpired(att, nowMs);
+    const keyMismatch = Boolean(
+      att.uploadedByKeyFingerprint &&
+        targetFp &&
+        att.uploadedByKeyFingerprint !== targetFp
+    );
+    if (!expired && !keyMismatch) return;
+    notices.push({
+      ...(handle ? {handle} : {}),
+      label: label.trim() || att.fileName?.trim() || handle || 'Cloud file',
+      reason: expired ? 'expired' : 'different_key',
+    });
+  };
+
+  for (const entry of briefReferences) {
+    checkAttachment(entry.attachment, entry.label, entry.handle);
+  }
+  for (const staged of stagedAttachments) {
+    if (staged.status !== 'ready') continue;
+    checkAttachment(staged.attachment, staged.label);
+  }
+
+  return notices;
 }
 
 /**
@@ -244,6 +346,9 @@ export function sanitizeChatAttachmentForStorage(
         : {}),
       ...(att.filesApiName ? {filesApiName: att.filesApiName} : {}),
       ...(att.expirationTime ? {expirationTime: att.expirationTime} : {}),
+      ...(att.uploadedByKeyFingerprint
+        ? {uploadedByKeyFingerprint: att.uploadedByKeyFingerprint}
+        : {}),
       ...(att.processingMode ? {processingMode: att.processingMode} : {}),
     };
 

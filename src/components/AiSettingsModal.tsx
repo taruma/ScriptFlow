@@ -4,6 +4,7 @@ import {
   Eye,
   EyeOff,
   KeyRound,
+  Plus,
   RotateCcw,
   ShieldCheck,
   Sparkles,
@@ -12,14 +13,20 @@ import {
 } from 'lucide-react';
 import {getGeminiModelPricing} from '../ui/aiPricing.ts';
 import {
+  createNextSavedKeyEntry,
+  DEFAULT_SAVED_KEY_ID,
+  DEFAULT_SAVED_KEY_LABEL,
   GEMINI_MODEL_OPTIONS,
   isDefaultAiPreferences,
+  MEDIA_RESOLUTION_OPTIONS,
   QUICK_SCAN_SENSITIVITY_OPTIONS,
   REASONING_LEVEL_OPTIONS,
   type AiSettings,
   type GeminiModelId,
+  type MediaResolutionSetting,
   type QuickScanSensitivity,
   type ReasoningLevel,
+  type SavedApiKeyEntry,
 } from '../ui/aiSettings.ts';
 import {UI_LABELS} from '../ui/labels.ts';
 import {UI_TOKENS} from '../ui/tokens/ui.ts';
@@ -31,6 +38,14 @@ export interface AiSettingsModalProps {
   hasApiKey: boolean;
   onUpdateSettings: (patch: Partial<AiSettings>) => void;
   onSetApiKey: (apiKey: string) => void;
+  onAddSavedKey?: (initial?: Partial<Pick<SavedApiKeyEntry, 'label' | 'apiKey'>>) => string;
+  onUpdateSavedKey?: (
+    id: string,
+    patch: Partial<Pick<SavedApiKeyEntry, 'label' | 'apiKey'>>
+  ) => void;
+  onRemoveSavedKey?: (id: string) => void;
+  onSetPrimaryKey?: (id: string) => void;
+  onSetQuickScanKey?: (id: string | null) => void;
   onSetSessionOnly: (sessionOnly: boolean) => void;
   onClearApiKey: () => void;
   onResetDefaults: () => void;
@@ -38,6 +53,13 @@ export interface AiSettingsModalProps {
 
 function formatCompactRate(usdPer1M: number): string {
   return Number.isInteger(usdPer1M) ? `$${usdPer1M}` : `$${usdPer1M.toFixed(2)}`;
+}
+
+function maskKeySuffix(apiKey: string): string {
+  const trimmed = apiKey.trim();
+  if (trimmed.length === 0) return 'empty';
+  if (trimmed.length <= 8) return '•••';
+  return `•••${trimmed.slice(-4)}`;
 }
 
 interface CompactToggleSwitchProps {
@@ -80,13 +102,19 @@ function AiSettingsModalContent({
   hasApiKey,
   onUpdateSettings,
   onSetApiKey,
+  onAddSavedKey,
+  onUpdateSavedKey,
+  onRemoveSavedKey,
+  onSetPrimaryKey,
+  onSetQuickScanKey,
   onSetSessionOnly,
   onClearApiKey,
   onResetDefaults,
 }: Omit<AiSettingsModalProps, 'isOpen'>) {
-  const [showKey, setShowKey] = useState(false);
-  const [keyDraft, setKeyDraft] = useState(settings.apiKey);
-  const keyInputRef = useRef<HTMLInputElement | null>(null);
+  const [revealedKeyIds, setRevealedKeyIds] = useState<Record<string, boolean>>({});
+  const [pendingFocusKeyId, setPendingFocusKeyId] = useState<string | null>(null);
+  const firstKeyInputRef = useRef<HTMLInputElement | null>(null);
+  const keyInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const labels = UI_LABELS.ai.settingsModal;
 
   const isAlreadyDefault = isDefaultAiPreferences(settings);
@@ -96,14 +124,18 @@ function AiSettingsModalContent({
   const selectedSensitivity =
     QUICK_SCAN_SENSITIVITY_OPTIONS.find((s) => s.id === settings.quickScanSensitivity) ??
     QUICK_SCAN_SENSITIVITY_OPTIONS[1];
+  const selectedMediaResolution =
+    MEDIA_RESOLUTION_OPTIONS.find((m) => m.id === settings.mediaResolution) ??
+    MEDIA_RESOLUTION_OPTIONS[0];
+
+  const configuredKeysCount = settings.savedKeys.filter((k) => k.apiKey.trim().length > 0).length;
+  const primaryKeyEntry =
+    settings.savedKeys.find((k) => k.id === settings.primaryKeyId) ?? settings.savedKeys[0];
+  const primaryKeyLabel = primaryKeyEntry?.label.trim() || 'Primary Key';
 
   useEffect(() => {
-    setKeyDraft(settings.apiKey);
-  }, [settings.apiKey]);
-
-  useEffect(() => {
-    if (!hasApiKey) {
-      keyInputRef.current?.focus();
+    if (!hasApiKey && settings.savedKeys.length === 0) {
+      firstKeyInputRef.current?.focus();
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -115,19 +147,56 @@ function AiSettingsModalContent({
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [hasApiKey, onClose]);
+  }, [hasApiKey, settings.savedKeys.length, onClose]);
 
-  const handleKeyInputChange = (value: string) => {
-    setKeyDraft(value);
-    onSetApiKey(value);
+  useEffect(() => {
+    if (!pendingFocusKeyId) return;
+    const target = keyInputRefs.current[pendingFocusKeyId];
+    if (target) {
+      target.focus();
+      setPendingFocusKeyId(null);
+    }
+  }, [pendingFocusKeyId, settings.savedKeys]);
+
+  const toggleRevealKey = (id: string) => {
+    setRevealedKeyIds((prev) => ({...prev, [id]: !prev[id]}));
   };
 
-  const handleClear = () => {
-    setKeyDraft('');
-    setShowKey(false);
+  const handleAddKey = () => {
+    if (settings.savedKeys.length === 0) {
+      if (onAddSavedKey) {
+        onAddSavedKey({label: DEFAULT_SAVED_KEY_LABEL, apiKey: settings.apiKey});
+        const secondPreview = createNextSavedKeyEntry([
+          {id: DEFAULT_SAVED_KEY_ID, label: DEFAULT_SAVED_KEY_LABEL, apiKey: settings.apiKey},
+        ]);
+        const secondId = onAddSavedKey({label: secondPreview.label, apiKey: ''});
+        setPendingFocusKeyId(secondId || secondPreview.id);
+        return;
+      }
+    }
+    const predicted = createNextSavedKeyEntry(settings.savedKeys);
+    if (onAddSavedKey) {
+      const createdId = onAddSavedKey();
+      setPendingFocusKeyId(createdId || predicted.id);
+      return;
+    }
+    onUpdateSettings({
+      savedKeys: [...settings.savedKeys, predicted],
+      primaryKeyId: settings.primaryKeyId || predicted.id,
+    });
+    setPendingFocusKeyId(predicted.id);
+  };
+
+  const handleClearAll = () => {
+    setRevealedKeyIds({});
     onClearApiKey();
-    keyInputRef.current?.focus();
+    firstKeyInputRef.current?.focus();
   };
+
+  const displayedKeys: SavedApiKeyEntry[] =
+    settings.savedKeys.length > 0
+      ? settings.savedKeys
+      : [{id: DEFAULT_SAVED_KEY_ID, label: DEFAULT_SAVED_KEY_LABEL, apiKey: settings.apiKey}];
 
   return (
     <div
@@ -141,7 +210,7 @@ function AiSettingsModalContent({
       }}
       className={UI_TOKENS.modal.overlay}
     >
-      <div className="bg-surface w-full max-w-[540px] rounded-2xl shadow-2xl overflow-hidden border border-border-main text-text-main flex flex-col max-h-[92dvh]">
+      <div className="bg-surface w-full max-w-[560px] rounded-2xl shadow-2xl overflow-hidden border border-border-main text-text-main flex flex-col max-h-[92dvh]">
         {/* Compact Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-border-subtle bg-surface-subtle shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -171,65 +240,185 @@ function AiSettingsModalContent({
 
         {/* Compact Body */}
         <div className="overflow-y-auto auteur-pane-scroll px-4 py-3.5 space-y-3.5">
-          {/* Section 1: BYOK Gemini API Key */}
-          <section className="space-y-2">
+          {/* Section 1: BYOK Named Gemini API Keyring & Routing */}
+          <section className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <label
-                htmlFor="auteur-ai-api-key-input"
-                className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-text-muted"
-              >
+              <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
                 <KeyRound className="h-3 w-3 text-text-faint" />
                 <span>{labels.apiKeyLabel}</span>
-              </label>
+              </span>
               <span
                 className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-medium ${
-                  hasApiKey
+                  configuredKeysCount > 0
                     ? 'auteur-phase-aesthetic'
                     : 'border-border-main bg-surface-subtle text-text-faint'
                 }`}
               >
-                {hasApiKey && <Check className="h-2.5 w-2.5" />}
-                <span>{hasApiKey ? labels.keyConfiguredBadge : labels.keyMissingBadge}</span>
+                {configuredKeysCount > 0 && <Check className="h-2.5 w-2.5" />}
+                <span>
+                  {configuredKeysCount === 0
+                    ? labels.keyMissingBadge
+                    : configuredKeysCount === 1
+                      ? labels.keyConfiguredBadge
+                      : labels.keysConfiguredBadge(configuredKeysCount)}
+                </span>
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5">
-              <div className="relative flex-1 min-w-0">
-                <input
-                  ref={keyInputRef}
-                  id="auteur-ai-api-key-input"
-                  type={showKey ? 'text' : 'password'}
-                  data-native-undo="true"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={keyDraft}
-                  onChange={(e) => handleKeyInputChange(e.target.value)}
-                  placeholder={labels.apiKeyPlaceholder}
-                  aria-label={labels.apiKeyAria}
-                  className={`${UI_TOKENS.input.field} py-1.5 pr-8 font-mono`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowKey((prev) => !prev)}
-                  aria-label={showKey ? labels.hideKeyAria : labels.showKeyAria}
-                  title={showKey ? labels.hideKeyAria : labels.showKeyAria}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-text-faint hover:text-text-main hover:bg-surface-muted transition-colors cursor-pointer"
-                >
-                  {showKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                </button>
-              </div>
+            {/* Saved Keys List */}
+            <div className="space-y-1.5">
+              {displayedKeys.map((entry, idx) => {
+                const isStarter = settings.savedKeys.length === 0;
+                const isRevealed = Boolean(revealedKeyIds[entry.id]);
+                const entryLabel = entry.label || `Key ${idx + 1}`;
+                return (
+                  <div key={entry.id} className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      data-native-undo="true"
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={entry.label}
+                      disabled={isStarter}
+                      onChange={(e) => {
+                        if (isStarter) return;
+                        onUpdateSavedKey?.(entry.id, {label: e.target.value});
+                      }}
+                      placeholder={labels.keyNamePlaceholder}
+                      aria-label={labels.keyNameAria(idx)}
+                      className={`${UI_TOKENS.input.field} w-28 sm:w-32 shrink-0 py-1.5 text-xs font-medium disabled:opacity-75`}
+                    />
+
+                    <div className="relative flex-1 min-w-0">
+                      <input
+                        ref={(el) => {
+                          if (idx === 0) {
+                            firstKeyInputRef.current = el;
+                          }
+                          keyInputRefs.current[entry.id] = el;
+                        }}
+                        type={isRevealed ? 'text' : 'password'}
+                        data-native-undo="true"
+                        autoComplete="off"
+                        spellCheck={false}
+                        value={entry.apiKey}
+                        onChange={(e) => {
+                          if (isStarter) {
+                            onSetApiKey(e.target.value);
+                          } else {
+                            onUpdateSavedKey?.(entry.id, {apiKey: e.target.value});
+                          }
+                        }}
+                        placeholder={labels.apiKeyPlaceholder}
+                        aria-label={labels.keyValueAria(entryLabel)}
+                        className={`${UI_TOKENS.input.field} py-1.5 pr-8 font-mono`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => toggleRevealKey(entry.id)}
+                        aria-label={isRevealed ? labels.hideKeyAria : labels.showKeyAria}
+                        title={isRevealed ? labels.hideKeyAria : labels.showKeyAria}
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-text-faint hover:text-text-main hover:bg-surface-muted transition-colors cursor-pointer"
+                      >
+                        {isRevealed ? (
+                          <EyeOff className="h-3.5 w-3.5" />
+                        ) : (
+                          <Eye className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    </div>
+
+                    {!isStarter && (
+                      <button
+                        type="button"
+                        onClick={() => onRemoveSavedKey?.(entry.id)}
+                        aria-label={labels.removeKeyAria(entryLabel)}
+                        title={labels.removeKeyAria(entryLabel)}
+                        className="rounded-lg border border-border-main bg-surface p-1.5 text-text-faint hover:text-red-600 dark:hover:text-red-400 hover:bg-surface-subtle transition-colors cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Keyring actions: + Add key | Clear All */}
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={handleAddKey}
+                aria-label={labels.addKeyAria}
+                className={`${UI_TOKENS.button.secondary} inline-flex items-center gap-1 px-2.5 py-1 text-[11px]`}
+              >
+                <Plus className="h-3 w-3" />
+                <span>{labels.addKeyButton}</span>
+              </button>
 
               <button
                 type="button"
-                onClick={handleClear}
-                disabled={!hasApiKey && keyDraft.length === 0}
+                onClick={handleClearAll}
+                disabled={settings.savedKeys.length === 0 && !hasApiKey}
                 aria-label={labels.clearKeyAria}
-                className={`${UI_TOKENS.button.secondary} inline-flex items-center gap-1.5 px-3 py-1.5`}
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-text-muted hover:text-red-600 dark:hover:text-red-400 hover:bg-surface-muted transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 <Trash2 className="h-3 w-3" />
                 <span>{labels.clearKeyButton}</span>
               </button>
             </div>
+
+            {/* Modular Key Routing (Chat/Export/Uploads vs Quick Scan) */}
+            {settings.savedKeys.length > 0 && (
+              <div className="rounded-xl border border-border-subtle bg-surface-subtle/60 p-2.5 space-y-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <label className="space-y-1 min-w-0">
+                    <span className="block text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                      {labels.chatKeyLabel}
+                    </span>
+                    <select
+                      value={settings.primaryKeyId}
+                      aria-label={labels.chatKeyAria}
+                      onChange={(e) => onSetPrimaryKey?.(e.target.value)}
+                      className={`${UI_TOKENS.input.field} py-1 text-xs cursor-pointer`}
+                    >
+                      {settings.savedKeys.map((entry) => (
+                        <option key={entry.id} value={entry.id}>
+                          {entry.label || entry.id} ({maskKeySuffix(entry.apiKey)})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="space-y-1 min-w-0">
+                    <span className="block text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                      {labels.quickScanKeyLabel}
+                    </span>
+                    <select
+                      value={settings.quickScanKeyId ?? ''}
+                      aria-label={labels.quickScanKeyAria}
+                      onChange={(e) =>
+                        onSetQuickScanKey?.(e.target.value ? e.target.value : null)
+                      }
+                      className={`${UI_TOKENS.input.field} py-1 text-xs cursor-pointer`}
+                    >
+                      <option value="">{labels.quickScanSameAsChat(primaryKeyLabel)}</option>
+                      {settings.savedKeys.map((entry) => (
+                        <option key={entry.id} value={entry.id}>
+                          {entry.label || entry.id} ({maskKeySuffix(entry.apiKey)})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                {settings.quickScanKeyId && settings.quickScanKeyId !== settings.primaryKeyId && (
+                  <p className="text-[10.5px] leading-snug text-text-muted">
+                    {labels.quickScanFreeTierTip}
+                  </p>
+                )}
+              </div>
+            )}
 
             {/* Inline privacy assurance + Session-only toggle */}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px] text-text-muted">
@@ -414,6 +603,52 @@ function AiSettingsModalContent({
               })}
             </div>
             <p className="text-[10.5px] text-text-muted">{selectedSensitivity.description}</p>
+          </section>
+
+          {/* Section 3c: Input Media Quality (Gemini media_resolution) */}
+          <section className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted shrink-0">
+                {labels.mediaResolutionLabel}
+              </span>
+              <span
+                title={labels.mediaResolutionHint}
+                className="text-[11px] text-text-muted truncate"
+              >
+                {selectedMediaResolution.description}
+              </span>
+            </div>
+
+            <div
+              role="radiogroup"
+              aria-label={labels.mediaResolutionGroupAria}
+              className={`${UI_TOKENS.button.segmentedGroup} grid grid-cols-5 w-full`}
+            >
+              {MEDIA_RESOLUTION_OPTIONS.map((option) => {
+                const selected = settings.mediaResolution === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    title={option.description}
+                    onClick={() =>
+                      onUpdateSettings({
+                        mediaResolution: option.id as MediaResolutionSetting,
+                      })
+                    }
+                    className={`${
+                      selected
+                        ? UI_TOKENS.button.segmentedItemActive
+                        : UI_TOKENS.button.segmentedItem
+                    } justify-center py-1`}
+                  >
+                    <span>{option.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </section>
 
           {/* Section 4: Unified Compact Display & Diagnostics Toggles */}

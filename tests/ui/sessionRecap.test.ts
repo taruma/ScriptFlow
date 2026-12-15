@@ -155,4 +155,16 @@ describe('sessionRecap builder', () => {
     expect(recap).toContain('TURN_12');
     expect(recap).toContain('earlier intermediate turns omitted');
   });
+
+  it('notes API key switch accurately when bridgeReason is key_switch', () => {
+    const recap = buildPriorSessionRecap(
+      [{id: 'u1', role: 'user', mode: 'draft', focus: 'write', text: 'Draft noir alley scene.'}],
+      {
+        currentScriptTitle: 'Noir Alley',
+        isCrossScript: false,
+        bridgeReason: 'key_switch',
+      }
+    );
+    expect(recap).toContain('Active Gemini API key changed for "Noir Alley"');
+  });
 });

@@ -8,6 +8,7 @@ export interface BuildPriorSessionRecapOptions {
   originalScriptTitle?: string;
   currentScriptTitle?: string;
   isCrossScript: boolean;
+  bridgeReason?: 'expired_chain' | 'cross_script' | 'key_switch';
   hasOmittedMedia?: boolean;
   maxChars?: number;
 }
@@ -113,9 +114,11 @@ export function buildPriorSessionRecap(
   const headerLines = [
     '<prior_session_recap>',
     '## Prior Conversation Recap (Local History Bridge)',
-    options.isCrossScript
+    options.isCrossScript || options.bridgeReason === 'cross_script'
       ? `- Context: Continuing prior conversation originally started on "${originalTitle}" now onto current script "${currentTitle}". Treat the live editor state below as authoritative for edits.`
-      : `- Context: Previous Gemini interaction chain for "${currentTitle}" expired or was unavailable; re-seeding from saved local history.`,
+      : options.bridgeReason === 'key_switch'
+        ? `- Context: Active Gemini API key changed for "${currentTitle}"; re-seeding prior conversation from saved local history.`
+        : `- Context: Previous Gemini interaction chain for "${currentTitle}" expired or was unavailable; re-seeding from saved local history.`,
     ...(options.hasOmittedMedia
       ? [
           '- Note: Binary media attachments from earlier turns are not persisted in text-only session history; rely on text notes or ask the user to re-attach if visual/audio inspection is needed again.',

@@ -55,6 +55,8 @@ export interface AiSessionPendingQuestion extends PendingQuestionPause {
 
 export interface AiSessionContinuityState {
   lastInteractionId?: string;
+  /** Non-secret fingerprint of the API key that created `lastInteractionId`. */
+  lastInteractionKeyFingerprint?: string;
   lastTurnSnapshotHash?: string;
   lastTurnRawText?: string;
   lastTurnSceneTitle?: string;
@@ -175,6 +177,9 @@ export function stripBriefMediaForStorage(
         ...(isPersistableRemoteUrl(att.previewUrl) ? {previewUrl: att.previewUrl!.trim()} : {}),
         ...(att.filesApiName ? {filesApiName: att.filesApiName} : {}),
         ...(att.expirationTime ? {expirationTime: att.expirationTime} : {}),
+        ...(att.uploadedByKeyFingerprint
+          ? {uploadedByKeyFingerprint: att.uploadedByKeyFingerprint}
+          : {}),
         ...(att.processingMode ? {processingMode: att.processingMode} : {}),
       };
 
@@ -1217,7 +1222,7 @@ export interface AiSessionConversationTurn {
     suspectBeatCount: number;
   };
   metrics?: AiSessionConversationTurnMetrics;
-  bridgedFromHistory?: 'expired_chain' | 'cross_script';
+  bridgedFromHistory?: 'expired_chain' | 'cross_script' | 'key_switch';
   error?: {
     code: string;
     message: string;

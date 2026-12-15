@@ -314,6 +314,13 @@ export const QuickScanCard = memo(function QuickScanCard({
         </div>
       )}
 
+      {result.skippedCloudFiles && result.skippedCloudFiles.length > 0 && (
+        <div className="flex items-start gap-1.5 border-b border-border-subtle bg-amber-500/5 px-3 py-1.5 text-[10px] text-amber-700 dark:text-amber-300">
+          <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" />
+          <span>{qsLabels.cloudFilesSkippedNotice(result.skippedCloudFiles)}</span>
+        </div>
+      )}
+
       {/* Body: Canonical Fixed-Order Lens Scorecard */}
       <div className="divide-y divide-border-subtle">
         {result.totalQuestions === 0 && result.deterministicCount === 0 ? (

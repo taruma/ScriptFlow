@@ -1,4 +1,4 @@
-import {useCallback, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import type {QuickScanSensitivity} from '../services/geminiDecisions.ts';
 
 export type {QuickScanSensitivity};
@@ -10,6 +10,20 @@ export type GeminiModelId =
 export type LegacyGeminiModelId = 'gemini-3.8-flash' | 'gemini-3.5-flash-lite';
 export type KnownGeminiModelId = GeminiModelId | LegacyGeminiModelId;
 export type ReasoningLevel = 'low' | 'medium' | 'high';
+export type MediaResolutionSetting = 'default' | 'low' | 'medium' | 'high' | 'ultra_high';
+export type WireMediaResolution = 'low' | 'medium' | 'high' | 'ultra_high';
+
+export interface SavedApiKeyEntry {
+  id: string;
+  label: string;
+  apiKey: string;
+}
+
+export interface MediaResolutionOption {
+  id: MediaResolutionSetting;
+  label: string;
+  description: string;
+}
 
 export interface QuickScanSensitivityOption {
   id: QuickScanSensitivity;
@@ -140,6 +154,39 @@ export const REASONING_LEVEL_OPTIONS: readonly ReasoningLevelOption[] = [
   },
 ] as const;
 
+export const DEFAULT_MEDIA_RESOLUTION: MediaResolutionSetting = 'default';
+
+export const MEDIA_RESOLUTION_OPTIONS: readonly MediaResolutionOption[] = [
+  {
+    id: 'default',
+    label: 'Default',
+    description: 'Gemini native default (1,120 img · 70/f vid · 560 PDF)',
+  },
+  {
+    id: 'low',
+    label: 'Low',
+    description: 'Lowest token cost (280 img · 70/f vid · 280 PDF)',
+  },
+  {
+    id: 'medium',
+    label: 'Medium',
+    description: 'Balanced detail & cost (560 img · 70/f vid · 560 PDF)',
+  },
+  {
+    id: 'high',
+    label: 'High',
+    description: 'High visual detail (1,120 img · 280/f vid · 1,120 PDF)',
+  },
+  {
+    id: 'ultra_high',
+    label: 'Ultra',
+    description: 'Max image detail (2,240 img; videos & PDFs use High)',
+  },
+] as const;
+
+export const DEFAULT_SAVED_KEY_ID = 'key-1';
+export const DEFAULT_SAVED_KEY_LABEL = 'Primary Key';
+
 const VALID_MODELS = new Set<string>(GEMINI_MODEL_OPTIONS.map((m) => m.id));
 const VALID_KNOWN_MODELS = new Set<string>([
   ...GEMINI_MODEL_OPTIONS.map((m) => m.id),
@@ -149,6 +196,7 @@ const VALID_REASONING_LEVELS = new Set<string>(REASONING_LEVEL_OPTIONS.map((r) =
 const VALID_QUICK_SCAN_SENSITIVITIES = new Set<string>(
   QUICK_SCAN_SENSITIVITY_OPTIONS.map((s) => s.id)
 );
+const VALID_MEDIA_RESOLUTIONS = new Set<string>(MEDIA_RESOLUTION_OPTIONS.map((m) => m.id));
 
 export const AI_SETTINGS_STORAGE_KEY = 'auteur-editor-ai-settings-v1';
 export const AI_API_KEY_STORAGE_KEY = 'auteur-editor-ai-api-key-v1';
@@ -157,7 +205,15 @@ export interface AiSettings {
   model: GeminiModelId;
   reasoningLevel: ReasoningLevel;
   quickScanSensitivity: QuickScanSensitivity;
+  mediaResolution: MediaResolutionSetting;
+  /** Resolved active Primary (Chat, Export & Uploads) API key string. */
   apiKey: string;
+  /** Named list of browser-local BYOK keys stored strictly in the credential store. */
+  savedKeys: SavedApiKeyEntry[];
+  /** Active saved key ID routed to Chat, Export, and Files API uploads. */
+  primaryKeyId: string;
+  /** Optional saved key ID routed exclusively to Quick Scan (null = Same as Primary). */
+  quickScanKeyId: string | null;
   sessionOnly: boolean;
   showThinkingSummary: boolean;
   showEstimatedCost: boolean;
@@ -168,7 +224,11 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
   model: DEFAULT_GEMINI_MODEL,
   reasoningLevel: DEFAULT_REASONING_LEVEL,
   quickScanSensitivity: DEFAULT_QUICK_SCAN_SENSITIVITY,
+  mediaResolution: DEFAULT_MEDIA_RESOLUTION,
   apiKey: '',
+  savedKeys: [],
+  primaryKeyId: '',
+  quickScanKeyId: null,
   sessionOnly: false,
   showThinkingSummary: true,
   showEstimatedCost: true,
@@ -265,6 +325,47 @@ export function isQuickScanSensitivity(value: unknown): value is QuickScanSensit
   return typeof value === 'string' && VALID_QUICK_SCAN_SENSITIVITIES.has(value);
 }
 
+export function isMediaResolutionSetting(value: unknown): value is MediaResolutionSetting {
+  return typeof value === 'string' && VALID_MEDIA_RESOLUTIONS.has(value);
+}
+
+/**
+ * Resolves the wire `resolution` field sent on Gemini Interactions / Decisions media blocks.
+ * Returns `undefined` when set to `'default'`, on audio blocks (fixed 25 tok/s), or on
+ * Decisions API document blocks (which do not accept `resolution`), and clamps `'ultra_high'`
+ * to `'high'` on non-image media per Gemini API rules.
+ */
+export function resolveWireMediaResolution(
+  setting: MediaResolutionSetting | undefined,
+  kind: 'image' | 'video' | 'audio' | 'document',
+  api: 'interactions' | 'decisions' = 'interactions'
+): WireMediaResolution | undefined {
+  if (!setting || setting === 'default') return undefined;
+  if (kind === 'audio') return undefined;
+  if (api === 'decisions' && kind === 'document') return undefined;
+  if (setting === 'ultra_high' && kind !== 'image') return 'high';
+  return setting;
+}
+
+/**
+ * Computes a deterministic, non-secret key fingerprint (`key_<16hex>`) for tracking
+ * server-side Files API and Interactions ID ownership without storing raw secrets.
+ */
+export function computeApiKeyFingerprint(apiKey: string): string {
+  const trimmed = apiKey.trim();
+  if (trimmed.length === 0) return '';
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < trimmed.length; i++) {
+    const code = trimmed.charCodeAt(i);
+    h1 ^= code;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= code + i * 31;
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  return `key_${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+}
+
 export function getGeminiModelOption(model: KnownGeminiModelId): KnownGeminiModelOption {
   return (
     GEMINI_MODEL_OPTIONS.find((option) => option.id === model) ??
@@ -273,14 +374,49 @@ export function getGeminiModelOption(model: KnownGeminiModelId): KnownGeminiMode
   );
 }
 
+export function getActiveChatApiKey(settings: Pick<AiSettings, 'apiKey'>): string {
+  return settings.apiKey.trim();
+}
+
+export function getActiveQuickScanApiKey(
+  settings: Pick<AiSettings, 'apiKey' | 'savedKeys' | 'quickScanKeyId'>
+): string {
+  if (settings.quickScanKeyId) {
+    const dedicated = settings.savedKeys.find((entry) => entry.id === settings.quickScanKeyId);
+    if (dedicated) {
+      return dedicated.apiKey.trim();
+    }
+  }
+  return settings.apiKey.trim();
+}
+
+export function resolveSavedKeyLabelForRole(
+  settings: Pick<AiSettings, 'savedKeys' | 'primaryKeyId' | 'quickScanKeyId'>,
+  role: 'chat' | 'quickScan'
+): string | null {
+  const targetId = role === 'quickScan' && settings.quickScanKeyId ? settings.quickScanKeyId : settings.primaryKeyId;
+  if (!targetId) return null;
+  const entry = settings.savedKeys.find((item) => item.id === targetId);
+  return entry?.label.trim() || null;
+}
+
 export function hasConfiguredApiKey(settings: Pick<AiSettings, 'apiKey'>): boolean {
   return settings.apiKey.trim().length > 0;
+}
+
+export function hasConfiguredQuickScanApiKey(
+  settings: Pick<AiSettings, 'apiKey' | 'savedKeys' | 'quickScanKeyId'>
+): boolean {
+  return getActiveQuickScanApiKey(settings).length > 0;
 }
 
 interface PersistedAiPrefs {
   model: GeminiModelId;
   reasoningLevel: ReasoningLevel;
   quickScanSensitivity: QuickScanSensitivity;
+  mediaResolution: MediaResolutionSetting;
+  primaryKeyId: string;
+  quickScanKeyId: string | null;
   sessionOnly: boolean;
   showThinkingSummary: boolean;
   showEstimatedCost: boolean;
@@ -293,6 +429,9 @@ function sanitizePersistedPrefs(input: unknown): PersistedAiPrefs {
       model: DEFAULT_AI_SETTINGS.model,
       reasoningLevel: DEFAULT_AI_SETTINGS.reasoningLevel,
       quickScanSensitivity: DEFAULT_AI_SETTINGS.quickScanSensitivity,
+      mediaResolution: DEFAULT_AI_SETTINGS.mediaResolution,
+      primaryKeyId: '',
+      quickScanKeyId: null,
       sessionOnly: DEFAULT_AI_SETTINGS.sessionOnly,
       showThinkingSummary: DEFAULT_AI_SETTINGS.showThinkingSummary,
       showEstimatedCost: DEFAULT_AI_SETTINGS.showEstimatedCost,
@@ -314,6 +453,14 @@ function sanitizePersistedPrefs(input: unknown): PersistedAiPrefs {
     quickScanSensitivity: isQuickScanSensitivity(record.quickScanSensitivity)
       ? record.quickScanSensitivity
       : DEFAULT_AI_SETTINGS.quickScanSensitivity,
+    mediaResolution: isMediaResolutionSetting(record.mediaResolution)
+      ? record.mediaResolution
+      : DEFAULT_AI_SETTINGS.mediaResolution,
+    primaryKeyId: typeof record.primaryKeyId === 'string' ? record.primaryKeyId.trim() : '',
+    quickScanKeyId:
+      typeof record.quickScanKeyId === 'string' && record.quickScanKeyId.trim().length > 0
+        ? record.quickScanKeyId.trim()
+        : null,
     sessionOnly:
       typeof record.sessionOnly === 'boolean'
         ? record.sessionOnly
@@ -333,33 +480,183 @@ function sanitizePersistedPrefs(input: unknown): PersistedAiPrefs {
   };
 }
 
+function sanitizeSavedKeysArray(input: unknown): SavedApiKeyEntry[] {
+  if (!Array.isArray(input)) return [];
+  const seen = new Set<string>();
+  const result: SavedApiKeyEntry[] = [];
+  for (let i = 0; i < input.length; i++) {
+    const raw = input[i];
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const rec = raw as Record<string, unknown>;
+    const rawId = typeof rec.id === 'string' && rec.id.trim().length > 0 ? rec.id.trim() : `key-${i + 1}`;
+    let id = rawId;
+    let suffix = 2;
+    while (seen.has(id)) {
+      id = `${rawId}-${suffix++}`;
+    }
+    seen.add(id);
+    const rawLabel = typeof rec.label === 'string' ? rec.label : '';
+    const label = rawLabel.trim().length > 0 ? rawLabel : `Key ${result.length + 1}`;
+    const apiKey = typeof rec.apiKey === 'string' ? rec.apiKey.trim() : '';
+    result.push({id, label, apiKey});
+  }
+  return result;
+}
+
+function parseStoredKeyring(rawStored: string | null): SavedApiKeyEntry[] {
+  if (!rawStored) return [];
+  const trimmed = rawStored.trim();
+  if (trimmed.length === 0) return [];
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(trimmed) as unknown;
+      if (Array.isArray(parsed)) {
+        return sanitizeSavedKeysArray(parsed);
+      }
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const rec = parsed as Record<string, unknown>;
+        if (Array.isArray(rec.keys)) {
+          return sanitizeSavedKeysArray(rec.keys);
+        }
+        if (typeof rec.apiKey === 'string' && rec.apiKey.trim().length > 0) {
+          return [
+            {
+              id: DEFAULT_SAVED_KEY_ID,
+              label: DEFAULT_SAVED_KEY_LABEL,
+              apiKey: rec.apiKey.trim(),
+            },
+          ];
+        }
+      }
+      return [];
+    } catch {
+      // Fall through to legacy raw string key
+    }
+  }
+  return [
+    {
+      id: DEFAULT_SAVED_KEY_ID,
+      label: DEFAULT_SAVED_KEY_LABEL,
+      apiKey: trimmed,
+    },
+  ];
+}
+
+function serializeKeyringForStore(savedKeys: readonly SavedApiKeyEntry[]): string | null {
+  if (savedKeys.length === 0) return null;
+  if (
+    savedKeys.length === 1 &&
+    savedKeys[0].id === DEFAULT_SAVED_KEY_ID &&
+    savedKeys[0].label === DEFAULT_SAVED_KEY_LABEL
+  ) {
+    return savedKeys[0].apiKey.length > 0 ? savedKeys[0].apiKey : null;
+  }
+  const hasAnyKeyOrCustomSlot = savedKeys.some(
+    (entry) => entry.apiKey.length > 0 || entry.label.trim().length > 0
+  );
+  if (!hasAnyKeyOrCustomSlot) return null;
+  return JSON.stringify({v: 2, keys: savedKeys});
+}
+
+function reconcileKeyringSettings(
+  prefs: PersistedAiPrefs,
+  savedKeysInput: readonly SavedApiKeyEntry[],
+  fallbackApiKey?: string
+): {
+  savedKeys: SavedApiKeyEntry[];
+  primaryKeyId: string;
+  quickScanKeyId: string | null;
+  apiKey: string;
+} {
+  let savedKeys = savedKeysInput.map((entry) => ({
+    id: entry.id,
+    label: entry.label,
+    apiKey: entry.apiKey,
+  }));
+
+  if (savedKeys.length === 0 && typeof fallbackApiKey === 'string' && fallbackApiKey.trim().length > 0) {
+    savedKeys = [
+      {
+        id: DEFAULT_SAVED_KEY_ID,
+        label: DEFAULT_SAVED_KEY_LABEL,
+        apiKey: fallbackApiKey.trim(),
+      },
+    ];
+  }
+
+  if (savedKeys.length === 0) {
+    return {
+      savedKeys: [],
+      primaryKeyId: '',
+      quickScanKeyId: null,
+      apiKey: '',
+    };
+  }
+
+  const primaryEntry =
+    savedKeys.find((entry) => entry.id === prefs.primaryKeyId) ?? savedKeys[0];
+  const resolvedPrimaryKeyId = primaryEntry.id;
+
+  const resolvedQuickScanKeyId =
+    prefs.quickScanKeyId && savedKeys.some((entry) => entry.id === prefs.quickScanKeyId)
+      ? prefs.quickScanKeyId
+      : null;
+
+  return {
+    savedKeys,
+    primaryKeyId: resolvedPrimaryKeyId,
+    quickScanKeyId: resolvedQuickScanKeyId,
+    apiKey: primaryEntry.apiKey,
+  };
+}
+
 export function sanitizeAiSettings(input: unknown): AiSettings {
   const prefs = sanitizePersistedPrefs(input);
-  const rawKey =
+  const record =
     input && typeof input === 'object' && !Array.isArray(input)
-      ? (input as Record<string, unknown>).apiKey
-      : '';
+      ? (input as Record<string, unknown>)
+      : {};
+  const rawKey = typeof record.apiKey === 'string' ? record.apiKey.trim() : '';
+  const hasExplicitSavedKeys = Array.isArray(record.savedKeys);
+  const parsedSavedKeys = hasExplicitSavedKeys ? sanitizeSavedKeysArray(record.savedKeys) : [];
+
+  const reconciled = reconcileKeyringSettings(
+    prefs,
+    parsedSavedKeys,
+    parsedSavedKeys.length > 0 ? undefined : rawKey
+  );
+
   return {
     ...prefs,
-    apiKey: typeof rawKey === 'string' ? rawKey.trim() : '',
+    ...reconciled,
+  };
+}
+
+export function createNextSavedKeyEntry(
+  existing: readonly SavedApiKeyEntry[],
+  overrides?: Partial<Pick<SavedApiKeyEntry, 'label' | 'apiKey'>>
+): SavedApiKeyEntry {
+  const existingIds = new Set(existing.map((entry) => entry.id));
+  let idx = existing.length + 1;
+  while (existingIds.has(`key-${idx}`)) {
+    idx += 1;
+  }
+  const id = `key-${idx}`;
+  const defaultLabel = existing.length === 0 ? DEFAULT_SAVED_KEY_LABEL : `Key ${idx}`;
+  return {
+    id,
+    label: overrides?.label?.trim() || defaultLabel,
+    apiKey: overrides?.apiKey?.trim() ?? '',
   };
 }
 
 /**
- * Loads persisted AI preferences from localStorage and reads the BYOK API key from
+ * Loads persisted AI preferences from localStorage and reads the BYOK keyring from
  * either sessionStorage (`sessionOnly: true`) or localStorage (`sessionOnly: false`).
  */
 export function loadStoredAiSettings(adapters?: AiSettingsStorageAdapters): AiSettings {
   const {local, session} = resolveStores(adapters);
-  let prefs: PersistedAiPrefs = {
-    model: DEFAULT_AI_SETTINGS.model,
-    reasoningLevel: DEFAULT_AI_SETTINGS.reasoningLevel,
-    quickScanSensitivity: DEFAULT_AI_SETTINGS.quickScanSensitivity,
-    sessionOnly: DEFAULT_AI_SETTINGS.sessionOnly,
-    showThinkingSummary: DEFAULT_AI_SETTINGS.showThinkingSummary,
-    showEstimatedCost: DEFAULT_AI_SETTINGS.showEstimatedCost,
-    showDebugTrace: DEFAULT_AI_SETTINGS.showDebugTrace,
-  };
+  let prefs = sanitizePersistedPrefs(null);
 
   const rawPrefs = safeGet(local, AI_SETTINGS_STORAGE_KEY);
   if (rawPrefs) {
@@ -371,16 +668,18 @@ export function loadStoredAiSettings(adapters?: AiSettingsStorageAdapters): AiSe
   }
 
   const keyStore = prefs.sessionOnly ? session : local;
-  const storedKey = safeGet(keyStore, AI_API_KEY_STORAGE_KEY);
+  const storedKeyPayload = safeGet(keyStore, AI_API_KEY_STORAGE_KEY);
+  const loadedKeys = parseStoredKeyring(storedKeyPayload);
+  const reconciled = reconcileKeyringSettings(prefs, loadedKeys);
 
   return {
     ...prefs,
-    apiKey: storedKey ? storedKey.trim() : '',
+    ...reconciled,
   };
 }
 
 /**
- * Persists non-secret AI preferences in localStorage and stores the BYOK API key
+ * Persists non-secret AI preferences in localStorage and stores the BYOK keyring
  * strictly in the selected store (`sessionStorage` when `sessionOnly` is true,
  * `localStorage` when false), purging any stale copy from the inactive store.
  */
@@ -395,6 +694,9 @@ export function saveStoredAiSettings(
     model: normalized.model,
     reasoningLevel: normalized.reasoningLevel,
     quickScanSensitivity: normalized.quickScanSensitivity,
+    mediaResolution: normalized.mediaResolution,
+    primaryKeyId: normalized.primaryKeyId,
+    quickScanKeyId: normalized.quickScanKeyId,
     sessionOnly: normalized.sessionOnly,
     showThinkingSummary: normalized.showThinkingSummary,
     showEstimatedCost: normalized.showEstimatedCost,
@@ -406,11 +708,12 @@ export function saveStoredAiSettings(
   const targetKeyStore = normalized.sessionOnly ? session : local;
   const inactiveKeyStore = normalized.sessionOnly ? local : session;
 
-  // Always remove from the inactive store so switching sessionOnly moves the key cleanly
+  // Always remove from the inactive store so switching sessionOnly moves keys cleanly
   safeRemove(inactiveKeyStore, AI_API_KEY_STORAGE_KEY);
 
-  if (normalized.apiKey.length > 0) {
-    safeSet(targetKeyStore, AI_API_KEY_STORAGE_KEY, normalized.apiKey);
+  const serializedKeys = serializeKeyringForStore(normalized.savedKeys);
+  if (serializedKeys !== null) {
+    safeSet(targetKeyStore, AI_API_KEY_STORAGE_KEY, serializedKeys);
   } else {
     safeRemove(targetKeyStore, AI_API_KEY_STORAGE_KEY);
   }
@@ -419,7 +722,7 @@ export function saveStoredAiSettings(
 }
 
 /**
- * Clears the stored BYOK API key from both localStorage and sessionStorage.
+ * Clears all stored BYOK API keys from both localStorage and sessionStorage.
  */
 export function clearApiKey(adapters?: AiSettingsStorageAdapters): void {
   const {local, session} = resolveStores(adapters);
@@ -429,7 +732,7 @@ export function clearApiKey(adapters?: AiSettingsStorageAdapters): void {
 
 /**
  * Switches between persistent localStorage and tab-scoped sessionStorage,
- * migrating any existing key cleanly between stores.
+ * migrating all existing keys cleanly between stores.
  */
 export function switchApiKeyStorageMode(
   current: AiSettings,
@@ -444,8 +747,8 @@ export function switchApiKeyStorageMode(
 }
 
 /**
- * Returns true when non-credential AI preferences (model, reasoning level, and
- * display toggles) already match `DEFAULT_AI_SETTINGS`.
+ * Returns true when non-credential AI preferences (model, reasoning level,
+ * quick scan sensitivity, media quality, and display toggles) already match `DEFAULT_AI_SETTINGS`.
  */
 export function isDefaultAiPreferences(
   settings: Pick<
@@ -453,6 +756,7 @@ export function isDefaultAiPreferences(
     | 'model'
     | 'reasoningLevel'
     | 'quickScanSensitivity'
+    | 'mediaResolution'
     | 'showThinkingSummary'
     | 'showEstimatedCost'
     | 'showDebugTrace'
@@ -462,6 +766,7 @@ export function isDefaultAiPreferences(
     settings.model === DEFAULT_AI_SETTINGS.model &&
     settings.reasoningLevel === DEFAULT_AI_SETTINGS.reasoningLevel &&
     settings.quickScanSensitivity === DEFAULT_AI_SETTINGS.quickScanSensitivity &&
+    settings.mediaResolution === DEFAULT_AI_SETTINGS.mediaResolution &&
     settings.showThinkingSummary === DEFAULT_AI_SETTINGS.showThinkingSummary &&
     settings.showEstimatedCost === DEFAULT_AI_SETTINGS.showEstimatedCost &&
     settings.showDebugTrace === DEFAULT_AI_SETTINGS.showDebugTrace
@@ -469,8 +774,8 @@ export function isDefaultAiPreferences(
 }
 
 /**
- * Restores default model, reasoning level, and display toggles while preserving
- * the user's BYOK API key and `sessionOnly` storage preference intact.
+ * Restores default model, reasoning level, media quality, and display toggles while preserving
+ * the user's BYOK saved keys, role routing, and `sessionOnly` storage preference intact.
  */
 export function resetAiPreferencesToDefault(
   current: AiSettings,
@@ -479,28 +784,177 @@ export function resetAiPreferencesToDefault(
   const next: AiSettings = {
     ...DEFAULT_AI_SETTINGS,
     apiKey: current.apiKey,
+    savedKeys: current.savedKeys,
+    primaryKeyId: current.primaryKeyId,
+    quickScanKeyId: current.quickScanKeyId,
     sessionOnly: current.sessionOnly,
   };
   return saveStoredAiSettings(next, adapters);
 }
 
+/**
+ * Pure helper to update the active primary API key while preserving existing saved keys.
+ */
+export function applySinglePrimaryApiKey(current: AiSettings, rawApiKey: string): AiSettings {
+  const trimmed = rawApiKey.trim();
+  if (current.savedKeys.length === 0) {
+    if (trimmed.length === 0) {
+      return {...current, savedKeys: [], primaryKeyId: '', quickScanKeyId: null, apiKey: ''};
+    }
+    const created: SavedApiKeyEntry = {
+      id: DEFAULT_SAVED_KEY_ID,
+      label: DEFAULT_SAVED_KEY_LABEL,
+      apiKey: trimmed,
+    };
+    return {
+      ...current,
+      savedKeys: [created],
+      primaryKeyId: created.id,
+      apiKey: trimmed,
+    };
+  }
+
+  const targetId = current.primaryKeyId || current.savedKeys[0].id;
+  // If single default key is emptied to '', drop it cleanly unless user has custom named slots
+  if (
+    trimmed.length === 0 &&
+    current.savedKeys.length === 1 &&
+    current.savedKeys[0].id === DEFAULT_SAVED_KEY_ID &&
+    current.savedKeys[0].label === DEFAULT_SAVED_KEY_LABEL
+  ) {
+    return {...current, savedKeys: [], primaryKeyId: '', quickScanKeyId: null, apiKey: ''};
+  }
+
+  const nextKeys = current.savedKeys.map((entry) =>
+    entry.id === targetId ? {...entry, apiKey: trimmed} : entry
+  );
+  return {
+    ...current,
+    savedKeys: nextKeys,
+    primaryKeyId: targetId,
+    apiKey: trimmed,
+  };
+}
+
 export function useAiSettings(): {
   settings: AiSettings;
   hasApiKey: boolean;
+  hasQuickScanApiKey: boolean;
   updateSettings: (patch: Partial<AiSettings>) => void;
   setApiKey: (apiKey: string) => void;
+  addSavedKey: (initial?: Partial<Pick<SavedApiKeyEntry, 'label' | 'apiKey'>>) => string;
+  updateSavedKey: (id: string, patch: Partial<Pick<SavedApiKeyEntry, 'label' | 'apiKey'>>) => void;
+  removeSavedKey: (id: string) => void;
+  setPrimaryKey: (id: string) => void;
+  setQuickScanKey: (id: string | null) => void;
   setSessionOnly: (sessionOnly: boolean) => void;
   clearStoredApiKey: () => void;
   resetPreferencesToDefault: () => void;
 } {
   const [settings, setSettings] = useState<AiSettings>(() => loadStoredAiSettings());
+  const settingsJsonRef = useRef<string>('');
+  settingsJsonRef.current = JSON.stringify(settings);
+  const skipNextBroadcastRef = useRef<boolean>(true);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleSync = () => {
+      const reloaded = loadStoredAiSettings();
+      const reloadedJson = JSON.stringify(reloaded);
+      if (reloadedJson !== settingsJsonRef.current) {
+        skipNextBroadcastRef.current = true;
+        setSettings(reloaded);
+      }
+    };
+    window.addEventListener('auteur-ai-settings-changed', handleSync);
+    window.addEventListener('storage', handleSync);
+    return () => {
+      window.removeEventListener('auteur-ai-settings-changed', handleSync);
+      window.removeEventListener('storage', handleSync);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (skipNextBroadcastRef.current) {
+      skipNextBroadcastRef.current = false;
+      return;
+    }
+    if (typeof window === 'undefined' || typeof CustomEvent === 'undefined') return;
+    window.dispatchEvent(new CustomEvent('auteur-ai-settings-changed'));
+  }, [settings]);
 
   const updateSettings = useCallback((patch: Partial<AiSettings>) => {
     setSettings((prev) => saveStoredAiSettings({...prev, ...patch}));
   }, []);
 
   const setApiKey = useCallback((apiKey: string) => {
-    setSettings((prev) => saveStoredAiSettings({...prev, apiKey}));
+    setSettings((prev) => saveStoredAiSettings(applySinglePrimaryApiKey(prev, apiKey)));
+  }, []);
+
+  const addSavedKey = useCallback(
+    (initial?: Partial<Pick<SavedApiKeyEntry, 'label' | 'apiKey'>>) => {
+      let createdId = '';
+      setSettings((prev) => {
+        const entry = createNextSavedKeyEntry(prev.savedKeys, initial);
+        createdId = entry.id;
+        const nextKeys = [...prev.savedKeys, entry];
+        return saveStoredAiSettings({
+          ...prev,
+          savedKeys: nextKeys,
+          primaryKeyId: prev.primaryKeyId || entry.id,
+        });
+      });
+      return createdId;
+    },
+    []
+  );
+
+  const updateSavedKey = useCallback(
+    (id: string, patch: Partial<Pick<SavedApiKeyEntry, 'label' | 'apiKey'>>) => {
+      setSettings((prev) => {
+        const nextKeys = prev.savedKeys.map((entry) =>
+          entry.id === id
+            ? {
+                ...entry,
+                ...(patch.label !== undefined ? {label: patch.label} : {}),
+                ...(patch.apiKey !== undefined ? {apiKey: patch.apiKey.trim()} : {}),
+              }
+            : entry
+        );
+        const primary = nextKeys.find((entry) => entry.id === prev.primaryKeyId) ?? nextKeys[0];
+        return saveStoredAiSettings({
+          ...prev,
+          savedKeys: nextKeys,
+          apiKey: primary?.apiKey ?? '',
+        });
+      });
+    },
+    []
+  );
+
+  const removeSavedKey = useCallback((id: string) => {
+    setSettings((prev) => {
+      const nextKeys = prev.savedKeys.filter((entry) => entry.id !== id);
+      const nextPrimary =
+        prev.primaryKeyId === id ? (nextKeys[0]?.id ?? '') : prev.primaryKeyId;
+      const nextQuickScan = prev.quickScanKeyId === id ? null : prev.quickScanKeyId;
+      const nextPrimaryKey = nextKeys.find((entry) => entry.id === nextPrimary)?.apiKey ?? '';
+      return saveStoredAiSettings({
+        ...prev,
+        savedKeys: nextKeys,
+        primaryKeyId: nextPrimary,
+        quickScanKeyId: nextQuickScan,
+        apiKey: nextPrimaryKey,
+      });
+    });
+  }, []);
+
+  const setPrimaryKey = useCallback((id: string) => {
+    setSettings((prev) => saveStoredAiSettings({...prev, primaryKeyId: id}));
+  }, []);
+
+  const setQuickScanKey = useCallback((id: string | null) => {
+    setSettings((prev) => saveStoredAiSettings({...prev, quickScanKeyId: id}));
   }, []);
 
   const setSessionOnly = useCallback((sessionOnly: boolean) => {
@@ -509,7 +963,15 @@ export function useAiSettings(): {
 
   const clearStoredApiKey = useCallback(() => {
     clearApiKey();
-    setSettings((prev) => ({...prev, apiKey: ''}));
+    setSettings((prev) =>
+      saveStoredAiSettings({
+        ...prev,
+        savedKeys: [],
+        primaryKeyId: '',
+        quickScanKeyId: null,
+        apiKey: '',
+      })
+    );
   }, []);
 
   const resetPreferencesToDefault = useCallback(() => {
@@ -519,8 +981,14 @@ export function useAiSettings(): {
   return {
     settings,
     hasApiKey: hasConfiguredApiKey(settings),
+    hasQuickScanApiKey: hasConfiguredQuickScanApiKey(settings),
     updateSettings,
     setApiKey,
+    addSavedKey,
+    updateSavedKey,
+    removeSavedKey,
+    setPrimaryKey,
+    setQuickScanKey,
     setSessionOnly,
     clearStoredApiKey,
     resetPreferencesToDefault,

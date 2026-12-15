@@ -1,3 +1,7 @@
+import {
+  resolveWireMediaResolution,
+  type MediaResolutionSetting,
+} from '../../ui/aiSettings.ts';
 import type {
   AgentMediaAttachment,
   AgentRoundTrace,
@@ -12,7 +16,8 @@ import type {
 export function buildInitialInteractionInput(
   prompt: string,
   attachments?: readonly AgentMediaAttachment[],
-  turnContextPreamble?: string
+  turnContextPreamble?: string,
+  mediaResolution?: MediaResolutionSetting
 ): string | Array<{type: 'user_input'; content: Array<Record<string, unknown>>}> {
   const preamble = turnContextPreamble?.trim() ?? '';
 
@@ -54,6 +59,7 @@ export function buildInitialInteractionInput(
     }
 
     if (att.source === 'inline' && att.inlineBase64) {
+      const resolution = resolveWireMediaResolution(mediaResolution, att.kind, 'interactions');
       blocks.push({
         type: 'text',
         text: isMessageAttachment
@@ -64,11 +70,13 @@ export function buildInitialInteractionInput(
         type: att.kind === 'image' ? 'image' : att.kind,
         data: att.inlineBase64,
         mime_type: att.mimeType,
+        ...(resolution ? {resolution} : {}),
       });
       continue;
     }
 
     if (att.source === 'youtube' && att.uri) {
+      const resolution = resolveWireMediaResolution(mediaResolution, 'video', 'interactions');
       blocks.push({
         type: 'text',
         text: isMessageAttachment
@@ -79,11 +87,13 @@ export function buildInitialInteractionInput(
         type: 'video',
         uri: att.uri,
         ...(att.processingMode === 'agentic' ? {processing: 'agentic'} : {}),
+        ...(resolution ? {resolution} : {}),
       });
       continue;
     }
 
     if (att.source === 'files_api' && att.uri) {
+      const resolution = resolveWireMediaResolution(mediaResolution, att.kind, 'interactions');
       blocks.push({
         type: 'text',
         text: isMessageAttachment
@@ -96,12 +106,14 @@ export function buildInitialInteractionInput(
           uri: att.uri,
           mime_type: att.mimeType,
           ...(att.processingMode === 'agentic' ? {processing: 'agentic'} : {}),
+          ...(resolution ? {resolution} : {}),
         });
       } else if (att.kind === 'image') {
         blocks.push({
           type: 'image',
           uri: att.uri,
           mime_type: att.mimeType,
+          ...(resolution ? {resolution} : {}),
         });
       } else if (att.kind === 'audio') {
         blocks.push({
@@ -114,6 +126,7 @@ export function buildInitialInteractionInput(
           type: 'document',
           uri: att.uri,
           mime_type: att.mimeType,
+          ...(resolution ? {resolution} : {}),
         });
       }
     }

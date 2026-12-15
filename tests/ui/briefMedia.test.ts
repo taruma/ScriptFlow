@@ -493,6 +493,57 @@ describe('Interactions API multimodal input builder & trace sanitization', () =>
       type: 'text',
       text: '<screenplay>\nINT. HALLWAY - NIGHT\nHeavy footsteps echo.\n</screenplay>',
     });
+
+    // Global mediaResolution attaches `resolution` to visual/document blocks (clamping ultra_high on non-images, omitting on audio)
+    const highResPayload = buildInitialInteractionInput(
+      'Audit lighting and dialogue.',
+      [
+        {
+          handle: '@image1',
+          label: 'Moodboard',
+          kind: 'image',
+          source: 'inline',
+          mimeType: 'image/jpeg',
+          inlineBase64: 'A'.repeat(240),
+          fingerprint: 'img_res',
+        },
+        {
+          handle: '@video1',
+          label: 'Take 1',
+          kind: 'video',
+          source: 'files_api',
+          mimeType: 'video/mp4',
+          uri: 'https://generativelanguage.googleapis.com/v1beta/files/vid_res',
+          fingerprint: 'vid_res',
+        },
+        {
+          handle: '@audio1',
+          label: 'Voice',
+          kind: 'audio',
+          source: 'files_api',
+          mimeType: 'audio/mp3',
+          uri: 'https://generativelanguage.googleapis.com/v1beta/files/aud_res',
+          fingerprint: 'aud_res',
+        },
+        {
+          handle: '@doc1',
+          label: 'Notes',
+          kind: 'document',
+          source: 'files_api',
+          mimeType: 'application/pdf',
+          uri: 'https://generativelanguage.googleapis.com/v1beta/files/doc_res',
+          fingerprint: 'doc_res',
+        },
+      ],
+      undefined,
+      'ultra_high'
+    ) as Array<{type: string; content: Array<Record<string, unknown>>}>;
+
+    const resBlocks = highResPayload[0]!.content;
+    expect(resBlocks.find((b) => b.type === 'image')?.resolution).toBe('ultra_high');
+    expect(resBlocks.find((b) => b.type === 'video')?.resolution).toBe('high');
+    expect(resBlocks.find((b) => b.type === 'document')?.resolution).toBe('high');
+    expect(resBlocks.find((b) => b.type === 'audio')?.resolution).toBeUndefined();
   });
 });
 

@@ -222,8 +222,17 @@ export const AiThreadMessage = memo(function AiThreadMessage({
           <span>
             {msg.bridgedFromHistory === 'cross_script'
               ? UI_LABELS.ai.history.bridgedCrossScriptBadge
-              : UI_LABELS.ai.history.bridgedExpiredBadge}
+              : msg.bridgedFromHistory === 'key_switch'
+                ? UI_LABELS.ai.history.bridgedKeySwitchBadge
+                : UI_LABELS.ai.history.bridgedExpiredBadge}
           </span>
+        </div>
+      )}
+
+      {msg.skippedCloudFiles && msg.skippedCloudFiles.length > 0 && (
+        <div className="inline-flex items-start gap-1.5 rounded-md border border-amber-500/25 bg-amber-500/5 px-2 py-1 text-[10px] text-amber-700 dark:text-amber-300">
+          <AlertCircle className="h-3 w-3 shrink-0 mt-0.5" />
+          <span>{UI_LABELS.ai.history.skippedCloudTurnNotice(msg.skippedCloudFiles)}</span>
         </div>
       )}
 

@@ -656,7 +656,9 @@ function HistoryMessageRow({
           <span>
             {msg.bridgedFromHistory === 'cross_script'
               ? labels.bridgedCrossScriptBadge
-              : labels.bridgedExpiredBadge}
+              : msg.bridgedFromHistory === 'key_switch'
+                ? labels.bridgedKeySwitchBadge
+                : labels.bridgedExpiredBadge}
           </span>
         </div>
       )}

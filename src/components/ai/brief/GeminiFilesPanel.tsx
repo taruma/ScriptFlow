@@ -30,6 +30,7 @@ import {
   formatCloudFileTimestampTooltip,
   inferReferenceKindFromMime,
 } from '../../../ui/briefMedia.ts';
+import {computeApiKeyFingerprint} from '../../../ui/aiSettings.ts';
 import {UI_LABELS} from '../../../ui/labels.ts';
 import {UI_TOKENS} from '../../../ui/tokens/ui.ts';
 import {
@@ -131,6 +132,7 @@ export function GeminiFilesPanel({
       }
     ) => {
       const kind = inferReferenceKindFromMime(file.mimeType, file.displayName);
+      const uploadedByKeyFingerprint = computeApiKeyFingerprint(apiKey);
       onAddReferenceEntry({
         kind,
         label: options?.customLabel?.trim() || filenameToDefaultLabel(file.displayName),
@@ -146,12 +148,13 @@ export function GeminiFilesPanel({
           uri: file.uri,
           filesApiName: file.name,
           ...(file.expirationTime ? {expirationTime: file.expirationTime} : {}),
+          ...(uploadedByKeyFingerprint ? {uploadedByKeyFingerprint} : {}),
           ...(kind === 'video' ? {processingMode: 'static'} : {}),
           fingerprint: buildAttachmentFingerprint(['files_api', file.uri, file.mimeType]),
         },
       });
     },
-    [onAddReferenceEntry]
+    [apiKey, onAddReferenceEntry]
   );
 
   const handleFilesApiUploadFiles = useCallback(

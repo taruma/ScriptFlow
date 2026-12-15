@@ -3,24 +3,32 @@ import {
   AI_API_KEY_STORAGE_KEY,
   AI_SETTINGS_STORAGE_KEY,
   clearApiKey,
+  computeApiKeyFingerprint,
   DEFAULT_AI_SETTINGS,
   DEFAULT_GEMINI_MODEL,
+  DEFAULT_MEDIA_RESOLUTION,
   DEFAULT_REASONING_LEVEL,
   GEMINI_MODEL_OPTIONS,
+  getActiveChatApiKey,
+  getActiveQuickScanApiKey,
   getGeminiModelOption,
   hasConfiguredApiKey,
+  hasConfiguredQuickScanApiKey,
   isDefaultAiPreferences,
   isGeminiModelId,
   isKnownGeminiModelId,
   LEGACY_GEMINI_MODEL_OPTIONS,
   loadStoredAiSettings,
+  MEDIA_RESOLUTION_OPTIONS,
   REASONING_LEVEL_OPTIONS,
   resetAiPreferencesToDefault,
+  resolveWireMediaResolution,
   sanitizeAiSettings,
   saveStoredAiSettings,
   switchApiKeyStorageMode,
 } from '../../src/ui/aiSettings.ts';
 import {createMemoryStorage} from './aiTestFixtures.ts';
+
 describe('aiSettings BYOK persistence and Gemini model catalog', () => {
   it('exposes the supported Gemini model catalog and default settings', () => {
     expect(GEMINI_MODEL_OPTIONS.map((m) => m.id)).toEqual([
@@ -35,11 +43,23 @@ describe('aiSettings BYOK persistence and Gemini model catalog', () => {
     expect(DEFAULT_GEMINI_MODEL).toBe('gemini-4-hydrogen');
     expect(REASONING_LEVEL_OPTIONS.map((r) => r.id)).toEqual(['low', 'medium', 'high']);
     expect(DEFAULT_REASONING_LEVEL).toBe('low');
+    expect(MEDIA_RESOLUTION_OPTIONS.map((m) => m.id)).toEqual([
+      'default',
+      'low',
+      'medium',
+      'high',
+      'ultra_high',
+    ]);
+    expect(DEFAULT_MEDIA_RESOLUTION).toBe('default');
     expect(DEFAULT_AI_SETTINGS).toEqual({
       model: 'gemini-4-hydrogen',
       reasoningLevel: 'low',
       quickScanSensitivity: 'balanced',
+      mediaResolution: 'default',
       apiKey: '',
+      savedKeys: [],
+      primaryKeyId: '',
+      quickScanKeyId: null,
       sessionOnly: false,
       showThinkingSummary: true,
       showEstimatedCost: true,
@@ -54,6 +74,7 @@ describe('aiSettings BYOK persistence and Gemini model catalog', () => {
 
     const saved = saveStoredAiSettings(
       {
+        ...DEFAULT_AI_SETTINGS,
         model: 'gemini-4-neon',
         reasoningLevel: 'high',
         quickScanSensitivity: 'strict',
@@ -67,6 +88,9 @@ describe('aiSettings BYOK persistence and Gemini model catalog', () => {
     );
 
     expect(saved.apiKey).toBe('AIza-test-key-123');
+    expect(saved.savedKeys).toEqual([
+      {id: 'key-1', label: 'Primary Key', apiKey: 'AIza-test-key-123'},
+    ]);
     expect(saved.showEstimatedCost).toBe(false);
     expect(saved.showDebugTrace).toBe(true);
     expect(hasConfiguredApiKey(saved)).toBe(true);
@@ -88,6 +112,47 @@ describe('aiSettings BYOK persistence and Gemini model catalog', () => {
     expect(local.getItem(AI_API_KEY_STORAGE_KEY)).toBe('AIza-test-key-123');
     expect(session.getItem(AI_API_KEY_STORAGE_KEY)).toBeNull();
     expect(loadStoredAiSettings(adapters)).toEqual(persistentMode);
+  });
+
+  it('persists named multi-key keyrings, modular Chat vs Quick Scan routing, and sessionOnly migration', () => {
+    const local = createMemoryStorage();
+    const session = createMemoryStorage();
+    const adapters = {local, session};
+
+    const multi = saveStoredAiSettings(
+      {
+        ...DEFAULT_AI_SETTINGS,
+        mediaResolution: 'low',
+        savedKeys: [
+          {id: 'key-1', label: 'Paid Work', apiKey: '  AIza-paid-key  '},
+          {id: 'key-2', label: 'Free Decision', apiKey: '  AIza-free-key  '},
+        ],
+        primaryKeyId: 'key-1',
+        quickScanKeyId: 'key-2',
+      },
+      adapters
+    );
+
+    expect(getActiveChatApiKey(multi)).toBe('AIza-paid-key');
+    expect(getActiveQuickScanApiKey(multi)).toBe('AIza-free-key');
+    expect(hasConfiguredApiKey(multi)).toBe(true);
+    expect(hasConfiguredQuickScanApiKey(multi)).toBe(true);
+    expect(loadStoredAiSettings(adapters)).toEqual(multi);
+
+    // Secrets must NEVER appear inside AI_SETTINGS_STORAGE_KEY (non-secret prefs store)
+    const rawPrefs = local.getItem(AI_SETTINGS_STORAGE_KEY) ?? '';
+    expect(rawPrefs).not.toContain('AIza-paid-key');
+    expect(rawPrefs).not.toContain('AIza-free-key');
+
+    // Moving to sessionOnly migrates the full named keyring cleanly
+    const sessionMulti = switchApiKeyStorageMode(multi, true, adapters);
+    expect(local.getItem(AI_API_KEY_STORAGE_KEY)).toBeNull();
+    expect(session.getItem(AI_API_KEY_STORAGE_KEY)).toContain('Free Decision');
+    expect(loadStoredAiSettings(adapters)).toEqual(sessionMulti);
+
+    // When quickScanKeyId is null, Quick Scan seamlessly shares Chat key
+    const shared = saveStoredAiSettings({...sessionMulti, quickScanKeyId: null}, adapters);
+    expect(getActiveQuickScanApiKey(shared)).toBe('AIza-paid-key');
   });
 
   it('clears API key from both localStorage and sessionStorage via clearApiKey', () => {
@@ -112,6 +177,7 @@ describe('aiSettings BYOK persistence and Gemini model catalog', () => {
       sanitizeAiSettings({
         model: 'gemini-1.5-pro',
         reasoningLevel: 'ultra',
+        mediaResolution: 'invalid_res',
         apiKey: '  secret ',
         sessionOnly: 'yes',
         showThinkingSummary: 123,
@@ -122,7 +188,11 @@ describe('aiSettings BYOK persistence and Gemini model catalog', () => {
       model: 'gemini-4-hydrogen',
       reasoningLevel: 'low',
       quickScanSensitivity: 'balanced',
+      mediaResolution: 'default',
       apiKey: 'secret',
+      savedKeys: [{id: 'key-1', label: 'Primary Key', apiKey: 'secret'}],
+      primaryKeyId: 'key-1',
+      quickScanKeyId: null,
       sessionOnly: false,
       showThinkingSummary: true,
       showEstimatedCost: true,
@@ -163,7 +233,7 @@ describe('aiSettings BYOK persistence and Gemini model catalog', () => {
     expect(loadStoredAiSettings(adapters)).toEqual(DEFAULT_AI_SETTINGS);
   });
 
-  it('resets model, reasoning level, and display toggles to defaults without clearing API key or sessionOnly', () => {
+  it('resets model, reasoning level, media quality, and display toggles to defaults without clearing keys or routing', () => {
     const local = createMemoryStorage();
     const session = createMemoryStorage();
     const adapters = {local, session};
@@ -172,10 +242,17 @@ describe('aiSettings BYOK persistence and Gemini model catalog', () => {
 
     const customized = saveStoredAiSettings(
       {
+        ...DEFAULT_AI_SETTINGS,
         model: 'gemini-4-carbon',
         reasoningLevel: 'high',
         quickScanSensitivity: 'lenient',
-        apiKey: 'AIza-keep-me-intact',
+        mediaResolution: 'high',
+        savedKeys: [
+          {id: 'key-1', label: 'Primary', apiKey: 'AIza-keep-me-intact'},
+          {id: 'key-2', label: 'Free Tier', apiKey: 'AIza-free-keep'},
+        ],
+        primaryKeyId: 'key-1',
+        quickScanKeyId: 'key-2',
         sessionOnly: true,
         showThinkingSummary: false,
         showEstimatedCost: false,
@@ -192,14 +269,41 @@ describe('aiSettings BYOK persistence and Gemini model catalog', () => {
       model: 'gemini-4-hydrogen',
       reasoningLevel: 'low',
       quickScanSensitivity: 'balanced',
+      mediaResolution: 'default',
       apiKey: 'AIza-keep-me-intact',
+      savedKeys: [
+        {id: 'key-1', label: 'Primary', apiKey: 'AIza-keep-me-intact'},
+        {id: 'key-2', label: 'Free Tier', apiKey: 'AIza-free-keep'},
+      ],
+      primaryKeyId: 'key-1',
+      quickScanKeyId: 'key-2',
       sessionOnly: true,
       showThinkingSummary: true,
       showEstimatedCost: true,
       showDebugTrace: false,
     });
-    expect(session.getItem(AI_API_KEY_STORAGE_KEY)).toBe('AIza-keep-me-intact');
     expect(local.getItem(AI_API_KEY_STORAGE_KEY)).toBeNull();
     expect(loadStoredAiSettings(adapters)).toEqual(reset);
+  });
+
+  it('resolves wire media resolution and non-secret key fingerprints according to Gemini API rules', () => {
+    expect(resolveWireMediaResolution('default', 'image', 'interactions')).toBeUndefined();
+    expect(resolveWireMediaResolution('low', 'image', 'interactions')).toBe('low');
+    expect(resolveWireMediaResolution('high', 'video', 'interactions')).toBe('high');
+    expect(resolveWireMediaResolution('ultra_high', 'image', 'interactions')).toBe('ultra_high');
+    expect(resolveWireMediaResolution('ultra_high', 'video', 'interactions')).toBe('high');
+    expect(resolveWireMediaResolution('ultra_high', 'document', 'interactions')).toBe('high');
+    expect(resolveWireMediaResolution('high', 'audio', 'interactions')).toBeUndefined();
+    expect(resolveWireMediaResolution('high', 'document', 'decisions')).toBeUndefined();
+    expect(resolveWireMediaResolution('ultra_high', 'video', 'decisions')).toBe('high');
+
+    expect(computeApiKeyFingerprint('')).toBe('');
+    expect(computeApiKeyFingerprint('   ')).toBe('');
+    const fp1 = computeApiKeyFingerprint('AIza-key-one');
+    const fp2 = computeApiKeyFingerprint('AIza-key-two');
+    expect(fp1).toMatch(/^key_[0-9a-f]{16}$/);
+    expect(fp1).not.toBe(fp2);
+    expect(fp1).not.toContain('AIza');
+    expect(computeApiKeyFingerprint('  AIza-key-one  ')).toBe(fp1);
   });
 });

@@ -21,6 +21,7 @@ import {
   MAX_INLINE_TEXT_BYTES,
   readLocalTextFile,
 } from '../../../ui/briefMedia.ts';
+import {computeApiKeyFingerprint} from '../../../ui/aiSettings.ts';
 import {UI_LABELS} from '../../../ui/labels.ts';
 import type {NewReferenceEntryDraft} from '../../AiBriefModal.tsx';
 
@@ -217,6 +218,7 @@ export function useComposerAttachments({
 
             if (controller.signal.aborted) return;
 
+            const uploadedByKeyFingerprint = computeApiKeyFingerprint(apiKey);
             let localMediaUrl: string | undefined;
             if (kind === 'video' || kind === 'audio') {
               localMediaUrl = URL.createObjectURL(file);
@@ -242,6 +244,7 @@ export function useComposerAttachments({
                         ...(uploaded.expirationTime
                           ? {expirationTime: uploaded.expirationTime}
                           : {}),
+                        ...(uploadedByKeyFingerprint ? {uploadedByKeyFingerprint} : {}),
                         ...(kind === 'video' ? {processingMode: 'static'} : {}),
                         fingerprint: buildAttachmentFingerprint([
                           'files_api',

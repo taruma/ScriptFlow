@@ -61,6 +61,8 @@ export interface ReferenceAttachment {
   uri?: string;
   filesApiName?: string;
   expirationTime?: string;
+  /** Non-secret fingerprint (`key_<16hex>`) of the API key / project that uploaded this Files API asset. */
+  uploadedByKeyFingerprint?: string;
   processingMode?: VideoProcessingMode;
   /** Optional lowercase SHA-256 hex digest of stored inline image bytes for hash deduplication. */
   contentHash?: string;
@@ -135,6 +137,12 @@ export interface AiMessageUsageSnapshot {
   usage: Record<string, number>;
 }
 
+export interface SkippedCloudFileNotice {
+  handle?: string;
+  label: string;
+  reason: 'different_key' | 'expired';
+}
+
 export interface AiChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -165,8 +173,10 @@ export interface AiChatMessage {
   quickScanErrorFallback?: boolean;
   isStreaming?: boolean;
   hitToolRoundLimit?: boolean;
-  /** Non-null when this turn recovered via local recap after an expired chain or cross-script resume. */
-  bridgedFromHistory?: 'expired_chain' | 'cross_script';
+  /** Non-null when this turn recovered via local recap after an expired chain, key switch, or cross-script resume. */
+  bridgedFromHistory?: 'expired_chain' | 'cross_script' | 'key_switch';
+  /** Files API media skipped before sending because it expired or was uploaded under another key. */
+  skippedCloudFiles?: SkippedCloudFileNotice[];
 }
 
 export type EditorJumpTarget =
