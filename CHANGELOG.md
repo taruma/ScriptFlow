@@ -19,6 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Replaced hardcoded `draft_craft` example IDs with declarative `attachToSkills` catalog bindings (`buildSkillBodyWithExamples()`), attaching 3 core topologies to `draft_craft` plus targeted exemplars to `drone_pov`, `timed_execution`, and `scene_continuation` (`AUTEUR_KNOWLEDGE_VERSION = "0.4.0-k12"`).
 
 ### Fixed
+- **AI Sidebar Rules-of-Hooks Crash on Prompt Submit (`src/components/AiAssistantSidebar.tsx`, `tests/ui/aiSidebarHooks.test.ts`)**:
+  - Removed three misplaced `skippedCloudPreSendFiles = useMemo(...)` calls (inside the attachment-lightbox `useEffect`, after the `if (!isOpen || !previewComposedContext) return null;` early return, and inside `chat.messages.map(...)`) and hoisted a single unconditional `useMemo` above the early return—fixing the React `"Rendered more hooks than during the previous render"` crash whenever submitting a prompt or toggling the sidebar.
 - **Flexible-Height `AiSettingsModal` Layout (`src/components/AiSettingsModal.tsx`, `tests/ui/aiSettings.test.ts`)**:
   - Replaced the fixed `h-[min(668px,90dvh)]` modal height and `h-full min-h-0` grid/column constraints with a flexible `max-h-[90dvh]` frame, stacked `grid-cols-1 md:...` narrow-viewport fallback, and a `max-h-[260px]` bound on the `min-h-[132px]` saved-keys list—preventing the **Gemini API Keys (BYOK)** `Browser-local only` / `Session only` footer from overflowing into **Display & Diagnostics** when split-routing notices or multiple keys are present.
 

@@ -555,25 +555,7 @@ export function AiAssistantSidebar({
       }
     };
     document.addEventListener('keydown', handleKeyDown, {capture: true});
-    const skippedCloudPreSendFiles = useMemo(
-    () =>
-      isOpen
-        ? collectIncompatibleCloudAttachmentsForUi(
-            briefCtrl.briefIsActive ? briefCtrl.brief.references : [],
-            composerAttach.stagedAttachments,
-            activeChatKeyFingerprint
-          )
-        : [],
-    [
-      isOpen,
-      briefCtrl.briefIsActive,
-      briefCtrl.brief.references,
-      composerAttach.stagedAttachments,
-      activeChatKeyFingerprint,
-    ]
-  );
-
-  return () => document.removeEventListener('keydown', handleKeyDown, {capture: true});
+    return () => document.removeEventListener('keydown', handleKeyDown, {capture: true});
   }, [inspectedChatAttachment]);
 
   const handleComposerSend = useCallback(() => {
@@ -632,10 +614,6 @@ export function AiAssistantSidebar({
         : UI_LABELS.ai.focuses.writeActive
       : UI_LABELS.ai.focuses[focus];
 
-  if (!isOpen || !previewComposedContext) {
-    return null;
-  }
-
   const skippedCloudPreSendFiles = useMemo(
     () =>
       isOpen
@@ -653,6 +631,10 @@ export function AiAssistantSidebar({
       activeChatKeyFingerprint,
     ]
   );
+
+  if (!isOpen || !previewComposedContext) {
+    return null;
+  }
 
   return (
     <>
@@ -890,25 +872,7 @@ export function AiAssistantSidebar({
                     !msg.error &&
                     !chat.isStreaming &&
                     !hasUnresolvedQuestion;
-                  const skippedCloudPreSendFiles = useMemo(
-    () =>
-      isOpen
-        ? collectIncompatibleCloudAttachmentsForUi(
-            briefCtrl.briefIsActive ? briefCtrl.brief.references : [],
-            composerAttach.stagedAttachments,
-            activeChatKeyFingerprint
-          )
-        : [],
-    [
-      isOpen,
-      briefCtrl.briefIsActive,
-      briefCtrl.brief.references,
-      composerAttach.stagedAttachments,
-      activeChatKeyFingerprint,
-    ]
-  );
-
-  return (
+                  return (
                     <AiThreadMessage
                       key={msg.id}
                       msg={msg}
