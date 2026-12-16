@@ -376,6 +376,25 @@ Lighting: Sodium vapor streetlight -> LGT01
     }
 
     const fullReport = buildEvalReport(compiled, answers);
+    fullReport.customResults = [
+      {
+        key: 'custom:global',
+        customId: 'global',
+        label: 'Global custom check',
+        type: 'noul',
+        instructions: 'Scene tone holds',
+        answer: {type: 'noul', noul: 0.9, confidence: 0.9},
+      },
+      {
+        key: 'custom:m2',
+        customId: 'm2',
+        label: 'S2 custom check',
+        type: 'noul',
+        momentNumber: 2,
+        instructions: 'S2 gesture lands',
+        answer: {type: 'noul', noul: 0.4, confidence: 0.9},
+      },
+    ];
     const fullTelemetry = buildEvalTelemetry(fullReport);
     const fullTrackIds = fullTelemetry.tracks.map((t) => t.trackId);
 
@@ -414,5 +433,6 @@ Lighting: Sodium vapor streetlight -> LGT01
     expect(partialTrackIds).toContain('SCORE');
     expect(partialScopedReport.momentRows.map((m) => m.momentNumber)).toEqual([1, 3, 4]);
     expect(partialScopedReport.scorecards.some((s) => s.key === 'score_audio_and_dialogue')).toBe(true);
+    expect(partialScopedReport.customResults.map((c) => c.key)).toEqual(['custom:global']);
   });
 });

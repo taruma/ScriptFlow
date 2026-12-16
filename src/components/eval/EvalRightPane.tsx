@@ -78,6 +78,12 @@ export function EvalRightPane({
   const scopePopoverRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    setExcludedTrackIds([]);
+    setExcludedMomentNumbers([]);
+    setScopePopoverOpen(false);
+  }, [currentScriptHash]);
+
+  useEffect(() => {
     if (!scopePopoverOpen) return;
     const handlePointerDown = (e: MouseEvent) => {
       if (scopePopoverRef.current && !scopePopoverRef.current.contains(e.target as Node)) {
@@ -108,21 +114,33 @@ export function EvalRightPane({
     trackId === 'SCORE' ||
     trackId === 'AUDIO';
 
+  const activeExcludedTrackIds = useMemo(() => {
+    if (!baseTelemetry) return [] as string[];
+    const available = new Set(baseTelemetry.tracks.map((tr) => tr.trackId));
+    return excludedTrackIds.filter((id) => available.has(id));
+  }, [excludedTrackIds, baseTelemetry]);
+
+  const activeExcludedMomentNumbers = useMemo(() => {
+    if (!activeRun) return [] as number[];
+    const available = new Set(activeRun.report.momentRows.map((m) => m.momentNumber));
+    return excludedMomentNumbers.filter((num) => available.has(num));
+  }, [excludedMomentNumbers, activeRun]);
+
   const hiddenScopeCount = useMemo(() => {
-    const trackSet = new Set(excludedTrackIds);
+    const trackSet = new Set(activeExcludedTrackIds);
     if (ignoreAudio && baseTelemetry) {
       for (const tr of baseTelemetry.tracks) {
         if (isAudioTrackId(tr.trackId)) trackSet.add(tr.trackId);
       }
     }
-    return trackSet.size + excludedMomentNumbers.length;
-  }, [excludedTrackIds, excludedMomentNumbers, ignoreAudio, baseTelemetry]);
+    return trackSet.size + activeExcludedMomentNumbers.length;
+  }, [activeExcludedTrackIds, activeExcludedMomentNumbers, ignoreAudio, baseTelemetry]);
 
   const isResultsViewModified =
     filterMode !== 'all' ||
     ignoreAudio ||
-    excludedTrackIds.length > 0 ||
-    excludedMomentNumbers.length > 0 ||
+    activeExcludedTrackIds.length > 0 ||
+    activeExcludedMomentNumbers.length > 0 ||
     resultsInternalModified ||
     isLayoutModified;
 
@@ -173,7 +191,7 @@ export function EvalRightPane({
     <div className={`${UI_TOKENS.layout.rightPanelBase} flex-1 min-w-0 h-full`}>
       {/* Sticky Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-border-main bg-surface shrink-0">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className={UI_TOKENS.button.segmentedGroup}>
             <button
               type="button"
@@ -251,7 +269,7 @@ export function EvalRightPane({
                     onClick={() => setScopePopoverOpen((prev) => !prev)}
                     title={labels.scopeFilterTitle}
                     className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
-                      excludedTrackIds.length > 0 || excludedMomentNumbers.length > 0
+                      activeExcludedTrackIds.length > 0 || activeExcludedMomentNumbers.length > 0
                         ? 'border-violet-500/45 bg-violet-500/12 text-violet-700 dark:text-violet-300'
                         : 'border-border-main bg-surface-subtle text-text-muted hover:text-text-main'
                     }`}
@@ -261,7 +279,7 @@ export function EvalRightPane({
                   </button>
 
                   {scopePopoverOpen && (
-                    <div className="absolute left-0 top-full mt-1.5 z-50 w-72 rounded-2xl border border-border-main bg-surface shadow-xl p-3 space-y-3">
+                    <div className="absolute right-0 md:left-0 md:right-auto top-full mt-1.5 z-50 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-border-main bg-surface shadow-xl p-3 space-y-3">
                       <div className="flex items-center justify-between gap-2 pb-2 border-b border-border-subtle">
                         <span className="text-[10px] font-black uppercase tracking-[0.16em] text-text-faint">
                           {labels.scopeFilterButton(0)}
@@ -463,8 +481,8 @@ export function EvalRightPane({
             deltaSummary={deltaSummary}
             filterMode={filterMode}
             ignoreAudio={ignoreAudio}
-            excludedTrackIds={excludedTrackIds}
-            excludedMomentNumbers={excludedMomentNumbers}
+            excludedTrackIds={activeExcludedTrackIds}
+            excludedMomentNumbers={activeExcludedMomentNumbers}
             onExcludeTrack={handleExcludeTrack}
             onExcludeMoment={handleExcludeMoment}
             beatStartSecByMoment={beatStartSecByMoment}

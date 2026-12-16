@@ -174,6 +174,12 @@ export function filterEvalReport(
   const failed = activeItems.filter((it) => it.band === 'fail').length;
   const muted = allItems.filter((it) => it.muted).length;
   const totalActiveNoul = activeItems.length;
+  const customResults =
+    excludedMoments.size > 0
+      ? report.customResults.filter(
+          (cr) => cr.momentNumber === undefined || !excludedMoments.has(cr.momentNumber)
+        )
+      : report.customResults;
 
   return {
     ...report,
@@ -184,6 +190,7 @@ export function filterEvalReport(
     stagingItems,
     consistencyItems,
     momentRows,
+    customResults,
     allItemsByKey,
     counts: {
       totalActiveNoul,
