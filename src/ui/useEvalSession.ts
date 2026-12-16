@@ -17,6 +17,23 @@ import {
   type EvalVideoCacheInfo,
 } from '../services/geminiEval.ts';
 import {
+  EMPTY_DRAFT_BRIEF,
+  collectPendingBriefAttachments,
+  formatSceneBriefContext,
+  getNextReferenceHandle,
+  hasDraftBriefContent,
+  isDraftBriefActive,
+  type DraftBriefState,
+  type ReferenceAttachment,
+  type ReferenceEntry,
+  type ReferenceKind,
+} from './aiAssistant.ts';
+import type {MediaResolutionSetting} from './aiSettings.ts';
+import {
+  findDuplicateBriefEntryByHash,
+  rehydrateBriefReferencesFromAssetLibrary,
+} from './assetLibrary.ts';
+import {
   buildEvalHistoryBackupExport,
   buildEvalRunJsonExport,
   computeSimpleScriptHash,
@@ -41,6 +58,44 @@ import {
 export type EvalRunStatus = 'idle' | 'uploading' | 'evaluating' | 'error';
 export type EvalRightTab = 'checklist' | 'results';
 
+export type EvalBriefReferencePatch = Partial<
+  Pick<ReferenceEntry, 'handle' | 'label' | 'note' | 'assetId' | 'contentHash' | 'attachment'>
+>;
+
+export interface EvalBriefNewReferenceDraft {
+  kind: ReferenceKind;
+  label: string;
+  note?: string;
+  assetId?: string;
+  contentHash?: string;
+  attachment?: ReferenceAttachment;
+}
+
+function revokeBriefLocalMediaUrls(targetBrief: DraftBriefState): void {
+  if (typeof URL === 'undefined' || typeof URL.revokeObjectURL !== 'function') return;
+  for (const entry of targetBrief.references) {
+    if (entry.attachment?.localMediaUrl) {
+      URL.revokeObjectURL(entry.attachment.localMediaUrl);
+    }
+  }
+}
+
+function countNonEmptyBriefReferences(brief: DraftBriefState): number {
+  let count = 0;
+  for (const entry of brief.references) {
+    if (
+      entry.handle.trim().length > 0 ||
+      entry.label.trim().length > 0 ||
+      (entry.note?.trim().length ?? 0) > 0 ||
+      Boolean(entry.attachment) ||
+      Boolean(entry.omittedAttachmentTag?.trim())
+    ) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
 export interface UseEvalSessionOptions {
   doc: AuteurDocument;
   metadata: ExtractedMetadata;
@@ -55,6 +110,21 @@ export interface UseEvalSessionResult {
   timelineIntervals: ResolvedTimelineIntervals;
   beatStartSecByMoment: Map<number, number>;
   prefs: ScriptEvalPrefs;
+  brief: DraftBriefState;
+  briefHasContent: boolean;
+  briefIsActive: boolean;
+  briefRefCount: number;
+  activeBriefContext: string;
+  activeBriefMediaCount: number;
+  setBriefEnabled: (enabled: boolean) => void;
+  addBriefReference: () => void;
+  addBriefReferenceEntry: (draft: EvalBriefNewReferenceDraft) => void;
+  updateBriefReference: (refId: string, patch: EvalBriefReferencePatch) => void;
+  removeBriefReference: (refId: string) => void;
+  updateBriefSpecs: (specs: string) => void;
+  updateBriefSubtext: (subtext: string) => void;
+  clearBrief: () => void;
+  replaceBrief: (nextBrief: DraftBriefState) => void;
   rightTab: EvalRightTab;
   setRightTab: (tab: EvalRightTab) => void;
   videoFile: File | null;
@@ -80,6 +150,7 @@ export interface UseEvalSessionResult {
     apiKey: string;
     apiKeyFingerprint: string;
     takeLabel?: string;
+    briefMediaResolution?: MediaResolutionSetting;
   }) => Promise<EvalHistoryRecord | null>;
   cancelEval: () => void;
   allHistoryRuns: EvalHistoryRecord[];
@@ -108,6 +179,7 @@ export function useEvalSession({
   const [prefs, setPrefs] = useState<ScriptEvalPrefs>(() =>
     loadScriptEvalPrefs(scriptSessionKey)
   );
+  const [brief, setBrief] = useState<DraftBriefState>(() => prefs.brief ?? EMPTY_DRAFT_BRIEF);
   const [rightTab, setRightTab] = useState<EvalRightTab>('checklist');
 
   const [videoFile, setVideoFileState] = useState<File | null>(null);
@@ -125,6 +197,45 @@ export function useEvalSession({
   const objectUrlRef = useRef<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const prevScriptKeyRef = useRef<string>(scriptSessionKey);
+  const briefRef = useRef<DraftBriefState>(brief);
+  briefRef.current = brief;
+  const briefRehydrateNonceRef = useRef<number>(0);
+
+  const scheduleBriefRehydration = useCallback((targetBrief: DraftBriefState) => {
+    const needsRehydration = targetBrief.references.some(
+      (ref) => !ref.attachment && (Boolean(ref.assetId) || Boolean(ref.contentHash))
+    );
+    if (!needsRehydration) return;
+    const nonce = ++briefRehydrateNonceRef.current;
+    void rehydrateBriefReferencesFromAssetLibrary(targetBrief)
+      .then(({brief: hydratedBrief, rehydratedCount}) => {
+        if (rehydratedCount === 0 || briefRehydrateNonceRef.current !== nonce) return;
+        const hydratedById = new Map(hydratedBrief.references.map((item) => [item.id, item]));
+        setBrief((current) => {
+          const next: DraftBriefState = {
+            ...current,
+            references: current.references.map((entry) => {
+              if (entry.attachment) return entry;
+              const restored = hydratedById.get(entry.id);
+              return restored?.attachment
+                ? {
+                    ...entry,
+                    assetId: restored.assetId ?? entry.assetId,
+                    contentHash: restored.contentHash ?? entry.contentHash,
+                    attachment: restored.attachment,
+                    omittedAttachmentTag: undefined,
+                  }
+                : entry;
+            }),
+          };
+          briefRef.current = next;
+          return next;
+        });
+      })
+      .catch(() => {
+        // Keep omittedAttachmentTag gracefully if IndexedDB lookup fails
+      });
+  }, []);
 
   // Clean up blob object URLs on unmount
   useEffect(() => {
@@ -134,11 +245,13 @@ export function useEvalSession({
         URL.revokeObjectURL(objectUrlRef.current);
         objectUrlRef.current = null;
       }
+      revokeBriefLocalMediaUrls(briefRef.current);
     };
   }, []);
 
-  // Load persisted IndexedDB history on mount
+  // Load persisted IndexedDB history on mount & rehydrate any brief asset refs
   useEffect(() => {
+    scheduleBriefRehydration(briefRef.current);
     let cancelled = false;
     void scriptLibraryDb.listEvalHistory().then((runs) => {
       if (cancelled) return;
@@ -160,7 +273,13 @@ export function useEvalSession({
   useEffect(() => {
     if (prevScriptKeyRef.current === scriptSessionKey) return;
     prevScriptKeyRef.current = scriptSessionKey;
-    setPrefs(loadScriptEvalPrefs(scriptSessionKey));
+    const nextPrefs = loadScriptEvalPrefs(scriptSessionKey);
+    revokeBriefLocalMediaUrls(briefRef.current);
+    const nextBrief = nextPrefs.brief ?? EMPTY_DRAFT_BRIEF;
+    briefRef.current = nextBrief;
+    setPrefs(nextPrefs);
+    setBrief(nextBrief);
+    scheduleBriefRehydration(nextBrief);
     setErrorMessage(null);
     const forScript = allHistoryRuns.filter((r) => r.scriptSessionKey === scriptSessionKey);
     if (forScript.length > 0) {
@@ -170,13 +289,154 @@ export function useEvalSession({
       setActiveRunId(null);
       setRightTab('checklist');
     }
-  }, [scriptSessionKey, allHistoryRuns]);
+  }, [scriptSessionKey, allHistoryRuns, scheduleBriefRehydration]);
 
   const updatePrefs = useCallback(
     (updater: (prev: ScriptEvalPrefs) => ScriptEvalPrefs) => {
       setPrefs((prev) => saveScriptEvalPrefs(scriptSessionKey, updater(prev)));
     },
     [scriptSessionKey]
+  );
+
+  const commitBrief = useCallback(
+    (updater: (prev: DraftBriefState) => DraftBriefState) => {
+      const nextBrief = updater(briefRef.current);
+      briefRef.current = nextBrief;
+      setBrief(nextBrief);
+      updatePrefs((prev) => ({...prev, brief: nextBrief}));
+    },
+    [updatePrefs]
+  );
+
+  const briefHasContent = useMemo(() => hasDraftBriefContent(brief), [brief]);
+  const briefIsActive = useMemo(() => isDraftBriefActive(brief), [brief]);
+  const briefRefCount = useMemo(() => countNonEmptyBriefReferences(brief), [brief]);
+  const activeBriefContext = useMemo(() => formatSceneBriefContext(brief), [brief]);
+  const activeBriefMediaCount = useMemo(
+    () => collectPendingBriefAttachments(brief, new Set(), false).length,
+    [brief]
+  );
+
+  const setBriefEnabled = useCallback(
+    (enabled: boolean) => {
+      commitBrief((prev) => ({...prev, enabled}));
+    },
+    [commitBrief]
+  );
+
+  const addBriefReference = useCallback(() => {
+    commitBrief((prev) => ({
+      ...prev,
+      references: [
+        ...prev.references,
+        {
+          id: `eval-ref-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+          handle: getNextReferenceHandle(prev.references, 'text'),
+          kind: 'text',
+          label: '',
+          note: '',
+        },
+      ],
+    }));
+  }, [commitBrief]);
+
+  const addBriefReferenceEntry = useCallback(
+    (draft: EvalBriefNewReferenceDraft) => {
+      commitBrief((prev) => {
+        const draftHash = draft.contentHash ?? draft.attachment?.contentHash;
+        if (draftHash && findDuplicateBriefEntryByHash(prev.references, draftHash)) {
+          return prev;
+        }
+        return {
+          ...prev,
+          references: [
+            ...prev.references,
+            {
+              id: `eval-ref-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+              handle: getNextReferenceHandle(prev.references, draft.kind),
+              kind: draft.kind,
+              label: draft.label,
+              note: draft.note ?? '',
+              ...(draft.assetId ? {assetId: draft.assetId} : {}),
+              ...(draftHash ? {contentHash: draftHash} : {}),
+              ...(draft.attachment ? {attachment: draft.attachment} : {}),
+            },
+          ],
+        };
+      });
+    },
+    [commitBrief]
+  );
+
+  const updateBriefReference = useCallback(
+    (refId: string, patch: EvalBriefReferencePatch) => {
+      commitBrief((prev) => ({
+        ...prev,
+        references: prev.references.map((entry) =>
+          entry.id === refId ? {...entry, ...patch} : entry
+        ),
+      }));
+    },
+    [commitBrief]
+  );
+
+  const removeBriefReference = useCallback(
+    (refId: string) => {
+      commitBrief((prev) => {
+        const target = prev.references.find((entry) => entry.id === refId);
+        if (
+          target?.attachment?.localMediaUrl &&
+          typeof URL !== 'undefined' &&
+          typeof URL.revokeObjectURL === 'function'
+        ) {
+          URL.revokeObjectURL(target.attachment.localMediaUrl);
+        }
+        return {
+          ...prev,
+          references: prev.references.filter((entry) => entry.id !== refId),
+        };
+      });
+    },
+    [commitBrief]
+  );
+
+  const updateBriefSpecs = useCallback(
+    (specs: string) => {
+      commitBrief((prev) => ({...prev, specs}));
+    },
+    [commitBrief]
+  );
+
+  const updateBriefSubtext = useCallback(
+    (subtext: string) => {
+      commitBrief((prev) => ({...prev, subtext}));
+    },
+    [commitBrief]
+  );
+
+  const clearBrief = useCallback(() => {
+    briefRehydrateNonceRef.current += 1;
+    commitBrief((prev) => {
+      revokeBriefLocalMediaUrls(prev);
+      return EMPTY_DRAFT_BRIEF;
+    });
+  }, [commitBrief]);
+
+  const replaceBrief = useCallback(
+    (nextBrief: DraftBriefState) => {
+      const normalized: DraftBriefState = {
+        enabled: nextBrief.enabled !== false,
+        references: Array.isArray(nextBrief.references) ? nextBrief.references : [],
+        specs: typeof nextBrief.specs === 'string' ? nextBrief.specs : '',
+        subtext: typeof nextBrief.subtext === 'string' ? nextBrief.subtext : '',
+      };
+      commitBrief((prev) => {
+        revokeBriefLocalMediaUrls(prev);
+        return normalized;
+      });
+      scheduleBriefRehydration(normalized);
+    },
+    [commitBrief, scheduleBriefRehydration]
   );
 
   const compiled = useMemo(
@@ -387,10 +647,12 @@ export function useEvalSession({
       apiKey,
       apiKeyFingerprint,
       takeLabel,
+      briefMediaResolution,
     }: {
       apiKey: string;
       apiKeyFingerprint: string;
       takeLabel?: string;
+      briefMediaResolution?: MediaResolutionSetting;
     }): Promise<EvalHistoryRecord | null> => {
       abortControllerRef.current?.abort();
       const controller = new AbortController();
@@ -419,6 +681,13 @@ export function useEvalSession({
       }
 
       try {
+        const currentBrief = briefRef.current;
+        const briefActive = isDraftBriefActive(currentBrief);
+        const briefContext = briefActive ? formatSceneBriefContext(currentBrief) : undefined;
+        const briefAttachments = briefActive
+          ? collectPendingBriefAttachments(currentBrief, new Set(), false)
+          : undefined;
+
         const result = await runCinemaEval({
           apiKey,
           apiKeyFingerprint,
@@ -428,6 +697,9 @@ export function useEvalSession({
             cached: cachedForRun,
             resolution: prefs.resolution,
           },
+          ...(briefContext ? {briefContext} : {}),
+          ...(briefAttachments && briefAttachments.length > 0 ? {briefAttachments} : {}),
+          ...(briefMediaResolution ? {briefMediaResolution} : {}),
           signal: controller.signal,
           onStageChange: (nextStage) => {
             setStage(nextStage);
@@ -619,6 +891,21 @@ export function useEvalSession({
     timelineIntervals,
     beatStartSecByMoment,
     prefs,
+    brief,
+    briefHasContent,
+    briefIsActive,
+    briefRefCount,
+    activeBriefContext,
+    activeBriefMediaCount,
+    setBriefEnabled,
+    addBriefReference,
+    addBriefReferenceEntry,
+    updateBriefReference,
+    removeBriefReference,
+    updateBriefSpecs,
+    updateBriefSubtext,
+    clearBrief,
+    replaceBrief,
     rightTab,
     setRightTab,
     videoFile,

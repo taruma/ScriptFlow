@@ -29,6 +29,7 @@ import {
   saveStoredEvalLayout,
   type EvalLayoutState,
 } from '../../ui/evalLayout.ts';
+import {loadLatestAiBriefForScript} from '../../ui/evalBriefBridge.ts';
 import {UI_LABELS} from '../../ui/labels.ts';
 import type {UseEvalSessionResult} from '../../ui/useEvalSession.ts';
 import {ConfirmDialog, type ConfirmDialogRequest} from '../ConfirmDialog.tsx';
@@ -43,11 +44,16 @@ const AiSettingsModal = lazy(() =>
   import('../AiSettingsModal.tsx').then((mod) => ({default: mod.AiSettingsModal}))
 );
 
+const AiBriefModal = lazy(() =>
+  import('../AiBriefModal.tsx').then((mod) => ({default: mod.AiBriefModal}))
+);
+
 export interface AuteurEvalViewProps {
   scriptSessionKey: string;
   evalSession: UseEvalSessionResult;
   onSwitchToLive: () => void;
   onJumpToTarget: (targetId: string) => void;
+  onOpenAssetLibrary?: () => void;
   onToast: (message: string) => void;
 }
 
@@ -56,6 +62,7 @@ export function AuteurEvalView({
   evalSession,
   onSwitchToLive,
   onJumpToTarget,
+  onOpenAssetLibrary,
   onToast,
 }: AuteurEvalViewProps) {
   const aiSettings = useAiSettings();
@@ -71,6 +78,8 @@ export function AuteurEvalView({
   const [layout, setLayout] = useState<EvalLayoutState>(() => loadStoredEvalLayout());
   const [isResizingSidebar, setIsResizingSidebar] = useState(false);
   const [takeLabel, setTakeLabel] = useState('');
+  const [isBriefOpen, setIsBriefOpen] = useState(false);
+  const [isImportingBrief, setIsImportingBrief] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isTraceOpen, setIsTraceOpen] = useState(false);
@@ -260,12 +269,48 @@ export function AuteurEvalView({
       apiKey: activeApiKey,
       apiKeyFingerprint: computeApiKeyFingerprint(activeApiKey),
       takeLabel,
+      briefMediaResolution: aiSettings.settings.mediaResolution,
     });
     if (saved) {
       setTakeLabel('');
-      onToast(`Eval complete: ${saved.report.counts.passed}/${saved.report.counts.totalActiveNoul} passed (${saved.costText}).`);
+      const skippedCount = saved.trace?.skippedBriefAttachments?.length ?? 0;
+      const baseToast = `Eval complete: ${saved.report.counts.passed}/${saved.report.counts.totalActiveNoul} passed (${saved.costText}).`;
+      onToast(
+        skippedCount > 0
+          ? `${baseToast} ${UI_LABELS.eval.brief.skippedAttachmentsToast(skippedCount)}`
+          : baseToast
+      );
     }
-  }, [activeApiKey, evalSession, onToast, takeLabel]);
+  }, [activeApiKey, aiSettings.settings.mediaResolution, evalSession, onToast, takeLabel]);
+
+  const handleImportAiBrief = useCallback(async () => {
+    if (isImportingBrief) return;
+    setIsImportingBrief(true);
+    try {
+      const imported = await loadLatestAiBriefForScript(scriptSessionKey);
+      if (!imported) {
+        onToast(UI_LABELS.eval.brief.importEmptyToast);
+        return;
+      }
+      const applyImported = () => {
+        evalSession.replaceBrief(imported);
+        onToast(UI_LABELS.eval.brief.importSuccessToast(imported.references.length));
+      };
+      if (evalSession.briefHasContent) {
+        setConfirmRequest({
+          title: UI_LABELS.eval.brief.importConfirmTitle,
+          description: UI_LABELS.eval.brief.importConfirmDesc,
+          confirmLabel: UI_LABELS.eval.brief.importConfirmAction,
+          tone: 'primary',
+          onConfirm: applyImported,
+        });
+      } else {
+        applyImported();
+      }
+    } finally {
+      setIsImportingBrief(false);
+    }
+  }, [evalSession, isImportingBrief, onToast, scriptSessionKey]);
 
   const handleSeekVideo = useCallback((seconds: number) => {
     const el = videoRef.current;
@@ -292,6 +337,10 @@ export function AuteurEvalView({
         activeKeyLabel={activeKeyLabel}
         onOpenAiSettings={() => setIsSettingsOpen(true)}
         onSwitchToLive={onSwitchToLive}
+        briefHasContent={evalSession.briefHasContent}
+        briefIsActive={evalSession.briefIsActive}
+        briefRefCount={evalSession.briefRefCount}
+        onOpenBrief={() => setIsBriefOpen(true)}
         videoRef={videoRef}
         videoFile={evalSession.videoFile}
         videoObjectUrl={evalSession.videoObjectUrl}
@@ -429,6 +478,8 @@ export function AuteurEvalView({
         isOpen={isTraceOpen}
         compiled={evalSession.compiled}
         activeRun={evalSession.activeRun}
+        liveBriefContext={evalSession.briefIsActive ? evalSession.activeBriefContext : undefined}
+        liveBriefMediaCount={evalSession.briefIsActive ? evalSession.activeBriefMediaCount : 0}
         onExportRunJson={() => {
           evalSession.exportRunJson();
         }}
@@ -440,6 +491,41 @@ export function AuteurEvalView({
         isOpen={isResultsGuideOpen}
         onClose={() => setIsResultsGuideOpen(false)}
       />
+
+      {isBriefOpen && (
+        <Suspense fallback={null}>
+          <AiBriefModal
+            isOpen={isBriefOpen}
+            apiKey={activeApiKey}
+            hasApiKey={hasQuickScanKey}
+            brief={evalSession.brief}
+            briefHasContent={evalSession.briefHasContent}
+            copyOverrides={UI_LABELS.eval.brief.modal}
+            hideYoutube
+            disableEscapeClose={Boolean(confirmRequest)}
+            importAction={{
+              label: UI_LABELS.eval.brief.importButton,
+              title: UI_LABELS.eval.brief.importTitle,
+              busy: isImportingBrief,
+              onImport: () => void handleImportAiBrief(),
+            }}
+            onClose={() => setIsBriefOpen(false)}
+            onOpenSettings={() => {
+              setIsBriefOpen(false);
+              setIsSettingsOpen(true);
+            }}
+            onOpenAssetLibrary={onOpenAssetLibrary}
+            onSetEnabled={evalSession.setBriefEnabled}
+            onAddReference={evalSession.addBriefReference}
+            onAddReferenceEntry={evalSession.addBriefReferenceEntry}
+            onUpdateReference={evalSession.updateBriefReference}
+            onRemoveReference={evalSession.removeBriefReference}
+            onUpdateSpecs={evalSession.updateBriefSpecs}
+            onUpdateSubtext={evalSession.updateBriefSubtext}
+            onClearBrief={evalSession.clearBrief}
+          />
+        </Suspense>
+      )}
 
       {isSettingsOpen && (
         <Suspense fallback={null}>

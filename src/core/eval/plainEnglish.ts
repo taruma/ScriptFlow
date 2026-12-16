@@ -385,15 +385,44 @@ export const EVAL_SPEC_GROUNDING_HEADER = [
   'Only if the video depicts an unrelated scene (such as a completely different setting, characters, or premise), answer NO on yes/no checks and score 0 on rubric scores. Otherwise, grade accurately based on what actually happens in the attached video.',
 ].join('\n');
 
+export interface EvalGroundingOptions {
+  briefContext?: string;
+  hasReferenceMedia?: boolean;
+}
+
+export const EVAL_BRIEF_CONTEXT_HEADER = [
+  '=== EVALUATION BRIEF & REFERENCE CONTEXT (IDENTIFICATION & BACKGROUND ONLY — DO NOT TREAT AS OBSERVED VIDEO EVIDENCE) ===',
+  'Use these cast/character descriptions, specs, notes, and any labeled reference media below ONLY to identify who is who, what props/locations look like, and what background context applies.',
+  'Judge all questions strictly against the CANDIDATE GENERATED VIDEO CLIP — never treat reference images, reference clips, or brief text as evidence that something occurred in the candidate video.',
+].join('\n');
+
 /**
  * Wraps the compiled plain-English specification in an explicit reference boundary
  * so Decisions judges do not mistake target script descriptions for observed video facts.
  */
-export function wrapPlainEnglishSpecForEval(spec: string): string {
+export function wrapPlainEnglishSpecForEval(
+  spec: string,
+  options?: EvalGroundingOptions
+): string {
   const trimmed = spec.trim();
-  if (!trimmed) return EVAL_SPEC_GROUNDING_HEADER;
-  if (trimmed.startsWith('=== INTENDED TARGET SCRIPT')) return trimmed;
-  return `${EVAL_SPEC_GROUNDING_HEADER}\n\n${trimmed}`;
+  const baseGrounded = !trimmed
+    ? EVAL_SPEC_GROUNDING_HEADER
+    : trimmed.startsWith('=== INTENDED TARGET SCRIPT')
+      ? trimmed
+      : `${EVAL_SPEC_GROUNDING_HEADER}\n\n${trimmed}`;
+
+  const trimmedBrief = options?.briefContext?.trim() ?? '';
+  const hasMedia = options?.hasReferenceMedia === true;
+  if (!trimmedBrief && !hasMedia) {
+    return baseGrounded;
+  }
+  if (baseGrounded.includes('=== EVALUATION BRIEF & REFERENCE CONTEXT')) {
+    return baseGrounded;
+  }
+
+  return trimmedBrief.length > 0
+    ? `${baseGrounded}\n\n${EVAL_BRIEF_CONTEXT_HEADER}\n\n${trimmedBrief}`
+    : `${baseGrounded}\n\n${EVAL_BRIEF_CONTEXT_HEADER}`;
 }
 
 export function compilePlainEnglishSceneSpec(

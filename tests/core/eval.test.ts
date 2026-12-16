@@ -6,6 +6,7 @@ import {
   classifyNoulProbability,
   compileEvalForPreset,
   computeEvalBaselineDelta,
+  EVAL_BRIEF_CONTEXT_HEADER,
   EVAL_SPEC_GROUNDING_HEADER,
   extractFramingOnlyDescriptor,
   extractMetadata,
@@ -434,5 +435,31 @@ Lighting: Sodium vapor streetlight -> LGT01
     expect(partialScopedReport.momentRows.map((m) => m.momentNumber)).toEqual([1, 3, 4]);
     expect(partialScopedReport.scorecards.some((s) => s.key === 'score_audio_and_dialogue')).toBe(true);
     expect(partialScopedReport.customResults.map((c) => c.key)).toEqual(['custom:global']);
+  });
+
+  it('fences Eval Brief context cleanly without adding auto checklist checks', () => {
+    const doc = parseAuteurScript(CINEMA_TEST_SCRIPT);
+    const meta = extractMetadata(doc);
+    const compiled = compileEvalForPreset('cinema_v1', doc, meta);
+
+    const base = wrapPlainEnglishSpecForEval(compiled.plainEnglishSpec);
+    expect(base).toContain(EVAL_SPEC_GROUNDING_HEADER);
+    expect(base).not.toContain(EVAL_BRIEF_CONTEXT_HEADER);
+
+    const mediaOnly = wrapPlainEnglishSpecForEval(compiled.plainEnglishSpec, {
+      hasReferenceMedia: true,
+    });
+    expect(mediaOnly).toContain(EVAL_BRIEF_CONTEXT_HEADER);
+
+    const withBrief = wrapPlainEnglishSpecForEval(compiled.plainEnglishSpec, {
+      briefContext: '### Cast & References\n- @image1 as Maya (tall woman in dark wool coat)',
+      hasReferenceMedia: true,
+    });
+    expect(withBrief).toContain(EVAL_BRIEF_CONTEXT_HEADER);
+    expect(withBrief).toContain('@image1 as Maya');
+    expect(wrapPlainEnglishSpecForEval(withBrief, {briefContext: 'ignored duplicate'})).toBe(
+      withBrief
+    );
+    expect(compiled.totalCompiledCount).toBe(compiled.items.length);
   });
 });

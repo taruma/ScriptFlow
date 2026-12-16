@@ -73,6 +73,55 @@ export const EVAL_LABELS = {
       exportJsonButton: 'Export JSON',
       customQuestionButton: '+ Custom Question',
     },
+    brief: {
+      buttonLabel: 'Brief',
+      buttonWithCount: (count: number) => `Brief · ${count}`,
+      buttonPaused: 'Brief (Off)',
+      buttonTitleEmpty:
+        'Add cast identity notes or reference media so the evaluator knows who is who and what is what',
+      buttonTitleActive:
+        'Eval Brief & References active for this script — click to edit cast/context notes or reference media',
+      buttonTitlePaused: 'Eval Brief is paused — click to re-enable or edit',
+      receiptBadge: (mediaCount: number) =>
+        mediaCount > 0 ? `Brief · ${mediaCount} ${mediaCount === 1 ? 'ref' : 'refs'}` : 'Brief',
+      importButton: 'Import AI Brief',
+      importTitle: 'Copy the latest AI Sidebar Scene Brief for this script into Eval Brief',
+      importEmptyToast: 'No saved AI Scene Brief found for this script yet.',
+      importSuccessToast: (refCount: number) =>
+        refCount > 0
+          ? `Imported AI Scene Brief (${refCount} ${refCount === 1 ? 'ref' : 'refs'}).`
+          : 'Imported AI Scene Brief into Eval.',
+      importConfirmTitle: 'Replace Eval Brief?',
+      importConfirmDesc:
+        'Importing from AI Scene Brief will replace your current Eval Brief notes and reference media for this script. AI Sidebar sessions remain untouched.',
+      importConfirmAction: 'Replace Eval Brief',
+      skippedAttachmentsToast: (count: number) =>
+        `${count} Brief ${count === 1 ? 'reference was' : 'references were'} sent as text only (expired or different API key).`,
+      modal: {
+        dialogAria: 'Eval Brief & References',
+        title: 'Eval Brief & References',
+        subtitle:
+          'Cast identity, notes & visual anchors for Video Evaluation only (context-only — adds no extra checks)',
+        closeAria: 'Close Eval Brief & References',
+        regionAria: 'Evaluation brief and references',
+        enableLabel: 'Include in Video Evaluation',
+        enableDesc:
+          'Sends cast/scene notes and reference media so the evaluator knows who is who and what is what.',
+        enableAria: 'Include Eval Brief and References in Video Evaluation',
+        pausedHint:
+          'Eval Brief is paused — your notes and references are kept but excluded from Eval runs.',
+        emptyRefsHint:
+          'Drop an image or text file, pick from Asset Library, or upload video, audio, or PDF via Files API.',
+        specsLabel: 'Cast Identity & Specs',
+        specsPlaceholder:
+          'e.g., Mark = man in olive waxed jacket and helmet; Robert = older man in navy vest and glasses; 16:9 realistic live action...',
+        specsAria: 'Cast identity and specifications',
+        subtextLabel: 'Scene Context & Additional Notes',
+        subtextPlaceholder:
+          'Background context, prop meanings, or visual clarifications not spelled out in the script...',
+        subtextAria: 'Scene context and additional notes',
+      },
+    },
     summary: {
       failureModeTitle: 'Primary Failure Mode',
       confidenceLabel: (pct: number) => `${pct}% conf`,

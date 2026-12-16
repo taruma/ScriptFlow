@@ -1,5 +1,13 @@
 import type {EvalCustomQuestion} from '../core/index.ts';
 import type {EvalResolution} from '../services/geminiEval.ts';
+import {
+  type DraftBriefState,
+  type ReferenceAttachment,
+  type ReferenceEntry,
+  type ReferenceKind,
+  type ReferenceSourceKind,
+} from './aiAssistant.ts';
+import {stripBriefMediaForStorage} from './aiSessions.ts';
 
 export const EVAL_PREFS_STORAGE_KEY = 'auteur-eval-prefs-v1';
 const MAX_SCRIPT_PREFS = 80;
@@ -10,6 +18,7 @@ export interface ScriptEvalPrefs {
   mutedQuestionKeys: string[];
   customQuestions: EvalCustomQuestion[];
   baselineRunId: string | null;
+  brief?: DraftBriefState;
   updatedAt: number;
 }
 
@@ -56,6 +65,111 @@ function sanitizeCustomQuestion(raw: unknown): EvalCustomQuestion | null {
   };
 }
 
+function sanitizeEvalBriefAttachment(raw: unknown): ReferenceAttachment | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const obj = raw as Record<string, unknown>;
+  const source: ReferenceSourceKind | null =
+    obj.source === 'inline' || obj.source === 'files_api' || obj.source === 'youtube'
+      ? obj.source
+      : null;
+  if (!source) return undefined;
+  const mimeType = typeof obj.mimeType === 'string' ? obj.mimeType.trim() : '';
+  const fingerprint = typeof obj.fingerprint === 'string' ? obj.fingerprint.trim() : '';
+  if (!mimeType || !fingerprint) return undefined;
+
+  return {
+    source,
+    mimeType,
+    fingerprint,
+    ...(typeof obj.fileName === 'string' && obj.fileName.trim() ? {fileName: obj.fileName} : {}),
+    ...(typeof obj.sizeBytes === 'number' && Number.isFinite(obj.sizeBytes)
+      ? {sizeBytes: obj.sizeBytes}
+      : {}),
+    ...(typeof obj.width === 'number' && Number.isFinite(obj.width) ? {width: obj.width} : {}),
+    ...(typeof obj.height === 'number' && Number.isFinite(obj.height) ? {height: obj.height} : {}),
+    ...(typeof obj.inlineBase64 === 'string' && obj.inlineBase64.length > 0
+      ? {inlineBase64: obj.inlineBase64}
+      : {}),
+    ...(typeof obj.previewUrl === 'string' && obj.previewUrl.length > 0
+      ? {previewUrl: obj.previewUrl}
+      : {}),
+    ...(typeof obj.inlineText === 'string' ? {inlineText: obj.inlineText} : {}),
+    ...(typeof obj.sectionTag === 'string' && obj.sectionTag.trim()
+      ? {sectionTag: obj.sectionTag}
+      : {}),
+    ...(typeof obj.uri === 'string' && obj.uri.trim() ? {uri: obj.uri.trim()} : {}),
+    ...(typeof obj.filesApiName === 'string' && obj.filesApiName.trim()
+      ? {filesApiName: obj.filesApiName}
+      : {}),
+    ...(typeof obj.expirationTime === 'string' && obj.expirationTime.trim()
+      ? {expirationTime: obj.expirationTime}
+      : {}),
+    ...(typeof obj.uploadedByKeyFingerprint === 'string' && obj.uploadedByKeyFingerprint.trim()
+      ? {uploadedByKeyFingerprint: obj.uploadedByKeyFingerprint}
+      : {}),
+    ...(obj.processingMode === 'static' || obj.processingMode === 'agentic'
+      ? {processingMode: obj.processingMode}
+      : {}),
+    ...(typeof obj.contentHash === 'string' && obj.contentHash.trim()
+      ? {contentHash: obj.contentHash}
+      : {}),
+  };
+}
+
+function sanitizeEvalBriefEntry(raw: unknown): ReferenceEntry | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const id = typeof obj.id === 'string' ? obj.id.trim() : '';
+  if (!id) return null;
+  const kind: ReferenceKind =
+    obj.kind === 'image' || obj.kind === 'video' || obj.kind === 'audio' || obj.kind === 'text'
+      ? obj.kind
+      : 'text';
+  const handle = typeof obj.handle === 'string' ? obj.handle : '';
+  const label = typeof obj.label === 'string' ? obj.label : '';
+  const attachment = sanitizeEvalBriefAttachment(obj.attachment);
+
+  return {
+    id,
+    handle,
+    kind,
+    label,
+    ...(typeof obj.note === 'string' ? {note: obj.note} : {}),
+    ...(typeof obj.assetId === 'string' && obj.assetId.trim() ? {assetId: obj.assetId.trim()} : {}),
+    ...(typeof obj.contentHash === 'string' && obj.contentHash.trim()
+      ? {contentHash: obj.contentHash.trim()}
+      : {}),
+    ...(attachment ? {attachment} : {}),
+    ...(typeof obj.omittedAttachmentTag === 'string' && obj.omittedAttachmentTag.trim()
+      ? {omittedAttachmentTag: obj.omittedAttachmentTag}
+      : {}),
+  };
+}
+
+export function sanitizeEvalBrief(raw: unknown): DraftBriefState | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const obj = raw as Record<string, unknown>;
+  const enabled = obj.enabled !== false;
+  const specs = typeof obj.specs === 'string' ? obj.specs : '';
+  const subtext = typeof obj.subtext === 'string' ? obj.subtext : '';
+  const references = Array.isArray(obj.references)
+    ? obj.references
+        .map(sanitizeEvalBriefEntry)
+        .filter((entry): entry is ReferenceEntry => entry !== null)
+    : [];
+
+  if (enabled && references.length === 0 && !specs.trim() && !subtext.trim()) {
+    return undefined;
+  }
+
+  return {
+    enabled,
+    references,
+    specs,
+    subtext,
+  };
+}
+
 export function sanitizeScriptEvalPrefs(raw: unknown): ScriptEvalPrefs {
   if (!raw || typeof raw !== 'object') return {...DEFAULT_SCRIPT_EVAL_PREFS};
   const obj = raw as Record<string, unknown>;
@@ -76,6 +190,7 @@ export function sanitizeScriptEvalPrefs(raw: unknown): ScriptEvalPrefs {
     typeof obj.baselineRunId === 'string' && obj.baselineRunId.trim()
       ? obj.baselineRunId.trim()
       : null;
+  const brief = sanitizeEvalBrief(obj.brief);
   const updatedAt =
     typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) ? obj.updatedAt : 0;
 
@@ -85,6 +200,7 @@ export function sanitizeScriptEvalPrefs(raw: unknown): ScriptEvalPrefs {
     mutedQuestionKeys,
     customQuestions,
     baselineRunId,
+    ...(brief ? {brief} : {}),
     updatedAt,
   };
 }
@@ -121,7 +237,13 @@ export function saveScriptEvalPrefs(
   now: () => number = Date.now
 ): ScriptEvalPrefs {
   const cleanKey = scriptSessionKey.trim();
-  const next = sanitizeScriptEvalPrefs({...prefs, updatedAt: now()});
+  const timestamp = now();
+  const compactedBrief = prefs.brief ? stripBriefMediaForStorage(prefs.brief, timestamp).brief : undefined;
+  const next = sanitizeScriptEvalPrefs({
+    ...prefs,
+    ...(compactedBrief ? {brief: compactedBrief} : {}),
+    updatedAt: timestamp,
+  });
   if (!cleanKey) return next;
   try {
     if (typeof window === 'undefined' || !window.localStorage) return next;

@@ -915,6 +915,7 @@ export default function App() {
                 evalSession={evalSession}
                 onSwitchToLive={handleSwitchToLive}
                 onJumpToTarget={handleJumpToAiTarget}
+                onOpenAssetLibrary={() => setIsAssetLibraryOpen(true)}
                 onToast={setToastMessage}
               />
             </Suspense>

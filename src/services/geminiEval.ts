@@ -7,7 +7,12 @@ import {
   type EvalRunReport,
 } from '../core/index.ts';
 import {estimateTurnCost, formatEstimatedUsd} from '../ui/aiPricing.ts';
-import {computeApiKeyFingerprint, type WireMediaResolution} from '../ui/aiSettings.ts';
+import {
+  computeApiKeyFingerprint,
+  resolveWireMediaResolution,
+  type MediaResolutionSetting,
+  type WireMediaResolution,
+} from '../ui/aiSettings.ts';
 import {
   aggregateBatchUsages,
   chunkQuestionEntries,
@@ -18,7 +23,11 @@ import {
   type DecisionsClientLike,
 } from './geminiDecisions.ts';
 import {uploadFileToGeminiFilesApi, type GeminiUploadedFile} from './geminiFiles.ts';
-import {classifyGeminiError, GeminiServiceError} from './geminiInteractions.ts';
+import {
+  classifyGeminiError,
+  GeminiServiceError,
+  type AgentMediaAttachment,
+} from './geminiInteractions.ts';
 
 export type EvalRunStage = 'uploading' | 'evaluating';
 
@@ -38,6 +47,12 @@ export interface EvalVideoInput {
   resolution: EvalResolution;
 }
 
+export interface SkippedEvalBriefAttachment {
+  handle?: string;
+  label: string;
+  reason: 'youtube' | 'expired' | 'different_key';
+}
+
 export interface EvalTrace {
   startedAt: string;
   durationMs: number;
@@ -50,6 +65,9 @@ export interface EvalTrace {
   videoFileName: string;
   videoMimeType: string;
   plainEnglishSpec: string;
+  hasBriefContext?: boolean;
+  briefMediaCount?: number;
+  skippedBriefAttachments?: SkippedEvalBriefAttachment[];
   questions: Record<string, EvalQuestionSpec>;
   answers: Record<string, EvalAnswer>;
   usage?: Record<string, unknown>;
@@ -60,6 +78,9 @@ export interface RunCinemaEvalOptions {
   apiKeyFingerprint?: string;
   compiled: CompiledCinemaEval;
   video: EvalVideoInput;
+  briefContext?: string;
+  briefAttachments?: readonly AgentMediaAttachment[];
+  briefMediaResolution?: MediaResolutionSetting;
   onStageChange?: (stage: EvalRunStage) => void;
   signal?: AbortSignal;
   createClient?: (apiKey: string) => DecisionsClientLike<EvalQuestionSpec>;
@@ -79,6 +100,7 @@ export interface RunCinemaEvalOutput {
   estimatedCostUsd: number;
   costText: string;
   durationMs: number;
+  skippedBriefAttachments?: SkippedEvalBriefAttachment[];
 }
 
 const CACHE_SAFETY_BUFFER_MS = 60_000;
@@ -207,6 +229,116 @@ async function runDecisionsBatches(
   };
 }
 
+function buildEvalBriefMediaBlocks(options: {
+  attachments?: readonly AgentMediaAttachment[];
+  mediaResolution?: MediaResolutionSetting;
+  keyFingerprint: string;
+  nowMs: number;
+}): {
+  mediaBlocks: Array<Record<string, unknown>>;
+  attachedMediaCount: number;
+  skipped: SkippedEvalBriefAttachment[];
+} {
+  const mediaBlocks: Array<Record<string, unknown>> = [];
+  const skipped: SkippedEvalBriefAttachment[] = [];
+  let attachedMediaCount = 0;
+
+  for (const att of options.attachments ?? []) {
+    const labelText = [
+      att.handle || `@${att.kind}`,
+      att.label ? `(${att.label})` : '',
+      att.note ? `— ${att.note}` : '',
+    ]
+      .filter((part) => part.length > 0)
+      .join(' ');
+    const displayLabel = att.label.trim() || att.fileName?.trim() || att.handle || `@${att.kind}`;
+
+    if (att.source === 'youtube') {
+      const handle = att.handle?.trim() || '@video';
+      skipped.push({
+        ...(handle ? {handle} : {}),
+        label: displayLabel,
+        reason: 'youtube',
+      });
+      mediaBlocks.push({
+        type: 'text',
+        text: `[Reference ${labelText} — YouTube URL omitted from Video Evaluation; use text descriptor only]`,
+      });
+      continue;
+    }
+
+    if (att.source === 'inline' && typeof att.inlineText === 'string') {
+      const fileHeader = att.fileName ? ` · ${att.fileName}` : '';
+      mediaBlocks.push({
+        type: 'text',
+        text: `[Reference ${labelText}${fileHeader}]\n${att.inlineText}`,
+      });
+      attachedMediaCount += 1;
+      continue;
+    }
+
+    if (att.source === 'inline' && att.inlineBase64) {
+      const resolution = resolveWireMediaResolution(options.mediaResolution, att.kind, 'decisions');
+      mediaBlocks.push({
+        type: 'text',
+        text: `[Reference Media (CONTEXT ONLY, NOT the candidate video): ${labelText}]`,
+      });
+      mediaBlocks.push({
+        type: att.kind === 'image' ? 'image' : att.kind,
+        data: att.inlineBase64,
+        mime_type: att.mimeType,
+        ...(resolution ? {resolution} : {}),
+      });
+      attachedMediaCount += 1;
+      continue;
+    }
+
+    if (att.source === 'files_api' && att.uri) {
+      const expiresAtMs =
+        typeof att.expirationTime === 'string' && att.expirationTime.trim().length > 0
+          ? Date.parse(att.expirationTime)
+          : NaN;
+      const isExpired = Number.isFinite(expiresAtMs) && expiresAtMs <= options.nowMs;
+      const isKeyMismatch = Boolean(
+        att.uploadedByKeyFingerprint &&
+          options.keyFingerprint &&
+          att.uploadedByKeyFingerprint !== options.keyFingerprint
+      );
+      if (isExpired || isKeyMismatch) {
+        const reason: SkippedEvalBriefAttachment['reason'] = isExpired ? 'expired' : 'different_key';
+        skipped.push({
+          ...(att.handle ? {handle: att.handle} : {}),
+          label: displayLabel,
+          reason,
+        });
+        mediaBlocks.push({
+          type: 'text',
+          text:
+            reason === 'expired'
+              ? `[Reference ${labelText} — Files API media expired (48h) and skipped for Video Evaluation; use text descriptor only]`
+              : `[Reference ${labelText} — Files API media uploaded with another API key and skipped for Video Evaluation; use text descriptor only]`,
+        });
+        continue;
+      }
+
+      const resolution = resolveWireMediaResolution(options.mediaResolution, att.kind, 'decisions');
+      mediaBlocks.push({
+        type: 'text',
+        text: `[Reference Media (CONTEXT ONLY, NOT the candidate video): ${labelText}]`,
+      });
+      mediaBlocks.push({
+        type: att.kind === 'image' ? 'image' : att.kind,
+        uri: att.uri,
+        mime_type: att.mimeType,
+        ...(resolution ? {resolution} : {}),
+      });
+      attachedMediaCount += 1;
+    }
+  }
+
+  return {mediaBlocks, attachedMediaCount, skipped};
+}
+
 /**
  * Executes a Cinema Eval pass over a generated video + compiled plain-English
  * scene specification using Gemini Decisions API (`gemini-decision-2`), handling
@@ -314,20 +446,57 @@ export async function runCinemaEval(
     apiKey
   );
 
-  const groundedPlainEnglishSpec = wrapPlainEnglishSpecForEval(options.compiled.plainEnglishSpec);
+  const trimmedBriefContext = options.briefContext?.trim() || '';
+  const {mediaBlocks, attachedMediaCount, skipped} = buildEvalBriefMediaBlocks({
+    attachments: options.briefAttachments,
+    mediaResolution: options.briefMediaResolution,
+    keyFingerprint,
+    nowMs: startedMs,
+  });
+  const hasBriefContext = trimmedBriefContext.length > 0 || attachedMediaCount > 0;
 
-  const buildInput = (vc: EvalVideoCacheInfo): Array<Record<string, unknown>> => [
-    {
-      type: 'video',
-      uri: vc.uri,
-      mime_type: vc.mimeType,
-      resolution: options.video.resolution,
-    },
-    {
-      type: 'text',
-      text: groundedPlainEnglishSpec,
-    },
-  ];
+  const groundedPlainEnglishSpec = wrapPlainEnglishSpecForEval(options.compiled.plainEnglishSpec, {
+    ...(trimmedBriefContext.length > 0 ? {briefContext: trimmedBriefContext} : {}),
+    ...(attachedMediaCount > 0 ? {hasReferenceMedia: true} : {}),
+  });
+
+  const buildInput = (vc: EvalVideoCacheInfo): Array<Record<string, unknown>> => {
+    if (mediaBlocks.length === 0) {
+      return [
+        {
+          type: 'video',
+          uri: vc.uri,
+          mime_type: vc.mimeType,
+          resolution: options.video.resolution,
+        },
+        {
+          type: 'text',
+          text: groundedPlainEnglishSpec,
+        },
+      ];
+    }
+    return [
+      {
+        type: 'text',
+        text: '=== CANDIDATE GENERATED VIDEO TO EVALUATE (ATTACHED VIDEO) ===\nEvaluate all questions strictly against this candidate video clip.',
+      },
+      {
+        type: 'video',
+        uri: vc.uri,
+        mime_type: vc.mimeType,
+        resolution: options.video.resolution,
+      },
+      {
+        type: 'text',
+        text: groundedPlainEnglishSpec,
+      },
+      {
+        type: 'text',
+        text: '=== REFERENCE MEDIA ATTACHMENTS (CONTEXT & IDENTIFICATION ONLY — DO NOT EVALUATE AS THE CANDIDATE VIDEO) ===',
+      },
+      ...mediaBlocks,
+    ];
+  };
 
   options.onStageChange?.('evaluating');
 
@@ -395,6 +564,9 @@ export async function runCinemaEval(
     videoFileName: videoCache.name,
     videoMimeType: videoCache.mimeType,
     plainEnglishSpec: groundedPlainEnglishSpec,
+    ...(hasBriefContext ? {hasBriefContext: true} : {}),
+    ...(attachedMediaCount > 0 ? {briefMediaCount: attachedMediaCount} : {}),
+    ...(skipped.length > 0 ? {skippedBriefAttachments: skipped} : {}),
     questions: options.compiled.activeQuestions,
     answers: batchResult.answers,
     ...(batchResult.usage ? {usage: batchResult.usage} : {}),
@@ -408,5 +580,6 @@ export async function runCinemaEval(
     estimatedCostUsd,
     costText,
     durationMs,
+    ...(skipped.length > 0 ? {skippedBriefAttachments: skipped} : {}),
   };
 }

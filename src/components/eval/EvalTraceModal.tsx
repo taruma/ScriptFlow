@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 import {Check, Copy, Download, X} from 'lucide-react';
-import type {CompiledCinemaEval} from '../../core/index.ts';
+import {wrapPlainEnglishSpecForEval, type CompiledCinemaEval} from '../../core/index.ts';
 import type {EvalHistoryRecord} from '../../ui/evalHistory.ts';
 import {UI_LABELS} from '../../ui/labels.ts';
 import {UI_TOKENS} from '../../ui/tokens/ui.ts';
@@ -9,6 +9,8 @@ interface EvalTraceModalProps {
   isOpen: boolean;
   compiled: CompiledCinemaEval;
   activeRun: EvalHistoryRecord | null;
+  liveBriefContext?: string;
+  liveBriefMediaCount?: number;
   onExportRunJson: () => void;
   onToast: (message: string) => void;
   onClose: () => void;
@@ -20,6 +22,8 @@ export function EvalTraceModal({
   isOpen,
   compiled,
   activeRun,
+  liveBriefContext,
+  liveBriefMediaCount = 0,
   onExportRunJson,
   onToast,
   onClose,
@@ -42,7 +46,12 @@ export function EvalTraceModal({
 
   if (!isOpen) return null;
 
-  const specText = activeRun?.trace?.plainEnglishSpec ?? compiled.plainEnglishSpec;
+  const specText =
+    activeRun?.trace?.plainEnglishSpec ??
+    wrapPlainEnglishSpecForEval(compiled.plainEnglishSpec, {
+      ...(liveBriefContext?.trim() ? {briefContext: liveBriefContext.trim()} : {}),
+      ...(liveBriefMediaCount > 0 ? {hasReferenceMedia: true} : {}),
+    });
   const questionsText = JSON.stringify(
     activeRun?.trace?.questions ?? compiled.activeQuestions,
     null,
@@ -68,6 +77,11 @@ export function EvalTraceModal({
           usedCachedFileUri: activeRun.trace?.usedCachedFileUri ?? false,
           batchCount: activeRun.trace?.batchCount ?? null,
           totalQuestions: activeRun.trace?.totalQuestions ?? compiled.activeCount,
+          hasBriefContext: activeRun.trace?.hasBriefContext ?? false,
+          briefMediaCount: activeRun.trace?.briefMediaCount ?? 0,
+          ...(activeRun.trace?.skippedBriefAttachments?.length
+            ? {skippedBriefAttachments: activeRun.trace.skippedBriefAttachments}
+            : {}),
         },
         null,
         2
@@ -79,6 +93,8 @@ export function EvalTraceModal({
           totalCompiledCount: compiled.totalCompiledCount,
           activeCount: compiled.activeCount,
           mutedCount: compiled.mutedCount,
+          hasBriefContext: Boolean(liveBriefContext?.trim()) || liveBriefMediaCount > 0,
+          briefMediaCount: liveBriefMediaCount,
         },
         null,
         2

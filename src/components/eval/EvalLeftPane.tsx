@@ -13,6 +13,7 @@ import {
   Clock,
   Download,
   FileCode2,
+  FileText,
   Film,
   History,
   KeyRound,
@@ -51,6 +52,10 @@ interface EvalLeftPaneProps {
   activeKeyLabel: string | null;
   onOpenAiSettings: () => void;
   onSwitchToLive: () => void;
+  briefHasContent?: boolean;
+  briefIsActive?: boolean;
+  briefRefCount?: number;
+  onOpenBrief?: () => void;
   videoRef: React.RefObject<HTMLVideoElement | null>;
   videoFile: File | null;
   videoObjectUrl: string | null;
@@ -105,6 +110,10 @@ export function EvalLeftPane({
   activeKeyLabel,
   onOpenAiSettings,
   onSwitchToLive,
+  briefHasContent = false,
+  briefIsActive = false,
+  briefRefCount = 0,
+  onOpenBrief,
   videoRef,
   videoFile,
   videoObjectUrl,
@@ -607,15 +616,51 @@ export function EvalLeftPane({
             </button>
           </div>
 
-          <input
-            type="text"
-            data-native-undo="true"
-            aria-label={labels.controls.takeLabelLabel}
-            value={takeLabel}
-            onChange={(e) => onChangeTakeLabel(e.target.value)}
-            placeholder={labels.controls.takeLabelPlaceholder}
-            className="w-full rounded-xl border border-border-main bg-surface px-3 py-1.5 text-xs text-text-main placeholder:text-text-faint focus:outline-none focus:ring-1 focus:ring-border-main"
-          />
+          <div className="flex items-center gap-1.5">
+            <input
+              type="text"
+              data-native-undo="true"
+              aria-label={labels.controls.takeLabelLabel}
+              value={takeLabel}
+              onChange={(e) => onChangeTakeLabel(e.target.value)}
+              placeholder={labels.controls.takeLabelPlaceholder}
+              className="flex-1 min-w-0 rounded-xl border border-border-main bg-surface px-3 py-1.5 text-xs text-text-main placeholder:text-text-faint focus:outline-none focus:ring-1 focus:ring-border-main"
+            />
+            {onOpenBrief && (
+              <button
+                type="button"
+                onClick={onOpenBrief}
+                title={
+                  briefIsActive
+                    ? labels.brief.buttonTitleActive
+                    : briefHasContent
+                      ? labels.brief.buttonTitlePaused
+                      : labels.brief.buttonTitleEmpty
+                }
+                className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  briefIsActive
+                    ? 'border-violet-500/40 bg-violet-500/12 text-violet-700 dark:text-violet-300'
+                    : briefHasContent
+                      ? 'border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                      : 'border-border-main bg-surface text-text-muted hover:text-text-main hover:bg-surface-subtle'
+                }`}
+              >
+                <FileText className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  {briefIsActive
+                    ? briefRefCount > 0
+                      ? labels.brief.buttonWithCount(briefRefCount)
+                      : labels.brief.buttonLabel
+                    : briefHasContent
+                      ? labels.brief.buttonPaused
+                      : labels.brief.buttonLabel}
+                </span>
+                {briefIsActive && briefRefCount === 0 && (
+                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-violet-500" />
+                )}
+              </button>
+            )}
+          </div>
 
           <div className="flex items-center gap-2">
             {isRunning ? (
@@ -771,6 +816,11 @@ export function EvalLeftPane({
                       {labels.summary.sceneMatchPassBadge(
                         Math.round(activeRun.report.sceneMatch.noul * 100)
                       )}
+                    </span>
+                  )}
+                  {activeRun.trace?.hasBriefContext && (
+                    <span className="rounded-md border border-violet-500/30 bg-violet-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-violet-700 dark:text-violet-300">
+                      {labels.brief.receiptBadge(activeRun.trace.briefMediaCount ?? 0)}
                     </span>
                   )}
                 </div>

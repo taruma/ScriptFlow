@@ -59,6 +59,7 @@ import {
   type ResolvedAiSessionSummary,
 } from '../ui/aiSessions.ts';
 import {useAiContextProfile} from '../ui/aiContextProfiles.ts';
+import {setLiveAiBriefSnapshot} from '../ui/evalBriefBridge.ts';
 import {useAiSkills} from '../ui/aiSkillsStore.ts';
 import {UI_LABELS} from '../ui/labels.ts';
 import type {ActiveAiPatchItem} from '../ui/patchIndicators.ts';
@@ -226,6 +227,9 @@ export function AiAssistantSidebar({
 
   const handleOpenSettings = useCallback(() => setIsSettingsOpen(true), []);
   const briefCtrl = useAiBriefController();
+  useEffect(() => {
+    setLiveAiBriefSnapshot(scriptSessionKey, briefCtrl.brief);
+  }, [scriptSessionKey, briefCtrl.brief]);
   const composerAttach = useComposerAttachments({
     apiKey: settings.apiKey,
     hasApiKey,

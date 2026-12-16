@@ -10,6 +10,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [Unreleased]
+
+### Added
+- **Standalone Context-Only `Eval Brief & References` (`src/core/eval/plainEnglish.ts`, `src/services/geminiEval.ts`, `src/ui/evalBriefBridge.ts`, `src/ui/evalPrefs.ts`, `src/ui/useEvalSession.ts`, `src/components/AiBriefModal.tsx`, `src/components/AiAssistantSidebar.tsx`, `src/components/eval/`, `src/App.tsx`, `src/ui/labels/eval.ts`)**:
+  - Added a standalone per-script **`Brief`** trigger in `EvalLeftPane` (placed compactly beside `Take Label` above `Run Eval`, displaying active `Brief` / `Brief · N` / paused `Brief (Off)` states and `Brief` / `Brief · N refs` badges inside the Run Receipt).
+  - Reused `AiBriefModal` inside `AuteurEvalView` with Eval-specific copy (`Cast Identity & Specs`, `Scene Context & Additional Notes`, local image/text dropzone, Asset Library picker, Gemini Files API media uploads, `hideYoutube`, and `ConfirmDialog`-safe Escape guarding) plus 1-click **`Import AI Brief`** via `loadLatestAiBriefForScript()` / `cloneBriefForEval()` to copy the active script's AI Sidebar Scene Brief cleanly without cross-coupling state or sharing revocable `blob:` URLs.
+  - Wired `EVAL_BRIEF_CONTEXT_HEADER` in `wrapPlainEnglishSpecForEval()` and `buildEvalBriefMediaBlocks()` in `runCinemaEval()` to pass text context and reference media explicitly fenced as context/identification anchors alongside the `[CANDIDATE GENERATED VIDEO TO EVALUATE]` (skipping expired or key-mismatched Files API refs cleanly into `skippedBriefAttachments` and surfacing Brief specs/counts inside `EvalTraceModal`) without adding extra auto-generated checklist questions or altering script adherence denominators.
+
+---
+
 ## [1.5.0] - 2026-12-16
 
 ### Added

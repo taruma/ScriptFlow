@@ -234,4 +234,177 @@ describe('geminiEval runner service', () => {
       })
     ).rejects.toMatchObject({code: 'aborted'});
   });
+
+  it('includes text-only Eval Brief context without changing 2-block input shape', async () => {
+    const compiled = buildCompiled();
+    let capturedInput: unknown;
+
+    const fakeClient: DecisionsClientLike<EvalQuestionSpec> = {
+      decisions: {
+        async create(params) {
+          capturedInput = params.input;
+          const answers: Record<string, DecisionAnswerLike> = {};
+          for (const [k, q] of Object.entries(params.questions)) {
+            if (q.type === 'score') answers[k] = {type: 'score', score: 2.5, confidence: 0.9};
+            else if (q.type === 'choice') {
+              answers[k] = {type: 'choice', choice: 'no_major_failure', confidence: 0.9};
+            } else {
+              answers[k] = {type: 'noul', noul: 0.85, confidence: 0.9};
+            }
+          }
+          return {answers};
+        },
+      },
+    };
+
+    const nowMs = 1_700_000_000_000;
+    const out = await runCinemaEval({
+      apiKey: 'AIza-test-brief',
+      apiKeyFingerprint: 'fp-a',
+      compiled,
+      briefContext: '### Cast & References\n- Maya is wearing the weathered brown coat.',
+      video: {
+        resolution: 'medium',
+        cached: {
+          uri: 'https://generativelanguage.googleapis.com/v1beta/files/cached-text',
+          name: 'files/cached-text',
+          mimeType: 'video/mp4',
+          expiresAtMs: nowMs + 10_000_000,
+          apiKeyFingerprint: 'fp-a',
+        },
+      },
+      createClient: () => fakeClient,
+      now: () => nowMs,
+    });
+
+    const inputArr = capturedInput as Array<Record<string, unknown>>;
+    expect(inputArr).toHaveLength(2);
+    expect(inputArr[0]).toMatchObject({type: 'video'});
+    expect(String(inputArr[1]?.text)).toContain('EVALUATION BRIEF & REFERENCE CONTEXT');
+    expect(String(inputArr[1]?.text)).toContain('weathered brown coat');
+    expect(out.trace.hasBriefContext).toBe(true);
+    expect(out.trace.briefMediaCount).toBeUndefined();
+  });
+
+  it('fences candidate video vs reference media and skips expired, key-mismatched, or YouTube refs', async () => {
+    const compiled = buildCompiled();
+    let capturedInput: unknown;
+
+    const fakeClient: DecisionsClientLike<EvalQuestionSpec> = {
+      decisions: {
+        async create(params) {
+          capturedInput = params.input;
+          const answers: Record<string, DecisionAnswerLike> = {};
+          for (const [k, q] of Object.entries(params.questions)) {
+            if (q.type === 'score') answers[k] = {type: 'score', score: 2.6, confidence: 0.9};
+            else if (q.type === 'choice') {
+              answers[k] = {type: 'choice', choice: 'no_major_failure', confidence: 0.9};
+            } else {
+              answers[k] = {type: 'noul', noul: 0.9, confidence: 0.9};
+            }
+          }
+          return {answers};
+        },
+      },
+    };
+
+    const nowMs = 1_700_000_000_000;
+    const out = await runCinemaEval({
+      apiKey: 'AIza-test-media',
+      apiKeyFingerprint: 'fp-a',
+      compiled,
+      briefContext: '### Cast\n- @image1 as Mark',
+      briefMediaResolution: 'high',
+      briefAttachments: [
+        {
+          handle: '@image1',
+          label: 'Mark',
+          kind: 'image',
+          source: 'inline',
+          mimeType: 'image/jpeg',
+          inlineBase64: 'YWJj',
+          fingerprint: 'f1',
+        },
+        {
+          handle: '@image2',
+          label: 'Pier Night',
+          kind: 'image',
+          source: 'files_api',
+          mimeType: 'image/png',
+          uri: 'https://generativelanguage.googleapis.com/v1beta/files/pier1',
+          expirationTime: new Date(nowMs + 3_600_000).toISOString(),
+          uploadedByKeyFingerprint: 'fp-a',
+          fingerprint: 'f2',
+        },
+        {
+          handle: '@video1',
+          label: 'Expired Clip',
+          kind: 'video',
+          source: 'files_api',
+          mimeType: 'video/mp4',
+          uri: 'https://generativelanguage.googleapis.com/v1beta/files/old1',
+          expirationTime: new Date(nowMs - 10_000).toISOString(),
+          uploadedByKeyFingerprint: 'fp-a',
+          fingerprint: 'f3',
+        },
+        {
+          handle: '@image3',
+          label: 'Other Key Frame',
+          kind: 'image',
+          source: 'files_api',
+          mimeType: 'image/png',
+          uri: 'https://generativelanguage.googleapis.com/v1beta/files/other1',
+          expirationTime: new Date(nowMs + 3_600_000).toISOString(),
+          uploadedByKeyFingerprint: 'fp-other',
+          fingerprint: 'f4',
+        },
+        {
+          handle: '@video2',
+          label: 'YT Clip',
+          kind: 'video',
+          source: 'youtube',
+          mimeType: 'video/youtube',
+          uri: 'https://www.youtube.com/watch?v=123',
+          fingerprint: 'f5',
+        },
+      ],
+      video: {
+        resolution: 'medium',
+        cached: {
+          uri: 'https://generativelanguage.googleapis.com/v1beta/files/candidate-clip',
+          name: 'files/candidate-clip',
+          mimeType: 'video/mp4',
+          expiresAtMs: nowMs + 10_000_000,
+          apiKeyFingerprint: 'fp-a',
+        },
+      },
+      createClient: () => fakeClient,
+      now: () => nowMs,
+    });
+
+    const inputArr = capturedInput as Array<Record<string, unknown>>;
+    expect(String(inputArr[0]?.text)).toContain('CANDIDATE GENERATED VIDEO TO EVALUATE');
+    expect(inputArr[1]).toMatchObject({
+      type: 'video',
+      uri: 'https://generativelanguage.googleapis.com/v1beta/files/candidate-clip',
+    });
+    expect(String(inputArr[2]?.text)).toContain('EVALUATION BRIEF & REFERENCE CONTEXT');
+    expect(String(inputArr[3]?.text)).toContain('REFERENCE MEDIA ATTACHMENTS');
+    expect(inputArr.some((b) => b.type === 'image' && b.data === 'YWJj' && b.resolution === 'high')).toBe(true);
+    expect(
+      inputArr.some(
+        (b) =>
+          b.type === 'image' &&
+          b.uri === 'https://generativelanguage.googleapis.com/v1beta/files/pier1'
+      )
+    ).toBe(true);
+    expect(out.trace.hasBriefContext).toBe(true);
+    expect(out.trace.briefMediaCount).toBe(2);
+    expect(out.trace.skippedBriefAttachments).toEqual([
+      {handle: '@video1', label: 'Expired Clip', reason: 'expired'},
+      {handle: '@image3', label: 'Other Key Frame', reason: 'different_key'},
+      {handle: '@video2', label: 'YT Clip', reason: 'youtube'},
+    ]);
+    expect(out.skippedBriefAttachments).toHaveLength(3);
+  });
 });

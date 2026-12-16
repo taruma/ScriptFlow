@@ -7,6 +7,7 @@ import {EvalResultsGuideModal} from '../../src/components/eval/EvalResultsGuideM
 import {EvalResultsPanel} from '../../src/components/eval/EvalResultsPanel.tsx';
 import {EvalRightPane} from '../../src/components/eval/EvalRightPane.tsx';
 import {EvalScopePopover} from '../../src/components/eval/EvalScopePopover.tsx';
+import {EvalTraceModal} from '../../src/components/eval/EvalTraceModal.tsx';
 import {
   buildEvalReport,
   buildEvalTelemetry,
@@ -16,6 +17,12 @@ import {
   parseAuteurScript,
   type EvalAnswer,
 } from '../../src/core/index.ts';
+import {cloneBriefForEval} from '../../src/ui/evalBriefBridge.ts';
+import {
+  DEFAULT_SCRIPT_EVAL_PREFS,
+  loadScriptEvalPrefs,
+  saveScriptEvalPrefs,
+} from '../../src/ui/evalPrefs.ts';
 import {
   excludeAllScopedValues,
   intersectScopedValues,
@@ -695,5 +702,226 @@ describe('evalHistory codec & IndexedDB v6 store', () => {
     expect(popoverHtml).toContain('Alt+click to solo');
     expect(popoverHtml).toContain('aria-pressed="true"');
     expect(popoverHtml).toContain('aria-pressed="false"');
+  });
+
+  it('persists compact Eval Brief prefs, clones AI Brief safely, and renders Brief triggers & badges', () => {
+    const store = new Map<string, string>();
+    const prevWindow = (globalThis as {window?: unknown}).window;
+    (globalThis as {window?: unknown}).window = {
+      localStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          store.set(k, v);
+        },
+      },
+    };
+
+    try {
+      const saved = saveScriptEvalPrefs('custom:brief-test', {
+        ...DEFAULT_SCRIPT_EVAL_PREFS,
+        brief: {
+          enabled: false,
+          specs: 'Mark = olive jacket; Robert = navy vest',
+          subtext: 'Golden hour hill climb',
+          references: [
+            {
+              id: 'ref-1',
+              handle: '@image1',
+              kind: 'image',
+              label: 'Mark',
+              assetId: 'asset-mark',
+              contentHash: 'abc123',
+              attachment: {
+                source: 'inline',
+                mimeType: 'image/jpeg',
+                fileName: 'mark.jpg',
+                inlineBase64: 'HEAVY_BASE64',
+                localMediaUrl: 'blob:ai-sidebar-only',
+                fingerprint: 'fp-mark',
+              },
+            },
+          ],
+        },
+      });
+      expect(saved.brief?.references[0]?.attachment).toBeUndefined();
+      expect(saved.brief?.references[0]?.assetId).toBe('asset-mark');
+      expect(saved.brief?.references[0]?.omittedAttachmentTag).toContain('attached image');
+
+      const reloaded = loadScriptEvalPrefs('custom:brief-test');
+      expect(reloaded.brief?.enabled).toBe(false);
+      expect(reloaded.brief?.specs).toContain('olive jacket');
+      expect(reloaded.brief?.references[0]?.contentHash).toBe('abc123');
+    } finally {
+      (globalThis as {window?: unknown}).window = prevWindow;
+    }
+
+    const cloned = cloneBriefForEval({
+      enabled: false,
+      specs: 'Keep glasses on Robert',
+      subtext: '',
+      references: [
+        {
+          id: 'ai-ref-1',
+          handle: '@image1',
+          kind: 'image',
+          label: 'Robert',
+          attachment: {
+            source: 'inline',
+            mimeType: 'image/png',
+            inlineBase64: 'RAW',
+            previewUrl: 'data:image/png;base64,RAW',
+            localMediaUrl: 'blob:shared',
+            fingerprint: 'fp-rob',
+          },
+        },
+      ],
+    });
+    expect(cloned.enabled).toBe(true);
+    expect(cloned.references[0]?.id).not.toBe('ai-ref-1');
+    expect(cloned.references[0]?.id.startsWith('eval-ref-')).toBe(true);
+    expect(cloned.references[0]?.attachment?.localMediaUrl).toBeUndefined();
+    expect(cloned.references[0]?.attachment?.inlineBase64).toBe('RAW');
+
+    const doc = parseAuteurScript(
+      '[AESTHETIC]\nLocation: Pier\n\n[EXECUTION]\n[CAM 01] WS pier -> [ACT] Mark waits'
+    );
+    const compiled = compileEvalForPreset('cinema_v1', doc, extractMetadata(doc));
+    const baseReport = buildEvalReport(compiled, {});
+    const runWithBrief: EvalHistoryRecord = {
+      id: 'evh-brief-1',
+      schemaVersion: 1,
+      createdAt: 1_700_000_000_000,
+      scriptSessionKey: 'custom:brief-test',
+      scriptTitleSnapshot: 'Pier',
+      scriptHash: 'abc123',
+      takeLabel: 'Take 1',
+      presetId: 'cinema_v1',
+      resolution: 'medium',
+      muteAudio: false,
+      mutedQuestionKeys: [],
+      customQuestions: [],
+      videoMeta: {
+        fileName: 'pier.mp4',
+        sizeBytes: 1_000_000,
+        mimeType: 'video/mp4',
+      },
+      report: baseReport,
+      trace: {
+        startedAt: new Date(1_700_000_000_000).toISOString(),
+        durationMs: 1200,
+        model: 'gemini-decision-2',
+        resolution: 'medium',
+        totalQuestions: 1,
+        batchCount: 1,
+        usedCachedFileUri: false,
+        videoFileUri: 'https://generativelanguage.googleapis.com/v1beta/files/v1',
+        videoFileName: 'files/v1',
+        videoMimeType: 'video/mp4',
+        plainEnglishSpec: 'spec',
+        hasBriefContext: true,
+        briefMediaCount: 1,
+        questions: compiled.activeQuestions,
+        answers: {},
+      },
+      estimatedCostUsd: 0.001,
+      costText: '$0.0010',
+      durationMs: 1200,
+    };
+
+    const activeBriefHtml = renderToStaticMarkup(
+      createElement(EvalLeftPane, {
+        compiled,
+        prefs: DEFAULT_SCRIPT_EVAL_PREFS,
+        hasApiKey: true,
+        activeKeyLabel: 'Key',
+        onOpenAiSettings: () => {},
+        onSwitchToLive: () => {},
+        briefHasContent: true,
+        briefIsActive: true,
+        briefRefCount: 2,
+        onOpenBrief: () => {},
+        videoRef: {current: null},
+        videoFile: null,
+        videoObjectUrl: null,
+        activeVideoCache: null,
+        onSelectVideoFile: () => {},
+        onClearVideoFile: () => {},
+        onLoadedVideoDuration: () => {},
+        onSetResolution: () => {},
+        onSetMuteAudio: () => {},
+        takeLabel: '',
+        onChangeTakeLabel: () => {},
+        status: 'idle',
+        stage: null,
+        errorMessage: null,
+        onRunEval: () => {},
+        onCancelEval: () => {},
+        historyRuns: [runWithBrief],
+        activeRun: runWithBrief,
+        baselineRun: null,
+        deltaSummary: null,
+        onChangeBaselineRunId: () => {},
+        onOpenHistory: () => {},
+        onOpenTrace: () => {},
+        onExportRunJson: () => {},
+      })
+    );
+    expect(activeBriefHtml).toContain('Brief · 2');
+    expect(activeBriefHtml).toContain('Brief · 1 ref');
+
+    const pausedBriefHtml = renderToStaticMarkup(
+      createElement(EvalLeftPane, {
+        compiled,
+        prefs: DEFAULT_SCRIPT_EVAL_PREFS,
+        hasApiKey: true,
+        activeKeyLabel: null,
+        onOpenAiSettings: () => {},
+        onSwitchToLive: () => {},
+        briefHasContent: true,
+        briefIsActive: false,
+        briefRefCount: 1,
+        onOpenBrief: () => {},
+        videoRef: {current: null},
+        videoFile: null,
+        videoObjectUrl: null,
+        activeVideoCache: null,
+        onSelectVideoFile: () => {},
+        onClearVideoFile: () => {},
+        onLoadedVideoDuration: () => {},
+        onSetResolution: () => {},
+        onSetMuteAudio: () => {},
+        takeLabel: '',
+        onChangeTakeLabel: () => {},
+        status: 'idle',
+        stage: null,
+        errorMessage: null,
+        onRunEval: () => {},
+        onCancelEval: () => {},
+        historyRuns: [],
+        activeRun: null,
+        baselineRun: null,
+        deltaSummary: null,
+        onChangeBaselineRunId: () => {},
+        onOpenHistory: () => {},
+        onOpenTrace: () => {},
+        onExportRunJson: () => {},
+      })
+    );
+    expect(pausedBriefHtml).toContain('Brief (Off)');
+
+    const traceHtml = renderToStaticMarkup(
+      createElement(EvalTraceModal, {
+        isOpen: true,
+        compiled,
+        activeRun: null,
+        liveBriefContext: '### Cast\n- @image1 as Mark',
+        liveBriefMediaCount: 1,
+        onExportRunJson: () => {},
+        onToast: () => {},
+        onClose: () => {},
+      })
+    );
+    expect(traceHtml).toContain('EVALUATION BRIEF');
+    expect(traceHtml).toContain('@image1 as Mark');
   });
 });

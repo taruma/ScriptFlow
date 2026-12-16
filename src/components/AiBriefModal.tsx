@@ -12,6 +12,7 @@ import {
   AlertCircle,
   CheckCircle2,
   CloudUpload,
+  Download,
   FileText,
   Image as ImageIcon,
   Loader2,
@@ -53,12 +54,45 @@ import {YouTubeAttachmentBar} from './ai/brief/YouTubeAttachmentBar.tsx';
 
 export type {NewReferenceEntryDraft};
 
+export type AiBriefModalCopyOverrideKey =
+  | 'dialogAria'
+  | 'title'
+  | 'subtitle'
+  | 'closeAria'
+  | 'doneButton'
+  | 'regionAria'
+  | 'enableLabel'
+  | 'enableDesc'
+  | 'enableAria'
+  | 'pausedHint'
+  | 'refsHeading'
+  | 'emptyRefsHint'
+  | 'specsLabel'
+  | 'specsPlaceholder'
+  | 'specsAria'
+  | 'subtextLabel'
+  | 'subtextPlaceholder'
+  | 'subtextAria';
+
+export type AiBriefModalCopyOverrides = Partial<Record<AiBriefModalCopyOverrideKey, string>>;
+
+export interface AiBriefModalImportAction {
+  label: string;
+  title: string;
+  busy?: boolean;
+  onImport: () => void;
+}
+
 export interface AiBriefModalProps {
   isOpen: boolean;
   apiKey: string;
   hasApiKey: boolean;
   brief: DraftBriefState;
   briefHasContent: boolean;
+  copyOverrides?: AiBriefModalCopyOverrides;
+  hideYoutube?: boolean;
+  disableEscapeClose?: boolean;
+  importAction?: AiBriefModalImportAction;
   onClose: () => void;
   onOpenSettings: () => void;
   onOpenAssetLibrary?: () => void;
@@ -87,6 +121,10 @@ function AiBriefModalContent({
   hasApiKey,
   brief,
   briefHasContent,
+  copyOverrides,
+  hideYoutube = false,
+  disableEscapeClose = false,
+  importAction,
   onClose,
   onOpenSettings,
   onOpenAssetLibrary,
@@ -99,7 +137,10 @@ function AiBriefModalContent({
   onUpdateSubtext,
   onClearBrief,
 }: Omit<AiBriefModalProps, 'isOpen'>) {
-  const labels = UI_LABELS.ai.briefTray;
+  const labels = useMemo(
+    () => (copyOverrides ? {...UI_LABELS.ai.briefTray, ...copyOverrides} : UI_LABELS.ai.briefTray),
+    [copyOverrides]
+  );
   const {assets: libraryAssets} = useAssetLibrary(true);
 
   const [dragActive, setDragActive] = useState(false);
@@ -143,6 +184,7 @@ function AiBriefModalContent({
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        if (disableEscapeClose) return;
         event.preventDefault();
         if (inspectedEntryId) {
           setInspectedEntryId(null);
@@ -154,7 +196,7 @@ function AiBriefModalContent({
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onClose, inspectedEntryId]);
+  }, [onClose, inspectedEntryId, disableEscapeClose]);
 
   const processLocalFiles = useCallback(
     async (fileList: FileList | File[]) => {
@@ -429,7 +471,7 @@ function AiBriefModalContent({
         aria-modal="true"
         aria-label={labels.dialogAria}
         onMouseDown={(event) => {
-          if (event.target === event.currentTarget && !inspectedEntry) {
+          if (event.target === event.currentTarget && !inspectedEntry && !disableEscapeClose) {
             onClose();
           }
         }}
@@ -453,14 +495,32 @@ function AiBriefModalContent({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={labels.closeAria}
-              className={UI_TOKENS.button.iconClose}
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              {importAction && (
+                <button
+                  type="button"
+                  disabled={importAction.busy}
+                  onClick={importAction.onImport}
+                  title={importAction.title}
+                  className={UI_TOKENS.button.compactPill}
+                >
+                  {importAction.busy ? (
+                    <Loader2 className="h-3 w-3 animate-spin text-text-muted" />
+                  ) : (
+                    <Download className="h-3 w-3 text-violet-500" />
+                  )}
+                  <span>{importAction.label}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={labels.closeAria}
+                className={UI_TOKENS.button.iconClose}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
           {/* Body */}
@@ -543,22 +603,24 @@ function AiBriefModalContent({
                     <CloudUpload className="h-3 w-3" />
                     <span>{labels.filesApiButton}</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsYoutubeOpen((prev) => !prev);
-                      setIsAssetLibraryOpen(false);
-                      setIsFilesApiOpen(false);
-                    }}
-                    aria-expanded={isYoutubeOpen}
-                    aria-label={labels.youtubeAria}
-                    className={`${UI_TOKENS.ai.pillButton} text-[11px] py-1 px-2.5 ${
-                      isYoutubeOpen ? 'auteur-phase-intent' : ''
-                    }`}
-                  >
-                    <PlayCircle className="h-3 w-3" />
-                    <span>{labels.youtubeButton}</span>
-                  </button>
+                  {!hideYoutube && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsYoutubeOpen((prev) => !prev);
+                        setIsAssetLibraryOpen(false);
+                        setIsFilesApiOpen(false);
+                      }}
+                      aria-expanded={isYoutubeOpen}
+                      aria-label={labels.youtubeAria}
+                      className={`${UI_TOKENS.ai.pillButton} text-[11px] py-1 px-2.5 ${
+                        isYoutubeOpen ? 'auteur-phase-intent' : ''
+                      }`}
+                    >
+                      <PlayCircle className="h-3 w-3" />
+                      <span>{labels.youtubeButton}</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={onAddReference}
@@ -711,11 +773,13 @@ function AiBriefModalContent({
               />
 
               {/* Inline YouTube URL Bar */}
-              <YouTubeAttachmentBar
-                isOpen={isYoutubeOpen}
-                onClose={handleCloseYoutube}
-                onAddReferenceEntry={onAddReferenceEntry}
-              />
+              {!hideYoutube && (
+                <YouTubeAttachmentBar
+                  isOpen={isYoutubeOpen}
+                  onClose={handleCloseYoutube}
+                  onAddReferenceEntry={onAddReferenceEntry}
+                />
+              )}
 
               {/* Inline Gemini Files API Panel */}
               <GeminiFilesPanel
