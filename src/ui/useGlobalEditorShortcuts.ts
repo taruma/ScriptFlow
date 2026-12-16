@@ -66,7 +66,8 @@ export function useGlobalEditorShortcuts({
         isModalOpen ||
         viewMode === 'graph' ||
         viewMode === 'timeline' ||
-        viewMode === 'export'
+        viewMode === 'export' ||
+        viewMode === 'eval'
       ) {
         return;
       }
@@ -165,7 +166,8 @@ export function useGlobalEditorShortcuts({
         isModalOpen ||
         viewMode === 'graph' ||
         viewMode === 'timeline' ||
-        viewMode === 'export'
+        viewMode === 'export' ||
+        viewMode === 'eval'
       ) {
         return;
       }

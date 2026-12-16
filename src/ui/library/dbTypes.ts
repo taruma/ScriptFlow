@@ -1,10 +1,11 @@
 import type {BundledExample} from '../../data/examples/index.ts';
 import type {AiSessionRecord} from '../ai/sessionStore.ts';
+import type {EvalHistoryRecord} from '../evalHistory.ts';
 import type {PromptExportHistoryRecord} from '../promptExportHistory.ts';
 import type {ScriptSnapshot, SnapshotTrigger} from '../scriptSnapshots.ts';
 
 export const SCRIPT_LIBRARY_DB_NAME = 'auteur-script-library-v1';
-export const SCRIPT_LIBRARY_DB_VERSION = 5;
+export const SCRIPT_LIBRARY_DB_VERSION = 6;
 export const SCRIPT_LIBRARY_STORE_NAME = 'scripts';
 export const SCRIPT_LIBRARY_UPDATED_AT_INDEX = 'updatedAt';
 export const SCRIPT_SNAPSHOTS_STORE_NAME = 'snapshots';
@@ -18,6 +19,9 @@ export const REFERENCE_ASSETS_HASH_INDEX = 'contentHash';
 export const PROMPT_EXPORT_HISTORY_STORE_NAME = 'promptExportHistory';
 export const PROMPT_EXPORT_HISTORY_CREATED_AT_INDEX = 'createdAt';
 export const PROMPT_EXPORT_HISTORY_SCRIPT_KEY_INDEX = 'scriptSessionKey';
+export const EVAL_HISTORY_STORE_NAME = 'evalHistory';
+export const EVAL_HISTORY_CREATED_AT_INDEX = 'createdAt';
+export const EVAL_HISTORY_SCRIPT_KEY_INDEX = 'scriptSessionKey';
 
 export interface SaveSnapshotInput {
   scriptId: string;
@@ -177,6 +181,18 @@ export interface ScriptLibraryStore {
   ): Promise<PromptExportHistoryRecord | null>;
   deletePromptExportHistoryRun(id: string): Promise<void>;
   clearUnpinnedPromptExportHistory(): Promise<number>;
+  listEvalHistory(): Promise<EvalHistoryRecord[]>;
+  saveEvalHistoryRun(
+    record: EvalHistoryRecord,
+    options?: {maxAuto?: number}
+  ): Promise<EvalHistoryRecord>;
+  bulkPutEvalHistory(records: readonly EvalHistoryRecord[]): Promise<EvalHistoryRecord[]>;
+  updateEvalHistoryMeta(
+    id: string,
+    patch: {pinned?: boolean; takeLabel?: string}
+  ): Promise<EvalHistoryRecord | null>;
+  deleteEvalHistoryRun(id: string): Promise<void>;
+  clearUnpinnedEvalHistory(): Promise<number>;
   reconcileFallbackStorage(): Promise<FallbackReconcileResult>;
   migrateFromLegacyLocalStorage(options?: LegacyMigrationOptions): Promise<LegacyMigrationResult>;
 }

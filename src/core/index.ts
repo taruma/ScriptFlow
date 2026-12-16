@@ -12,3 +12,4 @@ export * from './slicer.ts';
 export * from './history.ts';
 export * from './sourceTools.ts';
 export * from './promptExport.ts';
+export * from './eval.ts';

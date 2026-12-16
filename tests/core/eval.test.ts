@@ -1,0 +1,231 @@
+import {describe, expect, it} from 'vitest';
+import {
+  buildEvalReport,
+  checkCinemaEvalEligibility,
+  classifyNoulProbability,
+  compileEvalForPreset,
+  computeEvalBaselineDelta,
+  extractFramingOnlyDescriptor,
+  extractMetadata,
+  parseAuteurScript,
+  type EvalAnswer,
+} from '../../src/core/index.ts';
+import {BUNDLED_EXAMPLES} from '../../src/data/examples/index.ts';
+
+const CINEMA_TEST_SCRIPT = `
+[INTENT]
+Quiet tension on a rain-slicked pier as @char1 as Maya confronts @char2 as Eli over a missing ledger.
+
+[LOGIC]
+@char1 holds a rusted lantern in her left hand throughout the scene.
+No artificial background music plays until Moment 3.
+
+[AESTHETIC]
+Location: Timber pier over dark harbor water at dusk -> LOC01
+Wardrobe: @char1 in a dry dark wool coat -> WRD01; @char2 in soaked canvas jacket -> WRD02
+Lighting: Cold overcast dusk with warm amber lantern practical -> LGT01
+
+[OPENING]
+[CAM 01] Wide shot from the pilings looking down LOC01 as fog drifts past the lanterns.
+
+[EXECUTION]
+[CAM 01] EWS from pilings, as fog drifts past -> [ACT] @char1 walks slowly in dry WRD01 along LOC01 -> Maya says {Did you bring the ledger?} -> <heavy boots on wet timber> -> [TRANS] continuous tracking forward into closer angle
+[CAM 02] Tight MCU on @char2, lantern-lit left cheek -> [ACT] @char2 stares down at the water -> Eli says (O.S.) {I dropped it.} -> Maya says (hoarse whisper) {Look at me.}
+[CAM 01] -> [ACT] @char1 raises the lantern -> <a sharp, ragged exhale> -> (low cello drone enters quietly) -> [ENV] harbor bell clangs in distance
+[CAM 01] stay on @char1 -> [ACT] @char2 reaches into WRD02 pocket -> Maya says (V.O.) {Too late.}
+`.trim();
+
+describe('core eval compiler and report engine', () => {
+  it('compiles plain-English scene specification without leaking Auteur Script jargon', () => {
+    const doc = parseAuteurScript(CINEMA_TEST_SCRIPT);
+    const meta = extractMetadata(doc);
+    const compiled = compileEvalForPreset('cinema_v1', doc, meta);
+
+    expect(compiled.eligibility.status).toBe('eligible');
+    expect(compiled.plainEnglishSpec).toContain('[SCENE SPECIFICATION]');
+    expect(compiled.plainEnglishSpec).toContain('Chronological Scene Moments:');
+    expect(compiled.plainEnglishSpec).toContain('Camera Setup 1');
+    expect(compiled.plainEnglishSpec).toContain('Sound / non-verbal audio cue:');
+
+    // Zero jargon leaked
+    expect(compiled.plainEnglishSpec).not.toMatch(/\bMacro-State\b/);
+    expect(compiled.plainEnglishSpec).not.toMatch(/\bSub-State\b/);
+    expect(compiled.plainEnglishSpec).not.toContain('ESTABLISH');
+    expect(compiled.plainEnglishSpec).not.toContain('RECALL');
+    expect(compiled.plainEnglishSpec).not.toContain('[ACT');
+    expect(compiled.plainEnglishSpec).not.toContain('LOC01');
+    expect(compiled.plainEnglishSpec).not.toContain('WRD01');
+
+    // Duplicate article/adjective prevention
+    expect(compiled.plainEnglishSpec).toContain('dry dark wool coat');
+    expect(compiled.plainEnglishSpec).not.toContain('@char1');
+    expect(compiled.plainEnglishSpec).not.toContain('@char2');
+  });
+
+  it('extracts framing-only descriptors on bare RECALL and strips transient opening clauses', () => {
+    const cleaned = extractFramingOnlyDescriptor(
+      'Low-angle MS from the shallows toward shore, dark wet silhouette framed against bright silver spray, as the wave crest begins to curl'
+    );
+    expect(cleaned).toBe(
+      'Low-angle MS from the shallows toward shore, dark wet silhouette framed against bright silver spray'
+    );
+
+    const doc = parseAuteurScript(CINEMA_TEST_SCRIPT);
+    const meta = extractMetadata(doc);
+    const compiled = compileEvalForPreset('cinema_v1', doc, meta);
+    const s3Cam = compiled.items.find((it) => it.key === 'm03_cam');
+    expect(s3Cam?.question.instructions).toContain('EWS from pilings');
+    expect(s3Cam?.question.instructions).not.toContain('as fog drifts past');
+  });
+
+  it('uses generalized sound/non-verbal cue phrasing for <...> audio items', () => {
+    const doc = parseAuteurScript(CINEMA_TEST_SCRIPT);
+    const meta = extractMetadata(doc);
+    const compiled = compileEvalForPreset('cinema_v1', doc, meta);
+
+    const sighCheck = compiled.items.find((it) => it.key === 'm03_audio_foley_1');
+    expect(sighCheck).toBeDefined();
+    expect(sighCheck?.question.instructions).toContain('sound or non-verbal audio cue');
+    expect(sighCheck?.question.instructions).toContain('a sharp, ragged exhale');
+  });
+
+  it('adapts dialogue speaker checks for EWS/wide shots, O.S., V.O., and closeups', () => {
+    const doc = parseAuteurScript(CINEMA_TEST_SCRIPT);
+    const meta = extractMetadata(doc);
+    const compiled = compileEvalForPreset('cinema_v1', doc, meta);
+
+    const s1Speaker = compiled.items.find((it) => it.key === 'm01_audio_dlg_1_speaker');
+    const s2OsSpeaker = compiled.items.find((it) => it.key === 'm02_audio_dlg_1_speaker');
+    const s2CuSpeaker = compiled.items.find((it) => it.key === 'm02_audio_dlg_2_speaker');
+    const s2Delivery = compiled.items.find((it) => it.key === 'm02_audio_dlg_2_delivery');
+    const s4VoSpeaker = compiled.items.find((it) => it.key === 'm04_audio_dlg_1_speaker');
+
+    expect(s1Speaker?.question.instructions).toContain("in Maya's voice");
+    expect(s1Speaker?.meta.label).toContain('wide/voice');
+    expect(s2OsSpeaker?.question.instructions).toContain('while Eli remains off-screen');
+    expect(s2CuSpeaker?.question.instructions).toContain('voice and on-screen presence');
+    expect(s2Delivery?.question.instructions).toContain('hoarse whisper');
+    expect(s4VoSpeaker?.question.instructions).toContain("as Maya's voice-over");
+  });
+
+  it('tracks continuous [TRANS] links and HOLD no-cut links accurately', () => {
+    const doc = parseAuteurScript(CINEMA_TEST_SCRIPT);
+    const meta = extractMetadata(doc);
+    const compiled = compileEvalForPreset('cinema_v1', doc, meta);
+
+    const link12 = compiled.items.find((it) => it.key === 'link_m01_m02');
+    const link34 = compiled.items.find((it) => it.key === 'link_m03_m04');
+
+    expect(link12?.meta.subtype).toBe('CONTINUOUS_TRANS');
+    expect(link12?.question.instructions).toContain('NO hard editorial cut');
+    expect(link34?.meta.subtype).toBe('HOLD');
+    expect(link34?.question.instructions).toContain('NO editorial cut');
+  });
+
+  it('supports muteAudio, per-question mutes, and custom questions cleanly', () => {
+    const doc = parseAuteurScript(CINEMA_TEST_SCRIPT);
+    const meta = extractMetadata(doc);
+
+    const muted = compileEvalForPreset('cinema_v1', doc, meta, {
+      muteAudio: true,
+      mutedQuestionKeys: ['aes_location'],
+      customQuestions: [
+        {
+          id: 'cq-1',
+          label: 'Lantern stays left-handed',
+          type: 'noul',
+          instructions: 'Does Maya keep the lantern in her left hand in all shots?',
+          trueDescription: 'Left hand throughout.',
+          falseDescription: 'Switches hands.',
+          enabled: true,
+        },
+        {
+          id: 'cq-disabled',
+          label: 'Disabled question',
+          type: 'noul',
+          instructions: 'Should not run.',
+          enabled: false,
+        },
+      ],
+    });
+
+    expect(muted.activeQuestions['score_audio_and_dialogue']).toBeUndefined();
+    expect(muted.activeQuestions['m01_audio_dlg_1_line']).toBeUndefined();
+    expect(muted.activeQuestions['aes_location']).toBeUndefined();
+    expect(muted.activeQuestions['custom_cq-1']).toBeDefined();
+    expect(muted.activeQuestions['custom_cq-disabled']).toBeUndefined();
+
+    const audioScoreItem = muted.items.find((it) => it.key === 'score_audio_and_dialogue');
+    expect(audioScoreItem?.meta.muted).toBe(true);
+    expect(audioScoreItem?.meta.muteReason).toBe('audio_muted');
+  });
+
+  it('detects empty and audio-only scripts as non-eligible for Cinema Eval', () => {
+    const emptyDoc = parseAuteurScript('[INTENT]\nNothing yet.');
+    expect(checkCinemaEvalEligibility(emptyDoc).status).toBe('empty');
+
+    const audioOnlyScript = `
+[INTENT]
+Two voices on a dark radio frequency.
+
+[EXECUTION]
+@Pilot says {Come in, tower.} -> <radio static crackle> -> (score: low synth hum)
+@Tower says (FILTERED) {Reading you five by five.} -> <mic click>
+    `.trim();
+    const audioDoc = parseAuteurScript(audioOnlyScript);
+    expect(checkCinemaEvalEligibility(audioDoc).status).toBe('audio_only');
+  });
+
+  it('aggregates scores, matrix rows, bands, and cross-run baseline deltas deterministically', () => {
+    const doc = parseAuteurScript(CINEMA_TEST_SCRIPT);
+    const meta = extractMetadata(doc);
+    const compiled = compileEvalForPreset('cinema_v1', doc, meta);
+
+    const makeAnswers = (noulBase: number, overallScore: number): Record<string, EvalAnswer> => {
+      const out: Record<string, EvalAnswer> = {};
+      for (const [key, q] of Object.entries(compiled.activeQuestions)) {
+        if (q.type === 'score') {
+          out[key] = {
+            type: 'score',
+            score: key === 'score_overall_adherence' ? overallScore : 2.5,
+            confidence: 0.9,
+          };
+        } else if (q.type === 'choice') {
+          out[key] = {type: 'choice', choice: 'no_major_failure', confidence: 0.88};
+        } else {
+          out[key] = {
+            type: 'noul',
+            noul: key === 'm01_cam' ? noulBase : 0.85,
+            confidence: 0.85,
+          };
+        }
+      }
+      return out;
+    };
+
+    const baselineReport = buildEvalReport(compiled, makeAnswers(0.35, 1.8));
+    const currentReport = buildEvalReport(compiled, makeAnswers(0.92, 2.75));
+    const delta = computeEvalBaselineDelta(currentReport, baselineReport, 'Take 1');
+
+    expect(classifyNoulProbability(0.7)).toBe('pass');
+    expect(classifyNoulProbability(0.55)).toBe('partial');
+    expect(classifyNoulProbability(0.35)).toBe('fail');
+
+    expect(currentReport.momentRows).toHaveLength(4);
+    expect(currentReport.momentRows[0].cells.CAM.band).toBe('pass');
+    expect(delta.scoreDeltas['score_overall_adherence']).toBeCloseTo(0.95, 3);
+    expect(delta.itemDeltas['m01_cam']).toBeCloseTo(0.57, 3);
+    expect(delta.cellDeltas['1:CAM']).toBeCloseTo(0.57, 3);
+  });
+
+  it('smoke-compiles all bundled Cinema examples cleanly under 1,000 questions', () => {
+    for (const example of BUNDLED_EXAMPLES) {
+      const doc = parseAuteurScript(example.content);
+      const meta = extractMetadata(doc);
+      const compiled = compileEvalForPreset('cinema_v1', doc, meta);
+      expect(compiled.eligibility.status).toBe('eligible');
+      expect(compiled.activeCount).toBeGreaterThan(5);
+      expect(compiled.activeCount).toBeLessThan(1000);
+    }
+  });
+});

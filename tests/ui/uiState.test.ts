@@ -601,6 +601,10 @@ describe('narrow-viewport (< 640px) read-only mode helpers', () => {
       effectiveReadOnly: true,
       effectiveViewMode: 'live',
     });
+    expect(resolveNarrowWorkspaceState(true, false, 'eval')).toEqual({
+      effectiveReadOnly: true,
+      effectiveViewMode: 'live',
+    });
     expect(resolveNarrowWorkspaceState(true, true, 'live')).toEqual({
       effectiveReadOnly: true,
       effectiveViewMode: 'live',
@@ -612,6 +616,10 @@ describe('narrow-viewport (< 640px) read-only mode helpers', () => {
     expect(resolveNarrowWorkspaceState(false, false, 'export')).toEqual({
       effectiveReadOnly: false,
       effectiveViewMode: 'export',
+    });
+    expect(resolveNarrowWorkspaceState(false, false, 'eval')).toEqual({
+      effectiveReadOnly: false,
+      effectiveViewMode: 'eval',
     });
     expect(resolveNarrowWorkspaceState(false, true, 'source')).toEqual({
       effectiveReadOnly: true,

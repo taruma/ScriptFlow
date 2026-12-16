@@ -1,0 +1,631 @@
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {
+  compileEvalForPreset,
+  computeEvalBaselineDelta,
+  type AuteurDocument,
+  type CompiledCinemaEval,
+  type EvalCategory,
+  type EvalCustomQuestion,
+  type EvalDeltaSummary,
+  type ExtractedMetadata,
+} from '../core/index.ts';
+import {
+  runCinemaEval,
+  type EvalResolution,
+  type EvalRunStage,
+  type EvalVideoCacheInfo,
+} from '../services/geminiEval.ts';
+import {
+  buildEvalHistoryBackupExport,
+  buildEvalRunJsonExport,
+  computeSimpleScriptHash,
+  createEvalHistoryId,
+  MAX_AUTO_EVAL_HISTORY,
+  parseEvalHistoryImport,
+  sortEvalHistory,
+  type EvalHistoryRecord,
+} from './evalHistory.ts';
+import {
+  loadScriptEvalPrefs,
+  saveScriptEvalPrefs,
+  type ScriptEvalPrefs,
+} from './evalPrefs.ts';
+import {triggerTextFileDownload} from './scriptFileIO.ts';
+import {scriptLibraryDb} from './scriptLibraryDb.ts';
+import {
+  resolveMacroStateIntervals,
+  type ResolvedTimelineIntervals,
+} from './timeline/index.ts';
+
+export type EvalRunStatus = 'idle' | 'uploading' | 'evaluating' | 'error';
+export type EvalRightTab = 'checklist' | 'results';
+
+export interface UseEvalSessionOptions {
+  doc: AuteurDocument;
+  metadata: ExtractedMetadata;
+  rawText: string;
+  sceneTitle: string;
+  scriptSessionKey: string;
+}
+
+export interface UseEvalSessionResult {
+  compiled: CompiledCinemaEval;
+  currentScriptHash: string;
+  timelineIntervals: ResolvedTimelineIntervals;
+  beatStartSecByMoment: Map<number, number>;
+  prefs: ScriptEvalPrefs;
+  rightTab: EvalRightTab;
+  setRightTab: (tab: EvalRightTab) => void;
+  videoFile: File | null;
+  videoObjectUrl: string | null;
+  videoDurationSec: number | null;
+  setVideoDurationSec: (sec: number | null) => void;
+  activeVideoCache: EvalVideoCacheInfo | null;
+  setVideoFile: (file: File) => void;
+  clearVideoFile: () => void;
+  setResolution: (resolution: EvalResolution) => void;
+  setMuteAudio: (muteAudio: boolean) => void;
+  toggleMuteQuestion: (key: string) => void;
+  toggleMuteCategory: (category: EvalCategory) => void;
+  addCustomQuestion: (question: Omit<EvalCustomQuestion, 'id'>) => void;
+  updateCustomQuestion: (id: string, patch: Partial<EvalCustomQuestion>) => void;
+  deleteCustomQuestion: (id: string) => void;
+  status: EvalRunStatus;
+  stage: EvalRunStage | null;
+  errorMessage: string | null;
+  clearError: () => void;
+  runEval: (params: {
+    apiKey: string;
+    apiKeyFingerprint: string;
+    takeLabel?: string;
+  }) => Promise<EvalHistoryRecord | null>;
+  cancelEval: () => void;
+  allHistoryRuns: EvalHistoryRecord[];
+  scriptHistoryRuns: EvalHistoryRecord[];
+  activeRun: EvalHistoryRecord | null;
+  baselineRun: EvalHistoryRecord | null;
+  deltaSummary: EvalDeltaSummary | null;
+  selectRun: (id: string | null) => void;
+  setBaselineRunId: (id: string | null) => void;
+  togglePinRun: (id: string) => Promise<void>;
+  renameRun: (id: string, takeLabel: string) => Promise<void>;
+  deleteRun: (id: string) => Promise<void>;
+  clearUnpinnedHistory: () => Promise<number>;
+  exportRunJson: (record?: EvalHistoryRecord | null) => boolean;
+  exportHistoryBackup: () => boolean;
+  importHistoryBackup: (rawJson: string) => Promise<{ok: true; importedCount: number} | {ok: false; error: string}>;
+}
+
+export function useEvalSession({
+  doc,
+  metadata,
+  rawText,
+  sceneTitle,
+  scriptSessionKey,
+}: UseEvalSessionOptions): UseEvalSessionResult {
+  const [prefs, setPrefs] = useState<ScriptEvalPrefs>(() =>
+    loadScriptEvalPrefs(scriptSessionKey)
+  );
+  const [rightTab, setRightTab] = useState<EvalRightTab>('checklist');
+
+  const [videoFile, setVideoFileState] = useState<File | null>(null);
+  const [videoObjectUrl, setVideoObjectUrl] = useState<string | null>(null);
+  const [videoDurationSec, setVideoDurationSec] = useState<number | null>(null);
+  const [activeVideoCache, setActiveVideoCache] = useState<EvalVideoCacheInfo | null>(null);
+
+  const [status, setStatus] = useState<EvalRunStatus>('idle');
+  const [stage, setStage] = useState<EvalRunStage | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const [allHistoryRuns, setAllHistoryRuns] = useState<EvalHistoryRecord[]>([]);
+  const [activeRunId, setActiveRunId] = useState<string | null>(null);
+
+  const objectUrlRef = useRef<string | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const prevScriptKeyRef = useRef<string>(scriptSessionKey);
+
+  // Clean up blob object URLs on unmount
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+      if (objectUrlRef.current && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = null;
+      }
+    };
+  }, []);
+
+  // Load persisted IndexedDB history on mount
+  useEffect(() => {
+    let cancelled = false;
+    void scriptLibraryDb.listEvalHistory().then((runs) => {
+      if (cancelled) return;
+      setAllHistoryRuns(runs);
+      const forScript = runs.filter((r) => r.scriptSessionKey === scriptSessionKey);
+      if (forScript.length > 0) {
+        setActiveRunId((prev) => prev ?? forScript[0].id);
+        setRightTab('results');
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+    // Initial hydration only; subsequent switches handled in scriptSessionKey effect
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Switch active script context cleanly
+  useEffect(() => {
+    if (prevScriptKeyRef.current === scriptSessionKey) return;
+    prevScriptKeyRef.current = scriptSessionKey;
+    setPrefs(loadScriptEvalPrefs(scriptSessionKey));
+    setErrorMessage(null);
+    const forScript = allHistoryRuns.filter((r) => r.scriptSessionKey === scriptSessionKey);
+    if (forScript.length > 0) {
+      setActiveRunId(forScript[0].id);
+      setRightTab('results');
+    } else {
+      setActiveRunId(null);
+      setRightTab('checklist');
+    }
+  }, [scriptSessionKey, allHistoryRuns]);
+
+  const updatePrefs = useCallback(
+    (updater: (prev: ScriptEvalPrefs) => ScriptEvalPrefs) => {
+      setPrefs((prev) => saveScriptEvalPrefs(scriptSessionKey, updater(prev)));
+    },
+    [scriptSessionKey]
+  );
+
+  const compiled = useMemo(
+    () =>
+      compileEvalForPreset('cinema_v1', doc, metadata, {
+        muteAudio: prefs.muteAudio,
+        mutedQuestionKeys: prefs.mutedQuestionKeys,
+        customQuestions: prefs.customQuestions,
+      }),
+    [doc, metadata, prefs.muteAudio, prefs.mutedQuestionKeys, prefs.customQuestions]
+  );
+
+  const currentScriptHash = useMemo(() => computeSimpleScriptHash(rawText), [rawText]);
+
+  const timelineIntervals = useMemo(
+    () =>
+      resolveMacroStateIntervals(
+        doc.execution?.beats ?? [],
+        videoDurationSec !== null && Number.isFinite(videoDurationSec) && videoDurationSec > 0
+          ? videoDurationSec
+          : null,
+        {spacingMode: 'natural'}
+      ),
+    [doc.execution?.beats, videoDurationSec]
+  );
+
+  const beatStartSecByMoment = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const iv of timelineIntervals.intervals) {
+      map.set(iv.beatIndex, iv.startSec);
+    }
+    return map;
+  }, [timelineIntervals]);
+
+  const setVideoFile = useCallback((file: File) => {
+    if (objectUrlRef.current && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+    const nextUrl =
+      typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+        ? URL.createObjectURL(file)
+        : null;
+    objectUrlRef.current = nextUrl;
+    setVideoFileState(file);
+    setVideoObjectUrl(nextUrl);
+    setVideoDurationSec(null);
+    setActiveVideoCache(null);
+    setErrorMessage(null);
+  }, []);
+
+  const clearVideoFile = useCallback(() => {
+    if (objectUrlRef.current && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+    setVideoFileState(null);
+    setVideoObjectUrl(null);
+    setVideoDurationSec(null);
+    setActiveVideoCache(null);
+  }, []);
+
+  const setResolution = useCallback(
+    (resolution: EvalResolution) => {
+      updatePrefs((prev) => ({...prev, resolution}));
+    },
+    [updatePrefs]
+  );
+
+  const setMuteAudio = useCallback(
+    (muteAudio: boolean) => {
+      updatePrefs((prev) => ({...prev, muteAudio}));
+    },
+    [updatePrefs]
+  );
+
+  const toggleMuteQuestion = useCallback(
+    (key: string) => {
+      updatePrefs((prev) => {
+        const customMatch = prev.customQuestions.find((cq) => `custom_${cq.id}` === key);
+        if (customMatch) {
+          return {
+            ...prev,
+            customQuestions: prev.customQuestions.map((cq) =>
+              cq.id === customMatch.id ? {...cq, enabled: !cq.enabled} : cq
+            ),
+          };
+        }
+        const exists = prev.mutedQuestionKeys.includes(key);
+        const nextMuted = exists
+          ? prev.mutedQuestionKeys.filter((k) => k !== key)
+          : [...prev.mutedQuestionKeys, key];
+        return {...prev, mutedQuestionKeys: nextMuted};
+      });
+    },
+    [updatePrefs]
+  );
+
+  const toggleMuteCategory = useCallback(
+    (category: EvalCategory) => {
+      const catKeys = compiled.items
+        .filter((it) => it.meta.category === category && !it.meta.isCustom)
+        .map((it) => it.key);
+      if (catKeys.length === 0) return;
+
+      updatePrefs((prev) => {
+        const set = new Set(prev.mutedQuestionKeys);
+        const allCurrentlyMuted = catKeys.every((k) => set.has(k));
+        if (allCurrentlyMuted) {
+          for (const k of catKeys) set.delete(k);
+        } else {
+          for (const k of catKeys) set.add(k);
+        }
+        return {...prev, mutedQuestionKeys: Array.from(set)};
+      });
+    },
+    [compiled.items, updatePrefs]
+  );
+
+  const addCustomQuestion = useCallback(
+    (question: Omit<EvalCustomQuestion, 'id'>) => {
+      const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      updatePrefs((prev) => ({
+        ...prev,
+        customQuestions: [...prev.customQuestions, {...question, id}],
+      }));
+    },
+    [updatePrefs]
+  );
+
+  const updateCustomQuestion = useCallback(
+    (id: string, patch: Partial<EvalCustomQuestion>) => {
+      updatePrefs((prev) => ({
+        ...prev,
+        customQuestions: prev.customQuestions.map((cq) =>
+          cq.id === id ? {...cq, ...patch} : cq
+        ),
+      }));
+    },
+    [updatePrefs]
+  );
+
+  const deleteCustomQuestion = useCallback(
+    (id: string) => {
+      updatePrefs((prev) => ({
+        ...prev,
+        customQuestions: prev.customQuestions.filter((cq) => cq.id !== id),
+      }));
+    },
+    [updatePrefs]
+  );
+
+  const scriptHistoryRuns = useMemo(
+    () => allHistoryRuns.filter((r) => r.scriptSessionKey === scriptSessionKey),
+    [allHistoryRuns, scriptSessionKey]
+  );
+
+  const activeRun = useMemo(() => {
+    if (!activeRunId) return null;
+    return allHistoryRuns.find((r) => r.id === activeRunId) ?? null;
+  }, [allHistoryRuns, activeRunId]);
+
+  const baselineRun = useMemo(() => {
+    if (!prefs.baselineRunId) return null;
+    if (prefs.baselineRunId === activeRunId) return null;
+    return allHistoryRuns.find((r) => r.id === prefs.baselineRunId) ?? null;
+  }, [allHistoryRuns, prefs.baselineRunId, activeRunId]);
+
+  const deltaSummary = useMemo(() => {
+    if (!activeRun || !baselineRun) return null;
+    const label =
+      baselineRun.takeLabel ||
+      new Date(baselineRun.createdAt).toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    return computeEvalBaselineDelta(activeRun.report, baselineRun.report, label);
+  }, [activeRun, baselineRun]);
+
+  const runEval = useCallback(
+    async ({
+      apiKey,
+      apiKeyFingerprint,
+      takeLabel,
+    }: {
+      apiKey: string;
+      apiKeyFingerprint: string;
+      takeLabel?: string;
+    }): Promise<EvalHistoryRecord | null> => {
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
+      setErrorMessage(null);
+      setStatus('uploading');
+      setStage('uploading');
+
+      // Use live clip cache first, or fall back to active historical run's cached URI when re-running without replacing clip
+      let cachedForRun: EvalVideoCacheInfo | null = activeVideoCache;
+      if (
+        !cachedForRun &&
+        !videoFile &&
+        activeRun?.videoMeta.geminiFileUri &&
+        activeRun.videoMeta.geminiFileExpiresAtMs &&
+        activeRun.videoMeta.apiKeyFingerprint
+      ) {
+        cachedForRun = {
+          uri: activeRun.videoMeta.geminiFileUri,
+          name: activeRun.videoMeta.geminiFileName ?? '',
+          mimeType: activeRun.videoMeta.mimeType,
+          expiresAtMs: activeRun.videoMeta.geminiFileExpiresAtMs,
+          apiKeyFingerprint: activeRun.videoMeta.apiKeyFingerprint,
+        };
+      }
+
+      try {
+        const result = await runCinemaEval({
+          apiKey,
+          apiKeyFingerprint,
+          compiled,
+          video: {
+            file: videoFile,
+            cached: cachedForRun,
+            resolution: prefs.resolution,
+          },
+          signal: controller.signal,
+          onStageChange: (nextStage) => {
+            setStage(nextStage);
+            setStatus(nextStage === 'uploading' ? 'uploading' : 'evaluating');
+          },
+        });
+
+        setActiveVideoCache(result.videoCache);
+
+        const defaultTakeNumber = scriptHistoryRuns.length + 1;
+        const cleanTake = takeLabel?.trim() || `Take ${defaultTakeNumber}`;
+        const now = Date.now();
+        const record: EvalHistoryRecord = {
+          id: createEvalHistoryId(),
+          schemaVersion: 1,
+          createdAt: now,
+          scriptSessionKey,
+          scriptTitleSnapshot: sceneTitle || 'Untitled Scene',
+          scriptHash: currentScriptHash,
+          takeLabel: cleanTake,
+          presetId: compiled.presetId,
+          resolution: prefs.resolution,
+          muteAudio: prefs.muteAudio,
+          mutedQuestionKeys: [...prefs.mutedQuestionKeys],
+          customQuestions: prefs.customQuestions.map((cq) => ({...cq})),
+          videoMeta: {
+            fileName: videoFile?.name ?? activeRun?.videoMeta.fileName ?? 'cloud-clip.mp4',
+            sizeBytes: videoFile?.size ?? activeRun?.videoMeta.sizeBytes ?? 0,
+            mimeType: result.videoCache.mimeType,
+            ...(videoDurationSec !== null ? {durationSec: videoDurationSec} : {}),
+            geminiFileUri: result.videoCache.uri,
+            geminiFileName: result.videoCache.name,
+            geminiFileExpiresAtMs: result.videoCache.expiresAtMs,
+            apiKeyFingerprint: result.videoCache.apiKeyFingerprint,
+          },
+          report: result.report,
+          trace: result.trace,
+          ...(result.usage ? {usage: result.usage} : {}),
+          estimatedCostUsd: result.estimatedCostUsd,
+          costText: result.costText,
+          durationMs: result.durationMs,
+        };
+
+        const saved = await scriptLibraryDb.saveEvalHistoryRun(record, {
+          maxAuto: MAX_AUTO_EVAL_HISTORY,
+        });
+        const refreshed = await scriptLibraryDb.listEvalHistory();
+        setAllHistoryRuns(refreshed);
+        setActiveRunId(saved.id);
+        setRightTab('results');
+        setStatus('idle');
+        setStage(null);
+        return saved;
+      } catch (err) {
+        if (controller.signal.aborted) {
+          setStatus('idle');
+          setStage(null);
+          return null;
+        }
+        const msg = err instanceof Error ? err.message : 'Evaluation failed.';
+        setErrorMessage(msg);
+        setStatus('error');
+        setStage(null);
+        return null;
+      } finally {
+        if (abortControllerRef.current === controller) {
+          abortControllerRef.current = null;
+        }
+      }
+    },
+    [
+      activeRun,
+      activeVideoCache,
+      compiled,
+      currentScriptHash,
+      prefs.customQuestions,
+      prefs.muteAudio,
+      prefs.mutedQuestionKeys,
+      prefs.resolution,
+      sceneTitle,
+      scriptHistoryRuns.length,
+      scriptSessionKey,
+      videoDurationSec,
+      videoFile,
+    ]
+  );
+
+  const cancelEval = useCallback(() => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setStatus('idle');
+    setStage(null);
+  }, []);
+
+  const clearError = useCallback(() => {
+    setErrorMessage(null);
+    if (status === 'error') {
+      setStatus('idle');
+    }
+  }, [status]);
+
+  const selectRun = useCallback((id: string | null) => {
+    setActiveRunId(id);
+    if (id) {
+      setRightTab('results');
+    }
+  }, []);
+
+  const setBaselineRunId = useCallback(
+    (id: string | null) => {
+      updatePrefs((prev) => ({...prev, baselineRunId: id}));
+    },
+    [updatePrefs]
+  );
+
+  const togglePinRun = useCallback(async (id: string) => {
+    const existing = allHistoryRuns.find((r) => r.id === id);
+    if (!existing) return;
+    await scriptLibraryDb.updateEvalHistoryMeta(id, {pinned: !existing.pinned});
+    const refreshed = await scriptLibraryDb.listEvalHistory();
+    setAllHistoryRuns(refreshed);
+  }, [allHistoryRuns]);
+
+  const renameRun = useCallback(async (id: string, takeLabel: string) => {
+    await scriptLibraryDb.updateEvalHistoryMeta(id, {takeLabel: takeLabel.trim()});
+    const refreshed = await scriptLibraryDb.listEvalHistory();
+    setAllHistoryRuns(refreshed);
+  }, []);
+
+  const deleteRun = useCallback(
+    async (id: string) => {
+      await scriptLibraryDb.deleteEvalHistoryRun(id);
+      const refreshed = await scriptLibraryDb.listEvalHistory();
+      setAllHistoryRuns(refreshed);
+      if (activeRunId === id) {
+        const nextForScript = refreshed.find((r) => r.scriptSessionKey === scriptSessionKey);
+        setActiveRunId(nextForScript?.id ?? null);
+      }
+      if (prefs.baselineRunId === id) {
+        setBaselineRunId(null);
+      }
+    },
+    [activeRunId, prefs.baselineRunId, scriptSessionKey, setBaselineRunId]
+  );
+
+  const clearUnpinnedHistory = useCallback(async () => {
+    const count = await scriptLibraryDb.clearUnpinnedEvalHistory();
+    const refreshed = await scriptLibraryDb.listEvalHistory();
+    setAllHistoryRuns(sortEvalHistory(refreshed));
+    if (activeRunId && !refreshed.some((r) => r.id === activeRunId)) {
+      const nextForScript = refreshed.find((r) => r.scriptSessionKey === scriptSessionKey);
+      setActiveRunId(nextForScript?.id ?? null);
+    }
+    return count;
+  }, [activeRunId, scriptSessionKey]);
+
+  const exportRunJson = useCallback(
+    (record?: EvalHistoryRecord | null) => {
+      const target = record ?? activeRun;
+      if (!target) return false;
+      const built = buildEvalRunJsonExport(target);
+      return triggerTextFileDownload(built.filename, built.content, built.mimeType);
+    },
+    [activeRun]
+  );
+
+  const exportHistoryBackup = useCallback(() => {
+    const built = buildEvalHistoryBackupExport(allHistoryRuns);
+    return triggerTextFileDownload(built.filename, built.content, built.mimeType);
+  }, [allHistoryRuns]);
+
+  const importHistoryBackup = useCallback(
+    async (
+      rawJson: string
+    ): Promise<{ok: true; importedCount: number} | {ok: false; error: string}> => {
+      const parsed = parseEvalHistoryImport(rawJson);
+      if (!parsed.ok) return parsed;
+      await scriptLibraryDb.bulkPutEvalHistory(parsed.runs);
+      const refreshed = await scriptLibraryDb.listEvalHistory();
+      setAllHistoryRuns(refreshed);
+      return {ok: true, importedCount: parsed.runs.length};
+    },
+    []
+  );
+
+  return {
+    compiled,
+    currentScriptHash,
+    timelineIntervals,
+    beatStartSecByMoment,
+    prefs,
+    rightTab,
+    setRightTab,
+    videoFile,
+    videoObjectUrl,
+    videoDurationSec,
+    setVideoDurationSec,
+    activeVideoCache,
+    setVideoFile,
+    clearVideoFile,
+    setResolution,
+    setMuteAudio,
+    toggleMuteQuestion,
+    toggleMuteCategory,
+    addCustomQuestion,
+    updateCustomQuestion,
+    deleteCustomQuestion,
+    status,
+    stage,
+    errorMessage,
+    clearError,
+    runEval,
+    cancelEval,
+    allHistoryRuns,
+    scriptHistoryRuns,
+    activeRun,
+    baselineRun,
+    deltaSummary,
+    selectRun,
+    setBaselineRunId,
+    togglePinRun,
+    renameRun,
+    deleteRun,
+    clearUnpinnedHistory,
+    exportRunJson,
+    exportHistoryBackup,
+    importHistoryBackup,
+  };
+}

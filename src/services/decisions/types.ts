@@ -78,24 +78,63 @@ export interface NoulDecisionQuestionPayload {
   };
 }
 
+export interface ChoiceDecisionQuestionPayload {
+  type: 'choice';
+  instructions: string;
+  criteria: Record<string, string>;
+}
+
+export interface ScoreDecisionQuestionPayload {
+  type: 'score';
+  instructions: string;
+  criteria: string[];
+}
+
+export type DecisionQuestionPayload =
+  | NoulDecisionQuestionPayload
+  | ChoiceDecisionQuestionPayload
+  | ScoreDecisionQuestionPayload;
+
 export interface DecisionNoulAnswerLike {
   type: 'noul';
   noul: number;
   confidence: number;
 }
 
+export interface DecisionChoiceAnswerLike {
+  type: 'choice';
+  choice: string;
+  confidence?: number;
+  probabilities?: Record<string, number>;
+}
+
+export interface DecisionScoreAnswerLike {
+  type: 'score';
+  score: number;
+  confidence?: number;
+  probabilities?: number[];
+}
+
+export type DecisionAnswerLike =
+  | DecisionNoulAnswerLike
+  | DecisionChoiceAnswerLike
+  | DecisionScoreAnswerLike;
+
 export interface DecisionResponseLike {
-  answers?: Record<string, DecisionNoulAnswerLike | {type: string; [key: string]: unknown}>;
+  answers?: Record<
+    string,
+    DecisionAnswerLike | {type: string; [key: string]: unknown}
+  >;
   usage?: Record<string, unknown>;
 }
 
-export interface DecisionsClientLike {
+export interface DecisionsClientLike<Q = NoulDecisionQuestionPayload> {
   decisions: {
     create(
       params: {
         model: string;
         input: string | Array<Record<string, unknown>>;
-        questions: Record<string, NoulDecisionQuestionPayload>;
+        questions: Record<string, Q>;
       },
       options?: {signal?: AbortSignal}
     ): Promise<DecisionResponseLike>;

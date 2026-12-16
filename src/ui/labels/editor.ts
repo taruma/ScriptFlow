@@ -19,6 +19,8 @@ export const EDITOR_LABELS = {
     graphMode: 'Graph',
     timelineMode: 'Timeline',
     exportMode: 'Export',
+    evalMode: 'Eval',
+    evalModeTitle: 'Evaluate generated video adherence against your Cinema Auteur Script',
     fileButton: 'File',
     fileMenuAria: 'File actions',
     fileMenuScriptHeader: 'Script & History',

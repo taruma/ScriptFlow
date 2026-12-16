@@ -7,6 +7,12 @@ import {
   type AiSessionRecord,
 } from '../ai/sessionStore.ts';
 import {
+  isValidStoredEvalHistory,
+  sanitizeEvalHistoryRecord,
+  sortEvalHistory,
+  type EvalHistoryRecord,
+} from '../evalHistory.ts';
+import {
   isValidStoredPromptExportHistory,
   sanitizePromptExportHistoryRecord,
   sortPromptExportHistory,
@@ -17,6 +23,9 @@ import {
   AI_SESSIONS_SCRIPT_KEY_INDEX,
   AI_SESSIONS_STORE_NAME,
   AI_SESSIONS_UPDATED_AT_INDEX,
+  EVAL_HISTORY_CREATED_AT_INDEX,
+  EVAL_HISTORY_SCRIPT_KEY_INDEX,
+  EVAL_HISTORY_STORE_NAME,
   PROMPT_EXPORT_HISTORY_CREATED_AT_INDEX,
   PROMPT_EXPORT_HISTORY_SCRIPT_KEY_INDEX,
   PROMPT_EXPORT_HISTORY_STORE_NAME,
@@ -163,6 +172,31 @@ export function openIndexedDb(factory: IDBFactory, dbName: string): Promise<IDBD
         promptHistoryStore.createIndex(
           PROMPT_EXPORT_HISTORY_SCRIPT_KEY_INDEX,
           PROMPT_EXPORT_HISTORY_SCRIPT_KEY_INDEX,
+          {unique: false}
+        );
+      }
+
+      let evalHistoryStore: IDBObjectStore;
+      if (!db.objectStoreNames.contains(EVAL_HISTORY_STORE_NAME)) {
+        evalHistoryStore = db.createObjectStore(EVAL_HISTORY_STORE_NAME, {
+          keyPath: 'id',
+        });
+      } else {
+        evalHistoryStore = request.transaction!.objectStore(EVAL_HISTORY_STORE_NAME);
+      }
+
+      if (!evalHistoryStore.indexNames.contains(EVAL_HISTORY_CREATED_AT_INDEX)) {
+        evalHistoryStore.createIndex(
+          EVAL_HISTORY_CREATED_AT_INDEX,
+          EVAL_HISTORY_CREATED_AT_INDEX,
+          {unique: false}
+        );
+      }
+
+      if (!evalHistoryStore.indexNames.contains(EVAL_HISTORY_SCRIPT_KEY_INDEX)) {
+        evalHistoryStore.createIndex(
+          EVAL_HISTORY_SCRIPT_KEY_INDEX,
+          EVAL_HISTORY_SCRIPT_KEY_INDEX,
           {unique: false}
         );
       }
@@ -982,5 +1016,157 @@ export function idbClearUnpinnedPromptExportHistory(db: IDBDatabase): Promise<nu
       reject(tx.error ?? new Error('Failed to clear unpinned prompt export history.'));
     tx.onabort = () =>
       reject(tx.error ?? new Error('Clear unpinned prompt export history transaction aborted.'));
+  });
+}
+
+export function idbListEvalHistory(db: IDBDatabase): Promise<EvalHistoryRecord[]> {
+  if (!db.objectStoreNames.contains(EVAL_HISTORY_STORE_NAME)) {
+    return Promise.reject(new Error('Missing evalHistory object store.'));
+  }
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(EVAL_HISTORY_STORE_NAME, 'readonly');
+    const store = tx.objectStore(EVAL_HISTORY_STORE_NAME);
+    const index = store.index(EVAL_HISTORY_CREATED_AT_INDEX);
+    const req = index.openCursor(null, 'prev');
+    const results: EvalHistoryRecord[] = [];
+
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (cursor) {
+        if (isValidStoredEvalHistory(cursor.value)) {
+          results.push(sanitizeEvalHistoryRecord(cursor.value));
+        }
+        cursor.continue();
+      } else {
+        resolve(sortEvalHistory(results));
+      }
+    };
+    req.onerror = () => reject(req.error ?? new Error('Failed to list eval history.'));
+  });
+}
+
+export function idbPutEvalHistoryAndPrune(
+  db: IDBDatabase,
+  record: EvalHistoryRecord,
+  pruneIds: readonly string[]
+): Promise<EvalHistoryRecord> {
+  if (!db.objectStoreNames.contains(EVAL_HISTORY_STORE_NAME)) {
+    return Promise.reject(new Error('Missing evalHistory object store.'));
+  }
+  const clean = sanitizeEvalHistoryRecord(record);
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(EVAL_HISTORY_STORE_NAME, 'readwrite');
+    const store = tx.objectStore(EVAL_HISTORY_STORE_NAME);
+    store.put(clean);
+    for (const pruneId of pruneIds) {
+      if (pruneId !== clean.id) {
+        store.delete(pruneId);
+      }
+    }
+    tx.oncomplete = () => resolve(clean);
+    tx.onerror = () => reject(tx.error ?? new Error('Failed to save eval run.'));
+    tx.onabort = () => reject(tx.error ?? new Error('Eval run save transaction aborted.'));
+  });
+}
+
+export function idbBulkPutEvalHistory(
+  db: IDBDatabase,
+  records: readonly EvalHistoryRecord[]
+): Promise<EvalHistoryRecord[]> {
+  if (records.length === 0) {
+    return Promise.resolve([]);
+  }
+  if (!db.objectStoreNames.contains(EVAL_HISTORY_STORE_NAME)) {
+    return Promise.reject(new Error('Missing evalHistory object store.'));
+  }
+  const cleanList = records.map(sanitizeEvalHistoryRecord);
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(EVAL_HISTORY_STORE_NAME, 'readwrite');
+    const store = tx.objectStore(EVAL_HISTORY_STORE_NAME);
+    for (const item of cleanList) {
+      store.put(item);
+    }
+    tx.oncomplete = () => resolve(cleanList);
+    tx.onerror = () => reject(tx.error ?? new Error('Failed to save eval history runs.'));
+    tx.onabort = () => reject(tx.error ?? new Error('Eval history bulk save transaction aborted.'));
+  });
+}
+
+export function idbUpdateEvalHistoryMeta(
+  db: IDBDatabase,
+  id: string,
+  patch: {pinned?: boolean; takeLabel?: string}
+): Promise<EvalHistoryRecord | null> {
+  if (!db.objectStoreNames.contains(EVAL_HISTORY_STORE_NAME)) {
+    return Promise.reject(new Error('Missing evalHistory object store.'));
+  }
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(EVAL_HISTORY_STORE_NAME, 'readwrite');
+    const store = tx.objectStore(EVAL_HISTORY_STORE_NAME);
+    const req = store.get(id);
+    let updated: EvalHistoryRecord | null = null;
+
+    req.onsuccess = () => {
+      if (!isValidStoredEvalHistory(req.result)) {
+        return;
+      }
+      const existing = sanitizeEvalHistoryRecord(req.result);
+      const next = sanitizeEvalHistoryRecord({
+        ...existing,
+        ...(patch.pinned !== undefined ? {pinned: patch.pinned} : {}),
+        ...(patch.takeLabel !== undefined ? {takeLabel: patch.takeLabel} : {}),
+      });
+      if (patch.pinned === false) {
+        delete next.pinned;
+      }
+      updated = next;
+      store.put(next);
+    };
+    req.onerror = () => reject(req.error ?? new Error('Failed to update eval run.'));
+    tx.oncomplete = () => resolve(updated);
+    tx.onerror = () => reject(tx.error ?? new Error('Failed to update eval run.'));
+    tx.onabort = () => reject(tx.error ?? new Error('Eval run update transaction aborted.'));
+  });
+}
+
+export function idbDeleteEvalHistoryRun(db: IDBDatabase, id: string): Promise<void> {
+  if (!db.objectStoreNames.contains(EVAL_HISTORY_STORE_NAME)) {
+    return Promise.reject(new Error('Missing evalHistory object store.'));
+  }
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(EVAL_HISTORY_STORE_NAME, 'readwrite');
+    tx.objectStore(EVAL_HISTORY_STORE_NAME).delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('Failed to delete eval run.'));
+    tx.onabort = () => reject(tx.error ?? new Error('Eval run delete transaction aborted.'));
+  });
+}
+
+export function idbClearUnpinnedEvalHistory(db: IDBDatabase): Promise<number> {
+  if (!db.objectStoreNames.contains(EVAL_HISTORY_STORE_NAME)) {
+    return Promise.reject(new Error('Missing evalHistory object store.'));
+  }
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(EVAL_HISTORY_STORE_NAME, 'readwrite');
+    const store = tx.objectStore(EVAL_HISTORY_STORE_NAME);
+    const req = store.openCursor();
+    let deletedCount = 0;
+
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (cursor) {
+        const val = cursor.value as {pinned?: unknown} | undefined;
+        if (val?.pinned !== true) {
+          cursor.delete();
+          deletedCount += 1;
+        }
+        cursor.continue();
+      }
+    };
+    req.onerror = () => reject(req.error ?? new Error('Failed to clear unpinned eval history.'));
+    tx.oncomplete = () => resolve(deletedCount);
+    tx.onerror = () => reject(tx.error ?? new Error('Failed to clear unpinned eval history.'));
+    tx.onabort = () =>
+      reject(tx.error ?? new Error('Clear unpinned eval history transaction aborted.'));
   });
 }
