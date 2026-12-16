@@ -10,16 +10,16 @@
 </div>
 
 <p align="center">
-  <a href="docs/release/v1.4.0.md"><img src="https://img.shields.io/badge/version-1.4.0-blue.svg?style=flat-square" alt="ScriptFlow v1.4.0" /></a>
+  <a href="docs/release/v1.5.0.md"><img src="https://img.shields.io/badge/version-1.5.0-blue.svg?style=flat-square" alt="ScriptFlow v1.5.0" /></a>
   <a href="docs/GRAMMAR_CONTRACT.md"><img src="https://img.shields.io/badge/Auteur_Script-v0.4.0-emerald.svg?style=flat-square" alt="Auteur Script v0.4.0" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-yellow.svg?style=flat-square" alt="License MIT" /></a>
-  <a href="#for-developers--contributors"><img src="https://img.shields.io/badge/tests-516%20passed-brightgreen.svg?style=flat-square" alt="Vitest 516 Passed" /></a>
+  <a href="#for-developers--contributors"><img src="https://img.shields.io/badge/tests-554%20passed-brightgreen.svg?style=flat-square" alt="Vitest 554 Passed" /></a>
 </p>
 
 <p align="center">
   <a href="#why-auteur-script"><strong>✨ Why Auteur Script</strong></a> •
   <a href="#your-first-auteur-script-in-60-seconds"><strong>✍️ 60-Second Guide</strong></a> •
-  <a href="#how-scriptflow-brings-auteur-script-to-life"><strong>🎛️ The 5 Views</strong></a> •
+  <a href="#how-scriptflow-brings-auteur-script-to-life"><strong>🎛️ The 6 Views</strong></a> •
   <a href="#take-auteur-script-everywhere-agent-skill"><strong>🤖 Agent Skill</strong></a> •
   <a href="#quickstart"><strong>🚀 Quickstart</strong></a>
 </p>
@@ -101,7 +101,7 @@ Audio: soft refrigerator hum, distant rain pattering on window glass
 
 ## How ScriptFlow Brings Auteur Script to Life
 
-Switch freely between **5 views** at the top of the workspace—every view reads directly from your **Auteur Script** plain text and updates in real time:
+Switch freely between **6 views** at the top of the workspace—every view reads directly from your **Auteur Script** plain text and updates in real time:
 
 ### 1. `Live` — Guided Staging & Execution Editor
 Write **Staging** on the left and **Execution** on the right with a resizable split divider. Break Macro-State lines into indented `↳` Sub-States, reorder with drag-and-drop, and hover subtle margin dots for instant continuity hints.
@@ -130,6 +130,11 @@ Turn your **Auteur Script** into ready-to-use outputs:
 - **Portable Packs & History:** Share export recipes as `.json` packs and revisit past AI rewrites anytime.
 
 <p align="center"><img src="public/preview-export.jpg" alt="ScriptFlow Export Studio showing Rules sidebar and formatted Markdown preview" width="880" /></p>
+
+### 6. `Eval` — Post-Generation Video Evaluation
+Drop in a generated video clip and evaluate how faithfully it followed your **Auteur Script**:
+- **Plain-English Spec & Off-Script Gate:** Translates your script into zero-jargon checks with a `Scene & Premise Match` gate, holistic `0–3` adherence scorecards, and a `Primary Failure Mode` diagnostic.
+- **Telemetry & Signal Matrix:** Inspect probability distributions, `Temporal Drift (M1 → Mn)`, an interactive `[TRACK] × [S1..Sn]` heatmap (`DIALOGUE`, `FOLEY`, `SCORE`, and dynamic `[TAG]` tracks) with `Ignore Audio` / `Tracks & Moments` scope filters, and IndexedDB `v6` run history with baseline `±Δ` comparisons.
 
 ---
 
@@ -208,7 +213,7 @@ Open `http://localhost:3000` in your browser, open any of the **6 example script
 <summary><strong>🛠️ Expand technical details, commands, architecture, JSON IR, and full documentation map</strong></summary>
 
 ### Version Separation
-- **ScriptFlow Application (`v1.4.0`):** Tracks the editor UI, Graph View, Timeline View, Prompt Export Studio, local Library & Version History, and BYOK AI Assistant in `package.json`, [`CHANGELOG.md`](CHANGELOG.md), and [`docs/release/v1.4.0.md`](docs/release/v1.4.0.md).
+- **ScriptFlow Application (`v1.5.0`):** Tracks the editor UI, Graph View, Timeline View, Prompt Export Studio, Video Evaluation (`Eval`), local Library & Version History, and BYOK AI Assistant in `package.json`, [`CHANGELOG.md`](CHANGELOG.md), and [`docs/release/v1.5.0.md`](docs/release/v1.5.0.md).
 - **Auteur Script Specification (`v0.4.0` — Locked):** Tracks the canonical inline syntax, deterministic Script Supervisor linter, and programmatic JSON IR schema (`AUTEUR_IR_SCHEMA_VERSION = "0.4.0"`) separately in [`docs/SPEC_CHANGELOG.md`](docs/SPEC_CHANGELOG.md).
 
 ### Available Commands
@@ -216,7 +221,7 @@ Open `http://localhost:3000` in your browser, open any of the **6 example script
 | Command | Task | Description |
 | :--- | :--- | :--- |
 | `npm run dev` | **Local Studio** | Starts Vite development server at `http://localhost:3000` |
-| `npm test` | **Unit Test Suite** | Runs `516` deterministic tests across `43` files via Vitest |
+| `npm test` | **Unit Test Suite** | Runs `554` deterministic tests across `46` files via Vitest |
 | `npm run lint` | **Type Check** | Runs strict TypeScript type-checking (`tsc --noEmit`) |
 | `npm run build` | **Typecheck & Bundle** | Runs `tsc --noEmit && vite build` to emit `dist/` |
 | `npm run preview` | **Preview Build** | Serves the production Vite build locally |
@@ -227,8 +232,8 @@ ScriptFlow enforces a strict pure-core boundary: **`src/core/` contains zero Rea
 
 ```mermaid
 graph TD
-  L1["Pure Core Engine (src/core/: AST, Parser, Highlighter, Extractor, Linter, History, JSON IR/Patch/Slicer)"] --> L2["Services & UI State (src/services/: AI Knowledge, Tools, Gemini · src/ui/: Library, Graph Layout, Labels, Settings)"]
-  L2 --> L3["Presentational React Shell (src/components/: Live 40/60, Graph View, Timeline View, Source, Export Studio, Library, History, AI Canvas, Debug)"]
+  L1["Pure Core Engine (src/core/: AST, Parser, Highlighter, Extractor, Linter, History, JSON IR/Patch/Slicer, Eval)"] --> L2["Services & UI State (src/services/: AI Knowledge, Tools, Gemini · src/ui/: Library, Graph Layout, Labels, Settings)"]
+  L2 --> L3["Presentational React Shell (src/components/: Live 40/60, Graph View, Timeline View, Source, Export Studio, Eval, Library, History, AI Canvas, Debug)"]
 ```
 
 - **Programmatic IR & Patch Engine:** Pure TypeScript + Zod `AuteurScriptIR`, `AuteurEnvelope`, transactional `applyAuteurPatch()`, `projectAuteurPatchPreview()`, Composable Lens Slicer (`AUDIT_LENS_PRESETS`), `getAuteurJsonSchemas()`, and a zero-cost-when-closed 5-tab Debug Drawer.
@@ -238,18 +243,19 @@ graph TD
 * **UI & Styling:** [React 19](https://react.dev/), [Tailwind CSS v4](https://tailwindcss.com/), [Lucide React](https://lucide.dev/), [Vite 8](https://vite.dev/)
 * **Graph View & Drag-and-Drop:** [React Flow (`@xyflow/react`)](https://reactflow.dev/) (`v13`), [`@dnd-kit`](https://dndkit.com/)
 * **Optional AI Runtime (BYOK):** [`@google/genai`](https://github.com/googleapis/js-genai) (Interactions API, `v1beta` Decisions API, Files API)
-* **Local Persistence & Testing:** Browser IndexedDB + `localStorage`, [Vitest](https://vitest.dev/) (`516` tests across `43` files)
+* **Local Persistence & Testing:** Browser IndexedDB + `localStorage`, [Vitest](https://vitest.dev/) (`554` tests across `46` files)
 
 ### Full Documentation Sitemap
 
 | Document | Purpose |
 |---|---|
+| [`docs/release/v1.5.0.md`](docs/release/v1.5.0.md) | **ScriptFlow `v1.5.0`** release notes (Video Evaluation `Eval` View, Multi-Key BYOK & `gemini-decision-2`, Folder Styles, Multi-`[CAM]` Timeline, `scene_continuation` `0.4.0-k11`). |
 | [`docs/release/v1.4.0.md`](docs/release/v1.4.0.md) | **ScriptFlow `v1.4.0`** release notes (3-Column Prompt Export Studio, Library Topology & Family Archive, `drone_pov`, Craft Pack `0.4.0-k10`). |
 | [`docs/release/v1.3.0.md`](docs/release/v1.3.0.md) | **ScriptFlow `v1.3.0`** release notes (Temporal Score Timeline View, AI & Studio Usage Dashboard, Context Profiles, Timestamps, Named Cameras). |
 | [`docs/release/v1.2.0.md`](docs/release/v1.2.0.md) | **ScriptFlow `v1.2.0`** release notes (3-Pane Library & Archive, Asset Library, `Plan · Write · Audit`, 7-Tool Harness, Attachments & Cache Telemetry). |
 | [`docs/release/v1.1.0.md`](docs/release/v1.1.0.md) | **ScriptFlow `v1.1.0`** release notes (AI Session History, Cache-Stable 3-Zone Prompts, Stepped `ask_question`, URL Deep-Linking). |
 | [`docs/release/v1.0.0.md`](docs/release/v1.0.0.md) | **ScriptFlow `v1.0.0`** initial release notes, feature overview, and verification summary. |
-| [`CHANGELOG.md`](CHANGELOG.md) | Keep-a-Changelog application release history (`v1.4.0`). |
+| [`CHANGELOG.md`](CHANGELOG.md) | Keep-a-Changelog application release history (`v1.5.0`). |
 | [`AGENTS.md`](AGENTS.md) | Operational engineering contract, architectural invariants, extension recipes, and Definition of Done. |
 | [`docs/SPEC_CHANGELOG.md`](docs/SPEC_CHANGELOG.md) | Version history for the Auteur Script `v0.4.0` grammar, linter, and JSON IR specification. |
 | [`docs/GLOSSARY.md`](docs/GLOSSARY.md) | Authoritative Auteur Script vocabulary (`Macro-Block`, `Macro-State`, `Sub-State`, `Sub-State Tag`, inline `[BLOCK]`) mapped to `src/core/types.ts`. |
@@ -276,7 +282,7 @@ graph TD
 * **Attribution**: If ScriptFlow inspires your writing, toolmaking, or cinema study, a shout-out or link back to [github.com/taruma/ScriptFlow](https://github.com/taruma/ScriptFlow) is always appreciated!
 
 > [!WARNING]
-> **Vibe-Coded Disclaimer**: This software was built through exploratory AI-assisted pair programming and rapid iterations. While backed by 516 unit tests and strict TypeScript checks, always back up important scripts (via `File ▾ → Backup All Scripts`).
+> **Vibe-Coded Disclaimer**: This software was built through exploratory AI-assisted pair programming and rapid iterations. While backed by 554 unit tests and strict TypeScript checks, always back up important scripts (via `File ▾ → Backup All Scripts`).
 
 ---
 
