@@ -1,102 +1,342 @@
 [
   {
+    "file": "scriptflow_halfway-up.json",
+    "topology": "Multi-Cam Coverage",
+    "category": "Comedy-Drama",
+    "summary": "Dry, deadpan hillside cycling buddy scene moving from dwarfed EWS silhouettes to tighter coverage with strict two-hand brake tracking.",
+    "clipUrl": "https://studio.taruma.my.id/?tab=extras&clip=2026-12-14-halfway-up",
+    "tags": [
+      "multi-cam",
+      "comedy-drama",
+      "scale-restraint"
+    ],
+    "overridesById": {
+      "script-example-halfway-up": {
+        "slug": "halfway-up",
+        "branchNote": "Multi-cam buddy comedy · EWS silhouette scale & two-hand brake tracking",
+        "attachToSkills": [
+          "draft_craft"
+        ]
+      }
+    }
+  },
+  {
+    "file": "scriptflow_edges-in-the-wind.json",
+    "topology": "Continuous Moving Oner",
+    "category": "Atmospheric",
+    "summary": "Dialogue-free wide-angle skating oner across mirror-smooth alpine ice at dusk driven entirely by physical glide and <foley>.",
+    "clipUrl": "https://studio.taruma.my.id/?tab=extras&clip=2026-12-14-edges-in-the-wind",
+    "tags": [
+      "oner",
+      "wordless",
+      "atmospheric"
+    ],
+    "overridesById": {
+      "script-example-edges-in-the-wind": {
+        "slug": "edges-in-the-wind",
+        "branchNote": "Wordless continuous oner · perpetual motion & tactile ice <foley>",
+        "attachToSkills": [
+          "draft_craft"
+        ]
+      }
+    }
+  },
+  {
     "file": "scriptflow_the-grand-continental.json",
     "topology": "Discontinuous Montage",
     "category": "Comedy",
     "summary": "Deadpan 1850s European caper montage using LOC/wardrobe shorthand tokens, V.O./O.S. dialogue, and an inked title card.",
-    "tags": ["montage", "lookbook-tokens", "onscreen-text", "comedy"],
+    "tags": [
+      "montage",
+      "lookbook-tokens",
+      "onscreen-text",
+      "comedy"
+    ],
     "overridesById": {
       "script-9e58b61c-7652-4472-b1a7-1685bcea812a": {
         "slug": "the-grand-continental",
-        "branchNote": "1850s caper montage · lookbook tokens (LOC/RS/EV/FN) & title card"
+        "branchNote": "1850s caper montage · lookbook tokens (LOC/RS/EV/FN) & title card",
+        "attachToSkills": [
+          "draft_craft"
+        ]
       }
     }
   },
   {
-    "file": "scriptflow_mark-and-lucas.json",
-    "topology": "Continuous Moving Oner",
+    "file": "scriptflow_past-the-laundry-line.json",
+    "topology": "FPV Aerial Oner",
+    "category": "Period Adventure",
+    "summary": "Continuous 1920s Istanbul rooftop [CAM FPV] glide with pre-reveal (O.S.) speech, courtyard corner arc, and [ENV] archway transition.",
+    "clipUrl": "https://studio.taruma.my.id/?tab=extras&clip=2026-12-15-past-the-laundry-line",
+    "tags": [
+      "fpv",
+      "oner",
+      "adventure"
+    ],
+    "overridesById": {
+      "script-example-past-the-laundry-line": {
+        "slug": "past-the-laundry-line",
+        "branchNote": "FPV aerial oner · [CAM FPV], pre-reveal (O.S.) & [ENV] portal swap",
+        "attachToSkills": [
+          "drone_pov"
+        ]
+      }
+    }
+  },
+  {
+    "file": "scriptflow_museum-heist.json",
+    "topology": "Timed Continuous Oner",
+    "category": "Comedy",
+    "summary": "Deadpan gallery infiltration skit using sparse [START AT ...] landmark cues, timed silence anchors, and a wide reveal pan.",
+    "clipUrl": "https://studio.taruma.my.id/?tab=extras&clip=2026-12-15-museum-heist",
+    "tags": [
+      "timed-execution",
+      "oner",
+      "comedy"
+    ],
+    "overridesById": {
+      "script-example-museum-heist": {
+        "slug": "museum-heist",
+        "branchNote": "Timed oner · [START AT ...] cues & positive <stillness> anchors",
+        "attachToSkills": [
+          "timed_execution"
+        ]
+      }
+    }
+  },
+  {
+    "file": "scriptflow_catch-me-if-you-clay.json",
+    "topology": "Discontinuous Montage",
     "category": "Hybrid Animation",
-    "summary": "Live-action and 2D cel hybrid Steadicam oner down a Turkish alley with continuous hand-prop tracking.",
-    "tags": ["oner", "2d-hybrid", "steadicam", "comedy"],
+    "summary": "Fast-paced Pamukkale travertine keep-away montage blending live action with 3D stop-motion clay puppets, [BLOCK], and [LIGHT].",
+    "clipUrl": "https://studio.taruma.my.id/?tab=extras&clip=2026-12-15-catch-me-if-you-clay",
+    "tags": [
+      "montage",
+      "3d-clay-hybrid",
+      "blocking"
+    ],
     "overridesById": {
-      "script-7beb2aad-2a80-472d-b9e7-3f536b46bf51": {
-        "slug": "mark-and-lucas",
-        "branchNote": "Live-action + 2D cel hybrid Steadicam oner · strict hand-prop tracking"
+      "script-example-catch-me-if-you-clay": {
+        "slug": "catch-me-if-you-clay",
+        "branchNote": "Live-action + 3D clay montage · [BLOCK] & specular [LIGHT] cues"
       }
     }
   },
   {
-    "file": "scriptflow_balloon-panic.json",
+    "file": "scriptflow_no-taste.json",
     "topology": "Multi-Cam Coverage",
-    "category": "Hybrid Animation",
-    "summary": "Live-action and 3D stop-motion clay comedy in a drifting hot air balloon using [BLOCK], [LIGHT], and prop handoffs.",
-    "tags": ["multi-cam", "3d-clay-hybrid", "blocking", "comedy"],
-    "overridesById": {
-      "script-7a1b8107-26df-45d8-b09f-9a10b85a0f87": {
-        "slug": "balloon-panic",
-        "branchNote": "Live-action + 3D clay hybrid · spatial [BLOCK], [LIGHT] & prop handoff"
-      }
-    }
-  },
-  {
-    "file": "scriptflow_robert-machu-pichu.json",
-    "topology": "Handheld Vlog Oner",
-    "category": "Documentary",
-    "summary": "Bilingual (English/Spanish) handheld travel vlog oner with @image1 binding and strict arm-rig continuity.",
-    "tags": ["oner", "vlog-pov", "bilingual", "documentary"],
-    "overridesById": {
-      "script-cbd82a05-d987-4d9a-aa42-5bfb11f996af": {
-        "slug": "robert-machu-pichu",
-        "branchNote": "Handheld vlog oner · English/Spanish bilingual dialogue & @image1"
-      }
-    }
-  },
-  {
-    "file": "scriptflow_three-years-late.json",
-    "topology": "Multi-Cam Coverage",
-    "category": "Ensemble Drama",
+    "category": "Character Drama",
     "folder": "Video Continuation",
-    "summary": "4-part branched @video1 continuation drama at Cabo da Roca across 5 camera setups.",
+    "summary": "4-part coastal headland drama demonstrating prequel convergence (Part 0) and boundary @image + @audio continuations (Parts 2–3).",
     "overridesById": {
-      "script-fe549d03-5c03-4ddd-be5f-312e315fd530": {
-        "slug": "three-years-late-part-1",
-        "branchNote": "Part 1 · Cabo da Roca ensemble banter & initial 5-cam setup",
-        "tags": ["multi-cam", "ensemble", "drama"]
+      "script-8c79b246-825d-449c-b42b-5bb7eb069b39": {
+        "slug": "no-taste-part-1",
+        "branchNote": "Part 1 · Coastal cliffside origin & self-doubt confrontation",
+        "tags": [
+          "multi-cam",
+          "drama"
+        ]
       },
-      "script-68ddf910-4548-43fd-a58c-6a790fae540c": {
-        "slug": "three-years-late-part-2",
-        "branchNote": "Part 2 · @video1 continuation: deck banter shifts to quiet reflection",
-        "tags": ["video-continuation", "multi-cam", "drama"]
+      "script-9ced8647-dc0f-48b4-966d-e5b0e8d7ea5f": {
+        "slug": "no-taste-part-2",
+        "branchNote": "Part 2 · Boundary @image + @audio continuation & quiet consolation",
+        "tags": [
+          "video-continuation",
+          "boundary-frame",
+          "drama"
+        ],
+        "attachToSkills": [
+          "scene_continuation"
+        ]
       },
-      "script-6c79bcf1-0d6f-4e16-9df2-d5c557759dec": {
-        "slug": "three-years-late-part-3",
-        "title": "Three Years Late - Part 3",
-        "branchNote": "Part 3 · @video1 continuation: ocean-rail confession & gratitude",
-        "tags": ["video-continuation", "multi-cam", "drama"]
+      "script-e0eec51e-6866-4ef2-9657-e3a60a318259": {
+        "slug": "no-taste-part-3",
+        "branchNote": "Part 3 · Boundary @image + @audio walk back up the headland",
+        "tags": [
+          "video-continuation",
+          "boundary-frame",
+          "drama"
+        ]
       },
-      "script-49eeef60-77c6-410b-b949-55b99bc045e9": {
-        "slug": "three-years-late-part-4",
-        "branchNote": "Part 4 · @video1 continuation: solitary birthday reveal",
-        "tags": ["video-continuation", "multi-cam", "drama"]
+      "script-54c95af7-16d1-480e-9649-15c2a0816e58": {
+        "slug": "no-taste-part-0",
+        "branchNote": "Part 0 · Prequel lead-in converging onto Part 1 opening frame",
+        "tags": [
+          "video-continuation",
+          "prequel",
+          "drama"
+        ]
       }
     }
   },
   {
-    "file": "scriptflow_frequency-over-force.json",
+    "file": "scriptflow_under-the-glass.json",
+    "topology": "Multi-Cam Coverage",
+    "category": "Creature Drama",
+    "folder": "Video Continuation",
+    "summary": "3-part glasshouse drama spanning a prequel lead-in (Part 0), creature [VFX] root (Part 1), and @video1 extension (Part 2).",
+    "overridesById": {
+      "script-b7832c14-5667-48ef-92be-2da9cc987bd9": {
+        "slug": "under-the-glass-part-1",
+        "branchNote": "Part 1 · Conservatory spark game & winged snow-leopard cub [VFX]",
+        "tags": [
+          "multi-cam",
+          "creature-vfx",
+          "drama"
+        ]
+      },
+      "script-db766112-6e7c-44c0-8034-a4e6acdc5840": {
+        "slug": "under-the-glass-part-2",
+        "branchNote": "Part 2 · @video1 forward extension (no [OPENING], delta [AESTHETIC])",
+        "tags": [
+          "video-continuation",
+          "drama"
+        ],
+        "attachToSkills": [
+          "scene_continuation"
+        ]
+      },
+      "script-8252f8fc-77ae-4e52-94af-3f5123f4b30d": {
+        "slug": "under-the-glass-part-0",
+        "branchNote": "Part 0 · Prequel exterior-to-interior lead-in to Part 1",
+        "tags": [
+          "video-continuation",
+          "prequel",
+          "drama"
+        ]
+      }
+    }
+  },
+  {
+    "file": "scriptflow_the-ice-ring-thread.json",
+    "topology": "Multi-Cam Coverage",
+    "category": "Sci-Fi",
+    "folder": "Vector Film Extras",
+    "summary": "High-stakes deep-space asteroid ring run cutting between dwarfed EWS exterior flight (RING1) and tight cockpit coverage (DCK1).",
+    "clipUrl": "https://studio.taruma.my.id/?tab=extras&clip=2026-12-14-the-ice-ring-thread",
+    "tags": [
+      "multi-cam",
+      "sci-fi",
+      "lookbook-tokens"
+    ],
+    "overridesById": {
+      "script-example-the-ice-ring-thread": {
+        "slug": "the-ice-ring-thread",
+        "branchNote": "Sci-fi multi-cam · RING1/DCK1 tokens & EWS-to-cockpit scale contrast"
+      }
+    }
+  },
+  {
+    "file": "scriptflow_where-the-room-breaks.json",
+    "topology": "Discontinuous Montage",
+    "category": "Psychological Drama",
+    "folder": "Vector Film Extras",
+    "summary": "Dialogue-free surreal match-cut montage alternating between a dim apartment and ocean surf via [FOCUS], [TRANS], [ENV], and [LIGHT].",
+    "clipUrl": "https://studio.taruma.my.id/?tab=extras&clip=2026-12-15-where-the-room-breaks",
+    "tags": [
+      "montage",
+      "wordless",
+      "match-cut"
+    ],
+    "overridesById": {
+      "script-example-where-the-room-breaks": {
+        "slug": "where-the-room-breaks",
+        "branchNote": "Surreal match-cut montage · [FOCUS], [TRANS], [ENV] & LOC/EV/WRD tokens"
+      }
+    }
+  },
+  {
+    "file": "scriptflow_dawn-spar-in-the-shallows.json",
+    "topology": "Multi-Cam Coverage",
+    "category": "Action Fantasy",
+    "folder": "Vector Film Extras",
+    "summary": "Misty highland lake elemental sparring duel escalating from controlled water ribbons into a full-lake clash with [VFX] and [ENV].",
+    "clipUrl": "https://studio.taruma.my.id/?tab=extras&clip=2026-12-13-dawn-spar-in-the-shallows",
+    "tags": [
+      "multi-cam",
+      "action-fantasy",
+      "vfx"
+    ],
+    "overridesById": {
+      "script-example-dawn-spar-in-the-shallows": {
+        "slug": "dawn-spar-in-the-shallows",
+        "branchNote": "Elemental action multi-cam · [VFX] water craft & wide cove geography"
+      }
+    }
+  },
+  {
+    "file": "scriptflow_the-meridian-vault.json",
+    "topology": "Multi-Cam Coverage",
+    "category": "Action Thriller",
+    "folder": "Vector Film Extras",
+    "summary": "Dialogue-free subterranean brutalist ambush across 7 camera setups using [BLOCK], [ENV], and raw air-displacement [VFX].",
+    "clipUrl": "https://studio.taruma.my.id/?tab=extras&clip=2026-12-14-the-meridian-vault",
+    "tags": [
+      "multi-cam",
+      "wordless",
+      "thriller"
+    ],
+    "overridesById": {
+      "script-example-the-meridian-vault": {
+        "slug": "the-meridian-vault",
+        "branchNote": "Brutalist thriller · 7-cam spatial [BLOCK], [ENV] & telekinetic [VFX]"
+      }
+    }
+  },
+  {
+    "file": "scriptflow_backlot-trench-rehearsal.json",
+    "topology": "Continuous Moving Oner",
+    "category": "Documentary",
+    "folder": "Vector Film Extras",
+    "summary": "Candid 16mm-style behind-the-scenes trench oner tracking four cast members with [BLOCK] mark reveals and [ENV] stage smoke.",
+    "clipUrl": "https://studio.taruma.my.id/?tab=extras&clip=2026-12-15-backlot-trench-rehearsal",
+    "tags": [
+      "oner",
+      "documentary",
+      "ensemble"
+    ],
+    "overridesById": {
+      "script-example-backlot-trench-rehearsal": {
+        "slug": "backlot-trench-rehearsal",
+        "branchNote": "16mm BTS ensemble oner · 4-subject [BLOCK] reveal & [ENV] haze"
+      }
+    }
+  },
+  {
+    "file": "scriptflow_inverted-cenote.json",
+    "topology": "Multi-Cam Coverage",
+    "category": "Surreal Adventure",
+    "folder": "Vector Film Extras",
+    "summary": "Dialogue-free underwater spring sequence inverting gravity beneath glowing duckweed algae using [ENV] and caustic [LIGHT].",
+    "clipUrl": "https://studio.taruma.my.id/?tab=extras&clip=2026-12-15-inverted-cenote",
+    "tags": [
+      "multi-cam",
+      "wordless",
+      "underwater"
+    ],
+    "overridesById": {
+      "script-example-inverted-cenote": {
+        "slug": "inverted-cenote",
+        "branchNote": "Underwater surreal multi-cam · gravity flip, [ENV] & caustic [LIGHT]"
+      }
+    }
+  },
+  {
+    "file": "scriptflow_margin-of-error.json",
     "topology": "Multi-Cam Coverage",
     "category": "Chamber Drama",
-    "folder": "Video Continuation",
-    "summary": "2-part branched @video1 continuation chamber drama featuring @voice bindings and metronome continuity.",
+    "folder": "Vector Film Extras",
+    "summary": "Intimate 14-state rainy Sunday kitchenette two-hander balancing dry understatement with quiet emotional closure.",
+    "clipUrl": "https://studio.taruma.my.id/?tab=extras&clip=2026-12-10-margin-of-error",
+    "tags": [
+      "multi-cam",
+      "drama",
+      "two-hander"
+    ],
     "overridesById": {
-      "script-782a0624-5756-418f-a780-c0c477e33c6f": {
-        "slug": "frequency-over-force-part-1",
-        "branchNote": "Part 1 · Lecture hall debate & metronome anchor (with @voice refs)",
-        "tags": ["multi-cam", "voice-refs", "drama"]
-      },
-      "script-02983927-2a85-4fee-ab6e-3befdc79c79b": {
-        "slug": "frequency-over-force-part-2",
-        "branchNote": "Part 2 · @video1 continuation: resonance breakthrough",
-        "tags": ["video-continuation", "voice-refs", "drama"]
+      "script-example-margin-of-error": {
+        "slug": "margin-of-error",
+        "branchNote": "Chamber drama · 14-state rainy kitchenette two-hander"
       }
     }
   }

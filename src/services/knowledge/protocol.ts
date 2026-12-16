@@ -1,4 +1,4 @@
-import {BUNDLED_EXAMPLES} from '../../data/examples/index.ts';
+import {BUNDLED_EXAMPLES, type BundledExample} from '../../data/examples/index.ts';
 import {BUNDLED_KNOWLEDGE_SKILLS, FOUNDATIONAL_CRAFT_MD} from '../../data/knowledge/index.ts';
 import type {
   AskQuestionMode,
@@ -19,25 +19,26 @@ export const DEFAULT_FOUNDATIONAL_CRAFT = FOUNDATIONAL_CRAFT_MD;
 // Built-in Extension Skills Registry (Loaded from src/data/knowledge/skills/)
 // ---------------------------------------------------------------------------
 
-const DRAFT_CRAFT_ONER_ID = 'script-cbd82a05-d987-4d9a-aa42-5bfb11f996af';
-const DRAFT_CRAFT_COVERAGE_ID = 'script-7a1b8107-26df-45d8-b09f-9a10b85a0f87';
-const DRAFT_CRAFT_MONTAGE_ID = 'script-9e58b61c-7652-4472-b1a7-1685bcea812a';
+export function getCuratedExamplesForSkill(skillId: string): BundledExample[] {
+  return BUNDLED_EXAMPLES.filter((ex) => ex.attachToSkills?.includes(skillId));
+}
 
-export function formatCuratedExample(exampleId: string): string {
-  const found = BUNDLED_EXAMPLES.find((ex) => ex.id === exampleId);
+export function formatCuratedExample(example: BundledExample | string): string {
+  const found =
+    typeof example === 'string'
+      ? BUNDLED_EXAMPLES.find((ex) => ex.id === example || ex.slug === example)
+      : example;
   if (!found) return '';
   return [`### Curated Example — ${found.title} (${found.topology})`, found.content].join('\n');
 }
 
+export function buildSkillBodyWithExamples(skillId: string, coreRules: string): string {
+  const attached = getCuratedExamplesForSkill(skillId).map((ex) => formatCuratedExample(ex));
+  return [coreRules, ...attached].filter((section) => section.length > 0).join('\n\n');
+}
+
 export function buildDraftCraftBody(coreRules: string): string {
-  return [
-    coreRules,
-    formatCuratedExample(DRAFT_CRAFT_ONER_ID),
-    formatCuratedExample(DRAFT_CRAFT_COVERAGE_ID),
-    formatCuratedExample(DRAFT_CRAFT_MONTAGE_ID),
-  ]
-    .filter((section) => section.length > 0)
-    .join('\n\n');
+  return buildSkillBodyWithExamples('draft_craft', coreRules);
 }
 
 export const BUILTIN_AUTEUR_SKILLS: readonly AuteurSkillDefinition[] =
@@ -47,7 +48,7 @@ export const BUILTIN_AUTEUR_SKILLS: readonly AuteurSkillDefinition[] =
     category: skill.category,
     ...(skill.defaultPinMode ? {defaultPinMode: skill.defaultPinMode} : {}),
     triggerHint: skill.triggerHint,
-    body: skill.id === 'draft_craft' ? buildDraftCraftBody(skill.body) : skill.body,
+    body: buildSkillBodyWithExamples(skill.id, skill.body),
     builtIn: true as const,
   }));
 

@@ -1402,8 +1402,8 @@ describe('get_script_source, text-first propose_script_draft, and unified propos
     expect(content).toContain('Phase 1: Staging');
     expect(content).toContain('Phase 2: Execution');
     expect(content).toContain('Related Specialist Skills');
-    expect(content).toContain('Machu Picchu');
-    expect(content).toContain('Cappadocia Balloon Panic');
+    expect(content).toContain('Halfway Up');
+    expect(content).toContain('Edges in the Wind');
     expect(content).toContain('The Grand Continental');
 
     const onMontage = executeScriptToolCall(
@@ -1412,6 +1412,29 @@ describe('get_script_source, text-first propose_script_draft, and unified propos
     );
     expect(onMontage.ok).toBe(true);
     expect(onMontage.result.content).toBe(onEmpty.result.content);
+
+    // Targeted specialist skill attachments also resolve curated examples
+    const onDrone = executeScriptToolCall(
+      {name: 'load_auteur_skill', arguments: {skillId: 'drone_pov'}},
+      {mode: 'draft', rawText: '', composedContext: emptyCtx}
+    );
+    expect(onDrone.ok).toBe(true);
+    expect(String(onDrone.result.content)).toContain('Past the Laundry Line');
+
+    const onTimed = executeScriptToolCall(
+      {name: 'load_auteur_skill', arguments: {skillId: 'timed_execution'}},
+      {mode: 'draft', rawText: '', composedContext: emptyCtx}
+    );
+    expect(onTimed.ok).toBe(true);
+    expect(String(onTimed.result.content)).toContain('Museum Heist');
+
+    const onCont = executeScriptToolCall(
+      {name: 'load_auteur_skill', arguments: {skillId: 'scene_continuation'}},
+      {mode: 'draft', rawText: '', composedContext: emptyCtx}
+    );
+    expect(onCont.ok).toBe(true);
+    expect(String(onCont.result.content)).toContain('No Taste - Part 2');
+    expect(String(onCont.result.content)).toContain('Under the Glass - Part 2');
   });
 
   it('parses ask_question multiSelect flags and builds structured function_result payloads', () => {

@@ -184,6 +184,7 @@ export type LibraryRowItem =
       isFamilyExpanded?: boolean;
       folder?: string;
       tags?: string[];
+      clipUrl?: string;
       matchSnippet?: string;
       example: BundledExample;
     };
@@ -618,6 +619,7 @@ function buildExampleRowFromNode(
     ...(options.isFamilyExpanded !== undefined ? {isFamilyExpanded: options.isFamilyExpanded} : {}),
     ...(example.folder ? {folder: example.folder} : {}),
     ...(example.tags && example.tags.length > 0 ? {tags: example.tags} : {}),
+    ...(example.clipUrl ? {clipUrl: example.clipUrl} : {}),
     ...(options.matchSnippet ? {matchSnippet: options.matchSnippet} : {}),
     example,
   };
@@ -1767,6 +1769,7 @@ export type QuickSwitcherItem =
       topology: string;
       folder?: string;
       tags?: string[];
+      clipUrl?: string;
       matchSnippet?: string;
       example: BundledExample;
     };

@@ -1,0 +1,32 @@
+[INTENT]
+Create a playful, wind-swept skating scene on a vast frozen alpine lake at dusk, featuring @image1 as Mark as an effortless, skilled skater carving freely across the ice in perpetual motion.
+
+[LOGIC]
+Maintain one unbroken, continuous wide-angle camera glide following Mark across the open lake from the first frame to the last, without any interruption, pause, or sudden shift in vantage. Keep the camera at a wide distance with the distant shoreline anchored in the lower third so expansive sunset sky fills the upper two-thirds while Mark and his ice reflection remain small below. Keep Mark in perpetual, fluid skating motion throughout—already carving in mid-glide at the start and still slicing rapidly across the ice at the end without ever slowing to a stop. Preserve steady crosswinds blowing toward screen-right, whipping Mark's hair and untucked scarf while crisp white blade arcs accumulate across the dark ice.
+
+[AESTHETIC]
+Medium: Crisp wide-angle 4K digital cinematography, clean edge sharpness, subtle gimbal sway in wind gusts, natural motion blur
+Palette: Fiery coral-amber and dusty rose-violet sunset, deep teal-green black ice, cobalt blue, burnt ochre, shadowed evergreen
+Lighting: Low-angle alpenglow dusk underlighting layered clouds, cool twilight fill, warm horizon rim light, mirror-sharp sky reflections across the ice
+Location: Vast mirror-smooth dark teal frozen mountain lake, dense pine shoreline, jagged snow-capped alpine peak in the distance, powdery white spindrift skimming low across etched ice
+Wardrobe: Mark with hair loose in the wind, wearing a slightly oversized vintage cobalt-blue nylon alpine windbreaker with a popped collar, matte charcoal wind trousers, dark knit gloves, scuffed black ice skates, and a long untucked burnt-ochre wool scarf trailing from his neck
+Audio: Raw open-lake winter acoustics, gusting alpine wind, rapid nylon jacket and wool scarf flutter, crisp steel-on-ice blade carves, faint sub-surface lake-ice groans, and wind-carried cold breaths
+
+[OPENING]
+[CAM 01] Distant low-horizon wide-angle tracking shot skimming over the mirror-dark lake ice, upper two-thirds open to fiery coral and violet sunset clouds above the distant shoreline. Far in the lower third, Mark is already slicing diagonally at speed through a steep outside-edge carve, his cobalt-blue windbreaker rippling, hair whipping sideways, and burnt-ochre scarf streaming toward screen-right as white ice spray arcs off his blade.
+
+[EXECUTION]
+[CAM 01] GLIDING WIDE across the mirror ice -> [ACT] Mark slices smoothly out of his steep opening carve at speed, swinging his gloved arms casually as he shifts into fluid backward crossovers across the distant lower third -> <sharp dual-edge blade carve and brisk crosswind>
+[CAM 01] TRACKING WIDE at distance -> [ACT] Mark flows backward from edge to edge with relaxed shoulders, his loose cobalt-blue windbreaker billowing and his long burnt-ochre scarf streaming horizontally toward screen-right -> <rhythmic steel crossover taps across dark ice>
+[CAM 01] -> [ACT] Mark snaps effortlessly through a clean backward-to-forward pivot, spreading his arms wide like wings as he rides a long, playful one-foot glide across the vast reflection -> <smooth single-blade hum resonating over black ice>
+[CAM 01] ARCING WIDE toward the pine shoreline -> [ACT] Mark leans steeply into a sweeping inside-edge curve with his free skate tucked neatly behind his ankle, hair whipping sideways in the steady crosswind -> <hollow sub-surface lake-ice groan beneath the fast arc>
+[CAM 01] GLIDING PARALLEL at wide distance -> [ACT] Mark drops playfully into a low, fluid lunge carve past the dark evergreens, leaning far over the ice as his gloved fingertips skim lightly past the powdery spindrift -> <crisp frost spray hissing off a deep steel edge>
+[CAM 01] -> [ACT] Mark springs smoothly upright out of the low carve without losing speed, tilting his head back with a carefree grin as a heavy gust whips his burnt-ochre scarf -> <loud nylon windbreaker snap and whistling wind>
+[CAM 01] SWEEPING WIDE around Mark -> [ACT] Mark kicks lightly off his toe pick into a nimble, playful hop-turn mid-glide, spinning cleanly once in mid-air while his cobalt-blue windbreaker flares outward -> <clean dual-blade landing scrape on hard ice>
+[CAM 01] -> [ACT] Mark lands on a deep outside edge and flows immediately into swift, rhythmic slalom carves paralleling the treeline, crisp twin white ribbons etching behind him -> <sustained alpine wind sighing through distant pines>
+[CAM 01] PULLING WIDE across the open lake -> [ACT] Mark straightens playfully while gliding fast on both parallel blades, opening his arms wide to catch a surging tailwind that boosts him across the distant ice -> <surging mountain gust rushing past flapping wool>
+[CAM 01] ARCING WIDE toward the glowing mountain peaks -> [ACT] Mark shifts his weight fluidly into a broad S-curve back toward the coral-amber horizon, scarf snapping like a banner behind his left shoulder -> <rhythmic edge-to-edge ice hiss and wind roar>
+[CAM 01] GLIDING BACKWARD at wide distance ahead of Mark -> [ACT] Mark accelerates effortlessly into strong forward crossovers across the vast dark ice, leaning low into each stroke as fine snow dust swirls around his ankles -> <rapid crisp skate-blade strokes biting deep ice>
+[CAM 01] -> [ACT] Mark flows straight out of the crossovers into a playful spread-eagle glide, heels turned outward and chest lifted toward the fiery sunset clouds overhead -> <resonant harmonic ice vibration under twin edges>
+[CAM 01] TRACKING WIDE laterally over the mirror surface -> [ACT] Mark snaps cleanly out of the spread-eagle through a quick three-turn into a fast, sweeping backward curve, hair whipping across his brow as he coasts across the reflection -> <brisk cold-air exhale and rapid scarf flutter>
+[CAM 01] GLIDING WIDE as Mark carves away toward the horizon -> [ACT] Mark leans deep into a fast, unbroken outside-edge arc slicing across the distant lower third toward the snow-capped peak, cobalt-blue windbreaker billowing and burnt-ochre scarf streaming horizontally as white spray arcs off his blade -> <sustained carving blade hiss fading into howling alpine wind>

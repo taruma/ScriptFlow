@@ -27,7 +27,7 @@ describe('Auteur Script v0.4.0 Parser', () => {
       expect(exportPlainText(doc.raw)).toBe(exportPlainText(exemplar.content));
     }
 
-    expect(SCRIPT_PRESETS).toHaveLength(10);
+    expect(SCRIPT_PRESETS).toHaveLength(20);
     for (const preset of SCRIPT_PRESETS) {
       const doc = parseAuteurScript(preset.content);
       expect(doc.stagingBlocks.length).toBeGreaterThanOrEqual(2);

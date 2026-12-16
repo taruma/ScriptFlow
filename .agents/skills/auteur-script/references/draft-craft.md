@@ -22,8 +22,8 @@ Whole-scene blueprint for initializing a new Auteur Script or rewriting an exist
 
 ## Curated Structural Examples
 Read only the topology exemplar you need:
-- **Continuous Oner**: [continuous-oner-vlog.txt](../examples/continuous-oner-vlog.txt)
-- **Multi-Cam Coverage**: [multi-cam-hybrid-comedy.txt](../examples/multi-cam-hybrid-comedy.txt)
+- **Continuous Oner**: [continuous-oner-skating.txt](../examples/continuous-oner-skating.txt)
+- **Multi-Cam Coverage**: [multi-cam-buddy-comedy.txt](../examples/multi-cam-buddy-comedy.txt)
 - **Discontinuous Montage (with tokens)**: [discontinuous-montage-caper.txt](../examples/discontinuous-montage-caper.txt)
 
 ## Pre-Flight Ledger

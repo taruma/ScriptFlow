@@ -13,7 +13,9 @@ import {
   Check,
   Code2,
   Download,
+  ExternalLink,
   Eye,
+  Film,
   GitFork,
   MessageSquareText,
   Pencil,
@@ -627,10 +629,25 @@ export const LibraryPreviewPane = memo(function LibraryPreviewPane({
         ) : (
           <div className="space-y-1.5 pt-2 border-t border-border-subtle/80 text-xs">
             <p className="leading-relaxed text-text-muted">{row.summary}</p>
-            {(row.branchNote || row.folder || (row.tags && row.tags.length > 0)) && (
+            {(row.branchNote || row.folder || row.clipUrl || (row.tags && row.tags.length > 0)) && (
               <div className="space-y-1.5 pt-1">
                 {row.branchNote && (
                   <p className="text-[11.5px] text-text-body">{row.branchNote}</p>
+                )}
+                {row.clipUrl && (
+                  <div className="flex items-center">
+                    <a
+                      href={row.clipUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={UI_LABELS.library.previewWatchClipTitle(row.title)}
+                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-border-main bg-surface-subtle hover:bg-surface-muted text-[11px] font-medium text-text-main transition-colors"
+                    >
+                      <Film className="h-3 w-3 text-text-muted" />
+                      <span>{UI_LABELS.library.previewWatchClipAction}</span>
+                      <ExternalLink className="h-2.5 w-2.5 text-text-faint" />
+                    </a>
+                  </div>
                 )}
                 <PreviewMetadataPills
                   folder={row.folder}

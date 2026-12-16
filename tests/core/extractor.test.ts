@@ -5,6 +5,7 @@ import {
   parseAuteurScript,
 } from '../../src/core/index.ts';
 import {TEST_CRAFT_EXEMPLARS} from '../fixtures/craftExemplars.ts';
+import {getBundledExampleByIdOrSlug} from '../../src/data/examples/index.ts';
 import {SCRIPT_PRESETS} from '../../src/data/presets.ts';
 
 describe('Auteur Script Metadata & Continuity Extractor', () => {
@@ -72,20 +73,18 @@ Wardrobe Mapping: Evan in mustard yellow track jacket → EV01`;
     expect(coverageMeta.beatLinks[1].isCutFromPrevious).toBe(true);
     expect(coverageMeta.beatLinks[2].isCutFromPrevious).toBe(true);
 
-    // Simit and River Pebbles (Steadicam Oner): CAM 01 held across all 5 beats
-    const onerMeta = extractMetadata(parseAuteurScript(SCRIPT_PRESETS[1].content));
-    expect(onerMeta.beatLinks.map((l) => l.transition)).toEqual([
-      'ESTABLISH',
-      'HOLD',
-      'HOLD',
-      'HOLD',
-      'HOLD',
-    ]);
+    // Edges in the Wind (Continuous Oner): CAM 01 held across all 14 beats
+    const edgesExample = getBundledExampleByIdOrSlug('edges-in-the-wind')!;
+    const onerMeta = extractMetadata(parseAuteurScript(edgesExample.content));
+    expect(onerMeta.beatLinks).toHaveLength(14);
+    expect(onerMeta.beatLinks[0].transition).toBe('ESTABLISH');
+    expect(onerMeta.beatLinks.slice(1).every((l) => l.transition === 'HOLD')).toBe(true);
     expect(onerMeta.beatLinks.slice(1).every((l) => l.connectsFromPrevious)).toBe(true);
     expect(onerMeta.beatLinks.every((l) => !l.isCutFromPrevious)).toBe(true);
 
     // The Grand Continental (Montage): plain [CAM] severs inheritance with CUT hairlines between lines
-    const montageMeta = extractMetadata(parseAuteurScript(SCRIPT_PRESETS[0].content));
+    const grandExample = getBundledExampleByIdOrSlug('the-grand-continental')!;
+    const montageMeta = extractMetadata(parseAuteurScript(grandExample.content));
     expect(montageMeta.beatLinks).toHaveLength(9);
     expect(montageMeta.beatLinks.every((l) => l.transition === 'MONTAGE')).toBe(true);
     expect(montageMeta.beatLinks[0].isCutFromPrevious).toBe(false);
@@ -155,18 +154,26 @@ Props: Brass compass (ref: @compass)
   });
 
   it('infers canonical Scene Topologies cleanly across bundled presets and empty scripts', () => {
-    expect(inferSceneTopologyFromDocument(parseAuteurScript(SCRIPT_PRESETS[0].content))).toBe(
-      'discontinuous_montage'
-    );
-    expect(inferSceneTopologyFromDocument(parseAuteurScript(SCRIPT_PRESETS[1].content))).toBe(
-      'continuous_oner'
-    );
-    expect(inferSceneTopologyFromDocument(parseAuteurScript(SCRIPT_PRESETS[2].content))).toBe(
-      'multi_camera_coverage'
-    );
-    expect(inferSceneTopologyFromDocument(parseAuteurScript(SCRIPT_PRESETS[3].content))).toBe(
-      'continuous_oner'
-    );
+    expect(
+      inferSceneTopologyFromDocument(
+        parseAuteurScript(getBundledExampleByIdOrSlug('the-grand-continental')!.content)
+      )
+    ).toBe('discontinuous_montage');
+    expect(
+      inferSceneTopologyFromDocument(
+        parseAuteurScript(getBundledExampleByIdOrSlug('edges-in-the-wind')!.content)
+      )
+    ).toBe('continuous_oner');
+    expect(
+      inferSceneTopologyFromDocument(
+        parseAuteurScript(getBundledExampleByIdOrSlug('halfway-up')!.content)
+      )
+    ).toBe('multi_camera_coverage');
+    expect(
+      inferSceneTopologyFromDocument(
+        parseAuteurScript(getBundledExampleByIdOrSlug('past-the-laundry-line')!.content)
+      )
+    ).toBe('continuous_oner');
     expect(inferSceneTopologyFromDocument(parseAuteurScript(''))).toBe('empty');
   });
 

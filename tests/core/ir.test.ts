@@ -12,6 +12,7 @@ import {
   toAuteurIR,
 } from '../../src/core/index.ts';
 import {TEST_CRAFT_EXEMPLARS} from '../fixtures/craftExemplars.ts';
+import {getBundledExampleByIdOrSlug} from '../../src/data/examples/index.ts';
 import {BLANK_SCRIPT_TEMPLATE, SCRIPT_PRESETS} from '../../src/data/presets.ts';
 
 describe('Auteur Script JSON IR Codec & Draft Compiler', () => {
@@ -185,16 +186,18 @@ Continue seamlessly from @video1.
       effectiveFraming: 'MS, OTS Miller',
     });
 
-    const onerEnv = toAuteurEnvelope(SCRIPT_PRESETS[1].content);
+    const onerEnv = toAuteurEnvelope(getBundledExampleByIdOrSlug('edges-in-the-wind')!.content);
     expect(onerEnv.derived.sceneTopology).toBe('continuous_oner');
     expect(onerEnv.derived.macroStateContinuity[1].effectiveFraming).toContain(
-      'Steadicam low-angle MS, tracking backward ahead of Mark and Lucas'
+      'GLIDING WIDE across the mirror ice'
     );
     expect(onerEnv.derived.macroStateContinuity[1].effectiveFraming).toContain(
-      'ARCING RIGHT around them'
+      'TRACKING WIDE at distance'
     );
 
-    const montageEnv = toAuteurEnvelope(SCRIPT_PRESETS[0].content);
+    const montageEnv = toAuteurEnvelope(
+      getBundledExampleByIdOrSlug('the-grand-continental')!.content
+    );
     expect(montageEnv.derived.sceneTopology).toBe('discontinuous_montage');
     expect(montageEnv.derived.macroStateContinuity[1].activeCameraIdentifier).toBeNull();
   });

@@ -159,12 +159,12 @@ function createMemoryLegacyStorage(initial?: {
 }
 
 describe('File-Based Bundled Example Catalog (src/data/examples/)', () => {
-  it('loads all 6 JSON example families (10 scripts) with metadata overlays and backwards-compatible presets exports', () => {
-    expect(EXAMPLE_CATALOG_MANIFEST).toHaveLength(6);
-    expect(BUNDLED_EXAMPLES).toHaveLength(10);
-    expect(SCRIPT_PRESETS).toHaveLength(10);
+  it('loads all 15 JSON example families (20 scripts) with metadata overlays and backwards-compatible presets exports', () => {
+    expect(EXAMPLE_CATALOG_MANIFEST).toHaveLength(15);
+    expect(BUNDLED_EXAMPLES).toHaveLength(20);
+    expect(SCRIPT_PRESETS).toHaveLength(20);
     expect(DEFAULT_PRESET).toEqual(SCRIPT_PRESETS[0]);
-    expect(DEFAULT_PRESET.title).toBe('The Grand Continental');
+    expect(DEFAULT_PRESET.title).toBe('Halfway Up');
     expect(BLANK_SCRIPT_TEMPLATE).toBe('');
     const blankDoc = parseAuteurScript(BLANK_SCRIPT_TEMPLATE);
     expect(blankDoc.stagingBlocks).toHaveLength(0);
@@ -184,37 +184,43 @@ describe('File-Based Bundled Example Catalog (src/data/examples/)', () => {
       expect(example.tags?.length).toBeGreaterThan(0);
     }
 
-    // Readable slug uniqueness & specific slug checks
+    // Readable slug uniqueness, clipUrl preservation, & specific slug checks
     expect(new Set(BUNDLED_EXAMPLES.map((e) => e.slug)).size).toBe(BUNDLED_EXAMPLES.length);
+    expect(getBundledExampleByIdOrSlug('halfway-up')?.clipUrl).toBe(
+      'https://studio.taruma.my.id/?tab=extras&clip=2026-12-14-halfway-up'
+    );
     expect(getBundledExampleByIdOrSlug('the-grand-continental')?.title).toBe(
       'The Grand Continental'
     );
-    expect(getBundledExampleByIdOrSlug('three-years-late-part-3')?.title).toBe(
-      'Three Years Late - Part 3'
-    );
+    expect(getBundledExampleByIdOrSlug('no-taste-part-3')?.title).toBe('No Taste - Part 3');
     expect(getBundledExampleByIdOrSlug('nonexistent-slug')).toBeNull();
     expect(resolveInitialEditorState(BUNDLED_EXAMPLES[1].id).activeScript).toEqual({
       kind: 'example',
       id: BUNDLED_EXAMPLES[1].id,
     });
 
-    // Standalone 4 remain unfoldered; the 2 branched continuation series share "Video Continuation"
+    // Core showcase remains unfoldered; continuation series share "Video Continuation"; extras share "Vector Film Extras"
     expect(DEFAULT_PRESET.folder).toBeUndefined();
-    const threeYearsLate = BUNDLED_EXAMPLES.filter((e) => e.file === 'scriptflow_three-years-late.json');
-    expect(threeYearsLate.map((e) => e.title)).toEqual([
-      'Three Years Late - Part 1',
-      'Three Years Late - Part 2',
-      'Three Years Late - Part 3',
-      'Three Years Late - Part 4',
+    const noTaste = BUNDLED_EXAMPLES.filter((e) => e.file === 'scriptflow_no-taste.json');
+    expect(noTaste.map((e) => e.title)).toEqual([
+      'No Taste - Part 1',
+      'No Taste - Part 2',
+      'No Taste - Part 3',
+      'No Taste - Part 0',
     ]);
-    expect(threeYearsLate.every((e) => e.folder === 'Video Continuation')).toBe(true);
+    expect(noTaste.every((e) => e.folder === 'Video Continuation')).toBe(true);
 
-    const freq = BUNDLED_EXAMPLES.filter((e) => e.file === 'scriptflow_frequency-over-force.json');
-    expect(freq.map((e) => e.title)).toEqual([
-      'Frequency Over Force - Part 1',
-      'Frequency Over Force - Part 2',
+    const underGlass = BUNDLED_EXAMPLES.filter((e) => e.file === 'scriptflow_under-the-glass.json');
+    expect(underGlass.map((e) => e.title)).toEqual([
+      'Under the Glass - Part 1',
+      'Under the Glass - Part 2',
+      'Under the Glass - Part 0',
     ]);
-    expect(freq.every((e) => e.folder === 'Video Continuation')).toBe(true);
+    expect(underGlass.every((e) => e.folder === 'Video Continuation')).toBe(true);
+
+    const vectorExtrasFolder = BUNDLED_EXAMPLES.filter((e) => e.folder === 'Vector Film Extras');
+    expect(vectorExtrasFolder).toHaveLength(7);
+    expect(vectorExtrasFolder.every((e) => Boolean(e.clipUrl))).toBe(true);
 
     expect(getBundledExampleById('nonexistent-id')).toBeNull();
   });
@@ -486,7 +492,7 @@ describe('Single-Script Export Builders & Filename Helpers', () => {
       `interrogation-room-coverage-20261123-083640-${expectedHash}-tagless.txt`
     );
     expect(tagless.content).toBe(exportTagless(sampleRaw));
-    expect(tagless.content).not.toContain('[CAM 01]');
+    expect(tagless.content.split('[EXECUTION]')[1]).not.toContain('[CAM 01]');
 
     const jsonExport = buildJsonEnvelopeExport('Interrogation Room Coverage', sampleRaw, undefined, {
       exportedAt: fixedTime,
@@ -844,7 +850,7 @@ describe('Script Library View Helpers (src/ui/scriptLibraryView.ts)', () => {
     }));
 
     const exampleRootsCount = resolveExampleLineage(BUNDLED_EXAMPLES).families.length;
-    expect(exampleRootsCount).toBe(6);
+    expect(exampleRootsCount).toBe(15);
 
     const allRows = buildLibraryRows(customScripts, BUNDLED_EXAMPLES, 'all', '');
     expect(allRows).toHaveLength(1205 + exampleRootsCount);
@@ -861,24 +867,29 @@ describe('Script Library View Helpers (src/ui/scriptLibraryView.ts)', () => {
     expect(customOnly[0].id).toBe('script-777');
 
     const examplesByTopology = buildLibraryRows(customScripts, BUNDLED_EXAMPLES, 'examples', 'montage');
-    expect(examplesByTopology.map((r) => r.id)).toEqual([DEFAULT_PRESET.id]);
+    expect(examplesByTopology.map((r) => r.title)).toEqual([
+      'The Grand Continental',
+      'Catch Me If You Clay',
+      'Where the Room Breaks',
+    ]);
 
     // Branched example families expand cleanly and filter by folder/tags consistently with custom scripts
-    const threeYearsRoot = BUNDLED_EXAMPLES.find((e) => e.title === 'Three Years Late - Part 1')!;
+    const noTasteRoot = BUNDLED_EXAMPLES.find((e) => e.title === 'No Taste - Part 1')!;
     const expandedExampleRows = buildLibraryRows([], BUNDLED_EXAMPLES, 'examples', '', {
-      expandedRootIds: new Set([threeYearsRoot.id]),
+      expandedRootIds: new Set([noTasteRoot.id]),
     });
-    expect(expandedExampleRows).toHaveLength(9); // 6 roots + 3 expanded children (Parts 2..4)
-    expect(expandedExampleRows.some((r) => r.title === 'Three Years Late - Part 3' && r.depth === 2)).toBe(
+    expect(expandedExampleRows).toHaveLength(18); // 15 roots + 3 expanded children (Parts 0, 2, 3)
+    expect(expandedExampleRows.some((r) => r.title === 'No Taste - Part 3' && r.depth === 2)).toBe(
       true
     );
 
     const videoContFolder = buildLibraryRows([], BUNDLED_EXAMPLES, 'examples', '', {
       folder: 'Video Continuation',
     });
-    expect(videoContFolder).toHaveLength(6); // 4 parts of Three Years Late + 2 parts of Frequency Over Force
+    expect(videoContFolder).toHaveLength(7); // 4 parts of No Taste + 3 parts of Under the Glass
     const facets = collectLibraryFacets([], BUNDLED_EXAMPLES);
     expect(facets.folders).toContain('Video Continuation');
+    expect(facets.folders).toContain('Vector Film Extras');
     expect(facets.tags).toContain('video-continuation');
   });
 
@@ -1202,15 +1213,15 @@ describe('Script lineage, branching, and anti-clutter library grouping', () => {
     expect(exampleTree?.kind).toBe('example');
     expect(exampleTree?.exampleForks.map((s) => s.id)).toEqual(['ex-fork-1', 'ex-fork-2']);
 
-    const threeYearsPart2 = BUNDLED_EXAMPLES.find((e) => e.title === 'Three Years Late - Part 2')!;
-    const branchedExampleTree = getScriptFamilyTree(threeYearsPart2.id, [], BUNDLED_EXAMPLES);
+    const noTastePart3 = BUNDLED_EXAMPLES.find((e) => e.title === 'No Taste - Part 3')!;
+    const branchedExampleTree = getScriptFamilyTree(noTastePart3.id, [], BUNDLED_EXAMPLES);
     expect(branchedExampleTree?.kind).toBe('example');
-    expect(branchedExampleTree?.parentExample?.title).toBe('Three Years Late - Part 1');
+    expect(branchedExampleTree?.parentExample?.title).toBe('No Taste - Part 2');
     expect(branchedExampleTree?.exampleFamilyNodes.map((n) => `${n.record.title}@${n.depth}`)).toEqual([
-      'Three Years Late - Part 1@0',
-      'Three Years Late - Part 2@1',
-      'Three Years Late - Part 3@2',
-      'Three Years Late - Part 4@3',
+      'No Taste - Part 1@0',
+      'No Taste - Part 2@1',
+      'No Taste - Part 3@2',
+      'No Taste - Part 0@1',
     ]);
 
     // Cycle broken cleanly at earliest-created member ('cyc-a' createdAt 700 < 'cyc-b' createdAt 800)

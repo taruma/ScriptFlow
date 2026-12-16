@@ -9,6 +9,8 @@ export interface ExampleScriptOverride {
   folder?: string | null;
   tags?: string[];
   branchNote?: string | null;
+  clipUrl?: string | null;
+  attachToSkills?: string[];
 }
 
 export interface ExampleCatalogEntry {
@@ -19,6 +21,8 @@ export interface ExampleCatalogEntry {
   category?: string;
   folder?: string;
   tags?: string[];
+  clipUrl?: string;
+  attachToSkills?: string[];
   overridesById?: Record<string, ExampleScriptOverride | undefined>;
 }
 
@@ -37,6 +41,8 @@ export interface BundledExample {
   branchNote?: string;
   folder?: string;
   tags?: string[];
+  clipUrl?: string;
+  attachToSkills?: string[];
 }
 
 interface RawExampleScriptRecord {
@@ -83,6 +89,27 @@ function normalizeExampleTags(tags?: readonly string[]): string[] | undefined {
   for (const tag of tags) {
     if (typeof tag !== 'string') continue;
     const cleaned = tag.trim().replace(/^#+/, '').toLowerCase();
+    if (!cleaned || seen.has(cleaned)) continue;
+    seen.add(cleaned);
+    normalized.push(cleaned);
+  }
+  return normalized.length > 0 ? normalized : undefined;
+}
+
+function normalizeExampleClipUrl(url?: string | null): string | undefined {
+  if (typeof url !== 'string') return undefined;
+  const trimmed = url.trim();
+  if (!/^https?:\/\/\S+$/i.test(trimmed)) return undefined;
+  return trimmed;
+}
+
+function normalizeExampleSkillIds(skillIds?: readonly string[]): string[] | undefined {
+  if (!Array.isArray(skillIds)) return undefined;
+  const seen = new Set<string>();
+  const normalized: string[] = [];
+  for (const id of skillIds) {
+    if (typeof id !== 'string') continue;
+    const cleaned = id.trim();
     if (!cleaned || seen.has(cleaned)) continue;
     seen.add(cleaned);
     normalized.push(cleaned);
@@ -232,6 +259,12 @@ export function resolveExampleCatalog(
       const branchNote = normalizeExampleBranchNote(
         override?.branchNote !== undefined ? override.branchNote : rawScript.branchNote
       );
+      const clipUrl = normalizeExampleClipUrl(
+        override?.clipUrl !== undefined ? override.clipUrl : entry.clipUrl
+      );
+      const attachToSkills = normalizeExampleSkillIds(
+        override?.attachToSkills ?? entry.attachToSkills
+      );
       const forkedFromId = rawScript.forkedFromId?.trim() || undefined;
       const createdAt = rawScript.createdAt ?? 0;
       const updatedAt = rawScript.updatedAt ?? createdAt;
@@ -251,6 +284,8 @@ export function resolveExampleCatalog(
         ...(branchNote ? {branchNote} : {}),
         ...(folder ? {folder} : {}),
         ...(tags ? {tags} : {}),
+        ...(clipUrl ? {clipUrl} : {}),
+        ...(attachToSkills ? {attachToSkills} : {}),
       });
     }
   }

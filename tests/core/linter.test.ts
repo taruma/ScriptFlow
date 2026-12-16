@@ -19,20 +19,10 @@ describe('Script Supervisor Deterministic Linter (4 V1 Rules)', () => {
       expect(lintDocument(doc), `Unexpected lint errors on exemplar "${exemplar.title}"`).toEqual([]);
     }
 
-    const cleanPresetFiles = new Set([
-      'scriptflow_the-grand-continental.json',
-      'scriptflow_mark-and-lucas.json',
-      'scriptflow_balloon-panic.json',
-      'scriptflow_robert-machu-pichu.json',
-    ]);
     for (const preset of SCRIPT_PRESETS) {
       const doc = parseAuteurScript(preset.content);
       const diagnostics = lintDocument(doc);
-      if (cleanPresetFiles.has(preset.file)) {
-        expect(diagnostics, `Unexpected lint errors on preset "${preset.title}"`).toEqual([]);
-      } else {
-        expect(Array.isArray(diagnostics)).toBe(true);
-      }
+      expect(diagnostics, `Unexpected lint errors on preset "${preset.title}"`).toEqual([]);
     }
   });
 

@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {extractMetadata, parseAuteurScript} from '../../src/core/index.ts';
 import {TEST_CRAFT_EXEMPLARS} from '../fixtures/craftExemplars.ts';
+import {getBundledExampleByIdOrSlug} from '../../src/data/examples/index.ts';
 import {SCRIPT_PRESETS} from '../../src/data/presets.ts';
 import {
   buildCanvasLayout,
@@ -58,25 +59,25 @@ describe('Graph View Pure Scene Model & Deterministic Layout', () => {
     expect(coverage.macroStates[2].recallSourceMacroStateId).toBe('S1');
     expect(coverage.cameraSlotObjects.map((o) => o.matchToken)).toEqual(['CAM 01', 'CAM 02']);
 
-    // Simit and River Pebbles (CAM 01 held across all 5 states -> single Shot Chamber)
-    const oner = buildModelFromRaw(SCRIPT_PRESETS[1].content);
+    // Edges in the Wind (CAM 01 held across all 14 states -> single Shot Chamber)
+    const oner = buildModelFromRaw(getBundledExampleByIdOrSlug('edges-in-the-wind')!.content);
     expect(oner.topology).toBe('continuous_oner');
-    expect(oner.macroStates).toHaveLength(5);
+    expect(oner.macroStates).toHaveLength(14);
     expect(oner.shotChambers).toHaveLength(1);
     expect(oner.shotChambers[0]).toMatchObject({
       slot: 'CAM 01',
-      macroStateIds: ['S1', 'S2', 'S3', 'S4', 'S5'],
+      macroStateIds: Array.from({length: 14}, (_, i) => `S${i + 1}`),
     });
     expect(oner.macroStates.every((ms) => ms.shotChamberId === oner.shotChambers[0].id)).toBe(true);
 
-    // Cappadocia Balloon Panic (CAM 01 -> CAM 02 -> CAM 01 RECALL)
-    const balloon = buildModelFromRaw(SCRIPT_PRESETS[2].content);
-    expect(balloon.topology).toBe('multi_camera_coverage');
-    expect(balloon.macroStates).toHaveLength(4);
-    expect(balloon.macroStates[3].cameraTransition).toBe('RECALL');
+    // Halfway Up (Multi-Cam Coverage with CAM 01 -> CAM 03 -> CAM 04 -> CAM 02 -> CAM 01 RECALL)
+    const halfway = buildModelFromRaw(getBundledExampleByIdOrSlug('halfway-up')!.content);
+    expect(halfway.topology).toBe('multi_camera_coverage');
+    expect(halfway.macroStates).toHaveLength(11);
+    expect(halfway.macroStates[5].cameraTransition).toBe('RECALL');
 
     // The Grand Continental (unnumbered [CAM] -> no Shot Chambers)
-    const montage = buildModelFromRaw(SCRIPT_PRESETS[0].content);
+    const montage = buildModelFromRaw(getBundledExampleByIdOrSlug('the-grand-continental')!.content);
     expect(montage.topology).toBe('discontinuous_montage');
     expect(montage.shotChambers).toHaveLength(0);
   });

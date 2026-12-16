@@ -107,6 +107,8 @@ export const LIBRARY_LABELS = {
     previewEmptyDesc:
       'Choose any script or reference example on the left to inspect its Staging setup, Macro-States, and metadata.',
     previewReadOnlyNote: 'Read-only reference example · Fork to edit or organize',
+    previewWatchClipAction: 'Watch Clip',
+    previewWatchClipTitle: (title: string) => `Watch rendered clip for "${title}" on Studio`,
     lineageHeading: 'Script Family Tree',
     lineageExampleSeriesHeading: 'Bundled Example Series',
     lineageExampleForksHeading: 'Custom Scripts Forked from This Example',
