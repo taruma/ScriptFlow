@@ -26,7 +26,10 @@ interface EvalChecklistPanelProps {
 function trackSortRank(track: EvalResolvedTrackMeta): number {
   if (track.trackId === 'CAM') return 0;
   if (track.trackId === 'ACT') return 1;
-  if (track.trackId === 'AUDIO') return 2;
+  if (track.trackId === 'DIALOGUE') return 2;
+  if (track.trackId === 'FOLEY') return 3;
+  if (track.trackId === 'SCORE') return 4;
+  if (track.trackId === 'AUDIO') return 5;
   if (track.group === 'link') return 90;
   return 20;
 }

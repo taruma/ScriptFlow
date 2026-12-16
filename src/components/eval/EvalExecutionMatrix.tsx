@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {BarChart3, PanelRightOpen} from 'lucide-react';
+import {BarChart3, PanelRightOpen, X} from 'lucide-react';
 import {
   makeTrackCellKey,
   type EvalDeltaSummary,
@@ -35,6 +35,8 @@ interface EvalExecutionMatrixProps {
   onSelectTrack: (trackId: string) => void;
   onSelectMoment: (momentNumber: number) => void;
   onSelectCell: (trackId: string, momentNumber: number) => void;
+  onExcludeTrack?: (trackId: string) => void;
+  onExcludeMoment?: (momentNumber: number) => void;
   matchesItemFilter: (key: string) => boolean;
 }
 
@@ -52,6 +54,8 @@ export function EvalExecutionMatrix({
   onSelectTrack,
   onSelectMoment,
   onSelectCell,
+  onExcludeTrack,
+  onExcludeMoment,
   matchesItemFilter,
 }: EvalExecutionMatrixProps) {
   const labels = UI_LABELS.eval.results;
@@ -84,28 +88,44 @@ export function EvalExecutionMatrix({
         );
 
   const momentCount = visibleMoments.length;
-  const gridTemplateColumns = `108px repeat(${Math.max(1, momentCount)}, minmax(62px, 1fr)) 104px`;
+  const gridTemplateColumns = `116px repeat(${Math.max(1, momentCount)}, minmax(62px, 1fr)) 104px`;
 
   const renderTrackChip = (track: EvalDynamicTrack) => {
     const accent = getTrackAccentClasses(track.group, track.label);
     const isSelected = selectedTrackId === track.trackId && selectedMomentNumber === null;
 
     return (
-      <button
-        type="button"
-        onClick={() => onSelectTrack(track.trackId)}
-        title={`${track.label}: ${track.passed}/${track.activeCount} passed`}
-        className={`w-full flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-left transition-all cursor-pointer ${
-          isSelected
-            ? 'border-text-main bg-surface-muted ring-1 ring-text-main/30'
-            : 'border-border-subtle bg-app/70 hover:bg-surface-subtle'
-        }`}
-      >
-        <span className={`h-2 w-2 rounded-full shrink-0 ${accent.dotClass}`} />
-        <span className="font-mono text-[10.5px] font-bold text-text-main truncate">
-          {track.group === 'tag' ? `[${track.label}]` : track.label}
-        </span>
-      </button>
+      <div className="relative group/track">
+        <button
+          type="button"
+          onClick={() => onSelectTrack(track.trackId)}
+          title={`${track.label}: ${track.passed}/${track.activeCount} passed`}
+          className={`w-full flex items-center gap-1.5 rounded-lg border pl-2 ${
+            onExcludeTrack ? 'pr-5' : 'pr-2'
+          } py-1.5 text-left transition-all cursor-pointer ${
+            isSelected
+              ? 'border-text-main bg-surface-muted ring-1 ring-text-main/30'
+              : 'border-border-subtle bg-app/70 hover:bg-surface-subtle'
+          }`}
+        >
+          <span className={`h-2 w-2 rounded-full shrink-0 ${accent.dotClass}`} />
+          <span className="font-mono text-[10.5px] font-bold text-text-main truncate">
+            {track.group === 'tag' ? `[${track.label}]` : track.label}
+          </span>
+        </button>
+
+        {onExcludeTrack && (
+          <button
+            type="button"
+            onClick={() => onExcludeTrack(track.trackId)}
+            aria-label={labels.hideTrackAria(track.label)}
+            title={labels.hideTrackAria(track.label)}
+            className="absolute right-1 top-1/2 -translate-y-1/2 h-4 w-4 rounded flex items-center justify-center opacity-0 group-hover/track:opacity-100 focus-visible:opacity-100 text-text-faint hover:text-rose-500 hover:bg-surface transition-all cursor-pointer"
+          >
+            <X className="h-2.5 w-2.5" />
+          </button>
+        )}
+      </div>
     );
   };
 
@@ -220,29 +240,42 @@ export function EvalExecutionMatrix({
                   selectedMomentNumber === m.momentNumber && selectedTrackId === null;
                 const estSec = beatStartSecByMoment.get(m.momentNumber);
                 return (
-                  <button
-                    key={m.momentNumber}
-                    type="button"
-                    onClick={() => onSelectMoment(m.momentNumber)}
-                    title={`${m.macroStateId} · ${m.cameraLabel} (${m.transition})`}
-                    className={`rounded-lg border px-1.5 py-1 text-center transition-all cursor-pointer ${
-                      isMomentSelected
-                        ? 'border-text-main bg-surface ring-1 ring-text-main/30'
-                        : 'border-transparent hover:border-border-subtle hover:bg-surface/70'
-                    }`}
-                  >
-                    <div className="flex items-center justify-center gap-1 font-mono text-[10.5px] font-bold text-text-main">
-                      <span>{m.macroStateId}</span>
-                      {estSec !== undefined && (
-                        <span className="text-[9px] font-normal text-text-faint">
-                          {formatTimelineClock(estSec)}
-                        </span>
-                      )}
-                    </div>
-                    <div className="truncate text-[9px] text-text-faint max-w-[80px] mx-auto">
-                      {m.cameraLabel}
-                    </div>
-                  </button>
+                  <div key={m.momentNumber} className="relative group/moment">
+                    <button
+                      type="button"
+                      onClick={() => onSelectMoment(m.momentNumber)}
+                      title={`${m.macroStateId} · ${m.cameraLabel} (${m.transition})`}
+                      className={`w-full rounded-lg border px-1.5 py-1 text-center transition-all cursor-pointer ${
+                        isMomentSelected
+                          ? 'border-text-main bg-surface ring-1 ring-text-main/30'
+                          : 'border-transparent hover:border-border-subtle hover:bg-surface/70'
+                      }`}
+                    >
+                      <div className="flex items-center justify-center gap-1 font-mono text-[10.5px] font-bold text-text-main">
+                        <span>{m.macroStateId}</span>
+                        {estSec !== undefined && (
+                          <span className="text-[9px] font-normal text-text-faint">
+                            {formatTimelineClock(estSec)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="truncate text-[9px] text-text-faint max-w-[80px] mx-auto">
+                        {m.cameraLabel}
+                      </div>
+                    </button>
+
+                    {onExcludeMoment && (
+                      <button
+                        type="button"
+                        onClick={() => onExcludeMoment(m.momentNumber)}
+                        aria-label={labels.hideMomentAria(m.macroStateId)}
+                        title={labels.hideMomentAria(m.macroStateId)}
+                        className="absolute -top-1 -right-1 z-10 h-4 w-4 rounded-full border border-border-main bg-surface shadow-2xs flex items-center justify-center opacity-0 group-hover/moment:opacity-100 focus-visible:opacity-100 text-text-faint hover:text-rose-500 transition-all cursor-pointer"
+                      >
+                        <X className="h-2.5 w-2.5" />
+                      </button>
+                    )}
+                  </div>
                 );
               })}
 

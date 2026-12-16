@@ -9,6 +9,8 @@ import {
   EVAL_SPEC_GROUNDING_HEADER,
   extractFramingOnlyDescriptor,
   extractMetadata,
+  filterEvalReport,
+  filterEvalReportIgnoreAudio,
   makeTrackCellKey,
   parseAuteurScript,
   resolveEvalItemTrack,
@@ -350,5 +352,67 @@ Lighting: Sodium vapor streetlight -> LGT01
     expect(sumBins).toBe(telemetry.distribution.totalActive);
     const vfxCell = telemetry.cellsByKey[makeTrackCellKey('TAG:VFX', 1)];
     expect(vfxCell?.avgNoul).toBeCloseTo(0.22, 2);
+  });
+
+  it('separates DIALOGUE, FOLEY, and SCORE tracks and supports visual-only audio filtering', () => {
+    const doc = parseAuteurScript(CINEMA_TEST_SCRIPT);
+    const meta = extractMetadata(doc);
+    const compiled = compileEvalForPreset('cinema_v1', doc, meta);
+
+    const answers: Record<string, EvalAnswer> = {};
+    for (const [key, q] of Object.entries(compiled.activeQuestions)) {
+      if (q.type === 'score') {
+        answers[key] = {type: 'score', score: key === 'score_audio_and_dialogue' ? 0.5 : 2.6, confidence: 0.9};
+      } else if (q.type === 'choice') {
+        answers[key] = {type: 'choice', choice: 'no_major_failure', confidence: 0.9};
+      } else {
+        const item = compiled.items.find((it) => it.key === key);
+        answers[key] = {
+          type: 'noul',
+          noul: item?.meta.isAudio ? 0.12 : 0.91,
+          confidence: 0.9,
+        };
+      }
+    }
+
+    const fullReport = buildEvalReport(compiled, answers);
+    const fullTelemetry = buildEvalTelemetry(fullReport);
+    const fullTrackIds = fullTelemetry.tracks.map((t) => t.trackId);
+
+    expect(fullTrackIds).toContain('DIALOGUE');
+    expect(fullTrackIds).toContain('FOLEY');
+    expect(fullTrackIds).toContain('SCORE');
+    expect(fullTrackIds).not.toContain('AUDIO');
+
+    const dlgTrack = fullTelemetry.tracks.find((t) => t.trackId === 'DIALOGUE');
+    const foleyTrack = fullTelemetry.tracks.find((t) => t.trackId === 'FOLEY');
+    const scoreTrack = fullTelemetry.tracks.find((t) => t.trackId === 'SCORE');
+    expect(dlgTrack?.avgNoul).toBeCloseTo(0.12, 2);
+    expect(foleyTrack?.avgNoul).toBeCloseTo(0.12, 2);
+    expect(scoreTrack?.avgNoul).toBeCloseTo(0.12, 2);
+
+    const visualOnlyReport = filterEvalReportIgnoreAudio(fullReport);
+    const visualOnlyTelemetry = buildEvalTelemetry(visualOnlyReport);
+    const visualTrackIds = visualOnlyTelemetry.tracks.map((t) => t.trackId);
+
+    expect(visualTrackIds).not.toContain('DIALOGUE');
+    expect(visualTrackIds).not.toContain('FOLEY');
+    expect(visualTrackIds).not.toContain('SCORE');
+    expect(visualOnlyReport.scorecards.some((s) => s.key === 'score_audio_and_dialogue')).toBe(false);
+    expect(visualOnlyReport.counts.passRate).toBe(1);
+    expect(visualOnlyTelemetry.distribution.meanNoul).toBeCloseTo(0.91, 2);
+
+    // Granular track + moment exclusion (e.g. drop FOLEY & S2 while keeping DIALOGUE & SCORE)
+    const partialScopedReport = filterEvalReport(fullReport, {
+      excludedTrackIds: ['FOLEY'],
+      excludedMomentNumbers: [2],
+    });
+    const partialScopedTelemetry = buildEvalTelemetry(partialScopedReport);
+    const partialTrackIds = partialScopedTelemetry.tracks.map((t) => t.trackId);
+    expect(partialTrackIds).not.toContain('FOLEY');
+    expect(partialTrackIds).toContain('DIALOGUE');
+    expect(partialTrackIds).toContain('SCORE');
+    expect(partialScopedReport.momentRows.map((m) => m.momentNumber)).toEqual([1, 3, 4]);
+    expect(partialScopedReport.scorecards.some((s) => s.key === 'score_audio_and_dialogue')).toBe(true);
   });
 });

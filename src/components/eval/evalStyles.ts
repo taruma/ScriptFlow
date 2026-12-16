@@ -75,6 +75,18 @@ export function getTrackAccentClasses(
         badgeClass: 'border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300',
       };
     }
+    if (label === 'FOLEY') {
+      return {
+        dotClass: 'bg-orange-500',
+        badgeClass: 'border-orange-500/30 bg-orange-500/10 text-orange-700 dark:text-orange-300',
+      };
+    }
+    if (label === 'SCORE') {
+      return {
+        dotClass: 'bg-cyan-500',
+        badgeClass: 'border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300',
+      };
+    }
     return {
       dotClass: 'bg-amber-500',
       badgeClass: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',

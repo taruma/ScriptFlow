@@ -101,9 +101,20 @@ export const EVAL_LABELS = {
       filterFailed: 'Fail (<0.40)',
       filterRegressed: 'Regressed',
       filterCustom: 'Custom',
+      ignoreAudioButton: 'Ignore Audio',
+      ignoreAudioTitle:
+        'Exclude dialogue, foley, score, Lookbook Audio, and Audio & Dialogue scorecard from Results metrics',
+      scopeFilterButton: (hiddenCount: number) =>
+        hiddenCount > 0 ? `Scope (${hiddenCount} off)` : 'Tracks & Moments',
+      scopeFilterTitle:
+        'Exclude or restore individual Tracks (Dialogue, Foley, Score, Tags) and Moments',
+      scopeTracksHeading: 'Tracks',
+      scopeMomentsHeading: 'Moments',
+      scopeRestoreAll: 'Restore all',
+      scopeNoAudioHint: 'Audio tracks muted by Ignore Audio',
       resetViewButton: 'Reset View',
       resetViewTitle:
-        'Reset filters, matrix mode, inspector focus, collapsed panels, and sidebar/video layout',
+        'Reset filters, excluded tracks/moments, matrix mode, inspector focus, collapsed panels, and sidebar/video layout',
       guideButton: 'How to Read',
       guideButtonTitle: 'Explain scores, charts, matrix signals, and baselines',
       noResultsTitle: 'Ready to evaluate',
@@ -183,6 +194,8 @@ export const EVAL_LABELS = {
       matrixTotalCol: 'Track Avg',
       matrixMomentMarginalLabel: 'Clip Flow',
       matrixHoverEmpty: 'Click any track, moment header, or tile to inspect sub-states',
+      hideTrackAria: (trackLabel: string) => `Exclude ${trackLabel} track from results`,
+      hideMomentAria: (momentId: string) => `Exclude ${momentId} moment from results`,
       matrixEmptyCellTitle: 'No checks in this moment',
       matrixSplitBadge: 'Split pass/fail inside tile',
       customResultsTitle: 'Custom Questions',
@@ -273,7 +286,7 @@ export const EVAL_LABELS = {
         },
         {
           label: 'Dynamic Tracks & LINK',
-          text: 'Core tracks (CAM, ACT, AUDIO), dynamic [TAG] tracks ([ENV], [VFX], [TRANS], etc.) generated only when present in your script, and LINK continuity bridges between moments.',
+          text: 'Core tracks (CAM, ACT, DIALOGUE, FOLEY, SCORE), dynamic [TAG] tracks ([ENV], [VFX], [TRANS], etc.) generated only when present in your script, and LINK continuity bridges between moments. Toggle Ignore Audio to isolate visual adherence after a run.',
         },
         {
           label: 'Tile Dots & Mixed Cells',

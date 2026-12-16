@@ -42,14 +42,23 @@ function normalizeOtherSubtype(subtype?: string): string {
 
 /**
  * Resolves any moment-scoped Eval item to its matrix track:
- * core triad (`CAM`, `ACT`, `AUDIO`), dynamic secondary `[TAG]`, or `LINK`.
+ * core tracks (`CAM`, `ACT`, `DIALOGUE`, `FOLEY`, `SCORE`, or legacy `AUDIO`),
+ * dynamic secondary `[TAG]`, or `LINK`.
  */
 export function resolveEvalItemTrack(
   item: Pick<EvalCheckedNoulItem | EvalQuestionMeta, 'category' | 'subtype'>
 ): EvalResolvedTrackMeta {
   if (item.category === 'CAM') return {trackId: 'CAM', label: 'CAM', group: 'core'};
   if (item.category === 'ACT') return {trackId: 'ACT', label: 'ACT', group: 'core'};
-  if (item.category === 'AUDIO') return {trackId: 'AUDIO', label: 'AUDIO', group: 'core'};
+  if (item.category === 'AUDIO') {
+    const subLower = (item.subtype ?? '').trim().toLowerCase();
+    if (subLower === 'foley') return {trackId: 'FOLEY', label: 'FOLEY', group: 'core'};
+    if (subLower === 'score') return {trackId: 'SCORE', label: 'SCORE', group: 'core'};
+    if (subLower.startsWith('dialogue')) {
+      return {trackId: 'DIALOGUE', label: 'DIALOGUE', group: 'core'};
+    }
+    return {trackId: 'AUDIO', label: 'AUDIO', group: 'core'};
+  }
   if (item.category === 'LINK') return {trackId: 'LINK', label: 'LINK', group: 'link'};
 
   const tagKey = normalizeOtherSubtype(item.subtype);
@@ -85,12 +94,113 @@ function popStdDev(values: readonly number[], mean: number | null): number | nul
 function trackSortWeight(track: EvalResolvedTrackMeta): number {
   if (track.trackId === 'CAM') return 0;
   if (track.trackId === 'ACT') return 1;
-  if (track.trackId === 'AUDIO') return 2;
+  if (track.trackId === 'DIALOGUE') return 2;
+  if (track.trackId === 'FOLEY') return 3;
+  if (track.trackId === 'SCORE') return 4;
+  if (track.trackId === 'AUDIO') return 5;
   if (track.group === 'link') return 90;
   if (track.tagKey && TAG_ORDER_PRIORITY[track.tagKey] !== undefined) {
     return TAG_ORDER_PRIORITY[track.tagKey];
   }
   return 50;
+}
+
+export interface EvalReportFilterOptions {
+  ignoreAudio?: boolean;
+  excludedTrackIds?: ReadonlySet<string> | readonly string[];
+  excludedMomentNumbers?: ReadonlySet<number> | readonly number[];
+}
+
+/**
+ * Returns a non-mutating projection of an EvalRunReport excluding audio items and/or
+ * specific Matrix tracks (`FOLEY`, `SCORE`, `[VFX]`, etc.) and Moment numbers (`1..N`).
+ */
+export function filterEvalReport(
+  report: EvalRunReport,
+  options: EvalReportFilterOptions = {}
+): EvalRunReport {
+  const ignoreAudio = Boolean(options.ignoreAudio);
+  const excludedTracks =
+    options.excludedTrackIds instanceof Set
+      ? options.excludedTrackIds
+      : new Set(options.excludedTrackIds ?? []);
+  const excludedMoments =
+    options.excludedMomentNumbers instanceof Set
+      ? options.excludedMomentNumbers
+      : new Set(options.excludedMomentNumbers ?? []);
+
+  if (!ignoreAudio && excludedTracks.size === 0 && excludedMoments.size === 0) {
+    return report;
+  }
+
+  const shouldKeepItem = (item: EvalCheckedNoulItem): boolean => {
+    if (ignoreAudio && item.isAudio) return false;
+    if (item.momentNumber !== undefined) {
+      if (excludedMoments.has(item.momentNumber)) return false;
+      if (excludedTracks.has(resolveEvalItemTrack(item).trackId)) return false;
+    }
+    return true;
+  };
+
+  const stagingItems = report.stagingItems.filter(shouldKeepItem);
+  const consistencyItems = report.consistencyItems.filter(shouldKeepItem);
+  const momentRows = report.momentRows
+    .filter((row) => !excludedMoments.has(row.momentNumber))
+    .map((row) => {
+      const items = row.items.filter(shouldKeepItem);
+      const activeProbs = items
+        .filter((it) => !it.muted && it.noul !== null)
+        .map((it) => it.noul as number);
+      const overallAvgNoul = avg(activeProbs);
+      return {
+        ...row,
+        items,
+        overallAvgNoul,
+        overallBand: overallAvgNoul !== null ? classifyNoulProbability(overallAvgNoul) : null,
+      };
+    });
+
+  const allItemsByKey: Record<string, EvalCheckedNoulItem> = {};
+  for (const [key, item] of Object.entries(report.allItemsByKey)) {
+    if (shouldKeepItem(item)) {
+      allItemsByKey[key] = item;
+    }
+  }
+
+  const allItems = Object.values(allItemsByKey);
+  const activeItems = allItems.filter((it) => !it.muted && it.noul !== null);
+  const passed = activeItems.filter((it) => it.band === 'pass').length;
+  const partial = activeItems.filter((it) => it.band === 'partial').length;
+  const failed = activeItems.filter((it) => it.band === 'fail').length;
+  const muted = allItems.filter((it) => it.muted).length;
+  const totalActiveNoul = activeItems.length;
+
+  return {
+    ...report,
+    muteAudio: report.muteAudio || ignoreAudio,
+    scorecards: ignoreAudio
+      ? report.scorecards.filter((s) => s.key !== 'score_audio_and_dialogue')
+      : report.scorecards,
+    stagingItems,
+    consistencyItems,
+    momentRows,
+    allItemsByKey,
+    counts: {
+      totalActiveNoul,
+      passed,
+      partial,
+      failed,
+      muted,
+      passRate: totalActiveNoul > 0 ? round4(passed / totalActiveNoul) : null,
+    },
+  };
+}
+
+/**
+ * Convenience wrapper excluding all audio items and the holistic Audio & Dialogue scorecard.
+ */
+export function filterEvalReportIgnoreAudio(report: EvalRunReport): EvalRunReport {
+  return filterEvalReport(report, {ignoreAudio: true});
 }
 
 function computeAvgItemDelta(

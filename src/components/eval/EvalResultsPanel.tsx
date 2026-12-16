@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   buildEvalTelemetry,
+  filterEvalReport,
   makeTrackCellKey,
   resolveEvalItemTrack,
   type EvalCheckedNoulItem,
@@ -22,6 +23,11 @@ interface EvalResultsPanelProps {
   report: EvalRunReport;
   deltaSummary: EvalDeltaSummary | null;
   filterMode: EvalResultsFilter;
+  ignoreAudio?: boolean;
+  excludedTrackIds?: readonly string[];
+  excludedMomentNumbers?: readonly number[];
+  onExcludeTrack?: (trackId: string) => void;
+  onExcludeMoment?: (momentNumber: number) => void;
   beatStartSecByMoment: ReadonlyMap<number, number>;
   hasVideoMounted: boolean;
   resetSignal?: number;
@@ -62,6 +68,11 @@ export function EvalResultsPanel({
   report,
   deltaSummary,
   filterMode,
+  ignoreAudio = false,
+  excludedTrackIds,
+  excludedMomentNumbers,
+  onExcludeTrack,
+  onExcludeMoment,
   beatStartSecByMoment,
   hasVideoMounted,
   resetSignal = 0,
@@ -115,28 +126,69 @@ export function EvalResultsPanel({
   const effectiveFilter: EvalResultsFilter =
     filterMode === 'regressed' && !deltaSummary ? 'all' : filterMode;
 
-  const telemetry = useMemo(
-    () => buildEvalTelemetry(report, deltaSummary),
-    [report, deltaSummary]
+  const displayReport = useMemo(
+    () =>
+      filterEvalReport(report, {
+        ignoreAudio,
+        excludedTrackIds,
+        excludedMomentNumbers,
+      }),
+    [report, ignoreAudio, excludedTrackIds, excludedMomentNumbers]
   );
+
+  const telemetry = useMemo(
+    () => buildEvalTelemetry(displayReport, deltaSummary),
+    [displayReport, deltaSummary]
+  );
+
+  const effectiveScope = useMemo((): InspectorScope => {
+    if (!scope) return null;
+    if (
+      scope.kind === 'track' &&
+      !telemetry.tracks.some((t) => t.trackId === scope.trackId)
+    ) {
+      return null;
+    }
+    if (
+      scope.kind === 'moment' &&
+      !displayReport.momentRows.some((r) => r.momentNumber === scope.momentNumber)
+    ) {
+      return null;
+    }
+    if (
+      scope.kind === 'cell' &&
+      (!telemetry.tracks.some((t) => t.trackId === scope.trackId) ||
+        !displayReport.momentRows.some((r) => r.momentNumber === scope.momentNumber))
+    ) {
+      return null;
+    }
+    if (scope.kind === 'staging-item' && !displayReport.allItemsByKey[scope.itemKey]) {
+      return null;
+    }
+    return scope;
+  }, [scope, telemetry.tracks, displayReport.momentRows, displayReport.allItemsByKey]);
 
   const matchesItemKey = useCallback(
     (key: string) => {
-      const item = report.allItemsByKey[key];
+      const item = displayReport.allItemsByKey[key];
       if (!item) return false;
       return itemMatchesFilter(item, effectiveFilter, deltaSummary);
     },
-    [report.allItemsByKey, effectiveFilter, deltaSummary]
+    [displayReport.allItemsByKey, effectiveFilter, deltaSummary]
   );
 
   const selectedMomentNumber =
-    scope?.kind === 'moment' || scope?.kind === 'cell' ? scope.momentNumber : null;
+    effectiveScope?.kind === 'moment' || effectiveScope?.kind === 'cell'
+      ? effectiveScope.momentNumber
+      : null;
   const selectedTrackId =
-    scope?.kind === 'track' || scope?.kind === 'cell' ? scope.trackId : null;
+    effectiveScope?.kind === 'track' || effectiveScope?.kind === 'cell'
+      ? effectiveScope.trackId
+      : null;
   const selectedStagingItemKey =
-    scope?.kind === 'staging-item' ? scope.itemKey : null;
+    effectiveScope?.kind === 'staging-item' ? effectiveScope.itemKey : null;
   const selectedStagingGroupId =
-    scope?.kind === 'staging-group' ? scope.groupId : null;
+    effectiveScope?.kind === 'staging-group' ? effectiveScope.groupId : null;
 
   const inspectorData = useMemo((): {
     title: string;
@@ -162,8 +214,8 @@ export function EvalResultsPanel({
       return [...filtered];
     };
 
-    if (scope?.kind === 'staging-item') {
-      const item = report.allItemsByKey[scope.itemKey];
+    if (effectiveScope?.kind === 'staging-item') {
+      const item = displayReport.allItemsByKey[effectiveScope.itemKey];
       return {
         title: item ? item.label : labels.inspectorScopeAll,
         subtitle: item ? item.category.toUpperCase() : undefined,
@@ -171,50 +223,57 @@ export function EvalResultsPanel({
       };
     }
 
-    if (scope?.kind === 'staging-group') {
-      const group = telemetry.stagingGroups.find((g) => g.id === scope.groupId);
+    if (effectiveScope?.kind === 'staging-group') {
+      const group = telemetry.stagingGroups.find((g) => g.id === effectiveScope.groupId);
       return {
-        title: labels.stagingGroupLabels[scope.groupId],
+        title: labels.stagingGroupLabels[effectiveScope.groupId],
         subtitle: labels.stagingSubtitle,
         items: group ? applyFilterAndSort(group.items) : [],
       };
     }
 
-    if (scope?.kind === 'cell') {
-      const cell = telemetry.cellsByKey[makeTrackCellKey(scope.trackId, scope.momentNumber)];
-      const row = report.momentRows.find((r) => r.momentNumber === scope.momentNumber);
-      const trackLabel = scope.trackId.replace(/^TAG:/, '');
+    if (effectiveScope?.kind === 'cell') {
+      const cell =
+        telemetry.cellsByKey[
+          makeTrackCellKey(effectiveScope.trackId, effectiveScope.momentNumber)
+        ];
+      const row = displayReport.momentRows.find(
+        (r) => r.momentNumber === effectiveScope.momentNumber
+      );
+      const trackLabel = effectiveScope.trackId.replace(/^TAG:/, '');
       return {
-        title: `${row?.macroStateId ?? `S${scope.momentNumber}`} · ${trackLabel}`,
+        title: `${row?.macroStateId ?? `S${effectiveScope.momentNumber}`} · ${trackLabel}`,
         subtitle: row?.framingSummary,
-        momentNumber: scope.momentNumber,
+        momentNumber: effectiveScope.momentNumber,
         targetId: row?.macroStateId,
         items: cell ? applyFilterAndSort(cell.items) : [],
       };
     }
 
-    if (scope?.kind === 'moment') {
-      const row = report.momentRows.find((r) => r.momentNumber === scope.momentNumber);
+    if (effectiveScope?.kind === 'moment') {
+      const row = displayReport.momentRows.find(
+        (r) => r.momentNumber === effectiveScope.momentNumber
+      );
       return {
         title: row
           ? `${row.macroStateId} · ${row.cameraLabel} (${row.transition})`
-          : `S${scope.momentNumber}`,
+          : `S${effectiveScope.momentNumber}`,
         subtitle: row?.framingSummary,
-        momentNumber: scope.momentNumber,
+        momentNumber: effectiveScope.momentNumber,
         targetId: row?.macroStateId,
         items: row ? applyFilterAndSort(row.items) : [],
       };
     }
 
-    if (scope?.kind === 'track') {
-      const track = telemetry.tracks.find((t) => t.trackId === scope.trackId);
-      const allTrackItems = report.momentRows.flatMap((r) =>
-        r.items.filter((it) => resolveEvalItemTrack(it).trackId === scope.trackId)
+    if (effectiveScope?.kind === 'track') {
+      const track = telemetry.tracks.find((t) => t.trackId === effectiveScope.trackId);
+      const allTrackItems = displayReport.momentRows.flatMap((r) =>
+        r.items.filter((it) => resolveEvalItemTrack(it).trackId === effectiveScope.trackId)
       );
       return {
         title: track
           ? `${track.group === 'tag' ? `[${track.label}]` : track.label} · Across All Moments`
-          : scope.trackId,
+          : effectiveScope.trackId,
         subtitle: track
           ? `${track.passed}/${track.activeCount} passed · avg ${
               track.avgNoul !== null ? track.avgNoul.toFixed(2) : '—'
@@ -225,9 +284,9 @@ export function EvalResultsPanel({
     }
 
     const orderedAll: EvalCheckedNoulItem[] = [
-      ...report.stagingItems,
-      ...report.consistencyItems,
-      ...report.momentRows.flatMap((r) => r.items),
+      ...displayReport.stagingItems,
+      ...displayReport.consistencyItems,
+      ...displayReport.momentRows.flatMap((r) => r.items),
     ];
 
     return {
@@ -235,11 +294,11 @@ export function EvalResultsPanel({
       items: applyFilterAndSort(orderedAll),
     };
   }, [
-    scope,
-    report.allItemsByKey,
-    report.momentRows,
-    report.stagingItems,
-    report.consistencyItems,
+    effectiveScope,
+    displayReport.allItemsByKey,
+    displayReport.momentRows,
+    displayReport.stagingItems,
+    displayReport.consistencyItems,
     telemetry.stagingGroups,
     telemetry.cellsByKey,
     telemetry.tracks,
@@ -248,7 +307,7 @@ export function EvalResultsPanel({
     labels,
   ]);
 
-  const customResults = report.customResults;
+  const customResults = displayReport.customResults;
 
   if (effectiveFilter === 'custom') {
     return (
@@ -299,7 +358,7 @@ export function EvalResultsPanel({
         <div className="flex-1 min-w-0 @[780px]:h-full @[780px]:overflow-y-auto auteur-pane-scroll p-4 space-y-3">
           {/* 0. Executive Verdict & Adherence Scorecards */}
           <EvalSummarySection
-            report={report}
+            report={displayReport}
             deltaSummary={deltaSummary}
             collapsed={summaryCollapsed}
             onToggleCollapse={() => setSummaryCollapsed((prev) => !prev)}
@@ -390,6 +449,8 @@ export function EvalResultsPanel({
                 : {kind: 'cell', trackId, momentNumber}
             );
           }}
+          onExcludeTrack={onExcludeTrack}
+          onExcludeMoment={onExcludeMoment}
           matchesItemFilter={matchesItemKey}
         />
 
@@ -435,7 +496,7 @@ export function EvalResultsPanel({
             items={inspectorData.items}
             momentNumber={inspectorData.momentNumber}
             targetId={inspectorData.targetId}
-            hasScope={scope !== null}
+            hasScope={effectiveScope !== null}
             deltaSummary={deltaSummary}
             beatStartSecByMoment={beatStartSecByMoment}
             hasVideoMounted={hasVideoMounted}

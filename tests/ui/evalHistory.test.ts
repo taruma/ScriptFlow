@@ -4,6 +4,7 @@ import {describe, expect, it} from 'vitest';
 import {EvalHistoryModal} from '../../src/components/eval/EvalHistoryModal.tsx';
 import {EvalLeftPane} from '../../src/components/eval/EvalLeftPane.tsx';
 import {EvalResultsGuideModal} from '../../src/components/eval/EvalResultsGuideModal.tsx';
+import {EvalResultsPanel} from '../../src/components/eval/EvalResultsPanel.tsx';
 import {EvalRightPane} from '../../src/components/eval/EvalRightPane.tsx';
 import {
   buildEvalReport,
@@ -407,7 +408,7 @@ describe('evalHistory codec & IndexedDB v6 store', () => {
         'Location: Pier -> LOC01',
         '',
         '[EXECUTION]',
-        '[CAM 01] WS pier -> [ACT] Maya stands -> [VFX] Mist curls -> [TRANS] Dissolve',
+        '[CAM 01] WS pier -> [ACT] Maya stands -> Maya says {Hello.} -> <waves slap> -> [VFX] Mist curls -> [TRANS] Dissolve',
         '[CAM 02] CU Maya -> [ACT] Maya turns -> [ENV] Harbor fog thickens',
       ].join('\n')
     );
@@ -481,6 +482,8 @@ describe('evalHistory codec & IndexedDB v6 store', () => {
     );
     expect(checklistHtml).toContain('[VFX]');
     expect(checklistHtml).toContain('[TRANS]');
+    expect(checklistHtml).toContain('DIALOGUE');
+    expect(checklistHtml).toContain('FOLEY');
     expect(resultsHtml).toContain('Primary Failure Mode');
     expect(resultsHtml).toContain('Adherence Scorecards (0–3)');
     expect(resultsHtml).toContain('Probability Distribution');
@@ -492,9 +495,51 @@ describe('evalHistory codec & IndexedDB v6 store', () => {
     expect(resultsHtml).not.toMatch(/class="[^"]*@container[^"]*@[780px]/);
     expect(resultsHtml).toContain('[VFX]');
     expect(resultsHtml).toContain('[ENV]');
+    expect(resultsHtml).toContain('DIALOGUE');
+    expect(resultsHtml).toContain('FOLEY');
     expect(resultsHtml).toContain('Regressed');
+    expect(resultsHtml).toContain('Ignore Audio');
+    expect(resultsHtml).toContain('Tracks &amp; Moments');
+    expect(resultsHtml).toContain('Exclude FOLEY track from results');
+    expect(resultsHtml).toContain('Exclude S1 moment from results');
     expect(resultsHtml).toContain('Reset View');
     expect(resultsHtml).toContain('How to Read');
+
+    const visualOnlyPanelHtml = renderToStaticMarkup(
+      createElement(EvalResultsPanel, {
+        report: curRep,
+        deltaSummary: delta,
+        filterMode: 'all',
+        ignoreAudio: true,
+        beatStartSecByMoment: new Map([[1, 0], [2, 3]]),
+        hasVideoMounted: false,
+        onToggleMuteQuestion: () => {},
+        onSeekVideo: () => {},
+        onJumpToTarget: () => {},
+      })
+    );
+    expect(visualOnlyPanelHtml).not.toContain('>DIALOGUE<');
+    expect(visualOnlyPanelHtml).not.toContain('>FOLEY<');
+    expect(visualOnlyPanelHtml).toContain('>CAM<');
+
+    const customScopedPanelHtml = renderToStaticMarkup(
+      createElement(EvalResultsPanel, {
+        report: curRep,
+        deltaSummary: delta,
+        filterMode: 'all',
+        excludedTrackIds: ['FOLEY'],
+        excludedMomentNumbers: [2],
+        beatStartSecByMoment: new Map([[1, 0], [2, 3]]),
+        hasVideoMounted: false,
+        onToggleMuteQuestion: () => {},
+        onSeekVideo: () => {},
+        onJumpToTarget: () => {},
+      })
+    );
+    expect(customScopedPanelHtml).not.toContain('>FOLEY<');
+    expect(customScopedPanelHtml).toContain('>DIALOGUE<');
+    expect(customScopedPanelHtml).toContain('>S1<');
+    expect(customScopedPanelHtml).not.toContain('>S2<');
 
     const modifiedLayoutResultsHtml = renderToStaticMarkup(
       createElement(EvalRightPane, {

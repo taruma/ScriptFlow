@@ -1,10 +1,18 @@
-import {useState} from 'react';
-import {AlertCircle, HelpCircle, Plus, RotateCcw} from 'lucide-react';
-import type {
-  CompiledCinemaEval,
-  EvalCategory,
-  EvalCustomQuestion,
-  EvalDeltaSummary,
+import {useEffect, useMemo, useRef, useState} from 'react';
+import {
+  AlertCircle,
+  HelpCircle,
+  Plus,
+  RotateCcw,
+  SlidersHorizontal,
+  VolumeX,
+} from 'lucide-react';
+import {
+  buildEvalTelemetry,
+  type CompiledCinemaEval,
+  type EvalCategory,
+  type EvalCustomQuestion,
+  type EvalDeltaSummary,
 } from '../../core/index.ts';
 import type {EvalHistoryRecord} from '../../ui/evalHistory.ts';
 import {UI_LABELS} from '../../ui/labels.ts';
@@ -12,6 +20,7 @@ import type {EvalRightTab} from '../../ui/useEvalSession.ts';
 import {UI_TOKENS} from '../../ui/tokens/ui.ts';
 import {EvalChecklistPanel} from './EvalChecklistPanel.tsx';
 import {EvalResultsPanel, type EvalResultsFilter} from './EvalResultsPanel.tsx';
+import {getTrackAccentClasses} from './evalStyles.ts';
 
 interface EvalRightPaneProps {
   compiled: CompiledCinemaEval;
@@ -60,14 +69,99 @@ export function EvalRightPane({
 }: EvalRightPaneProps) {
   const labels = UI_LABELS.eval.rightPane;
   const [filterMode, setFilterMode] = useState<EvalResultsFilter>('all');
+  const [ignoreAudio, setIgnoreAudio] = useState(false);
+  const [excludedTrackIds, setExcludedTrackIds] = useState<string[]>([]);
+  const [excludedMomentNumbers, setExcludedMomentNumbers] = useState<number[]>([]);
+  const [scopePopoverOpen, setScopePopoverOpen] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
   const [resultsInternalModified, setResultsInternalModified] = useState(false);
+  const scopePopoverRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!scopePopoverOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (scopePopoverRef.current && !scopePopoverRef.current.contains(e.target as Node)) {
+        setScopePopoverOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setScopePopoverOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [scopePopoverOpen]);
+
+  const baseTelemetry = useMemo(
+    () => (activeRun ? buildEvalTelemetry(activeRun.report) : null),
+    [activeRun]
+  );
+
+  const isAudioTrackId = (trackId: string) =>
+    trackId === 'DIALOGUE' ||
+    trackId === 'FOLEY' ||
+    trackId === 'SCORE' ||
+    trackId === 'AUDIO';
+
+  const hiddenScopeCount = useMemo(() => {
+    const trackSet = new Set(excludedTrackIds);
+    if (ignoreAudio && baseTelemetry) {
+      for (const tr of baseTelemetry.tracks) {
+        if (isAudioTrackId(tr.trackId)) trackSet.add(tr.trackId);
+      }
+    }
+    return trackSet.size + excludedMomentNumbers.length;
+  }, [excludedTrackIds, excludedMomentNumbers, ignoreAudio, baseTelemetry]);
 
   const isResultsViewModified =
-    filterMode !== 'all' || resultsInternalModified || isLayoutModified;
+    filterMode !== 'all' ||
+    ignoreAudio ||
+    excludedTrackIds.length > 0 ||
+    excludedMomentNumbers.length > 0 ||
+    resultsInternalModified ||
+    isLayoutModified;
+
+  const handleToggleExcludedTrack = (trackId: string) => {
+    setExcludedTrackIds((prev) =>
+      prev.includes(trackId) ? prev.filter((t) => t !== trackId) : [...prev, trackId]
+    );
+  };
+
+  const handleExcludeTrack = (trackId: string) => {
+    setExcludedTrackIds((prev) => (prev.includes(trackId) ? prev : [...prev, trackId]));
+  };
+
+  const handleToggleExcludedMoment = (momentNumber: number) => {
+    setExcludedMomentNumbers((prev) =>
+      prev.includes(momentNumber)
+        ? prev.filter((m) => m !== momentNumber)
+        : [...prev, momentNumber]
+    );
+  };
+
+  const handleExcludeMoment = (momentNumber: number) => {
+    setExcludedMomentNumbers((prev) =>
+      prev.includes(momentNumber) ? prev : [...prev, momentNumber]
+    );
+  };
+
+  const handleRestoreAllScope = () => {
+    setIgnoreAudio(false);
+    setExcludedTrackIds([]);
+    setExcludedMomentNumbers([]);
+  };
 
   const handleResetView = () => {
     setFilterMode('all');
+    setIgnoreAudio(false);
+    setExcludedTrackIds([]);
+    setExcludedMomentNumbers([]);
+    setScopePopoverOpen(false);
     setResetSignal((prev) => prev + 1);
     onResetLayout?.();
   };
@@ -131,6 +225,120 @@ export function EvalRightPane({
                   {chip.text}
                 </button>
               ))}
+
+              <span aria-hidden="true" className="h-4 w-px bg-border-main mx-0.5" />
+
+              <button
+                type="button"
+                aria-pressed={ignoreAudio}
+                onClick={() => setIgnoreAudio((prev) => !prev)}
+                title={labels.ignoreAudioTitle}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                  ignoreAudio
+                    ? 'border-amber-500/45 bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                    : 'border-border-main bg-surface-subtle text-text-muted hover:text-text-main'
+                }`}
+              >
+                <VolumeX className="h-3 w-3 shrink-0" />
+                <span>{labels.ignoreAudioButton}</span>
+              </button>
+
+              {baseTelemetry && (
+                <div ref={scopePopoverRef} className="relative">
+                  <button
+                    type="button"
+                    aria-expanded={scopePopoverOpen}
+                    onClick={() => setScopePopoverOpen((prev) => !prev)}
+                    title={labels.scopeFilterTitle}
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                      excludedTrackIds.length > 0 || excludedMomentNumbers.length > 0
+                        ? 'border-violet-500/45 bg-violet-500/12 text-violet-700 dark:text-violet-300'
+                        : 'border-border-main bg-surface-subtle text-text-muted hover:text-text-main'
+                    }`}
+                  >
+                    <SlidersHorizontal className="h-3 w-3 shrink-0" />
+                    <span>{labels.scopeFilterButton(hiddenScopeCount)}</span>
+                  </button>
+
+                  {scopePopoverOpen && (
+                    <div className="absolute left-0 top-full mt-1.5 z-50 w-72 rounded-2xl border border-border-main bg-surface shadow-xl p-3 space-y-3">
+                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-border-subtle">
+                        <span className="text-[10px] font-black uppercase tracking-[0.16em] text-text-faint">
+                          {labels.scopeFilterButton(0)}
+                        </span>
+                        {hiddenScopeCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={handleRestoreAllScope}
+                            className="text-[10.5px] font-semibold text-violet-600 dark:text-violet-400 hover:underline cursor-pointer"
+                          >
+                            {labels.scopeRestoreAll}
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-text-faint">
+                          {labels.scopeTracksHeading}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {baseTelemetry.tracks.map((track) => {
+                            const audioMuted = ignoreAudio && isAudioTrackId(track.trackId);
+                            const excluded = audioMuted || excludedTrackIds.includes(track.trackId);
+                            const accent = getTrackAccentClasses(track.group, track.label);
+                            return (
+                              <button
+                                key={track.trackId}
+                                type="button"
+                                disabled={audioMuted}
+                                onClick={() => handleToggleExcludedTrack(track.trackId)}
+                                title={audioMuted ? labels.scopeNoAudioHint : undefined}
+                                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 font-mono text-[10.5px] font-semibold transition-colors ${
+                                  excluded
+                                    ? 'border-border-subtle bg-surface-muted/50 text-text-faint line-through opacity-60'
+                                    : 'border-border-main bg-surface text-text-main hover:bg-surface-subtle'
+                                } ${audioMuted ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+                              >
+                                <span className={`h-1.5 w-1.5 rounded-full ${accent.dotClass}`} />
+                                <span>
+                                  {track.group === 'tag' ? `[${track.label}]` : track.label}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {activeRun.report.momentRows.length > 0 && (
+                        <div className="space-y-1.5">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-text-faint">
+                            {labels.scopeMomentsHeading}
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {activeRun.report.momentRows.map((row) => {
+                              const excluded = excludedMomentNumbers.includes(row.momentNumber);
+                              return (
+                                <button
+                                  key={row.momentNumber}
+                                  type="button"
+                                  onClick={() => handleToggleExcludedMoment(row.momentNumber)}
+                                  className={`rounded-lg border px-2 py-1 font-mono text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                                    excluded
+                                      ? 'border-border-subtle bg-surface-muted/50 text-text-faint line-through opacity-60'
+                                      : 'border-border-main bg-surface text-text-main hover:bg-surface-subtle'
+                                  }`}
+                                >
+                                  {row.macroStateId}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -254,6 +462,11 @@ export function EvalRightPane({
             report={activeRun.report}
             deltaSummary={deltaSummary}
             filterMode={filterMode}
+            ignoreAudio={ignoreAudio}
+            excludedTrackIds={excludedTrackIds}
+            excludedMomentNumbers={excludedMomentNumbers}
+            onExcludeTrack={handleExcludeTrack}
+            onExcludeMoment={handleExcludeMoment}
             beatStartSecByMoment={beatStartSecByMoment}
             hasVideoMounted={hasVideoMounted}
             resetSignal={resetSignal}
