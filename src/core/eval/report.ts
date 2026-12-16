@@ -11,6 +11,7 @@ import type {
   EvalMomentRow,
   EvalNoulBand,
   EvalRunReport,
+  EvalSceneMatchResult,
   EvalScorecardResult,
 } from './types.ts';
 
@@ -52,6 +53,7 @@ export function buildEvalReport(
 ): EvalRunReport {
   const scorecards: EvalScorecardResult[] = [];
   let primaryFailureMode: EvalFailureModeResult | null = null;
+  let sceneMatch: EvalSceneMatchResult | null = null;
   const stagingItems: EvalCheckedNoulItem[] = [];
   const consistencyItems: EvalCheckedNoulItem[] = [];
   const customResults: EvalCustomResult[] = [];
@@ -112,6 +114,22 @@ export function buildEvalReport(
           confidence: ans.confidence,
           criteria: question.criteria,
           ...(ans.probabilities ? {probabilities: ans.probabilities} : {}),
+        };
+      }
+      continue;
+    }
+
+    if (question.type === 'noul' && meta.category === 'gate') {
+      if (!meta.muted && ans && ans.type === 'noul') {
+        sceneMatch = {
+          key,
+          label: meta.label,
+          instructions: question.instructions,
+          trueDescription: question.criteria.true_description,
+          falseDescription: question.criteria.false_description,
+          noul: ans.noul,
+          confidence: ans.confidence,
+          band: classifyNoulProbability(ans.noul),
         };
       }
       continue;
@@ -231,6 +249,7 @@ export function buildEvalReport(
     plainEnglishSpec: compiled.plainEnglishSpec,
     scorecards,
     primaryFailureMode,
+    sceneMatch,
     stagingItems,
     consistencyItems,
     momentRows,
@@ -289,9 +308,15 @@ export function computeEvalBaselineDelta(
       ? roundDelta(current.counts.passRate - baseline.counts.passRate)
       : null;
 
+  const sceneMatchDelta =
+    current.sceneMatch && baseline.sceneMatch
+      ? roundDelta(current.sceneMatch.noul - baseline.sceneMatch.noul)
+      : null;
+
   return {
     baselineLabel,
     passRateDelta,
+    sceneMatchDelta,
     scoreDeltas,
     itemDeltas,
     cellDeltas,

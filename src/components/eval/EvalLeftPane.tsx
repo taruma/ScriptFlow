@@ -8,6 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import {
+  AlertCircle,
   AlertTriangle,
   CheckCircle2,
   Clock,
@@ -699,6 +700,41 @@ export function EvalLeftPane({
         {/* Active Run Summary Cards */}
         {activeRun && (
           <div className="space-y-3">
+            {/* Off-Script / Wrong-Clip Gate Warning */}
+            {activeRun.report.sceneMatch && activeRun.report.sceneMatch.band !== 'pass' && (
+              <section
+                role="status"
+                className={`rounded-2xl border p-3.5 space-y-1 ${
+                  activeRun.report.sceneMatch.band === 'fail'
+                    ? 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                    : 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 font-bold text-xs">
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    <span>
+                      {activeRun.report.sceneMatch.band === 'fail'
+                        ? labels.sceneMatch.offScriptTitle
+                        : labels.sceneMatch.weakTitle}
+                    </span>
+                  </div>
+                  <span className="font-mono text-[10px] font-bold">
+                    {`${Math.round(activeRun.report.sceneMatch.noul * 100)}%`}
+                  </span>
+                </div>
+                <p className="text-[11px] leading-relaxed opacity-90">
+                  {activeRun.report.sceneMatch.band === 'fail'
+                    ? labels.sceneMatch.offScriptBody(
+                        Math.round(activeRun.report.sceneMatch.noul * 100)
+                      )
+                    : labels.sceneMatch.weakBody(
+                        Math.round(activeRun.report.sceneMatch.noul * 100)
+                      )}
+                </p>
+              </section>
+            )}
+
             {/* Primary Failure Mode */}
             {activeRun.report.primaryFailureMode && (
               <section className="rounded-2xl border border-border-main bg-surface p-3.5 space-y-1.5">
@@ -706,11 +742,20 @@ export function EvalLeftPane({
                   <span className={UI_TOKENS.layout.sectionTitleMini}>
                     {labels.summary.failureModeTitle}
                   </span>
-                  <span className="font-mono text-[10px] text-text-faint">
-                    {labels.summary.confidenceLabel(
-                      Math.round(activeRun.report.primaryFailureMode.confidence * 100)
+                  <div className="flex items-center gap-1.5">
+                    {activeRun.report.sceneMatch?.band === 'pass' && (
+                      <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                        {labels.summary.sceneMatchPassBadge(
+                          Math.round(activeRun.report.sceneMatch.noul * 100)
+                        )}
+                      </span>
                     )}
-                  </span>
+                    <span className="font-mono text-[10px] text-text-faint">
+                      {labels.summary.confidenceLabel(
+                        Math.round(activeRun.report.primaryFailureMode.confidence * 100)
+                      )}
+                    </span>
+                  </div>
                 </div>
                 <div className="flex items-center gap-2">
                   {activeRun.report.primaryFailureMode.choice === 'no_major_failure' ? (

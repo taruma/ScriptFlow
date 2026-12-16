@@ -73,9 +73,18 @@ export const EVAL_LABELS = {
       noScorecards: 'Scorecards appear after running an evaluation.',
       passRateLabel: (passed: number, total: number, pct: number) =>
         `${passed}/${total} passed (${pct}%)`,
+      sceneMatchPassBadge: (pct: number) => `Scene Match ${pct}%`,
       baselineDeltaPrefix: 'vs',
       telemetryLine: (checks: number, ms: number, tokens: number, cost: string, res: string) =>
         `${checks} checks · ${(ms / 1000).toFixed(2)}s · ${tokens.toLocaleString()} tok · ${cost} · ${res}`,
+    },
+    sceneMatch: {
+      offScriptTitle: 'Off-Script / Wrong Clip',
+      offScriptBody: (pct: number) =>
+        `Scene match is ${pct}% — either an unrelated video clip was attached or the generation model severely misunderstood your script's setting, characters, or premise.`,
+      weakTitle: 'Weak Script-to-Scene Match',
+      weakBody: (pct: number) =>
+        `Scene match is ${pct}% — the clip only loosely resembles your script's core setting, characters, or premise.`,
     },
     rightPane: {
       checklistTab: (active: number, total: number) => `Checklist (${active}/${total})`,
@@ -91,6 +100,7 @@ export const EVAL_LABELS = {
         'This run was evaluated against an earlier snapshot of the script — click Run Eval to verify current edits.',
     },
     checklist: {
+      gateHeader: 'Scene Match Gate',
       scoreRubricsHeader: 'Holistic Score Rubrics (0–3)',
       failureModeHeader: 'Failure Mode Diagnostic (Choice)',
       stagingHeader: 'Lookbook & Continuity Rules',

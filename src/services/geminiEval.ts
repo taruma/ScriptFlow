@@ -1,5 +1,6 @@
 import {
   buildEvalReport,
+  wrapPlainEnglishSpecForEval,
   type CompiledCinemaEval,
   type EvalAnswer,
   type EvalQuestionSpec,
@@ -313,6 +314,8 @@ export async function runCinemaEval(
     apiKey
   );
 
+  const groundedPlainEnglishSpec = wrapPlainEnglishSpecForEval(options.compiled.plainEnglishSpec);
+
   const buildInput = (vc: EvalVideoCacheInfo): Array<Record<string, unknown>> => [
     {
       type: 'video',
@@ -322,7 +325,7 @@ export async function runCinemaEval(
     },
     {
       type: 'text',
-      text: options.compiled.plainEnglishSpec,
+      text: groundedPlainEnglishSpec,
     },
   ];
 
@@ -391,7 +394,7 @@ export async function runCinemaEval(
     videoFileUri: videoCache.uri,
     videoFileName: videoCache.name,
     videoMimeType: videoCache.mimeType,
-    plainEnglishSpec: options.compiled.plainEnglishSpec,
+    plainEnglishSpec: groundedPlainEnglishSpec,
     questions: options.compiled.activeQuestions,
     answers: batchResult.answers,
     ...(batchResult.usage ? {usage: batchResult.usage} : {}),

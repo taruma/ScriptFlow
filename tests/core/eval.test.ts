@@ -5,9 +5,11 @@ import {
   classifyNoulProbability,
   compileEvalForPreset,
   computeEvalBaselineDelta,
+  EVAL_SPEC_GROUNDING_HEADER,
   extractFramingOnlyDescriptor,
   extractMetadata,
   parseAuteurScript,
+  wrapPlainEnglishSpecForEval,
   type EvalAnswer,
 } from '../../src/core/index.ts';
 import {BUNDLED_EXAMPLES} from '../../src/data/examples/index.ts';
@@ -46,6 +48,10 @@ describe('core eval compiler and report engine', () => {
     expect(compiled.plainEnglishSpec).toContain('Chronological Scene Moments:');
     expect(compiled.plainEnglishSpec).toContain('Camera Setup 1');
     expect(compiled.plainEnglishSpec).toContain('Sound / non-verbal audio cue:');
+
+    const wrapped = wrapPlainEnglishSpecForEval(compiled.plainEnglishSpec);
+    expect(wrapped).toContain(EVAL_SPEC_GROUNDING_HEADER);
+    expect(wrapPlainEnglishSpecForEval(wrapped)).toBe(wrapped);
 
     // Zero jargon leaked
     expect(compiled.plainEnglishSpec).not.toMatch(/\bMacro-State\b/);
@@ -216,6 +222,33 @@ Two voices on a dark radio frequency.
     expect(delta.scoreDeltas['score_overall_adherence']).toBeCloseTo(0.95, 3);
     expect(delta.itemDeltas['m01_cam']).toBeCloseTo(0.57, 3);
     expect(delta.cellDeltas['1:CAM']).toBeCloseTo(0.57, 3);
+  });
+
+  it('compiles scene_matches_script gate and non-vacuous video-grounded checks', () => {
+    const doc = parseAuteurScript(CINEMA_TEST_SCRIPT);
+    const meta = extractMetadata(doc);
+    const compiled = compileEvalForPreset('cinema_v1', doc, meta);
+
+    const gate = compiled.items.find((it) => it.key === 'scene_matches_script');
+    expect(gate?.meta.category).toBe('gate');
+    expect(gate?.question.type).toBe('noul');
+    expect(gate?.question.instructions).toContain('Maya');
+    expect(gate?.question.instructions).toContain('Timber pier');
+
+    const charCheck = compiled.items.find((it) => it.key === 'consistency_char_maya');
+    expect(charCheck?.question.type).toBe('noul');
+    if (charCheck?.question.type === 'noul') {
+      expect(charCheck.question.instructions).toContain('actually appear');
+      expect(charCheck.question.instructions).toContain('dark wool coat');
+      expect(charCheck.question.criteria.false_description).toContain('unrelated scene');
+    }
+
+    const link12 = compiled.items.find((it) => it.key === 'link_m01_m02');
+    expect(link12?.question.instructions).toContain('EWS from pilings');
+    expect(link12?.question.instructions).toContain('Tight MCU on Eli');
+
+    const act1 = compiled.items.find((it) => it.key === 'm01_act_1');
+    expect(act1?.question.instructions).toContain('in the attached video');
   });
 
   it('smoke-compiles all bundled Cinema examples cleanly under 1,000 questions', () => {

@@ -41,6 +41,77 @@ function formatNaturalList(items: string[]): string {
   return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`;
 }
 
+function appendUnrelatedFalseClause(falseDesc: string): string {
+  const trimmed = falseDesc.trim().replace(/\.$/, '');
+  return `${trimmed}, or the video depicts an unrelated scene.`;
+}
+
+function extractCharacterWardrobeHint(
+  charName: string,
+  doc: AuteurDocument,
+  metadata: ExtractedMetadata
+): string {
+  const aesBlock = doc.stagingBlocks.find((b) => b.kind === 'AESTHETIC');
+  if (!aesBlock) return '';
+  const escaped = charName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const charRe = new RegExp(`\\b${escaped}\\b`, 'i');
+  for (const line of aesBlock.lines) {
+    const parsed = parseAestheticLine(line);
+    if (parsed.type === 'kv' && parsed.key.trim().toLowerCase() === 'wardrobe') {
+      const cleaned = stripAestheticTokenMappings(parsed.value, metadata);
+      const segments = cleaned
+        .split(';')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const matching = segments.filter((s) => charRe.test(s));
+      const rawHint = matching.length > 0 ? matching.join('; ') : cleaned;
+      return truncateEvalText(rawHint, 120);
+    }
+  }
+  return '';
+}
+
+function extractLocationSummary(doc: AuteurDocument, metadata: ExtractedMetadata): string {
+  const aesBlock = doc.stagingBlocks.find((b) => b.kind === 'AESTHETIC');
+  if (!aesBlock) return '';
+  for (const line of aesBlock.lines) {
+    const parsed = parseAestheticLine(line);
+    if (parsed.type === 'kv' && parsed.key.trim().toLowerCase() === 'location') {
+      return truncateEvalText(stripAestheticTokenMappings(parsed.value, metadata), 160);
+    }
+  }
+  return '';
+}
+
+function buildSceneMatchGateQuestion(
+  doc: AuteurDocument,
+  metadata: ExtractedMetadata
+): EvalQuestionSpec {
+  const intentRaw = doc.stagingBlocks.find((b) => b.kind === 'INTENT')?.rawBody?.trim() ?? '';
+  const intent = expandProseTokens(intentRaw, metadata);
+  const location = extractLocationSummary(doc, metadata);
+  const chars = metadata.characters.map((c) => c.name).join(', ');
+
+  const summaryParts: string[] = [];
+  if (chars) summaryParts.push(`characters: ${chars}`);
+  if (location) summaryParts.push(`setting: ${location}`);
+  if (intent) summaryParts.push(`premise: ${truncateEvalText(intent, 220)}`);
+
+  const summaryText =
+    summaryParts.length > 0 ? summaryParts.join('; ') : 'the specified setting, characters, and premise';
+
+  return {
+    type: 'noul',
+    instructions: `Watching the attached video from start to finish, does it actually depict the same overall scene (${summaryText}) rather than an unrelated video or different setting?`,
+    criteria: {
+      true_description:
+        'The attached video genuinely depicts the same overall scene, setting/location, characters, and core premise described above.',
+      false_description:
+        'The attached video depicts an unrelated scene, a completely different location/setting, different characters, or a different premise.',
+    },
+  };
+}
+
 export function buildAudioRubricText(
   hasDialogue: boolean,
   hasFoley: boolean,
@@ -338,6 +409,13 @@ export function compileCinemaEval(
     {category: 'choice', label: 'Primary Failure Mode', isAudio: false, isCustom: false}
   );
 
+  // 2b. Scene Match Sanity Gate (detects unrelated/wrong video clips or severe off-script drift)
+  register(
+    'scene_matches_script',
+    buildSceneMatchGateQuestion(doc, metadata),
+    {category: 'gate', label: 'Scene & Premise Match', isAudio: false, isCustom: false}
+  );
+
   // 3. Lookbook ([AESTHETIC]) Noul checks
   const aestheticBlock = doc.stagingBlocks.find((b) => b.kind === 'AESTHETIC');
   if (aestheticBlock) {
@@ -350,10 +428,12 @@ export function compileCinemaEval(
           `aes_${keyLower}`,
           {
             type: 'noul',
-            instructions: `Does the video faithfully match the Lookbook ${parsed.key} specification: "${cleanVal}"?`,
+            instructions: `In the attached video, does the video faithfully match the Lookbook ${parsed.key} specification: "${cleanVal}"?`,
             criteria: {
               true_description: `The video accurately matches the specified ${keyLower} details consistently.`,
-              false_description: `The video contradicts, omits, or drifts noticeably from the specified ${keyLower} details.`,
+              false_description: appendUnrelatedFalseClause(
+                `The video contradicts, omits, or drifts noticeably from the specified ${keyLower} details.`
+              ),
             },
           },
           {
@@ -369,10 +449,12 @@ export function compileCinemaEval(
           `aes_row_${idx + 1}`,
           {
             type: 'noul',
-            instructions: `Does the video faithfully match this Lookbook specification: "${cleanVal}"?`,
+            instructions: `In the attached video, does the video faithfully match this Lookbook specification: "${cleanVal}"?`,
             criteria: {
               true_description: 'The video accurately matches this lookbook detail.',
-              false_description: 'The video contradicts or omits this lookbook detail.',
+              false_description: appendUnrelatedFalseClause(
+                'The video contradicts or omits this lookbook detail.'
+              ),
             },
           },
           {category: 'aesthetic', label: `Lookbook Row ${idx + 1}`, isAudio: false, isCustom: false}
@@ -394,12 +476,12 @@ export function compileCinemaEval(
         `logic_rule_${logicRuleIdx}`,
         {
           type: 'noul',
-          instructions: `Across the entire video, is this continuity rule obeyed: "${sentence}"`,
+          instructions: `In the attached video, is this continuity rule obeyed across shots: "${sentence}"`,
           criteria: {
             true_description:
-              'This spatial, physical, wardrobe, or sonic continuity rule is consistently obeyed throughout the video.',
+              'This spatial, physical, wardrobe, or sonic continuity rule is consistently obeyed throughout the attached video.',
             false_description:
-              'This continuity rule is violated or contradicted in one or more shots.',
+              'The video depicts an unrelated scene, or violates/contradicts this continuity rule in one or more shots.',
           },
         },
         {category: 'logic', label: `Continuity Rule ${logicRuleIdx}`, isAudio: false, isCustom: false}
@@ -432,29 +514,39 @@ export function compileCinemaEval(
       let camTrue = '';
       let camFalse = '';
       if (cam.transition === 'ESTABLISH') {
-        camInstruction = `In Moment ${beat.index}, does the video open with ${cam.cameraLabel} matching: "${cam.resolvedFraming}"?`;
+        camInstruction = `In Moment ${beat.index} in the attached video, does the video open with ${cam.cameraLabel} matching: "${cam.resolvedFraming}"?`;
         camTrue = `Moment ${beat.index} opens with the exact specified shot size, angle, setting, and subject placement.`;
-        camFalse = `Moment ${beat.index} fails to establish this framing, uses the wrong shot scale/angle, or omits key elements.`;
+        camFalse = appendUnrelatedFalseClause(
+          `Moment ${beat.index} fails to establish this framing, uses the wrong shot scale/angle, or omits key elements.`
+        );
       } else if (cam.transition === 'CUT') {
-        camInstruction = `In Moment ${beat.index}, does the video cut to a new ${cam.cameraLabel} matching: "${cam.resolvedFraming}"?`;
+        camInstruction = `In Moment ${beat.index} in the attached video, does the video cut to a new ${cam.cameraLabel} matching: "${cam.resolvedFraming}"?`;
         camTrue = `The video visibly cuts to ${cam.cameraLabel} with the specified shot size, angle, and background.`;
-        camFalse = `The cut is missing or the framing/environment does not match.`;
+        camFalse = appendUnrelatedFalseClause(
+          'The cut is missing or the framing/environment does not match.'
+        );
       } else if (cam.transition === 'HOLD') {
-        camInstruction = `In Moment ${beat.index}, does the video stay continuously on ${cam.cameraLabel} from Moment ${beat.index - 1} WITHOUT cutting away, maintaining: "${cam.resolvedFraming}"?`;
+        camInstruction = `In Moment ${beat.index} in the attached video, does the video stay continuously on ${cam.cameraLabel} from Moment ${beat.index - 1} WITHOUT cutting away, maintaining: "${cam.resolvedFraming}"?`;
         camTrue = `Moment ${beat.index} stays in the exact same continuous shot as Moment ${beat.index - 1} with no unwanted cut.`;
-        camFalse = `An unintended editorial cut occurs between Moment ${beat.index - 1} and Moment ${beat.index}, or the framing changes noticeably.`;
+        camFalse = appendUnrelatedFalseClause(
+          `An unintended editorial cut occurs between Moment ${beat.index - 1} and Moment ${beat.index}, or the framing changes noticeably.`
+        );
       } else if (cam.transition === 'RECALL') {
-        camInstruction = `In Moment ${beat.index}, does the video cut back to the earlier ${cam.cameraLabel} preserving its established shot scale, angle, and framing: "${cam.resolvedFraming}"?`;
+        camInstruction = `In Moment ${beat.index} in the attached video, does the video cut back to the earlier ${cam.cameraLabel} preserving its established shot scale, angle, and framing: "${cam.resolvedFraming}"?`;
         camTrue = `The video cuts cleanly back to ${cam.cameraLabel} with the established shot scale, angle, and any specified camera movement.`;
-        camFalse = `The video fails to cut back to ${cam.cameraLabel}, stays on the wrong angle, or alters its established framing.`;
+        camFalse = appendUnrelatedFalseClause(
+          `The video fails to cut back to ${cam.cameraLabel}, stays on the wrong angle, or alters its established framing.`
+        );
       } else if (cam.transition === 'MONTAGE') {
-        camInstruction = `In Moment ${beat.index}, does the shot match this camera framing, movement, and setting: "${cam.resolvedFraming}"?`;
+        camInstruction = `In Moment ${beat.index} in the attached video, does the shot match this camera framing, movement, and setting: "${cam.resolvedFraming}"?`;
         camTrue = `Moment ${beat.index} matches the specified shot size, camera angle/movement, location, and lighting.`;
-        camFalse = `Moment ${beat.index} is missing or fails to match the specified camera framing, location, or lighting.`;
+        camFalse = appendUnrelatedFalseClause(
+          `Moment ${beat.index} is missing or fails to match the specified camera framing, location, or lighting.`
+        );
       } else {
-        camInstruction = `In Moment ${beat.index}, does the camera continue the framing from Moment ${beat.index - 1}?`;
+        camInstruction = `In Moment ${beat.index} in the attached video, does the camera continue the framing from Moment ${beat.index - 1}?`;
         camTrue = `Camera framing continues smoothly from Moment ${beat.index - 1}.`;
-        camFalse = `Camera framing breaks unexpectedly.`;
+        camFalse = appendUnrelatedFalseClause('Camera framing breaks unexpectedly.');
       }
 
       register(
@@ -482,10 +574,12 @@ export function compileCinemaEval(
         `${mTag}_cam_${midIdx + 2}`,
         {
           type: 'noul',
-          instructions: `Within Moment ${beat.index}, does a mid-moment cut occur to ${midCam.slot ? midCam.cameraLabel : 'the next shot'} matching: "${midCam.resolvedFraming}"?`,
+          instructions: `Within Moment ${beat.index} in the attached video, does a mid-moment cut occur to ${midCam.slot ? midCam.cameraLabel : 'the next shot'} matching: "${midCam.resolvedFraming}"?`,
           criteria: {
             true_description: `The mid-moment camera cut and framing match "${midCam.resolvedFraming}".`,
-            false_description: `The mid-moment camera cut is missing or does not match the specified framing.`,
+            false_description: appendUnrelatedFalseClause(
+              'The mid-moment camera cut is missing or does not match the specified framing.'
+            ),
           },
         },
         {
@@ -535,10 +629,12 @@ export function compileCinemaEval(
           `${mTag}_act_${actCount}`,
           {
             type: 'noul',
-            instructions: `In Moment ${beat.index}, does this physical action occur: "${body}"?`,
+            instructions: `In Moment ${beat.index} in the attached video, does this physical action occur: "${body}"?`,
             criteria: {
               true_description: `The specified action, posture, and gesture occur clearly in Moment ${beat.index}.`,
-              false_description: `The action is missing, incomplete, performed inaccurately, or contradicted in Moment ${beat.index}.`,
+              false_description: appendUnrelatedFalseClause(
+                `The action is missing, incomplete, performed inaccurately, or contradicted in Moment ${beat.index}.`
+              ),
             },
           },
           {
@@ -559,10 +655,12 @@ export function compileCinemaEval(
           `${mTag}_audio_foley_${foleyCount}`,
           {
             type: 'noul',
-            instructions: `During Moment ${beat.index}, is this sound or non-verbal audio cue heard clearly and naturally: "${sound}"?`,
+            instructions: `During Moment ${beat.index} in the attached video, is this sound or non-verbal audio cue heard clearly and naturally: "${sound}"?`,
             criteria: {
               true_description: `The specified sound or non-verbal audio cue ("${sound}") is audible and fits the on-screen timing.`,
-              false_description: `The specified sound or audio cue is missing, unintelligible, or replaced by inappropriate noise or music.`,
+              false_description: appendUnrelatedFalseClause(
+                'The specified sound or audio cue is missing, unintelligible, or replaced by inappropriate noise or music.'
+              ),
             },
           },
           {
@@ -583,10 +681,12 @@ export function compileCinemaEval(
           `${mTag}_audio_score_${scoreCount}`,
           {
             type: 'noul',
-            instructions: `During Moment ${beat.index}, is this music cue present: "${cue}"?`,
+            instructions: `During Moment ${beat.index} in the attached video, is this music cue present: "${cue}"?`,
             criteria: {
-              true_description: `The specified musical cue is audible as described.`,
-              false_description: `The musical cue is missing or does not match.`,
+              true_description: 'The specified musical cue is audible as described.',
+              false_description: appendUnrelatedFalseClause(
+                'The musical cue is missing or does not match.'
+              ),
             },
           },
           {
@@ -613,10 +713,12 @@ export function compileCinemaEval(
           `${mTag}_audio_dlg_${dlgCount}_line`,
           {
             type: 'noul',
-            instructions: `During Moment ${beat.index}, is the spoken dialogue line "${d.line}"${interruptedNote} heard accurately and intelligibly?`,
+            instructions: `During Moment ${beat.index} in the attached video, is the spoken dialogue line "${d.line}"${interruptedNote} heard accurately and intelligibly?`,
             criteria: {
               true_description: `The words "${d.line}" are spoken intelligibly and accurately during Moment ${beat.index}.`,
-              false_description: `The line is missing, cut off, heavily garbled, or altered to different words.`,
+              false_description: appendUnrelatedFalseClause(
+                'The line is missing, cut off, heavily garbled, or altered to different words.'
+              ),
             },
           },
           {
@@ -636,23 +738,23 @@ export function compileCinemaEval(
         let speakerFalse = '';
 
         if (mod.presence === 'off-screen') {
-          speakerInstruction = `During Moment ${beat.index}, is the line "${d.line}" spoken in ${d.speaker}'s voice while ${d.speaker} remains off-screen?`;
+          speakerInstruction = `During Moment ${beat.index} in the attached video, is the line "${d.line}" spoken in ${d.speaker}'s voice while ${d.speaker} remains off-screen?`;
           speakerTrue = `The voice matches ${d.speaker}'s vocal identity and ${d.speaker} is off-screen while the camera stays on another subject.`;
           speakerFalse = `The wrong voice speaks, or ${d.speaker} is unexpectedly shown speaking on-screen.`;
         } else if (mod.presence === 'voice-over') {
-          speakerInstruction = `During Moment ${beat.index}, is the line "${d.line}" delivered as ${d.speaker}'s voice-over?`;
+          speakerInstruction = `During Moment ${beat.index} in the attached video, is the line "${d.line}" delivered as ${d.speaker}'s voice-over?`;
           speakerTrue = `The line is spoken in ${d.speaker}'s voice as non-diegetic or narrative voice-over.`;
           speakerFalse = `The wrong voice speaks or the delivery contradicts voice-over framing.`;
         } else if (mod.presence === 'pre-lap') {
-          speakerInstruction = `During Moment ${beat.index}, is the line "${d.line}" spoken in ${d.speaker}'s voice as an audio pre-lap?`;
+          speakerInstruction = `During Moment ${beat.index} in the attached video, is the line "${d.line}" spoken in ${d.speaker}'s voice as an audio pre-lap?`;
           speakerTrue = `The line is spoken in ${d.speaker}'s voice leading into the visual transition.`;
           speakerFalse = `The wrong voice speaks or the pre-lap timing is missing.`;
         } else if (isWideMoment) {
-          speakerInstruction = `During Moment ${beat.index}, is the line "${d.line}" spoken in ${d.speaker}'s voice (matching ${d.speaker}'s established vocal identity)?`;
+          speakerInstruction = `During Moment ${beat.index} in the attached video, is the line "${d.line}" spoken in ${d.speaker}'s voice (matching ${d.speaker}'s established vocal identity)?`;
           speakerTrue = `The voice clearly matches ${d.speaker}'s established vocal identity.`;
           speakerFalse = `A different character's voice speaks the line, or no voice matching ${d.speaker} is heard.`;
         } else {
-          speakerInstruction = `During Moment ${beat.index}, is the line "${d.line}" spoken by ${d.speaker} (matching ${d.speaker}'s voice and on-screen presence)?`;
+          speakerInstruction = `During Moment ${beat.index} in the attached video, is the line "${d.line}" spoken by ${d.speaker} (matching ${d.speaker}'s voice and on-screen presence)?`;
           speakerTrue = `The line is clearly attributed to ${d.speaker} with matching voice and on-screen presence.`;
           speakerFalse = `The wrong character speaks the line, lips/presence contradict attribution, or voice identity mismatches.`;
         }
@@ -662,7 +764,10 @@ export function compileCinemaEval(
           {
             type: 'noul',
             instructions: speakerInstruction,
-            criteria: {true_description: speakerTrue, false_description: speakerFalse},
+            criteria: {
+              true_description: speakerTrue,
+              false_description: appendUnrelatedFalseClause(speakerFalse),
+            },
           },
           {
             category: 'AUDIO',
@@ -682,10 +787,12 @@ export function compileCinemaEval(
             `${mTag}_audio_dlg_${dlgCount}_delivery`,
             {
               type: 'noul',
-              instructions: `During Moment ${beat.index}, does ${d.speaker} deliver "${d.line}" with a "${deliveryStr}" vocal tone and pacing?`,
+              instructions: `During Moment ${beat.index} in the attached video, does ${d.speaker} deliver "${d.line}" with a "${deliveryStr}" vocal tone and pacing?`,
               criteria: {
                 true_description: `The vocal tone, breath, and pacing match "${deliveryStr}".`,
-                false_description: `The vocal delivery feels flat/generic or contradicts "${deliveryStr}".`,
+                false_description: appendUnrelatedFalseClause(
+                  `The vocal delivery feels flat/generic or contradicts "${deliveryStr}".`
+                ),
               },
             },
             {
@@ -706,17 +813,17 @@ export function compileCinemaEval(
         otherCount += 1;
         const body = expandProseTokens(sub.body, metadata);
         const upperTag = (sub.tag ?? '').trim().toUpperCase();
-        let inst = `In Moment ${beat.index}, is this specified element realized: "${body}"?`;
+        let inst = `In Moment ${beat.index} in the attached video, is this specified element realized: "${body}"?`;
         if (sub.kind === 'light') {
-          inst = `In Moment ${beat.index}, does the lighting behave as specified: "${body}"?`;
+          inst = `In Moment ${beat.index} in the attached video, does the lighting behave as specified: "${body}"?`;
         } else if (sub.kind === 'block') {
-          inst = `In Moment ${beat.index}, does the staging and spatial blocking match: "${body}"?`;
+          inst = `In Moment ${beat.index} in the attached video, does the staging and spatial blocking match: "${body}"?`;
         } else if (sub.kind === 'onscreen_text') {
-          inst = `In Moment ${beat.index}, does the on-screen text "${body}" appear legibly as specified?`;
+          inst = `In Moment ${beat.index} in the attached video, does the on-screen text "${body}" appear legibly as specified?`;
         } else if (sub.kind === 'state_boundary') {
-          inst = `In Moment ${beat.index}, is this boundary condition realized: "${body}"?`;
+          inst = `In Moment ${beat.index} in the attached video, is this boundary condition realized: "${body}"?`;
         } else if (sub.kind === 'tier2' && upperTag === 'TRANS') {
-          inst = `At the end of Moment ${beat.index}, does the transition into the next moment execute as specified: "${body}"?`;
+          inst = `At the end of Moment ${beat.index} in the attached video, does the transition into the next moment execute as specified: "${body}"?`;
         }
 
         register(
@@ -726,7 +833,9 @@ export function compileCinemaEval(
             instructions: inst,
             criteria: {
               true_description: `This specified element is accurately realized in Moment ${beat.index}.`,
-              false_description: `This specified element is missing, contradicted, or inaccurately realized in Moment ${beat.index}.`,
+              false_description: appendUnrelatedFalseClause(
+                `This specified element is missing, contradicted, or inaccurately realized in Moment ${beat.index}.`
+              ),
             },
           },
           {
@@ -743,7 +852,7 @@ export function compileCinemaEval(
       }
     }
 
-    // 5c. Exit-camera & [TRANS]-aware LINK transition check (S{i} -> S{i+1})
+    // 5c. Exit-camera & [TRANS]-aware LINK transition check (S{i} -> S{i+1}) with concise framing summaries
     if (i > 0) {
       const prevBeat = beats[i - 1];
       const prevCam = resolvedCameras[i - 1];
@@ -751,12 +860,20 @@ export function compileCinemaEval(
         prevCam.midLineCameras.length > 0
           ? prevCam.midLineCameras[prevCam.midLineCameras.length - 1]
           : prevCam;
-      const setupA = prevExitCam.slot
-        ? prevExitCam.cameraLabel
-        : `the Moment ${prevBeat.index} shot ("${truncateEvalText(prevExitCam.resolvedFraming, 85)}")`;
-      const setupB = cam.slot
-        ? cam.cameraLabel
-        : `the Moment ${beat.index} shot ("${truncateEvalText(cam.resolvedFraming, 85)}")`;
+      const fmtLinkSetup = (slot: string | null, label: string, framing: string, momentNum: number) => {
+        const concise = truncateEvalText(framing, 65);
+        if (slot) {
+          return concise ? `${label} ("${concise}")` : label;
+        }
+        return concise ? `Moment ${momentNum} shot ("${concise}")` : `Moment ${momentNum} shot`;
+      };
+      const setupA = fmtLinkSetup(
+        prevExitCam.slot,
+        prevExitCam.cameraLabel,
+        prevExitCam.resolvedFraming,
+        prevBeat.index
+      );
+      const setupB = fmtLinkSetup(cam.slot, cam.cameraLabel, cam.resolvedFraming, beat.index);
 
       const prevTransNodes = prevBeat.subStates.filter(
         (s) => s.kind === 'tier2' && s.tag?.trim().toUpperCase() === 'TRANS'
@@ -772,21 +889,21 @@ export function compileCinemaEval(
       let linkFalse = '';
 
       if (cam.transition === 'HOLD' || cam.transition === 'NONE') {
-        linkInst = `Does the video continue from Moment ${prevBeat.index} directly into Moment ${beat.index} in one continuous, unbroken shot with NO editorial cut, while remaining in chronological order?`;
+        linkInst = `In the attached video, does ${setupA} continue directly from Moment ${prevBeat.index} into Moment ${beat.index} (${setupB}) in one continuous, unbroken shot with NO editorial cut, while remaining in chronological order?`;
         linkTrue = `Moment ${beat.index} continues seamlessly from Moment ${prevBeat.index} in the exact same uninterrupted shot with zero cut.`;
-        linkFalse = `An editorial cut occurs between Moment ${prevBeat.index} and Moment ${beat.index}, or chronological continuity breaks.`;
+        linkFalse = `An editorial cut occurs between Moment ${prevBeat.index} and Moment ${beat.index}, chronological continuity breaks, or the video depicts an unrelated scene.`;
       } else if (transRequestsContinuous) {
-        linkInst = `Does the video continue from Moment ${prevBeat.index} directly into Moment ${beat.index} via the specified continuous follow ("${truncateEvalText(prevTransText, 110)}") with NO hard editorial cut, while remaining in chronological order?`;
+        linkInst = `In the attached video, does ${setupA} continue from Moment ${prevBeat.index} into Moment ${beat.index} (${setupB}) via the specified continuous follow ("${truncateEvalText(prevTransText, 110)}") with NO hard editorial cut, while remaining in chronological order?`;
         linkTrue = `Moment ${beat.index} follows Moment ${prevBeat.index} smoothly via the specified continuous camera transition without a hard cut.`;
-        linkFalse = `A hard editorial cut interrupts the continuous transition between Moment ${prevBeat.index} and Moment ${beat.index}, or chronological continuity breaks.`;
+        linkFalse = `A hard editorial cut interrupts the continuous transition between Moment ${prevBeat.index} and Moment ${beat.index}, chronological continuity breaks, or the video depicts an unrelated scene.`;
       } else if (cam.transition === 'MONTAGE') {
-        linkInst = `After Moment ${prevBeat.index} finishes, does the video execute a clean editorial transition from ${setupA} to ${setupB} in chronological order, preserving the scene's spatial orientation and continuity rules?`;
-        linkTrue = `Moment ${beat.index} follows Moment ${prevBeat.index} via a clean editorial transition from ${setupA} to ${setupB} with intact spatial orientation.`;
-        linkFalse = `Moment ${beat.index} is missing, out of chronological order, fails to transition cleanly from ${setupA} to ${setupB}, or breaks spatial continuity.`;
+        linkInst = `In the attached video, after Moment ${prevBeat.index} (${setupA}) finishes, does the video execute a clean editorial transition to Moment ${beat.index} (${setupB}) in chronological order, preserving spatial orientation?`;
+        linkTrue = `Moment ${beat.index} (${setupB}) follows Moment ${prevBeat.index} (${setupA}) via a clean editorial transition with intact spatial orientation.`;
+        linkFalse = `Moment ${beat.index} is missing or out of order, fails to transition cleanly from ${setupA} to ${setupB}, or the video depicts an unrelated scene.`;
       } else {
-        linkInst = `After Moment ${prevBeat.index} finishes, does the video execute a clean editorial cut from ${setupA} to ${setupB} in chronological order, preserving the scene's spatial orientation and continuity rules?`;
-        linkTrue = `Moment ${beat.index} follows Moment ${prevBeat.index} via a clean editorial cut from ${setupA} to ${setupB} with intact spatial orientation.`;
-        linkFalse = `Moment ${beat.index} is missing, out of chronological order, fails to execute a clean cut from ${setupA} to ${setupB}, or breaks spatial continuity.`;
+        linkInst = `In the attached video, after Moment ${prevBeat.index} (${setupA}) finishes, does the video execute a clean editorial cut to Moment ${beat.index} (${setupB}) in chronological order, preserving spatial orientation?`;
+        linkTrue = `Moment ${beat.index} (${setupB}) follows Moment ${prevBeat.index} (${setupA}) via a clean editorial cut with intact spatial orientation.`;
+        linkFalse = `Moment ${beat.index} is missing or out of order, fails to execute a clean cut from ${setupA} to ${setupB}, or the video depicts an unrelated scene.`;
       }
 
       register(
@@ -809,16 +926,17 @@ export function compileCinemaEval(
     }
   }
 
-  // 6. Scene-wide Consistency (Characters + Recalled Camera Setups with framing-only hygiene)
+  // 6. Scene-wide Consistency (Non-vacuous Character + Recalled Camera Setups)
   for (const ch of metadata.characters) {
+    const wardrobeHint = extractCharacterWardrobeHint(ch.name, doc, metadata);
     register(
       `consistency_char_${ch.name.toLowerCase()}`,
       {
         type: 'noul',
-        instructions: `Across every shot where ${ch.name} appears, do ${ch.name}'s facial identity and Lookbook-specified wardrobe/state transitions remain consistent (without unintended identity or outfit drift)?`,
+        instructions: `In the attached video, does ${ch.name}${wardrobeHint ? ` (${wardrobeHint})` : ''} actually appear AND maintain consistent facial identity and wardrobe across shots?`,
         criteria: {
-          true_description: `${ch.name}'s facial identity and any Lookbook-specified wardrobe or condition states stay consistent across all shots.`,
-          false_description: `${ch.name}'s face, clothing, or physical condition drifts inconsistently or contradicts the Lookbook across shots.`,
+          true_description: `${ch.name} visibly appears in the attached video and maintains consistent facial identity and Lookbook-specified wardrobe across shots.`,
+          false_description: `${ch.name} does not appear, ${ch.name}'s identity or wardrobe drifts inconsistently, or the video depicts an unrelated scene.`,
         },
       },
       {
@@ -848,15 +966,18 @@ export function compileCinemaEval(
       resolvedCameras.find((rc) => rc.slot === slot)?.resolvedFraming ||
       '';
     const blockHint = slotFirstBlockContext.get(slot);
-    const fullAnchor = blockHint ? `${framingAnchor} (${blockHint})` : framingAnchor;
+    const fullAnchor = truncateEvalText(
+      blockHint ? `${framingAnchor} (${blockHint})` : framingAnchor,
+      130
+    );
     register(
       `consistency_${slot.toLowerCase().replace(/\s+/g, '_')}`,
       {
         type: 'noul',
-        instructions: `Across every appearance of ${label} (${appearances}), do the camera angle, shot scale, axis orientation, and background landmarks stay consistent with "${fullAnchor}"?`,
+        instructions: `In the attached video, do shots matching ${label} ("${fullAnchor}") actually appear across ${appearances} and preserve consistent camera angle, shot scale, axis orientation, and background landmarks?`,
         criteria: {
-          true_description: `Every return to ${label} preserves the same camera angle, framing, axis orientation, and background landmarks.`,
-          false_description: `Returns to ${label} shift camera angle, flip screen direction, or alter background landmarks inconsistently.`,
+          true_description: `Shots matching ${label} genuinely appear across ${appearances} in the attached video with consistent angle, framing, axis orientation, and background landmarks.`,
+          false_description: `These recurring camera shots are missing, angle/direction/landmarks drift inconsistently, or the video depicts an unrelated scene.`,
         },
       },
       {

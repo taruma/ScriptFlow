@@ -5,6 +5,7 @@ export type EvalQuestionType = 'noul' | 'choice' | 'score';
 export type EvalCategory =
   | 'score'
   | 'choice'
+  | 'gate'
   | 'aesthetic'
   | 'logic'
   | 'consistency'
@@ -179,6 +180,17 @@ export interface EvalFailureModeResult {
   probabilities?: Record<string, number>;
 }
 
+export interface EvalSceneMatchResult {
+  key: string;
+  label: string;
+  instructions: string;
+  trueDescription: string;
+  falseDescription: string;
+  noul: number;
+  confidence: number;
+  band: EvalNoulBand;
+}
+
 export interface EvalCheckedNoulItem {
   key: string;
   category: EvalCategory;
@@ -247,6 +259,7 @@ export interface EvalRunReport {
   plainEnglishSpec: string;
   scorecards: EvalScorecardResult[];
   primaryFailureMode: EvalFailureModeResult | null;
+  sceneMatch?: EvalSceneMatchResult | null;
   stagingItems: EvalCheckedNoulItem[];
   consistencyItems: EvalCheckedNoulItem[];
   momentRows: EvalMomentRow[];
@@ -259,6 +272,7 @@ export interface EvalRunReport {
 export interface EvalDeltaSummary {
   baselineLabel: string;
   passRateDelta: number | null;
+  sceneMatchDelta?: number | null;
   scoreDeltas: Record<string, number>;
   itemDeltas: Record<string, number>;
   cellDeltas: Record<string, number>;

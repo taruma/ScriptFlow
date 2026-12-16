@@ -373,6 +373,23 @@ function renderSubStatePlainEnglish(
   }
 }
 
+export const EVAL_SPEC_GROUNDING_HEADER = [
+  '=== INTENDED TARGET SCRIPT (UNVERIFIED REFERENCE ONLY — DO NOT TREAT AS EVIDENCE OF WHAT OCCURS IN THE VIDEO) ===',
+  'Judge strictly what you directly see and hear in the attached video clip against this intended target script.',
+  'Only if the video depicts an unrelated scene (such as a completely different setting, characters, or premise), answer NO on yes/no checks and score 0 on rubric scores. Otherwise, grade accurately based on what actually happens in the attached video.',
+].join('\n');
+
+/**
+ * Wraps the compiled plain-English specification in an explicit reference boundary
+ * so Decisions judges do not mistake target script descriptions for observed video facts.
+ */
+export function wrapPlainEnglishSpecForEval(spec: string): string {
+  const trimmed = spec.trim();
+  if (!trimmed) return EVAL_SPEC_GROUNDING_HEADER;
+  if (trimmed.startsWith('=== INTENDED TARGET SCRIPT')) return trimmed;
+  return `${EVAL_SPEC_GROUNDING_HEADER}\n\n${trimmed}`;
+}
+
 export function compilePlainEnglishSceneSpec(
   doc: AuteurDocument,
   metadata: ExtractedMetadata,

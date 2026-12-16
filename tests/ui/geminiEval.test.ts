@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {
   compileEvalForPreset,
+  EVAL_SPEC_GROUNDING_HEADER,
   extractMetadata,
   parseAuteurScript,
   type EvalQuestionSpec,
@@ -46,10 +47,18 @@ describe('geminiEval runner service', () => {
     const compiled = buildCompiled(true);
     let uploadCalls = 0;
     const stages: string[] = [];
+    let capturedSpecText = '';
 
     const fakeClient: DecisionsClientLike<EvalQuestionSpec> = {
       decisions: {
         async create(params) {
+          const textPart = Array.isArray(params.input)
+            ? (params.input.find(
+                (part): part is Record<string, unknown> =>
+                  typeof part === 'object' && part !== null && part.type === 'text'
+              ) as {text?: string} | undefined)
+            : undefined;
+          capturedSpecText = textPart?.text ?? '';
           const answers: Record<string, DecisionAnswerLike> = {};
           for (const [k, q] of Object.entries(params.questions)) {
             if (q.type === 'score') {
@@ -92,7 +101,9 @@ describe('geminiEval runner service', () => {
 
     expect(uploadCalls).toBe(1);
     expect(stages).toEqual(['uploading', 'evaluating']);
+    expect(capturedSpecText).toContain(EVAL_SPEC_GROUNDING_HEADER);
     expect(out.trace.usedCachedFileUri).toBe(false);
+    expect(out.report.sceneMatch?.band).toBe('pass');
     expect(out.report.scorecards.length).toBeGreaterThanOrEqual(4);
     expect(out.report.primaryFailureMode?.choice).toBe('no_major_failure');
     expect(out.report.customResults).toHaveLength(1);

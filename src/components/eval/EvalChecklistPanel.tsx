@@ -175,6 +175,7 @@ export function EvalChecklistPanel({
 }: EvalChecklistPanelProps) {
   const labels = UI_LABELS.eval.checklist;
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
+    gate: false,
     scores: false,
     choice: false,
     staging: true,
@@ -186,6 +187,7 @@ export function EvalChecklistPanel({
   const toggleSection = (id: string) =>
     setOpenSections((prev) => ({...prev, [id]: !prev[id]}));
 
+  const gateItems = compiled.items.filter((it) => it.meta.category === 'gate');
   const scoreItems = compiled.items.filter((it) => it.meta.category === 'score');
   const choiceItems = compiled.items.filter((it) => it.meta.category === 'choice');
   const stagingItems = compiled.items.filter(
@@ -268,6 +270,7 @@ export function EvalChecklistPanel({
   return (
     <div className="space-y-3.5">
       {renderSection('custom', labels.customHeader, customItems)}
+      {renderSection('gate', labels.gateHeader, gateItems)}
       {renderSection('scores', labels.scoreRubricsHeader, scoreItems)}
       {renderSection('choice', labels.failureModeHeader, choiceItems)}
       {renderSection('staging', labels.stagingHeader, stagingItems)}

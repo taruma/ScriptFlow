@@ -3,6 +3,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {describe, expect, it} from 'vitest';
 import {EvalHistoryModal} from '../../src/components/eval/EvalHistoryModal.tsx';
 import {EvalLeftPane} from '../../src/components/eval/EvalLeftPane.tsx';
+import {EvalRightPane} from '../../src/components/eval/EvalRightPane.tsx';
 import {compileEvalForPreset, extractMetadata, parseAuteurScript} from '../../src/core/index.ts';
 import {
   clampEvalSidebarWidth,
@@ -309,5 +310,86 @@ describe('evalHistory codec & IndexedDB v6 store', () => {
     expect(clampEvalSidebarWidth(500, 700)).toBe(340);
     expect(clampEvalVideoHeight(40, 800)).toBe(MIN_EVAL_VIDEO_HEIGHT);
     expect(clampEvalVideoHeight(420, 600)).toBe(352);
+
+    const offScriptRun = makeEvalRun({
+      id: 'evh-offscript',
+      report: {
+        ...run1.report,
+        sceneMatch: {
+          key: 'scene_matches_script',
+          label: 'Scene & Premise Match',
+          instructions: 'Does the video match?',
+          trueDescription: 'Yes',
+          falseDescription: 'No',
+          noul: 0.01,
+          confidence: 0.99,
+          band: 'fail',
+        },
+      },
+    });
+    const offScriptLeftHtml = renderToStaticMarkup(
+      createElement(EvalLeftPane, {
+        compiled,
+        prefs: {
+          resolution: 'medium',
+          muteAudio: false,
+          mutedQuestionKeys: [],
+          customQuestions: [],
+          baselineRunId: null,
+          updatedAt: 0,
+        },
+        hasApiKey: true,
+        activeKeyLabel: 'Eval Free Key',
+        onOpenAiSettings: () => {},
+        onSwitchToLive: () => {},
+        videoRef: {current: null},
+        videoFile: null,
+        videoObjectUrl: null,
+        activeVideoCache: null,
+        onSelectVideoFile: () => {},
+        onClearVideoFile: () => {},
+        onLoadedVideoDuration: () => {},
+        onSetResolution: () => {},
+        onSetMuteAudio: () => {},
+        takeLabel: '',
+        onChangeTakeLabel: () => {},
+        status: 'idle',
+        stage: null,
+        errorMessage: null,
+        onRunEval: () => {},
+        onCancelEval: () => {},
+        historyRuns: [offScriptRun],
+        activeRun: offScriptRun,
+        baselineRun: null,
+        deltaSummary: null,
+        onChangeBaselineRunId: () => {},
+        onOpenHistory: () => {},
+        onOpenTrace: () => {},
+        onExportRunJson: () => {},
+      })
+    );
+    const offScriptRightHtml = renderToStaticMarkup(
+      createElement(EvalRightPane, {
+        compiled,
+        currentScriptHash: offScriptRun.scriptHash,
+        customQuestions: [],
+        rightTab: 'results',
+        onChangeRightTab: () => {},
+        activeRun: offScriptRun,
+        deltaSummary: null,
+        beatStartSecByMoment: new Map(),
+        hasVideoMounted: false,
+        onToggleMuteQuestion: () => {},
+        onToggleMuteCategory: () => {},
+        onOpenAddCustomQuestion: () => {},
+        onEditCustomQuestion: () => {},
+        onDeleteCustomQuestion: () => {},
+        onSeekVideo: () => {},
+        onJumpToTarget: () => {},
+      })
+    );
+    expect(offScriptLeftHtml).toContain('Off-Script / Wrong Clip');
+    expect(offScriptRightHtml).toContain('Off-Script / Wrong Clip');
+    expect(offScriptLeftHtml).toContain('1%');
   });
 });
