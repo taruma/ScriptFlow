@@ -10,6 +10,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [Unreleased]
+
+### Changed
+- **Curated `0.4.0-k12` Bundled Examples, Declarative Skill Attachments & `Watch Clip` Links (`src/data/examples/`, `src/services/knowledge/protocol.ts`, `src/components/LibraryPreviewPane.tsx`)**:
+  - Refreshed the bundled example catalog to **15 families (20 lint-clean `0.4.0-k12` scripts)**—setting *Halfway Up* as the default preset, adding *Edges in the Wind*, *Past the Laundry Line* (`[CAM FPV]`), *Museum Heist* (timed execution), *Catch Me If You Clay*, the *No Taste* (`Part 0–3`) and *Under the Glass* (`Part 0–2`) continuation series under `Video Continuation`, and 7 diverse showcases (*The Ice-Ring Thread*, *Where the Room Breaks*, *Dawn Spar in the Shallows*, *The Meridian Vault*, *Backlot Trench Rehearsal*, *Inverted Cenote*, *Margin of Error*) under `Vector Film Extras`, while modernizing *The Grand Continental* (`[CAM]` opening + `in English` anchors) and retiring legacy pre-`k11` presets.
+  - Added optional `clipUrl` support in `src/data/examples/catalog.json`, `BundledExample`, and `LibraryPreviewPane` so Studio-linked extras display a direct **`Watch Clip`** link alongside their summary.
+  - Replaced hardcoded `draft_craft` example IDs with declarative `attachToSkills` catalog bindings (`buildSkillBodyWithExamples()`), attaching 3 core topologies to `draft_craft` plus targeted exemplars to `drone_pov`, `timed_execution`, and `scene_continuation` (`AUTEUR_KNOWLEDGE_VERSION = "0.4.0-k12"`).
+
+### Fixed
+- **Flexible-Height `AiSettingsModal` Layout (`src/components/AiSettingsModal.tsx`, `tests/ui/aiSettings.test.ts`)**:
+  - Replaced the fixed `h-[min(668px,90dvh)]` modal height and `h-full min-h-0` grid/column constraints with a flexible `max-h-[90dvh]` frame, stacked `grid-cols-1 md:...` narrow-viewport fallback, and a `max-h-[260px]` bound on the `min-h-[132px]` saved-keys list—preventing the **Gemini API Keys (BYOK)** `Browser-local only` / `Session only` footer from overflowing into **Display & Diagnostics** when split-routing notices or multiple keys are present.
+
+---
+
 ## [1.5.0] - 2026-12-16
 
 ### Added
@@ -40,10 +54,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - **Mid-Line `CUT` / `RECALL` / `MOVE` Dashed Hairlines & Cue Carousel Headers (`TimelineScoreCanvas.tsx`, `TimelineCueCarousel.tsx`)**: Added vertical mid-line dashed hairlines with `CUT` / `RECALL` (rose) and `MOVE` (sky) sticky badges at intra-Macro-State split boundaries, and updated Cue Carousel badges to display collapsed multi-camera sequences (`CAM 01 → CAM 02 → CAM 03`).
 
 ### Changed
-- **Curated `0.4.0-k12` Bundled Examples, Declarative Skill Attachments & `Watch Clip` Links (`src/data/examples/`, `src/services/knowledge/protocol.ts`, `src/components/LibraryPreviewPane.tsx`)**:
-  - Refreshed the bundled example catalog to **15 families (20 lint-clean `0.4.0-k12` scripts)**—setting *Halfway Up* as the default preset, adding *Edges in the Wind*, *Past the Laundry Line* (`[CAM FPV]`), *Museum Heist* (timed execution), *Catch Me If You Clay*, the *No Taste* (`Part 0–3`) and *Under the Glass* (`Part 0–2`) continuation series under `Video Continuation`, and 7 diverse showcases (*The Ice-Ring Thread*, *Where the Room Breaks*, *Dawn Spar in the Shallows*, *The Meridian Vault*, *Backlot Trench Rehearsal*, *Inverted Cenote*, *Margin of Error*) under `Vector Film Extras`, while modernizing *The Grand Continental* (`[CAM]` opening + `in English` anchors) and retiring legacy pre-`k11` presets.
-  - Added optional `clipUrl` support in `src/data/examples/catalog.json`, `BundledExample`, and `LibraryPreviewPane` so Studio-linked extras display a direct **`Watch Clip`** link alongside their summary.
-  - Replaced hardcoded `draft_craft` example IDs with declarative `attachToSkills` catalog bindings (`buildSkillBodyWithExamples()`), attaching 3 core topologies to `draft_craft` plus targeted exemplars to `drone_pov`, `timed_execution`, and `scene_continuation` (`AUTEUR_KNOWLEDGE_VERSION = "0.4.0-k12"`).
 - **Upgrade Layer 2.5 Decisions API Quick Scan to `gemini-decision-2` (`src/services/decisions/types.ts`, `src/ui/aiPricing.ts`, `src/ui/ai/usageAnalytics.ts`, `src/components/ai/usage/chartPalette.ts`, `src/components/ai/sidebar/AiThreadMessage.tsx`, `src/ui/labels/ai.ts`)**:
   - Updated `GEMINI_DECISION_MODEL_ID` to `'gemini-decision-2'` on the `v1beta` Decisions API (`$0.10 / $0` per 1M tokens) and updated AI Settings, Quick Scan Rules descriptions, and dynamic per-turn cost tooltips.
   - Retained `'gemini-decision-1'` pricing, trace typing, Usage Dashboard labels (`Quick Scan (Decision 1)` vs. `Quick Scan (Decision 2)`), and chart palette entries so historical Quick Scan sessions and traces remain readable.

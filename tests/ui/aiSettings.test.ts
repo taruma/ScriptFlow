@@ -360,6 +360,10 @@ describe('aiSettings BYOK persistence and Gemini model catalog', () => {
     expect(html).toContain('Clear All');
     expect(html).toContain('Reset to defaults');
     expect(html).toContain('Scan routed to &quot;Free&quot;');
+    // Flexible modal height prevents Card 3 from crushing into Card 4 when split routing is active
+    expect(html).toContain('max-h-[90dvh]');
+    expect(html).not.toContain('h-[min(668px,90dvh)]');
+    expect(html).toContain('max-h-[260px]');
 
     // Multiple unedited empty slots stay compact without prematurely claiming live split routing
     const emptyMultiHtml = renderToStaticMarkup(

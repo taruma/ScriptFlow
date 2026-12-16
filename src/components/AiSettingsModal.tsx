@@ -401,7 +401,7 @@ function AiSettingsModalContent({
         }}
         className={UI_TOKENS.modal.overlay}
       >
-        <div className="bg-surface w-full max-w-[900px] h-[min(668px,90dvh)] max-h-[92dvh] rounded-2xl shadow-2xl overflow-hidden border border-border-main text-text-main flex flex-col">
+        <div className="bg-surface w-full max-w-[900px] max-h-[90dvh] rounded-2xl shadow-2xl overflow-hidden border border-border-main text-text-main flex flex-col">
           {/* Compact Header */}
           <div className="flex items-center justify-between px-5 py-3 border-b border-border-subtle bg-surface-subtle shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -429,9 +429,9 @@ function AiSettingsModalContent({
             </button>
           </div>
 
-          {/* Fixed-Frame 2-Column Body: Everyday Controls (Left) + Setup & Display (Right) */}
+          {/* Flexible-Height 2-Column Body: Everyday Controls (Left) + Setup & Display (Right) */}
           <div className="flex-1 min-h-0 overflow-y-auto auteur-pane-scroll px-5 py-4">
-            <div className="grid grid-cols-[minmax(0,1.16fr)_minmax(0,0.94fr)] gap-4 h-full min-h-0">
+            <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1.16fr)_minmax(0,0.94fr)] gap-4">
               {/* Left Column: Primary Everyday Controls (Chat & Token Quality + Scan & Eval) */}
               <div className="flex flex-col gap-3.5 min-w-0">
                 {/* Card 1: Chat Model & Token Quality (unified cost/quality driver section) */}
@@ -672,9 +672,9 @@ function AiSettingsModalContent({
               </div>
 
               {/* Right Column: Secondary Setup & Preferences (BYOK Key Vault + Display Toggles) */}
-              <div className="flex flex-col gap-3.5 min-w-0 min-h-0 h-full">
+              <div className="flex flex-col gap-3.5 min-w-0">
                 {/* Card 3: Set-and-Forget BYOK Keyring & Role Routing */}
-                <section className="flex-1 min-h-0 flex flex-col gap-2.5 rounded-2xl border border-border-subtle bg-surface-subtle/40 p-3.5">
+                <section className="flex-1 flex flex-col gap-2.5 rounded-2xl border border-border-subtle bg-surface-subtle/40 p-3.5">
                   <div className="flex items-center justify-between gap-2 shrink-0">
                     <span className="flex items-center gap-1.5 text-[11.5px] font-semibold tracking-tight text-text-main">
                       <KeyRound className="h-3.5 w-3.5 text-text-faint" />
@@ -754,8 +754,8 @@ function AiSettingsModalContent({
                     </div>
                   )}
 
-                  {/* Saved Keys List (min-h floor guarantees active editing never squishes; extra rows scroll) */}
-                  <div className="flex-1 min-h-[132px] space-y-1.5 overflow-y-auto auteur-pane-scroll pr-0.5">
+                  {/* Saved Keys List (min-h floor guarantees active editing never squishes; max-h bounds extra rows cleanly) */}
+                  <div className="flex-1 min-h-[132px] max-h-[260px] space-y-1.5 overflow-y-auto auteur-pane-scroll pr-0.5">
                     {displayedKeys.map((entry, idx) => {
                       const isRevealed = Boolean(revealedKeyIds[entry.id]);
                       const entryLabel = entry.label.trim() || `Key ${idx + 1}`;
