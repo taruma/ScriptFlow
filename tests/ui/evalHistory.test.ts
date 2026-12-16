@@ -1,4 +1,9 @@
+import {createElement} from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
 import {describe, expect, it} from 'vitest';
+import {EvalHistoryModal} from '../../src/components/eval/EvalHistoryModal.tsx';
+import {EvalLeftPane} from '../../src/components/eval/EvalLeftPane.tsx';
+import {compileEvalForPreset, extractMetadata, parseAuteurScript} from '../../src/core/index.ts';
 import {
   buildEvalHistoryBackupExport,
   buildEvalRunJsonExport,
@@ -195,5 +200,97 @@ describe('evalHistory codec & IndexedDB v6 store', () => {
     expect(createdStores).toEqual([EVAL_HISTORY_STORE_NAME]);
     expect(createdIndexes).toContain(EVAL_HISTORY_CREATED_AT_INDEX);
     expect(createdIndexes).toContain(EVAL_HISTORY_SCRIPT_KEY_INDEX);
+  });
+
+  it('renders EvalHistoryModal with clear status/scorecard pills and EvalLeftPane with persistent AI Settings key button', () => {
+    const run1 = makeEvalRun({id: 'evh-1', takeLabel: 'Take 1', pinned: true});
+    const run2 = makeEvalRun({
+      id: 'evh-2',
+      takeLabel: 'Take 2',
+      createdAt: 2_000,
+      scriptSessionKey: 'custom:other',
+    });
+
+    const historyHtml = renderToStaticMarkup(
+      createElement(EvalHistoryModal, {
+        isOpen: true,
+        runs: [run1, run2],
+        currentScriptSessionKey: 'custom:script-1',
+        activeRunId: 'evh-1',
+        baselineRunId: 'evh-1',
+        onSelectRun: () => {},
+        onSetBaselineRun: () => {},
+        onTogglePinRun: async () => {},
+        onRenameRun: async () => {},
+        onDeleteRun: async () => {},
+        onClearUnpinned: async () => 0,
+        onExportRunJson: () => {},
+        onExportBackup: () => {},
+        onImportBackup: async () => ({ok: true as const, importedCount: 0}),
+        onRequestConfirm: () => {},
+        onToast: () => {},
+        onClose: () => {},
+      })
+    );
+
+    expect(historyHtml).toContain('This Script (1)');
+    expect(historyHtml).toContain('All Scripts (2)');
+    expect(historyHtml).toContain('Pinned (1)');
+    expect(historyHtml).toContain('75% pass (3/4)');
+    expect(historyHtml).toContain('2.50 / 3 adherence');
+    expect(historyHtml).toContain('Loaded');
+    expect(historyHtml).toContain('Baseline ✓');
+    expect(historyHtml).toContain('justify-between');
+    expect(historyHtml).not.toContain('auteur-top-view-tab');
+
+    const raw = `[EXECUTION]\n[CAM 01] wide ridge -> [ACT] @char1 walks`;
+    const doc = parseAuteurScript(raw);
+    const meta = extractMetadata(doc);
+    const compiled = compileEvalForPreset('cinema_v1', doc, meta);
+
+    const leftPaneHtml = renderToStaticMarkup(
+      createElement(EvalLeftPane, {
+        compiled,
+        prefs: {
+          resolution: 'medium',
+          muteAudio: false,
+          mutedQuestionKeys: [],
+          customQuestions: [],
+          baselineRunId: null,
+          updatedAt: 0,
+        },
+        hasApiKey: true,
+        activeKeyLabel: 'Eval Free Key',
+        onOpenAiSettings: () => {},
+        onSwitchToLive: () => {},
+        videoRef: {current: null},
+        videoFile: null,
+        videoObjectUrl: null,
+        activeVideoCache: null,
+        onSelectVideoFile: () => {},
+        onClearVideoFile: () => {},
+        onLoadedVideoDuration: () => {},
+        onSetResolution: () => {},
+        onSetMuteAudio: () => {},
+        takeLabel: '',
+        onChangeTakeLabel: () => {},
+        status: 'idle',
+        stage: null,
+        errorMessage: null,
+        onRunEval: () => {},
+        onCancelEval: () => {},
+        historyRuns: [run1],
+        activeRun: run1,
+        baselineRun: null,
+        deltaSummary: null,
+        onChangeBaselineRunId: () => {},
+        onOpenHistory: () => {},
+        onOpenTrace: () => {},
+        onExportRunJson: () => {},
+      })
+    );
+
+    expect(leftPaneHtml).toContain('AI Settings');
+    expect(leftPaneHtml).toContain('Eval Free Key');
   });
 });

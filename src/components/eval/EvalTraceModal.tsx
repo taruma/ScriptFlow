@@ -110,11 +110,18 @@ export function EvalTraceModal({
       role="dialog"
       aria-modal="true"
       aria-label={labels.title}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
     >
-      <div className={`${UI_TOKENS.modal.containerLg} flex max-h-[88dvh] flex-col`}>
-        <div className={UI_TOKENS.modal.header}>
+      <div className="bg-surface w-full max-w-4xl max-h-[88dvh] rounded-2xl shadow-2xl overflow-hidden border border-border-main text-text-main flex flex-col">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-border-subtle bg-surface-subtle shrink-0">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-sm font-bold text-text-main">{labels.title}</h2>
+            <h2 className="font-serif text-[15px] font-bold tracking-tight text-text-main">
+              {labels.title}
+            </h2>
             <div className={UI_TOKENS.button.segmentedGroup}>
               {(
                 [
@@ -130,8 +137,8 @@ export function EvalTraceModal({
                   onClick={() => setTab(item.id)}
                   className={
                     tab === item.id
-                      ? UI_TOKENS.button.segmentedCompactItemActive
-                      : UI_TOKENS.button.segmentedCompactItem
+                      ? UI_TOKENS.button.segmentedItemActive
+                      : UI_TOKENS.button.segmentedItem
                   }
                 >
                   {item.text}
@@ -144,19 +151,19 @@ export function EvalTraceModal({
             type="button"
             onClick={onClose}
             aria-label={labels.closeButton}
-            className={UI_TOKENS.button.iconGhost}
+            className={UI_TOKENS.button.iconClose}
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto auteur-pane-scroll p-4 bg-app">
+        <div className="flex-1 min-h-0 overflow-y-auto auteur-pane-scroll p-4 bg-app">
           <pre className="whitespace-pre-wrap break-words rounded-xl border border-border-main bg-surface p-4 font-mono text-[11px] leading-relaxed text-text-body select-text">
             {currentContent}
           </pre>
         </div>
 
-        <div className={`${UI_TOKENS.modal.footer} justify-between items-center gap-2`}>
+        <div className="px-5 py-3 border-t border-border-subtle bg-surface-subtle flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2">
             <button type="button" onClick={handleCopy} className={UI_TOKENS.button.actionPill}>
               {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}

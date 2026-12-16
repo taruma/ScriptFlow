@@ -15,6 +15,10 @@ export const EVAL_LABELS = {
     apiKey: {
       missingBanner: 'Add a Gemini API key in AI Settings to run Decisions evaluation.',
       configureButton: 'Set API Key',
+      settingsButton: 'AI Settings',
+      settingsButtonTitleConfigured: (keyLabel: string) =>
+        `Open AI Settings (Scan & Eval using "${keyLabel}")`,
+      settingsButtonTitleMissing: 'Open AI Settings to configure your Gemini API key',
     },
     video: {
       sectionTitle: 'Generated Video Clip',
@@ -133,14 +137,21 @@ export const EVAL_LABELS = {
     },
     historyModal: {
       title: 'Eval Run History',
-      tabCurrent: 'This Script',
-      tabAll: 'All Scripts',
-      tabPinned: 'Pinned',
+      subtitle: (total: number, pinned: number) =>
+        `${total} saved ${total === 1 ? 'run' : 'runs'} · ${pinned} pinned · click a take name to rename`,
+      tabCurrent: (count: number) => `This Script (${count})`,
+      tabAll: (count: number) => `All Scripts (${count})`,
+      tabPinned: (count: number) => `Pinned (${count})`,
       empty: 'No saved Eval runs match this filter yet.',
       loadButton: 'Load Run',
+      loadedButton: 'Loaded',
+      activeBadge: 'Active',
       setBaselineButton: 'Set Baseline',
+      activeBaselineButton: 'Baseline ✓',
       activeBaselineBadge: 'Baseline',
+      mutedAudioBadge: 'Audio Muted',
       renameTakePlaceholder: 'Take label...',
+      renameTakeTitle: 'Click to rename take',
       pinAria: 'Pin run',
       unpinAria: 'Unpin run',
       deleteAria: 'Delete run',

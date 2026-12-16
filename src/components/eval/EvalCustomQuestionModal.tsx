@@ -139,17 +139,22 @@ export function EvalCustomQuestionModal({
       role="dialog"
       aria-modal="true"
       aria-label={initialQuestion ? labels.editTitle : labels.addTitle}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
     >
-      <div className={`${UI_TOKENS.modal.containerMd} flex max-h-[88dvh] flex-col`}>
-        <div className={UI_TOKENS.modal.header}>
-          <h2 className="text-sm font-bold text-text-main">
+      <div className="bg-surface w-full max-w-2xl max-h-[88dvh] rounded-2xl shadow-2xl overflow-hidden border border-border-main text-text-main flex flex-col">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-border-subtle bg-surface-subtle shrink-0">
+          <h2 className="font-serif text-[15px] font-bold tracking-tight text-text-main">
             {initialQuestion ? labels.editTitle : labels.addTitle}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label={labels.cancelButton}
-            className={UI_TOKENS.button.iconGhost}
+            className={UI_TOKENS.button.iconClose}
           >
             <X className="h-4 w-4" />
           </button>
@@ -363,7 +368,7 @@ export function EvalCustomQuestionModal({
             )}
           </div>
 
-          <div className={`${UI_TOKENS.modal.footer} gap-2`}>
+          <div className="px-5 py-3 border-t border-border-subtle bg-surface-subtle flex items-center justify-end gap-2 shrink-0">
             <button type="button" onClick={onClose} className={UI_TOKENS.button.secondary}>
               {labels.cancelButton}
             </button>

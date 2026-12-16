@@ -27,6 +27,7 @@ interface EvalLeftPaneProps {
   compiled: CompiledCinemaEval;
   prefs: ScriptEvalPrefs;
   hasApiKey: boolean;
+  activeKeyLabel: string | null;
   onOpenAiSettings: () => void;
   onSwitchToLive: () => void;
   videoRef: React.RefObject<HTMLVideoElement | null>;
@@ -65,6 +66,7 @@ export function EvalLeftPane({
   compiled,
   prefs,
   hasApiKey,
+  activeKeyLabel,
   onOpenAiSettings,
   onSwitchToLive,
   videoRef,
@@ -145,12 +147,32 @@ export function EvalLeftPane({
       className={`${UI_TOKENS.layout.leftPanelBase} w-full lg:w-[38%] lg:min-w-[340px] lg:max-w-[480px] border-b lg:border-b-0 lg:border-r h-full overflow-y-auto auteur-pane-scroll`}
     >
       <div className="p-4 space-y-4">
-        {/* Title & Subtitle */}
-        <div className="flex items-start justify-between gap-2">
-          <div>
+        {/* Title, Subtitle & AI Settings Shortcut */}
+        <div className="flex items-start justify-between gap-2.5">
+          <div className="min-w-0">
             <h1 className="text-sm font-bold text-text-main">{labels.studioTitle}</h1>
             <p className="text-[11px] text-text-muted">{labels.studioSubtitle}</p>
           </div>
+          <button
+            type="button"
+            onClick={onOpenAiSettings}
+            title={
+              hasApiKey && activeKeyLabel
+                ? labels.apiKey.settingsButtonTitleConfigured(activeKeyLabel)
+                : labels.apiKey.settingsButtonTitleMissing
+            }
+            className={UI_TOKENS.button.actionPill}
+          >
+            <KeyRound
+              className={`h-3.5 w-3.5 shrink-0 ${hasApiKey ? 'text-violet-500' : 'text-amber-500'}`}
+            />
+            <span>{labels.apiKey.settingsButton}</span>
+            {hasApiKey && activeKeyLabel && (
+              <span className="max-w-[90px] truncate rounded bg-surface-muted px-1.5 py-0.5 text-[10px] font-medium text-text-muted">
+                {activeKeyLabel}
+              </span>
+            )}
+          </button>
         </div>
 
         {/* Script Eligibility Notice */}

@@ -2,8 +2,10 @@ import {lazy, Suspense, useCallback, useRef, useState} from 'react';
 import type {EvalCustomQuestion} from '../../core/index.ts';
 import {
   computeApiKeyFingerprint,
+  DEFAULT_SAVED_KEY_LABEL,
   getActiveQuickScanApiKey,
   hasConfiguredQuickScanApiKey,
+  resolveSavedKeyLabelForRole,
   useAiSettings,
 } from '../../ui/aiSettings.ts';
 import type {UseEvalSessionResult} from '../../ui/useEvalSession.ts';
@@ -36,6 +38,9 @@ export function AuteurEvalView({
   const aiSettings = useAiSettings();
   const activeApiKey = getActiveQuickScanApiKey(aiSettings.settings);
   const hasQuickScanKey = hasConfiguredQuickScanApiKey(aiSettings.settings);
+  const activeKeyLabel =
+    resolveSavedKeyLabelForRole(aiSettings.settings, 'quickScan') ??
+    (hasQuickScanKey ? DEFAULT_SAVED_KEY_LABEL : null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [takeLabel, setTakeLabel] = useState('');
@@ -78,6 +83,7 @@ export function AuteurEvalView({
         compiled={evalSession.compiled}
         prefs={evalSession.prefs}
         hasApiKey={hasQuickScanKey}
+        activeKeyLabel={activeKeyLabel}
         onOpenAiSettings={() => setIsSettingsOpen(true)}
         onSwitchToLive={onSwitchToLive}
         videoRef={videoRef}
