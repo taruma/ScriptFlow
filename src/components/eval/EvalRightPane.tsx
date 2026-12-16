@@ -15,12 +15,19 @@ import {
   type EvalDeltaSummary,
 } from '../../core/index.ts';
 import type {EvalHistoryRecord} from '../../ui/evalHistory.ts';
+import {
+  excludeAllScopedValues,
+  intersectScopedValues,
+  isAudioTrackId,
+  soloScopedValue,
+  toggleScopedValue,
+} from '../../ui/evalScope.ts';
 import {UI_LABELS} from '../../ui/labels.ts';
 import type {EvalRightTab} from '../../ui/useEvalSession.ts';
 import {UI_TOKENS} from '../../ui/tokens/ui.ts';
 import {EvalChecklistPanel} from './EvalChecklistPanel.tsx';
 import {EvalResultsPanel, type EvalResultsFilter} from './EvalResultsPanel.tsx';
-import {getTrackAccentClasses} from './evalStyles.ts';
+import {EvalScopePopover} from './EvalScopePopover.tsx';
 
 interface EvalRightPaneProps {
   compiled: CompiledCinemaEval;
@@ -108,23 +115,25 @@ export function EvalRightPane({
     [activeRun]
   );
 
-  const isAudioTrackId = (trackId: string) =>
-    trackId === 'DIALOGUE' ||
-    trackId === 'FOLEY' ||
-    trackId === 'SCORE' ||
-    trackId === 'AUDIO';
+  const availableTrackIds = useMemo(
+    () => (baseTelemetry ? baseTelemetry.tracks.map((tr) => tr.trackId) : []),
+    [baseTelemetry]
+  );
 
-  const activeExcludedTrackIds = useMemo(() => {
-    if (!baseTelemetry) return [] as string[];
-    const available = new Set(baseTelemetry.tracks.map((tr) => tr.trackId));
-    return excludedTrackIds.filter((id) => available.has(id));
-  }, [excludedTrackIds, baseTelemetry]);
+  const availableMomentNumbers = useMemo(
+    () => (activeRun ? activeRun.report.momentRows.map((m) => m.momentNumber) : []),
+    [activeRun]
+  );
 
-  const activeExcludedMomentNumbers = useMemo(() => {
-    if (!activeRun) return [] as number[];
-    const available = new Set(activeRun.report.momentRows.map((m) => m.momentNumber));
-    return excludedMomentNumbers.filter((num) => available.has(num));
-  }, [excludedMomentNumbers, activeRun]);
+  const activeExcludedTrackIds = useMemo(
+    () => intersectScopedValues(excludedTrackIds, availableTrackIds),
+    [excludedTrackIds, availableTrackIds]
+  );
+
+  const activeExcludedMomentNumbers = useMemo(
+    () => intersectScopedValues(excludedMomentNumbers, availableMomentNumbers),
+    [excludedMomentNumbers, availableMomentNumbers]
+  );
 
   const hiddenScopeCount = useMemo(() => {
     const trackSet = new Set(activeExcludedTrackIds);
@@ -144,9 +153,14 @@ export function EvalRightPane({
     resultsInternalModified ||
     isLayoutModified;
 
-  const handleToggleExcludedTrack = (trackId: string) => {
+  const handleToggleExcludedTrack = (trackId: string, solo = false) => {
+    const selectableTrackIds = ignoreAudio
+      ? availableTrackIds.filter((id) => !isAudioTrackId(id))
+      : availableTrackIds;
     setExcludedTrackIds((prev) =>
-      prev.includes(trackId) ? prev.filter((t) => t !== trackId) : [...prev, trackId]
+      solo
+        ? soloScopedValue(prev, selectableTrackIds, trackId)
+        : toggleScopedValue(prev, trackId)
     );
   };
 
@@ -154,11 +168,19 @@ export function EvalRightPane({
     setExcludedTrackIds((prev) => (prev.includes(trackId) ? prev : [...prev, trackId]));
   };
 
-  const handleToggleExcludedMoment = (momentNumber: number) => {
+  const handleSelectAllTracks = () => {
+    setExcludedTrackIds([]);
+  };
+
+  const handleExcludeAllTracks = () => {
+    setExcludedTrackIds(excludeAllScopedValues(availableTrackIds));
+  };
+
+  const handleToggleExcludedMoment = (momentNumber: number, solo = false) => {
     setExcludedMomentNumbers((prev) =>
-      prev.includes(momentNumber)
-        ? prev.filter((m) => m !== momentNumber)
-        : [...prev, momentNumber]
+      solo
+        ? soloScopedValue(prev, availableMomentNumbers, momentNumber)
+        : toggleScopedValue(prev, momentNumber)
     );
   };
 
@@ -166,6 +188,14 @@ export function EvalRightPane({
     setExcludedMomentNumbers((prev) =>
       prev.includes(momentNumber) ? prev : [...prev, momentNumber]
     );
+  };
+
+  const handleSelectAllMoments = () => {
+    setExcludedMomentNumbers([]);
+  };
+
+  const handleExcludeAllMoments = () => {
+    setExcludedMomentNumbers(excludeAllScopedValues(availableMomentNumbers));
   };
 
   const handleRestoreAllScope = () => {
@@ -279,81 +309,21 @@ export function EvalRightPane({
                   </button>
 
                   {scopePopoverOpen && (
-                    <div className="absolute right-0 md:left-0 md:right-auto top-full mt-1.5 z-50 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-border-main bg-surface shadow-xl p-3 space-y-3">
-                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-border-subtle">
-                        <span className="text-[10px] font-black uppercase tracking-[0.16em] text-text-faint">
-                          {labels.scopeFilterButton(0)}
-                        </span>
-                        {hiddenScopeCount > 0 && (
-                          <button
-                            type="button"
-                            onClick={handleRestoreAllScope}
-                            className="text-[10.5px] font-semibold text-violet-600 dark:text-violet-400 hover:underline cursor-pointer"
-                          >
-                            {labels.scopeRestoreAll}
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-text-faint">
-                          {labels.scopeTracksHeading}
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {baseTelemetry.tracks.map((track) => {
-                            const audioMuted = ignoreAudio && isAudioTrackId(track.trackId);
-                            const excluded = audioMuted || excludedTrackIds.includes(track.trackId);
-                            const accent = getTrackAccentClasses(track.group, track.label);
-                            return (
-                              <button
-                                key={track.trackId}
-                                type="button"
-                                disabled={audioMuted}
-                                onClick={() => handleToggleExcludedTrack(track.trackId)}
-                                title={audioMuted ? labels.scopeNoAudioHint : undefined}
-                                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 font-mono text-[10.5px] font-semibold transition-colors ${
-                                  excluded
-                                    ? 'border-border-subtle bg-surface-muted/50 text-text-faint line-through opacity-60'
-                                    : 'border-border-main bg-surface text-text-main hover:bg-surface-subtle'
-                                } ${audioMuted ? 'cursor-not-allowed' : 'cursor-pointer'}`}
-                              >
-                                <span className={`h-1.5 w-1.5 rounded-full ${accent.dotClass}`} />
-                                <span>
-                                  {track.group === 'tag' ? `[${track.label}]` : track.label}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      {activeRun.report.momentRows.length > 0 && (
-                        <div className="space-y-1.5">
-                          <div className="text-[10px] font-bold uppercase tracking-wider text-text-faint">
-                            {labels.scopeMomentsHeading}
-                          </div>
-                          <div className="flex flex-wrap gap-1.5">
-                            {activeRun.report.momentRows.map((row) => {
-                              const excluded = excludedMomentNumbers.includes(row.momentNumber);
-                              return (
-                                <button
-                                  key={row.momentNumber}
-                                  type="button"
-                                  onClick={() => handleToggleExcludedMoment(row.momentNumber)}
-                                  className={`rounded-lg border px-2 py-1 font-mono text-[10.5px] font-semibold transition-colors cursor-pointer ${
-                                    excluded
-                                      ? 'border-border-subtle bg-surface-muted/50 text-text-faint line-through opacity-60'
-                                      : 'border-border-main bg-surface text-text-main hover:bg-surface-subtle'
-                                  }`}
-                                >
-                                  {row.macroStateId}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-                    </div>
+                    <EvalScopePopover
+                      tracks={baseTelemetry.tracks}
+                      momentRows={activeRun.report.momentRows}
+                      ignoreAudio={ignoreAudio}
+                      excludedTrackIds={activeExcludedTrackIds}
+                      excludedMomentNumbers={activeExcludedMomentNumbers}
+                      hiddenScopeCount={hiddenScopeCount}
+                      onToggleTrack={handleToggleExcludedTrack}
+                      onSelectAllTracks={handleSelectAllTracks}
+                      onExcludeAllTracks={handleExcludeAllTracks}
+                      onToggleMoment={handleToggleExcludedMoment}
+                      onSelectAllMoments={handleSelectAllMoments}
+                      onExcludeAllMoments={handleExcludeAllMoments}
+                      onRestoreAll={handleRestoreAllScope}
+                    />
                   )}
                 </div>
               )}

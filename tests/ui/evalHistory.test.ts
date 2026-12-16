@@ -6,14 +6,22 @@ import {EvalLeftPane} from '../../src/components/eval/EvalLeftPane.tsx';
 import {EvalResultsGuideModal} from '../../src/components/eval/EvalResultsGuideModal.tsx';
 import {EvalResultsPanel} from '../../src/components/eval/EvalResultsPanel.tsx';
 import {EvalRightPane} from '../../src/components/eval/EvalRightPane.tsx';
+import {EvalScopePopover} from '../../src/components/eval/EvalScopePopover.tsx';
 import {
   buildEvalReport,
+  buildEvalTelemetry,
   compileEvalForPreset,
   computeEvalBaselineDelta,
   extractMetadata,
   parseAuteurScript,
   type EvalAnswer,
 } from '../../src/core/index.ts';
+import {
+  excludeAllScopedValues,
+  intersectScopedValues,
+  soloScopedValue,
+  toggleScopedValue,
+} from '../../src/ui/evalScope.ts';
 import {
   clampEvalSidebarWidth,
   clampEvalVideoHeight,
@@ -627,5 +635,65 @@ describe('evalHistory codec & IndexedDB v6 store', () => {
     expect(crossScriptLeftHtml).toContain('Recent Runs (Other Scripts)');
     expect(crossScriptLeftHtml).toContain('Take 2');
     expect(crossScriptLeftHtml).toContain('bridge.mp4');
+  });
+
+  it('supports clearing all tracks/moments to pick specific items and Alt+click soloing', () => {
+    const tracks = ['CAM', 'ACT', 'DIALOGUE', 'FOLEY'];
+    const cleared = excludeAllScopedValues(tracks);
+    expect(cleared).toEqual(tracks);
+
+    const onlyFoley = toggleScopedValue(cleared, 'FOLEY');
+    expect(onlyFoley).toEqual(['CAM', 'ACT', 'DIALOGUE']);
+
+    const soloCam = soloScopedValue([], tracks, 'CAM');
+    expect(soloCam).toEqual(['ACT', 'DIALOGUE', 'FOLEY']);
+    expect(soloScopedValue(soloCam, tracks, 'CAM')).toEqual([]);
+
+    expect(intersectScopedValues(['FOLEY', 'TAG:VFX'], ['CAM', 'FOLEY'])).toEqual(['FOLEY']);
+
+    const doc = parseAuteurScript(
+      [
+        '[AESTHETIC]',
+        'Location: Pier -> LOC01',
+        '',
+        '[EXECUTION]',
+        '[CAM 01] WS pier -> [ACT] Maya stands -> Maya says {Hello.} -> <waves slap>',
+        '[CAM 02] CU Maya -> [ACT] Maya turns -> (score: low strings)',
+      ].join('\n')
+    );
+    const meta = extractMetadata(doc);
+    const compiled = compileEvalForPreset('cinema_v1', doc, meta);
+    const answers: Record<string, EvalAnswer> = {};
+    for (const key of Object.keys(compiled.activeQuestions)) {
+      answers[key] = {type: 'noul', noul: 0.8, confidence: 0.9};
+    }
+    const report = buildEvalReport(compiled, answers);
+    const telemetry = buildEvalTelemetry(report);
+
+    const popoverHtml = renderToStaticMarkup(
+      createElement(EvalScopePopover, {
+        tracks: telemetry.tracks,
+        momentRows: report.momentRows,
+        ignoreAudio: false,
+        excludedTrackIds: ['ACT', 'DIALOGUE', 'FOLEY'],
+        excludedMomentNumbers: [2],
+        hiddenScopeCount: 4,
+        onToggleTrack: () => {},
+        onSelectAllTracks: () => {},
+        onExcludeAllTracks: () => {},
+        onToggleMoment: () => {},
+        onSelectAllMoments: () => {},
+        onExcludeAllMoments: () => {},
+        onRestoreAll: () => {},
+      })
+    );
+    expect(popoverHtml).toContain('Tracks');
+    expect(popoverHtml).toContain('Moments');
+    expect(popoverHtml).toContain('All');
+    expect(popoverHtml).toContain('None');
+    expect(popoverHtml).toContain('Restore all');
+    expect(popoverHtml).toContain('Alt+click to solo');
+    expect(popoverHtml).toContain('aria-pressed="true"');
+    expect(popoverHtml).toContain('aria-pressed="false"');
   });
 });

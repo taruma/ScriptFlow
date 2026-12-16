@@ -107,11 +107,18 @@ export const EVAL_LABELS = {
       scopeFilterButton: (hiddenCount: number) =>
         hiddenCount > 0 ? `Scope (${hiddenCount} off)` : 'Tracks & Moments',
       scopeFilterTitle:
-        'Exclude or restore individual Tracks (Dialogue, Foley, Score, Tags) and Moments',
+        'Exclude, clear all, solo, or pick individual Tracks (Dialogue, Foley, Score, Tags) and Moments',
       scopeTracksHeading: 'Tracks',
       scopeMomentsHeading: 'Moments',
+      scopeSelectAll: 'All',
+      scopeSelectNone: 'None',
+      scopeTracksAllTitle: 'Include all tracks',
+      scopeTracksNoneTitle: 'Turn off all tracks so you can pick specific ones',
+      scopeMomentsAllTitle: 'Include all moments',
+      scopeMomentsNoneTitle: 'Turn off all moments so you can pick specific ones',
       scopeRestoreAll: 'Restore all',
       scopeNoAudioHint: 'Audio tracks muted by Ignore Audio',
+      scopeTip: 'Click to toggle · None to clear then pick · Alt+click to solo',
       resetViewButton: 'Reset View',
       resetViewTitle:
         'Reset filters, excluded tracks/moments, matrix mode, inspector focus, collapsed panels, and sidebar/video layout',
