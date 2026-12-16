@@ -5,6 +5,13 @@ import {EvalHistoryModal} from '../../src/components/eval/EvalHistoryModal.tsx';
 import {EvalLeftPane} from '../../src/components/eval/EvalLeftPane.tsx';
 import {compileEvalForPreset, extractMetadata, parseAuteurScript} from '../../src/core/index.ts';
 import {
+  clampEvalSidebarWidth,
+  clampEvalVideoHeight,
+  MAX_EVAL_SIDEBAR_WIDTH,
+  MIN_EVAL_SIDEBAR_WIDTH,
+  MIN_EVAL_VIDEO_HEIGHT,
+} from '../../src/ui/evalLayout.ts';
+import {
   buildEvalHistoryBackupExport,
   buildEvalRunJsonExport,
   parseEvalHistoryImport,
@@ -292,5 +299,15 @@ describe('evalHistory codec & IndexedDB v6 store', () => {
 
     expect(leftPaneHtml).toContain('AI Settings');
     expect(leftPaneHtml).toContain('Eval Free Key');
+    expect(leftPaneHtml).toContain('Video Evaluation');
+    expect(leftPaneHtml).toContain('Video Res');
+    expect(leftPaneHtml).toContain('Mute Audio');
+    expect(leftPaneHtml).toContain('aria-orientation="horizontal"');
+
+    expect(clampEvalSidebarWidth(100, 1280)).toBe(MIN_EVAL_SIDEBAR_WIDTH);
+    expect(clampEvalSidebarWidth(900, 1280)).toBe(MAX_EVAL_SIDEBAR_WIDTH);
+    expect(clampEvalSidebarWidth(500, 700)).toBe(340);
+    expect(clampEvalVideoHeight(40, 800)).toBe(MIN_EVAL_VIDEO_HEIGHT);
+    expect(clampEvalVideoHeight(420, 600)).toBe(352);
   });
 });

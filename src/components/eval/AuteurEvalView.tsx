@@ -1,4 +1,13 @@
-import {lazy, Suspense, useCallback, useRef, useState} from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import type {EvalCustomQuestion} from '../../core/index.ts';
 import {
   computeApiKeyFingerprint,
@@ -8,6 +17,19 @@ import {
   resolveSavedKeyLabelForRole,
   useAiSettings,
 } from '../../ui/aiSettings.ts';
+import {
+  clampEvalSidebarWidth,
+  DEFAULT_EVAL_SIDEBAR_WIDTH,
+  DEFAULT_EVAL_VIDEO_HEIGHT,
+  EVAL_LAYOUT_KEYBOARD_LARGE_STEP,
+  EVAL_LAYOUT_KEYBOARD_STEP,
+  loadStoredEvalLayout,
+  MAX_EVAL_SIDEBAR_WIDTH,
+  MIN_EVAL_SIDEBAR_WIDTH,
+  saveStoredEvalLayout,
+  type EvalLayoutState,
+} from '../../ui/evalLayout.ts';
+import {UI_LABELS} from '../../ui/labels.ts';
 import type {UseEvalSessionResult} from '../../ui/useEvalSession.ts';
 import {ConfirmDialog, type ConfirmDialogRequest} from '../ConfirmDialog.tsx';
 import {EvalCustomQuestionModal} from './EvalCustomQuestionModal.tsx';
@@ -42,7 +64,11 @@ export function AuteurEvalView({
     resolveSavedKeyLabelForRole(aiSettings.settings, 'quickScan') ??
     (hasQuickScanKey ? DEFAULT_SAVED_KEY_LABEL : null);
 
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const activeResizeCleanupRef = useRef<(() => void) | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [layout, setLayout] = useState<EvalLayoutState>(() => loadStoredEvalLayout());
+  const [isResizingSidebar, setIsResizingSidebar] = useState(false);
   const [takeLabel, setTakeLabel] = useState('');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
@@ -51,6 +77,163 @@ export function AuteurEvalView({
   const [editingCustomQuestion, setEditingCustomQuestion] =
     useState<EvalCustomQuestion | null>(null);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmDialogRequest | null>(null);
+
+  useEffect(() => {
+    return () => {
+      activeResizeCleanupRef.current?.();
+      activeResizeCleanupRef.current = null;
+    };
+  }, []);
+
+  const commitLayout = useCallback((updater: (prev: EvalLayoutState) => EvalLayoutState, persist = true) => {
+    setLayout((prev) => {
+      const next = updater(prev);
+      if (persist) {
+        saveStoredEvalLayout(next);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleSidebarResizePointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (!event.isPrimary) return;
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      const container = containerRef.current;
+      if (!container) return;
+
+      event.preventDefault();
+      activeResizeCleanupRef.current?.();
+
+      const rect = container.getBoundingClientRect();
+      if (rect.width <= 0) return;
+
+      const handleEl = event.currentTarget;
+      const activePointerId = event.pointerId;
+      try {
+        handleEl.setPointerCapture?.(activePointerId);
+      } catch {
+        // Ignore pointer capture errors
+      }
+
+      let latestWidth = layout.sidebarWidth;
+      document.body.classList.add('auteur-split-dragging');
+      setIsResizingSidebar(true);
+
+      const handlePointerMove = (moveEvent: PointerEvent) => {
+        if (moveEvent.pointerId !== activePointerId) return;
+        latestWidth = clampEvalSidebarWidth(moveEvent.clientX - rect.left, rect.width);
+        setLayout((prev) => ({...prev, sidebarWidth: latestWidth}));
+      };
+
+      const cleanup = (persist: boolean) => {
+        window.removeEventListener('pointermove', handlePointerMove);
+        window.removeEventListener('pointerup', handlePointerUp);
+        window.removeEventListener('pointercancel', handlePointerCancel);
+        handleEl.removeEventListener('lostpointercapture', handleLostCapture);
+        try {
+          if (handleEl.hasPointerCapture?.(activePointerId)) {
+            handleEl.releasePointerCapture(activePointerId);
+          }
+        } catch {
+          // Ignore release errors
+        }
+        document.body.classList.remove('auteur-split-dragging');
+        setIsResizingSidebar(false);
+        if (activeResizeCleanupRef.current === forceCleanup) {
+          activeResizeCleanupRef.current = null;
+        }
+        if (persist) {
+          commitLayout((prev) => ({...prev, sidebarWidth: latestWidth}), true);
+        }
+      };
+
+      const handlePointerUp = (upEvent: PointerEvent) => {
+        if (upEvent.pointerId !== activePointerId) return;
+        cleanup(true);
+      };
+      const handlePointerCancel = (cancelEvent: PointerEvent) => {
+        if (cancelEvent.pointerId !== activePointerId) return;
+        cleanup(true);
+      };
+      const handleLostCapture = (lostEvent: PointerEvent) => {
+        if (lostEvent.pointerId !== activePointerId) return;
+        cleanup(true);
+      };
+      const forceCleanup = () => cleanup(false);
+
+      activeResizeCleanupRef.current = forceCleanup;
+      window.addEventListener('pointermove', handlePointerMove);
+      window.addEventListener('pointerup', handlePointerUp);
+      window.addEventListener('pointercancel', handlePointerCancel);
+      handleEl.addEventListener('lostpointercapture', handleLostCapture);
+    },
+    [layout.sidebarWidth, commitLayout]
+  );
+
+  const handleSidebarResizeDoubleClick = useCallback(() => {
+    commitLayout((prev) => ({...prev, sidebarWidth: DEFAULT_EVAL_SIDEBAR_WIDTH}), true);
+  }, [commitLayout]);
+
+  const handleSidebarResizeKeyDown = useCallback(
+    (event: ReactKeyboardEvent<HTMLDivElement>) => {
+      const step = event.shiftKey ? EVAL_LAYOUT_KEYBOARD_LARGE_STEP : EVAL_LAYOUT_KEYBOARD_STEP;
+      const viewportCap = containerRef.current?.getBoundingClientRect().width;
+      switch (event.key) {
+        case 'ArrowLeft':
+          event.preventDefault();
+          commitLayout(
+            (prev) => ({
+              ...prev,
+              sidebarWidth: clampEvalSidebarWidth(prev.sidebarWidth - step, viewportCap),
+            }),
+            true
+          );
+          break;
+        case 'ArrowRight':
+          event.preventDefault();
+          commitLayout(
+            (prev) => ({
+              ...prev,
+              sidebarWidth: clampEvalSidebarWidth(prev.sidebarWidth + step, viewportCap),
+            }),
+            true
+          );
+          break;
+        case 'Home':
+          event.preventDefault();
+          commitLayout((prev) => ({...prev, sidebarWidth: MIN_EVAL_SIDEBAR_WIDTH}), true);
+          break;
+        case 'End':
+          event.preventDefault();
+          commitLayout(
+            (prev) => ({
+              ...prev,
+              sidebarWidth: clampEvalSidebarWidth(MAX_EVAL_SIDEBAR_WIDTH, viewportCap),
+            }),
+            true
+          );
+          break;
+        case 'Enter':
+        case '0':
+          event.preventDefault();
+          commitLayout((prev) => ({...prev, sidebarWidth: DEFAULT_EVAL_SIDEBAR_WIDTH}), true);
+          break;
+      }
+    },
+    [commitLayout]
+  );
+
+  const handleVideoHeightChange = useCallback(
+    (nextHeight: number, persist: boolean) => {
+      commitLayout((prev) => ({...prev, videoHeight: nextHeight}), persist);
+    },
+    [commitLayout]
+  );
+
+  const handleResetVideoHeight = useCallback(() => {
+    commitLayout((prev) => ({...prev, videoHeight: DEFAULT_EVAL_VIDEO_HEIGHT}), true);
+  }, [commitLayout]);
 
   const handleRunEval = useCallback(async () => {
     if (!activeApiKey) {
@@ -78,8 +261,15 @@ export function AuteurEvalView({
   const momentNumbers = evalSession.compiled.resolvedCameras.map((c) => c.momentNumber);
 
   return (
-    <div className="flex h-full w-full flex-col lg:flex-row overflow-hidden bg-app text-text-main">
+    <div
+      ref={containerRef}
+      className="flex h-full w-full flex-col lg:flex-row overflow-hidden bg-app text-text-main"
+    >
       <EvalLeftPane
+        sidebarWidth={layout.sidebarWidth}
+        videoHeight={layout.videoHeight}
+        onChangeVideoHeight={handleVideoHeightChange}
+        onResetVideoHeight={handleResetVideoHeight}
         compiled={evalSession.compiled}
         prefs={evalSession.prefs}
         hasApiKey={hasQuickScanKey}
@@ -113,6 +303,39 @@ export function AuteurEvalView({
           evalSession.exportRunJson();
         }}
       />
+
+      {/* Desktop horizontal sidebar width splitter */}
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={UI_LABELS.eval.layout.resizeSidebarAria}
+        aria-valuemin={MIN_EVAL_SIDEBAR_WIDTH}
+        aria-valuemax={MAX_EVAL_SIDEBAR_WIDTH}
+        aria-valuenow={layout.sidebarWidth}
+        title={UI_LABELS.eval.layout.resizeSidebarTitle}
+        tabIndex={0}
+        onPointerDown={handleSidebarResizePointerDown}
+        onDoubleClick={handleSidebarResizeDoubleClick}
+        onKeyDown={handleSidebarResizeKeyDown}
+        className="group/hsplit hidden lg:flex relative z-20 w-2 -ml-1 shrink-0 items-center justify-center cursor-col-resize select-none touch-none focus:outline-none"
+      >
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none h-full w-[2px] transition-colors ${
+            isResizingSidebar
+              ? 'bg-violet-500/60'
+              : 'bg-transparent group-hover/hsplit:bg-violet-500/40 group-focus-visible/hsplit:bg-violet-500/60'
+          }`}
+        />
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute h-8 w-1 rounded-full transition-opacity ${
+            isResizingSidebar
+              ? 'opacity-100 bg-violet-500/80'
+              : 'opacity-0 group-hover/hsplit:opacity-100 group-focus-visible/hsplit:opacity-100 bg-text-faint/80'
+          }`}
+        />
+      </div>
 
       <EvalRightPane
         compiled={evalSession.compiled}

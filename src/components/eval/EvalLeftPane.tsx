@@ -1,4 +1,12 @@
-import {useRef, useState} from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -17,6 +25,15 @@ import {
 import type {CompiledCinemaEval, EvalDeltaSummary} from '../../core/index.ts';
 import type {EvalResolution, EvalRunStage, EvalVideoCacheInfo} from '../../services/geminiEval.ts';
 import type {EvalHistoryRecord} from '../../ui/evalHistory.ts';
+import {
+  clampEvalVideoHeight,
+  DEFAULT_EVAL_SIDEBAR_WIDTH,
+  DEFAULT_EVAL_VIDEO_HEIGHT,
+  EVAL_LAYOUT_KEYBOARD_LARGE_STEP,
+  EVAL_LAYOUT_KEYBOARD_STEP,
+  MAX_EVAL_VIDEO_HEIGHT,
+  MIN_EVAL_VIDEO_HEIGHT,
+} from '../../ui/evalLayout.ts';
 import type {ScriptEvalPrefs} from '../../ui/evalPrefs.ts';
 import {UI_LABELS} from '../../ui/labels.ts';
 import type {EvalRunStatus} from '../../ui/useEvalSession.ts';
@@ -24,6 +41,10 @@ import {UI_TOKENS} from '../../ui/tokens/ui.ts';
 import {formatDeltaBadge, getScoreBarClasses} from './evalStyles.ts';
 
 interface EvalLeftPaneProps {
+  sidebarWidth?: number;
+  videoHeight?: number;
+  onChangeVideoHeight?: (heightPx: number, persist: boolean) => void;
+  onResetVideoHeight?: () => void;
   compiled: CompiledCinemaEval;
   prefs: ScriptEvalPrefs;
   hasApiKey: boolean;
@@ -63,6 +84,10 @@ function formatFileSize(bytes: number): string {
 }
 
 export function EvalLeftPane({
+  sidebarWidth = DEFAULT_EVAL_SIDEBAR_WIDTH,
+  videoHeight = DEFAULT_EVAL_VIDEO_HEIGHT,
+  onChangeVideoHeight,
+  onResetVideoHeight,
   compiled,
   prefs,
   hasApiKey,
@@ -94,8 +119,132 @@ export function EvalLeftPane({
   onExportRunJson,
 }: EvalLeftPaneProps) {
   const labels = UI_LABELS.eval;
+  const paneRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const activeVerticalCleanupRef = useRef<(() => void) | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [isResizingVideo, setIsResizingVideo] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      activeVerticalCleanupRef.current?.();
+      activeVerticalCleanupRef.current = null;
+    };
+  }, []);
+
+  const handleVideoResizePointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (!event.isPrimary) return;
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      if (!onChangeVideoHeight) return;
+
+      event.preventDefault();
+      activeVerticalCleanupRef.current?.();
+
+      const handleEl = event.currentTarget;
+      const activePointerId = event.pointerId;
+      const startY = event.clientY;
+      const startHeight = videoHeight;
+      const containerHeight = paneRef.current?.clientHeight;
+
+      try {
+        handleEl.setPointerCapture?.(activePointerId);
+      } catch {
+        // Ignore capture errors
+      }
+
+      let latestHeight = startHeight;
+      document.body.classList.add('auteur-split-dragging');
+      setIsResizingVideo(true);
+
+      const handlePointerMove = (moveEvent: PointerEvent) => {
+        if (moveEvent.pointerId !== activePointerId) return;
+        latestHeight = clampEvalVideoHeight(
+          startHeight + (moveEvent.clientY - startY),
+          containerHeight
+        );
+        onChangeVideoHeight(latestHeight, false);
+      };
+
+      const cleanup = (persist: boolean) => {
+        window.removeEventListener('pointermove', handlePointerMove);
+        window.removeEventListener('pointerup', handlePointerUp);
+        window.removeEventListener('pointercancel', handlePointerCancel);
+        handleEl.removeEventListener('lostpointercapture', handleLostCapture);
+        try {
+          if (handleEl.hasPointerCapture?.(activePointerId)) {
+            handleEl.releasePointerCapture(activePointerId);
+          }
+        } catch {
+          // Ignore release errors
+        }
+        document.body.classList.remove('auteur-split-dragging');
+        setIsResizingVideo(false);
+        if (activeVerticalCleanupRef.current === forceCleanup) {
+          activeVerticalCleanupRef.current = null;
+        }
+        if (persist) {
+          onChangeVideoHeight(latestHeight, true);
+        }
+      };
+
+      const handlePointerUp = (upEvent: PointerEvent) => {
+        if (upEvent.pointerId !== activePointerId) return;
+        cleanup(true);
+      };
+      const handlePointerCancel = (cancelEvent: PointerEvent) => {
+        if (cancelEvent.pointerId !== activePointerId) return;
+        cleanup(true);
+      };
+      const handleLostCapture = (lostEvent: PointerEvent) => {
+        if (lostEvent.pointerId !== activePointerId) return;
+        cleanup(true);
+      };
+      const forceCleanup = () => cleanup(false);
+
+      activeVerticalCleanupRef.current = forceCleanup;
+      window.addEventListener('pointermove', handlePointerMove);
+      window.addEventListener('pointerup', handlePointerUp);
+      window.addEventListener('pointercancel', handlePointerCancel);
+      handleEl.addEventListener('lostpointercapture', handleLostCapture);
+    },
+    [videoHeight, onChangeVideoHeight]
+  );
+
+  const handleVideoResizeKeyDown = useCallback(
+    (event: ReactKeyboardEvent<HTMLDivElement>) => {
+      if (!onChangeVideoHeight) return;
+      const step = event.shiftKey ? EVAL_LAYOUT_KEYBOARD_LARGE_STEP : EVAL_LAYOUT_KEYBOARD_STEP;
+      const containerHeight = paneRef.current?.clientHeight;
+      switch (event.key) {
+        case 'ArrowUp':
+          event.preventDefault();
+          onChangeVideoHeight(clampEvalVideoHeight(videoHeight - step, containerHeight), true);
+          break;
+        case 'ArrowDown':
+          event.preventDefault();
+          onChangeVideoHeight(clampEvalVideoHeight(videoHeight + step, containerHeight), true);
+          break;
+        case 'Home':
+          event.preventDefault();
+          onChangeVideoHeight(MIN_EVAL_VIDEO_HEIGHT, true);
+          break;
+        case 'End':
+          event.preventDefault();
+          onChangeVideoHeight(
+            clampEvalVideoHeight(MAX_EVAL_VIDEO_HEIGHT, containerHeight),
+            true
+          );
+          break;
+        case 'Enter':
+        case '0':
+          event.preventDefault();
+          onResetVideoHeight?.();
+          break;
+      }
+    },
+    [videoHeight, onChangeVideoHeight, onResetVideoHeight]
+  );
 
   const isRunning = status === 'uploading' || status === 'evaluating';
   const isEligible = compiled.eligibility.status === 'eligible';
@@ -142,39 +291,201 @@ export function EvalLeftPane({
           ? activeRun.usage.total_input_tokens
           : 0;
 
+  const paneStyle = {
+    '--eval-sidebar-width': `${sidebarWidth}px`,
+    '--eval-video-height': `${videoHeight}px`,
+  } as CSSProperties;
+
   return (
     <div
-      className={`${UI_TOKENS.layout.leftPanelBase} w-full lg:w-[38%] lg:min-w-[340px] lg:max-w-[480px] border-b lg:border-b-0 lg:border-r h-full overflow-y-auto auteur-pane-scroll`}
+      ref={paneRef}
+      style={paneStyle}
+      className={`${UI_TOKENS.layout.leftPanelBase} w-full lg:w-[var(--eval-sidebar-width)] lg:shrink-0 border-b lg:border-b-0 lg:border-r lg:h-full overflow-y-auto lg:overflow-hidden flex flex-col`}
     >
-      <div className="p-4 space-y-4">
-        {/* Title, Subtitle & AI Settings Shortcut */}
-        <div className="flex items-start justify-between gap-2.5">
-          <div className="min-w-0">
-            <h1 className="text-sm font-bold text-text-main">{labels.studioTitle}</h1>
-            <p className="text-[11px] text-text-muted">{labels.studioSubtitle}</p>
-          </div>
-          <button
-            type="button"
-            onClick={onOpenAiSettings}
-            title={
-              hasApiKey && activeKeyLabel
-                ? labels.apiKey.settingsButtonTitleConfigured(activeKeyLabel)
-                : labels.apiKey.settingsButtonTitleMissing
-            }
-            className={UI_TOKENS.button.actionPill}
-          >
-            <KeyRound
-              className={`h-3.5 w-3.5 shrink-0 ${hasApiKey ? 'text-violet-500' : 'text-amber-500'}`}
-            />
-            <span>{labels.apiKey.settingsButton}</span>
-            {hasApiKey && activeKeyLabel && (
-              <span className="max-w-[90px] truncate rounded bg-surface-muted px-1.5 py-0.5 text-[10px] font-medium text-text-muted">
-                {activeKeyLabel}
-              </span>
-            )}
-          </button>
+      {/* Pinned Header: Descriptive Title, Subtitle & AI Settings Shortcut */}
+      <div className="px-4 py-3 border-b border-border-subtle flex items-center justify-between gap-2.5 shrink-0">
+        <div className="min-w-0">
+          <h1 className="text-[13.5px] font-bold tracking-tight text-text-main leading-snug truncate">
+            {labels.studioTitle}
+          </h1>
+          <p className="text-[11px] text-text-muted leading-snug truncate">
+            {labels.studioSubtitle}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onOpenAiSettings}
+          title={
+            hasApiKey && activeKeyLabel
+              ? labels.apiKey.settingsButtonTitleConfigured(activeKeyLabel)
+              : labels.apiKey.settingsButtonTitleMissing
+          }
+          className={UI_TOKENS.button.actionPill}
+        >
+          <KeyRound
+            className={`h-3.5 w-3.5 shrink-0 ${hasApiKey ? 'text-violet-500' : 'text-amber-500'}`}
+          />
+          <span>{labels.apiKey.settingsButton}</span>
+          {hasApiKey && activeKeyLabel && (
+            <span className="max-w-[90px] truncate rounded bg-surface-muted px-1.5 py-0.5 text-[10px] font-medium text-text-muted">
+              {activeKeyLabel}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {/* Pinned & Vertically Adjustable Video Clip Area */}
+      <section className="px-4 pt-3 shrink-0 space-y-1.5">
+        <div className="flex items-center justify-between">
+          <span className={UI_TOKENS.layout.sectionTitleMini}>
+            {labels.video.sectionTitle}
+          </span>
+          {videoFile && (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="text-[11px] font-semibold text-text-muted hover:text-text-main cursor-pointer"
+              >
+                {labels.video.replaceButton}
+              </button>
+              <span className="text-border-main">·</span>
+              <button
+                type="button"
+                onClick={onClearVideoFile}
+                aria-label={labels.video.clearButton}
+                className="text-[11px] font-semibold text-rose-500 hover:underline cursor-pointer"
+              >
+                {labels.video.clearButton}
+              </button>
+            </div>
+          )}
         </div>
 
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="video/*,.mp4,.webm,.mov,.m4v"
+          onChange={(e) => {
+            handleFiles(e.target.files);
+            e.target.value = '';
+          }}
+          className="hidden"
+        />
+
+        {videoObjectUrl && videoFile ? (
+          <div className="h-[var(--eval-video-height)] rounded-2xl border border-border-main bg-app p-2 flex flex-col gap-1.5 overflow-hidden">
+            <video
+              ref={videoRef}
+              src={videoObjectUrl}
+              controls
+              playsInline
+              onLoadedMetadata={(e) => {
+                const dur = e.currentTarget.duration;
+                onLoadedVideoDuration(Number.isFinite(dur) && dur > 0 ? dur : null);
+              }}
+              className="flex-1 min-h-0 w-full rounded-xl bg-black object-contain"
+            />
+            <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-text-muted">
+              <span className="inline-flex items-center gap-1.5 truncate font-medium text-text-main max-w-[200px]">
+                <Film className="h-3.5 w-3.5 text-violet-500 shrink-0" />
+                <span className="truncate">{videoFile.name}</span>
+              </span>
+              <div className="flex items-center gap-2 font-mono text-[10px]">
+                <span>{formatFileSize(videoFile.size)}</span>
+                <span
+                  className={`rounded px-1.5 py-0.5 ${
+                    hasValidCloudCache
+                      ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                      : 'bg-surface-muted text-text-faint'
+                  }`}
+                >
+                  {hasValidCloudCache
+                    ? labels.video.cachedBadge(cacheHoursLeft)
+                    : labels.video.willUploadBadge}
+                </span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDragging(false);
+              handleFiles(e.dataTransfer.files);
+            }}
+            onClick={() => fileInputRef.current?.click()}
+            className={`h-[var(--eval-video-height)] rounded-2xl border-2 border-dashed px-4 py-3 text-center transition-colors cursor-pointer flex flex-col items-center justify-center gap-1.5 overflow-hidden ${
+              isDragging
+                ? 'border-violet-500 bg-violet-500/10'
+                : 'border-border-main bg-surface-subtle hover:bg-surface-muted/60'
+            }`}
+          >
+            <Upload className="h-5 w-5 text-text-faint shrink-0" />
+            <div className="space-y-0.5 max-w-xs">
+              <p className="text-xs font-bold text-text-main">
+                {activeRun ? labels.video.remountPrompt : labels.video.dropzoneTitle}
+              </p>
+              <p className="text-[11px] text-text-muted leading-snug line-clamp-2">
+                {activeRun
+                  ? labels.video.historicalClipNotice
+                  : labels.video.dropzoneSubtitle}
+              </p>
+            </div>
+            {activeRun && (
+              <div className="flex flex-wrap items-center justify-center gap-1.5 text-[10px] font-mono text-text-muted">
+                <span className="truncate max-w-[140px]">{activeRun.videoMeta.fileName}</span>
+                <span>·</span>
+                <span>{formatFileSize(activeRun.videoMeta.sizeBytes)}</span>
+                <span
+                  className={`rounded px-1.5 py-0.5 ${
+                    hasValidCloudCache
+                      ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                      : 'bg-surface-muted text-text-faint'
+                  }`}
+                >
+                  {hasValidCloudCache
+                    ? labels.video.cachedBadge(cacheHoursLeft)
+                    : labels.video.cachedExpiredBadge}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* Vertical Resize Handle between Video Clip and Controls/Scorecards */}
+      <div
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label={labels.layout.resizeVideoAria}
+        aria-valuemin={MIN_EVAL_VIDEO_HEIGHT}
+        aria-valuemax={MAX_EVAL_VIDEO_HEIGHT}
+        aria-valuenow={videoHeight}
+        title={labels.layout.resizeVideoTitle}
+        tabIndex={0}
+        onPointerDown={handleVideoResizePointerDown}
+        onDoubleClick={() => onResetVideoHeight?.()}
+        onKeyDown={handleVideoResizeKeyDown}
+        className="group/vsplit relative h-3.5 px-4 flex items-center justify-center cursor-row-resize select-none touch-none focus:outline-none shrink-0"
+      >
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none h-1 w-10 rounded-full transition-colors ${
+            isResizingVideo
+              ? 'bg-violet-500/80'
+              : 'bg-border-main group-hover/vsplit:bg-violet-500/55 group-focus-visible/vsplit:bg-violet-500/75'
+          }`}
+        />
+      </div>
+
+      {/* Scrollable Lower Region: Guards, Compact Run Controls & Scorecards */}
+      <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto auteur-pane-scroll px-4 pb-4 space-y-3">
         {/* Script Eligibility Notice */}
         {!isEligible && (
           <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 space-y-2">
@@ -218,190 +529,72 @@ export function EvalLeftPane({
           </div>
         )}
 
-        {/* Video Clip Dropzone / Player */}
-        <section className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className={UI_TOKENS.layout.sectionTitleMini}>
-              {labels.video.sectionTitle}
-            </span>
-            {videoFile && (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="text-[11px] font-semibold text-text-muted hover:text-text-main cursor-pointer"
-                >
-                  {labels.video.replaceButton}
-                </button>
-                <span className="text-border-main">·</span>
-                <button
-                  type="button"
-                  onClick={onClearVideoFile}
-                  aria-label={labels.video.clearButton}
-                  className="text-[11px] font-semibold text-rose-500 hover:underline cursor-pointer"
-                >
-                  {labels.video.clearButton}
-                </button>
+        {/* Compact Run Controls Bar */}
+        <section className="rounded-2xl border border-border-main bg-surface-subtle/60 p-3 space-y-2.5">
+          {/* Compact Video Resolution + Mute Audio Toggle Row */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div
+              title={labels.controls.resolutionTitle}
+              className="inline-flex items-center gap-1.5"
+            >
+              <span className="text-[11px] font-semibold text-text-muted">
+                {labels.controls.resolutionLabel}
+              </span>
+              <div className="inline-flex items-center rounded-lg border border-border-main bg-surface-muted p-0.5 shadow-2xs">
+                {(
+                  [
+                    {id: 'low', text: labels.controls.resolutionLow},
+                    {id: 'medium', text: labels.controls.resolutionMedium},
+                    {id: 'high', text: labels.controls.resolutionHigh},
+                  ] as const
+                ).map((opt) => {
+                  const active = prefs.resolution === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => onSetResolution(opt.id)}
+                      className={`px-2 py-0.5 rounded-md text-[11px] transition-colors cursor-pointer whitespace-nowrap ${
+                        active
+                          ? 'bg-surface font-semibold text-text-main shadow-xs'
+                          : 'font-medium text-text-muted hover:text-text-main'
+                      }`}
+                    >
+                      {opt.text}
+                    </button>
+                  );
+                })}
               </div>
-            )}
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={prefs.muteAudio}
+              onClick={() => onSetMuteAudio(!prefs.muteAudio)}
+              title={labels.controls.muteAudioHint}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                prefs.muteAudio
+                  ? 'border-amber-500/40 bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                  : 'border-border-main bg-surface text-text-muted hover:text-text-main hover:bg-surface-subtle'
+              }`}
+            >
+              <VolumeX className="h-3 w-3 shrink-0" />
+              <span>
+                {prefs.muteAudio ? labels.controls.audioMutedChip : labels.controls.muteAudioChip}
+              </span>
+            </button>
           </div>
 
           <input
-            ref={fileInputRef}
-            type="file"
-            accept="video/*,.mp4,.webm,.mov,.m4v"
-            onChange={(e) => {
-              handleFiles(e.target.files);
-              e.target.value = '';
-            }}
-            className="hidden"
+            type="text"
+            data-native-undo="true"
+            aria-label={labels.controls.takeLabelLabel}
+            value={takeLabel}
+            onChange={(e) => onChangeTakeLabel(e.target.value)}
+            placeholder={labels.controls.takeLabelPlaceholder}
+            className="w-full rounded-xl border border-border-main bg-surface px-3 py-1.5 text-xs text-text-main placeholder:text-text-faint focus:outline-none focus:ring-1 focus:ring-border-main"
           />
-
-          {videoObjectUrl && videoFile ? (
-            <div className="rounded-2xl border border-border-main bg-app overflow-hidden space-y-2 p-2">
-              <video
-                ref={videoRef}
-                src={videoObjectUrl}
-                controls
-                playsInline
-                onLoadedMetadata={(e) => {
-                  const dur = e.currentTarget.duration;
-                  onLoadedVideoDuration(Number.isFinite(dur) && dur > 0 ? dur : null);
-                }}
-                className="w-full max-h-56 rounded-xl bg-black object-contain"
-              />
-              <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-text-muted">
-                <span className="inline-flex items-center gap-1.5 truncate font-medium text-text-main max-w-[200px]">
-                  <Film className="h-3.5 w-3.5 text-violet-500 shrink-0" />
-                  <span className="truncate">{videoFile.name}</span>
-                </span>
-                <div className="flex items-center gap-2 font-mono text-[10px]">
-                  <span>{formatFileSize(videoFile.size)}</span>
-                  <span
-                    className={`rounded px-1.5 py-0.5 ${
-                      hasValidCloudCache
-                        ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
-                        : 'bg-surface-muted text-text-faint'
-                    }`}
-                  >
-                    {hasValidCloudCache
-                      ? labels.video.cachedBadge(cacheHoursLeft)
-                      : labels.video.willUploadBadge}
-                  </span>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div
-              onDragOver={(e) => {
-                e.preventDefault();
-                setIsDragging(true);
-              }}
-              onDragLeave={() => setIsDragging(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setIsDragging(false);
-                handleFiles(e.dataTransfer.files);
-              }}
-              onClick={() => fileInputRef.current?.click()}
-              className={`rounded-2xl border-2 border-dashed p-5 text-center transition-colors cursor-pointer space-y-2 ${
-                isDragging
-                  ? 'border-violet-500 bg-violet-500/10'
-                  : 'border-border-main bg-surface-subtle hover:bg-surface-muted/60'
-              }`}
-            >
-              <Upload className="h-6 w-6 mx-auto text-text-faint" />
-              <div className="space-y-0.5">
-                <p className="text-xs font-bold text-text-main">
-                  {activeRun ? labels.video.remountPrompt : labels.video.dropzoneTitle}
-                </p>
-                <p className="text-[11px] text-text-muted leading-snug">
-                  {activeRun
-                    ? labels.video.historicalClipNotice
-                    : labels.video.dropzoneSubtitle}
-                </p>
-              </div>
-              {activeRun && (
-                <div className="pt-1 flex flex-wrap items-center justify-center gap-2 text-[10px] font-mono text-text-muted">
-                  <span>{activeRun.videoMeta.fileName}</span>
-                  <span>·</span>
-                  <span>{formatFileSize(activeRun.videoMeta.sizeBytes)}</span>
-                  <span
-                    className={`rounded px-1.5 py-0.5 ${
-                      hasValidCloudCache
-                        ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
-                        : 'bg-surface-muted text-text-faint'
-                    }`}
-                  >
-                    {hasValidCloudCache
-                      ? labels.video.cachedBadge(cacheHoursLeft)
-                      : labels.video.cachedExpiredBadge}
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
-        </section>
-
-        {/* Run Controls Bar */}
-        <section className="rounded-2xl border border-border-main bg-surface-subtle/60 p-3 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-text-muted">
-              {labels.controls.resolutionLabel}
-            </span>
-            <div className={UI_TOKENS.button.segmentedGroup}>
-              {(
-                [
-                  {id: 'low', text: labels.controls.resolutionLow},
-                  {id: 'medium', text: labels.controls.resolutionMedium},
-                  {id: 'high', text: labels.controls.resolutionHigh},
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => onSetResolution(opt.id)}
-                  className={
-                    prefs.resolution === opt.id
-                      ? UI_TOKENS.button.segmentedCompactItemActive
-                      : UI_TOKENS.button.segmentedCompactItem
-                  }
-                >
-                  {opt.text}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <label className="flex items-center justify-between gap-2 cursor-pointer select-none">
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-text-main">
-                <VolumeX className="h-3.5 w-3.5 text-text-muted" />
-                <span>{labels.controls.muteAudioLabel}</span>
-              </div>
-              <p className="text-[10px] text-text-faint">{labels.controls.muteAudioHint}</p>
-            </div>
-            <input
-              type="checkbox"
-              checked={prefs.muteAudio}
-              onChange={(e) => onSetMuteAudio(e.target.checked)}
-              className="h-4 w-4 rounded accent-violet-500 cursor-pointer shrink-0"
-            />
-          </label>
-
-          <label className="block space-y-1">
-            <span className="text-[11px] font-semibold text-text-muted">
-              {labels.controls.takeLabelLabel}
-            </span>
-            <input
-              type="text"
-              data-native-undo="true"
-              value={takeLabel}
-              onChange={(e) => onChangeTakeLabel(e.target.value)}
-              placeholder={labels.controls.takeLabelPlaceholder}
-              className="w-full rounded-xl border border-border-main bg-surface px-3 py-1.5 text-xs text-text-main placeholder:text-text-faint focus:outline-none focus:ring-1 focus:ring-border-main"
-            />
-          </label>
 
           <div className="flex items-center gap-2">
             {isRunning ? (

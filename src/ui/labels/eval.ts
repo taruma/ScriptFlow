@@ -1,15 +1,15 @@
 export const EVAL_LABELS = {
   eval: {
     loadingView: 'Loading Eval studio...',
-    studioTitle: 'Cinema Eval',
-    studioSubtitle: 'Post-generation ground-truth adherence against your Cinema Auteur Script',
+    studioTitle: 'Video Evaluation',
+    studioSubtitle: 'Verify generated video against your script',
     eligibility: {
       emptyTitle: 'No execution moments yet',
       emptyBody:
         'Add at least one Moment line under [EXECUTION] in Live or Source mode to compile an evaluation suite.',
       audioOnlyTitle: 'Audio-only script detected',
       audioOnlyBody:
-        'Cinema Eval checks visual staging, camera setups, and execution sequences. Audio-only scripts without visual Sub-States are not supported yet.',
+        'Video Evaluation checks visual staging, camera setups, and execution sequences. Audio-only scripts without visual Sub-States are not supported yet.',
       goToLive: 'Edit in Live',
     },
     apiKey: {
@@ -37,15 +37,24 @@ export const EVAL_LABELS = {
         'This history run did not keep a local video blob in browser storage. Drop a video clip below if you want to preview or re-run.',
       remountPrompt: 'Drop video to preview',
     },
+    layout: {
+      resizeSidebarAria: 'Resize Video Evaluation sidebar width',
+      resizeSidebarTitle: 'Drag to resize sidebar width (double-click to reset)',
+      resizeVideoAria: 'Resize video preview height',
+      resizeVideoTitle: 'Drag to resize video preview height (double-click to reset)',
+    },
     controls: {
-      resolutionLabel: 'Video Resolution',
+      resolutionLabel: 'Video Res',
+      resolutionTitle: 'Frame resolution sent to Gemini Decisions (Low / Med / High)',
       resolutionLow: 'Low',
       resolutionMedium: 'Med',
       resolutionHigh: 'High',
+      muteAudioChip: 'Mute Audio',
+      audioMutedChip: 'Audio Muted',
       muteAudioLabel: 'Mute Audio Checks',
       muteAudioHint: 'Skips Audio & Dialogue rubric plus sound, score, and dialogue probes',
       takeLabelLabel: 'Take Label',
-      takeLabelPlaceholder: 'e.g. Take 2 — tightened rain lighting',
+      takeLabelPlaceholder: 'Take label (e.g. Take 2 — tightened rain lighting)',
       runButton: 'Run Eval',
       runUploading: 'Uploading clip…',
       runEvaluating: (count: number) => `Evaluating ${count} checks…`,
