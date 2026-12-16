@@ -1,5 +1,5 @@
 import {useId, useState} from 'react';
-import {Activity, TrendingDown, TrendingUp} from 'lucide-react';
+import {Activity, ChevronDown, ChevronRight, TrendingDown, TrendingUp} from 'lucide-react';
 import type {EvalDeltaSummary, EvalTelemetryModel} from '../../core/index.ts';
 import {UI_LABELS} from '../../ui/labels.ts';
 
@@ -7,6 +7,8 @@ interface EvalTelemetryStripProps {
   telemetry: EvalTelemetryModel;
   deltaSummary: EvalDeltaSummary | null;
   selectedMomentNumber: number | null;
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
   onSelectMoment: (momentNumber: number) => void;
 }
 
@@ -14,6 +16,8 @@ export function EvalTelemetryStrip({
   telemetry,
   deltaSummary,
   selectedMomentNumber,
+  collapsed = false,
+  onToggleCollapse,
   onSelectMoment,
 }: EvalTelemetryStripProps) {
   const labels = UI_LABELS.eval.results;
@@ -96,8 +100,59 @@ export function EvalTelemetryStrip({
           ? 'text-rose-600 dark:text-rose-400'
           : 'text-text-muted';
 
+  if (collapsed && onToggleCollapse) {
+    return (
+      <section className="rounded-2xl border border-border-main bg-surface overflow-hidden">
+        <button
+          type="button"
+          onClick={onToggleCollapse}
+          aria-label={labels.telemetryToggleAria}
+          className="w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-left hover:bg-surface-subtle/60 transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-1.5">
+            <ChevronRight className="h-3.5 w-3.5 text-text-faint shrink-0" />
+            <Activity className="h-3.5 w-3.5 text-sky-500 shrink-0" />
+            <span className="text-[11px] font-black uppercase tracking-[0.14em] text-text-muted">
+              {labels.telemetrySummaryTitle}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+            <span className="rounded bg-surface-subtle px-1.5 py-0.5 font-semibold text-text-main">
+              {labels.telemetryMeanLabel(meanStr, stdStr)}
+            </span>
+            <span className="text-emerald-600 dark:text-emerald-400">
+              {labels.telemetryPassBucket(distribution.passed)}
+            </span>
+            <span className="text-rose-600 dark:text-rose-400">
+              {labels.telemetryFailBucket(distribution.failed)}
+            </span>
+            {slope !== null && (
+              <span className={`font-bold ${slopeColor}`}>
+                {labels.telemetrySlopeLabel(`${slopeSign}${slope.toFixed(2)}`)}
+              </span>
+            )}
+          </div>
+        </button>
+      </section>
+    );
+  }
+
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+    <div className="space-y-2">
+      {onToggleCollapse && (
+        <div className="flex items-center justify-between px-0.5">
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            aria-label={labels.telemetryToggleAria}
+            className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.14em] text-text-faint hover:text-text-main cursor-pointer"
+          >
+            <ChevronDown className="h-3 w-3" />
+            <span>{labels.telemetrySummaryTitle}</span>
+          </button>
+        </div>
+      )}
+      <div className="grid grid-cols-1 @[560px]:grid-cols-2 gap-3">
       {/* 1. Probability Density & Confidence Distribution */}
       <section className="rounded-2xl border border-border-main bg-surface p-3.5 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -409,6 +464,7 @@ export function EvalTelemetryStrip({
           </svg>
         </div>
       </section>
+      </div>
     </div>
   );
 }

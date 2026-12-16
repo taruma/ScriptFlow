@@ -1,10 +1,11 @@
-import {useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {
   ArrowUpRight,
   Check,
   ChevronDown,
   ChevronRight,
   Copy,
+  PanelRightClose,
   Play,
   Volume2,
   VolumeX,
@@ -34,6 +35,8 @@ interface EvalDiagnosticInspectorProps {
   deltaSummary: EvalDeltaSummary | null;
   beatStartSecByMoment: ReadonlyMap<number, number>;
   hasVideoMounted: boolean;
+  isSideDrawer?: boolean;
+  onCollapseDrawer?: () => void;
   onClearScope: () => void;
   onToggleMuteQuestion: (key: string) => void;
   onSeekVideo: (seconds: number) => void;
@@ -50,6 +53,8 @@ export function EvalDiagnosticInspector({
   deltaSummary,
   beatStartSecByMoment,
   hasVideoMounted,
+  isSideDrawer = false,
+  onCollapseDrawer,
   onClearScope,
   onToggleMuteQuestion,
   onSeekVideo,
@@ -59,6 +64,13 @@ export function EvalDiagnosticInspector({
   const checklistLabels = UI_LABELS.eval.checklist;
   const [expandedKeys, setExpandedKeys] = useState<Record<string, boolean>>({});
   const [copied, setCopied] = useState(false);
+  const scrollBodyRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (scrollBodyRef.current) {
+      scrollBodyRef.current.scrollTop = 0;
+    }
+  }, [title, items.length]);
 
   const toggleExpanded = (key: string) =>
     setExpandedKeys((prev) => ({...prev, [key]: !prev[key]}));
@@ -90,24 +102,44 @@ export function EvalDiagnosticInspector({
     momentNumber !== undefined ? beatStartSecByMoment.get(momentNumber) : undefined;
 
   return (
-    <section className="rounded-2xl border border-border-main bg-surface overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-surface-subtle border-b border-border-subtle">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black uppercase tracking-[0.18em] text-text-faint">
-              {labels.inspectorTitle}
-            </span>
-            <span className="font-mono text-[10px] text-text-faint">
-              ({items.length})
-            </span>
+    <section
+      className={
+        isSideDrawer
+          ? 'flex flex-col @[780px]:h-full bg-surface-subtle/25 overflow-hidden'
+          : 'rounded-2xl border border-border-main bg-surface overflow-hidden'
+      }
+    >
+      <div className="flex flex-col gap-2 px-3.5 py-2.5 bg-surface-subtle border-b border-border-subtle shrink-0">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-black uppercase tracking-[0.18em] text-text-faint">
+                {labels.inspectorTitle}
+              </span>
+              <span className="font-mono text-[10px] text-text-faint">
+                ({items.length})
+              </span>
+            </div>
+            <div className="text-xs font-bold text-text-main truncate">{title}</div>
+            {subtitle && (
+              <div className="text-[10.5px] text-text-muted truncate">{subtitle}</div>
+            )}
           </div>
-          <div className="text-xs font-bold text-text-main truncate">{title}</div>
-          {subtitle && (
-            <div className="text-[10.5px] text-text-muted truncate">{subtitle}</div>
+
+          {onCollapseDrawer && (
+            <button
+              type="button"
+              onClick={onCollapseDrawer}
+              title={labels.inspectorHideAria}
+              aria-label={labels.inspectorHideAria}
+              className={`${UI_TOKENS.button.iconGhost} hidden @[780px]:inline-flex shrink-0`}
+            >
+              <PanelRightClose className="h-3.5 w-3.5" />
+            </button>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5">
           {items.length > 0 && (
             <button
               type="button"
@@ -159,7 +191,14 @@ export function EvalDiagnosticInspector({
         </div>
       </div>
 
-      <div className="p-3.5 space-y-2.5">
+      <div
+        ref={scrollBodyRef}
+        className={
+          isSideDrawer
+            ? 'flex-1 @[780px]:overflow-y-auto auteur-pane-scroll p-3 space-y-2'
+            : 'p-3.5 space-y-2.5'
+        }
+      >
         {items.length === 0 ? (
           <p className="text-xs text-text-faint text-center py-4">{labels.noMatchFilter}</p>
         ) : (

@@ -482,6 +482,9 @@ describe('evalHistory codec & IndexedDB v6 store', () => {
     expect(resultsHtml).toContain('Temporal Drift');
     expect(resultsHtml).toContain('Execution Signal Matrix');
     expect(resultsHtml).toContain('Staging Foundations');
+    expect(resultsHtml).toContain('Diagnostic Inspector');
+    expect(resultsHtml).toContain('Collapse diagnostic inspector');
+    expect(resultsHtml).not.toMatch(/class="[^"]*@container[^"]*@[780px]/);
     expect(resultsHtml).toContain('[VFX]');
     expect(resultsHtml).toContain('[ENV]');
     expect(resultsHtml).toContain('Regressed');

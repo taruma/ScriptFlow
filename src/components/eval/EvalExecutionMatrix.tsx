@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {BarChart3} from 'lucide-react';
+import {BarChart3, PanelRightOpen} from 'lucide-react';
 import {
   makeTrackCellKey,
   type EvalDeltaSummary,
@@ -28,6 +28,8 @@ interface EvalExecutionMatrixProps {
   beatStartSecByMoment: ReadonlyMap<number, number>;
   selectedTrackId: string | null;
   selectedMomentNumber: number | null;
+  inspectorCollapsed?: boolean;
+  onOpenInspector?: () => void;
   onSelectTrack: (trackId: string) => void;
   onSelectMoment: (momentNumber: number) => void;
   onSelectCell: (trackId: string, momentNumber: number) => void;
@@ -41,6 +43,8 @@ export function EvalExecutionMatrix({
   beatStartSecByMoment,
   selectedTrackId,
   selectedMomentNumber,
+  inspectorCollapsed = false,
+  onOpenInspector,
   onSelectTrack,
   onSelectMoment,
   onSelectCell,
@@ -134,40 +138,53 @@ export function EvalExecutionMatrix({
           </div>
         </div>
 
-        <div className={UI_TOKENS.button.segmentedGroup}>
-          <button
-            type="button"
-            onClick={() => setHeatmapMode('avg')}
-            className={
-              effectiveMode === 'avg'
-                ? UI_TOKENS.button.segmentedCompactItemActive
-                : UI_TOKENS.button.segmentedCompactItem
-            }
-          >
-            {labels.matrixModeAvg}
-          </button>
-          <button
-            type="button"
-            onClick={() => setHeatmapMode('min')}
-            className={
-              effectiveMode === 'min'
-                ? UI_TOKENS.button.segmentedCompactItemActive
-                : UI_TOKENS.button.segmentedCompactItem
-            }
-          >
-            {labels.matrixModeMin}
-          </button>
-          {deltaSummary && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className={UI_TOKENS.button.segmentedGroup}>
             <button
               type="button"
-              onClick={() => setHeatmapMode('delta')}
+              onClick={() => setHeatmapMode('avg')}
               className={
-                effectiveMode === 'delta'
+                effectiveMode === 'avg'
                   ? UI_TOKENS.button.segmentedCompactItemActive
                   : UI_TOKENS.button.segmentedCompactItem
               }
             >
-              {labels.matrixModeDelta}
+              {labels.matrixModeAvg}
+            </button>
+            <button
+              type="button"
+              onClick={() => setHeatmapMode('min')}
+              className={
+                effectiveMode === 'min'
+                  ? UI_TOKENS.button.segmentedCompactItemActive
+                  : UI_TOKENS.button.segmentedCompactItem
+              }
+            >
+              {labels.matrixModeMin}
+            </button>
+            {deltaSummary && (
+              <button
+                type="button"
+                onClick={() => setHeatmapMode('delta')}
+                className={
+                  effectiveMode === 'delta'
+                    ? UI_TOKENS.button.segmentedCompactItemActive
+                    : UI_TOKENS.button.segmentedCompactItem
+                }
+              >
+                {labels.matrixModeDelta}
+              </button>
+            )}
+          </div>
+
+          {inspectorCollapsed && onOpenInspector && (
+            <button
+              type="button"
+              onClick={onOpenInspector}
+              className={UI_TOKENS.button.actionPill}
+            >
+              <PanelRightOpen className="h-3 w-3 text-violet-500" />
+              <span>{labels.inspectorShowButton}</span>
             </button>
           )}
         </div>

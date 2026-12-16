@@ -128,43 +128,60 @@ export function EvalRightPane({
         </button>
       </div>
 
-      {/* Scrollable Body */}
-      <div className="flex-1 overflow-y-auto auteur-pane-scroll p-4 space-y-3.5">
-        {rightTab === 'results' &&
-          activeRun?.report.sceneMatch &&
-          activeRun.report.sceneMatch.band !== 'pass' && (
-            <div
-              role="status"
-              className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-xs ${
-                activeRun.report.sceneMatch.band === 'fail'
-                  ? 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-                  : 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-              }`}
-            >
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-              <div className="space-y-0.5">
-                <div className="font-bold">
-                  {activeRun.report.sceneMatch.band === 'fail'
-                    ? UI_LABELS.eval.sceneMatch.offScriptTitle
-                    : UI_LABELS.eval.sceneMatch.weakTitle}
+      {/* Scrollable or Split Results Body */}
+      <div
+        className={
+          rightTab === 'results' && activeRun && filterMode !== 'custom'
+            ? 'flex-1 min-h-0 flex flex-col overflow-hidden'
+            : 'flex-1 overflow-y-auto auteur-pane-scroll p-4 space-y-3.5'
+        }
+      >
+        {(rightTab === 'results' &&
+          ((activeRun?.report.sceneMatch && activeRun.report.sceneMatch.band !== 'pass') ||
+            hasScriptDrift)) && (
+          <div
+            className={
+              filterMode !== 'custom'
+                ? 'px-4 pt-3 space-y-2 shrink-0'
+                : 'space-y-3'
+            }
+          >
+            {activeRun?.report.sceneMatch &&
+              activeRun.report.sceneMatch.band !== 'pass' && (
+                <div
+                  role="status"
+                  className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-xs ${
+                    activeRun.report.sceneMatch.band === 'fail'
+                      ? 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                      : 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                  }`}
+                >
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <div className="space-y-0.5">
+                    <div className="font-bold">
+                      {activeRun.report.sceneMatch.band === 'fail'
+                        ? UI_LABELS.eval.sceneMatch.offScriptTitle
+                        : UI_LABELS.eval.sceneMatch.weakTitle}
+                    </div>
+                    <p className="text-[11px] leading-relaxed opacity-90">
+                      {activeRun.report.sceneMatch.band === 'fail'
+                        ? UI_LABELS.eval.sceneMatch.offScriptBody(
+                            Math.round(activeRun.report.sceneMatch.noul * 100)
+                          )
+                        : UI_LABELS.eval.sceneMatch.weakBody(
+                            Math.round(activeRun.report.sceneMatch.noul * 100)
+                          )}
+                    </p>
+                  </div>
                 </div>
-                <p className="text-[11px] leading-relaxed opacity-90">
-                  {activeRun.report.sceneMatch.band === 'fail'
-                    ? UI_LABELS.eval.sceneMatch.offScriptBody(
-                        Math.round(activeRun.report.sceneMatch.noul * 100)
-                      )
-                    : UI_LABELS.eval.sceneMatch.weakBody(
-                        Math.round(activeRun.report.sceneMatch.noul * 100)
-                      )}
-                </p>
-              </div>
-            </div>
-          )}
+              )}
 
-        {rightTab === 'results' && hasScriptDrift && (
-          <div className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{labels.scriptDriftNotice}</span>
+            {hasScriptDrift && (
+              <div className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{labels.scriptDriftNotice}</span>
+              </div>
+            )}
           </div>
         )}
 

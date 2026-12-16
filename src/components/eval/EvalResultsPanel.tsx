@@ -67,6 +67,9 @@ export function EvalResultsPanel({
 }: EvalResultsPanelProps) {
   const labels = UI_LABELS.eval.results;
   const [scope, setScope] = useState<InspectorScope>(null);
+  const [telemetryCollapsed, setTelemetryCollapsed] = useState(false);
+  const [stagingCollapsed, setStagingCollapsed] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(true);
 
   const effectiveFilter: EvalResultsFilter =
     filterMode === 'regressed' && !deltaSummary ? 'all' : filterMode;
@@ -249,127 +252,152 @@ export function EvalResultsPanel({
   }
 
   return (
-    <div className="space-y-3.5">
-      {/* 1. Data-Science Telemetry Cockpit */}
-      <EvalTelemetryStrip
-        telemetry={telemetry}
-        deltaSummary={deltaSummary}
-        selectedMomentNumber={selectedMomentNumber}
-        onSelectMoment={(momentNumber) =>
-          setScope((prev) =>
-            prev?.kind === 'moment' && prev.momentNumber === momentNumber
-              ? null
-              : {kind: 'moment', momentNumber}
-          )
-        }
-      />
-
-      {/* 2. Staging Foundations (Scene-Wide Invariants, Separate from Execution) */}
-      <EvalStagingSection
-        stagingGroups={telemetry.stagingGroups}
-        deltaSummary={deltaSummary}
-        filterMode={effectiveFilter}
-        selectedItemKey={selectedStagingItemKey}
-        selectedGroupId={selectedStagingGroupId}
-        onSelectItem={(itemKey) =>
-          setScope((prev) =>
-            prev?.kind === 'staging-item' && prev.itemKey === itemKey
-              ? null
-              : {kind: 'staging-item', itemKey}
-          )
-        }
-        onSelectGroup={(groupId) =>
-          setScope((prev) =>
-            prev?.kind === 'staging-group' && prev.groupId === groupId
-              ? null
-              : {kind: 'staging-group', groupId}
-          )
-        }
-        matchesItemFilter={matchesItemKey}
-      />
-
-      {/* 3. Interactive Execution Signal Matrix (Dynamic Tags × Chronological Moments) */}
-      <EvalExecutionMatrix
-        telemetry={telemetry}
-        deltaSummary={deltaSummary}
-        filterMode={effectiveFilter}
-        beatStartSecByMoment={beatStartSecByMoment}
-        selectedTrackId={selectedTrackId}
-        selectedMomentNumber={selectedMomentNumber}
-        onSelectTrack={(trackId) =>
-          setScope((prev) =>
-            prev?.kind === 'track' && prev.trackId === trackId
-              ? null
-              : {kind: 'track', trackId}
-          )
-        }
-        onSelectMoment={(momentNumber) =>
-          setScope((prev) =>
-            prev?.kind === 'moment' && prev.momentNumber === momentNumber
-              ? null
-              : {kind: 'moment', momentNumber}
-          )
-        }
-        onSelectCell={(trackId, momentNumber) =>
-          setScope((prev) =>
-            prev?.kind === 'cell' &&
-            prev.trackId === trackId &&
-            prev.momentNumber === momentNumber
-              ? null
-              : {kind: 'cell', trackId, momentNumber}
-          )
-        }
-        matchesItemFilter={matchesItemKey}
-      />
-
-      {/* 4. Custom Question Results (when present under 'All') */}
-      {effectiveFilter === 'all' && customResults.length > 0 && (
-        <section className="space-y-2">
-          <h3 className={UI_TOKENS.layout.sectionTitleMini}>{labels.customResultsTitle}</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {customResults.map((cr) => (
-              <div
-                key={cr.key}
-                className="rounded-xl border border-border-main bg-surface p-2.5 flex items-center justify-between gap-2"
-              >
-                <span className="text-xs font-medium text-text-main truncate">{cr.label}</span>
-                {cr.answer?.type === 'noul' && (
-                  <span className="font-mono text-xs font-bold text-text-main shrink-0">
-                    {cr.answer.noul.toFixed(2)}
-                  </span>
-                )}
-                {cr.answer?.type === 'score' && (
-                  <span className="font-mono text-xs font-bold text-text-main shrink-0">
-                    {cr.answer.score.toFixed(2)}
-                  </span>
-                )}
-                {cr.answer?.type === 'choice' && (
-                  <span className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-text-main shrink-0">
-                    {cr.answer.choice}
-                  </span>
-                )}
-              </div>
-            ))}
+    <div className="@container flex-1 min-h-0 flex flex-col overflow-hidden">
+      <div className="flex-1 min-h-0 flex flex-col @[780px]:flex-row overflow-y-auto @[780px]:overflow-hidden auteur-pane-scroll">
+        {/* Left Visualization Column (Telemetry, Staging Foundations, Execution Matrix) */}
+        <div className="flex-1 min-w-0 @[780px]:h-full @[780px]:overflow-y-auto auteur-pane-scroll p-4 space-y-3">
+          {/* 1. Collapsible Data-Science Telemetry Cockpit */}
+          <div className="@container">
+            <EvalTelemetryStrip
+              telemetry={telemetry}
+              deltaSummary={deltaSummary}
+              selectedMomentNumber={selectedMomentNumber}
+              collapsed={telemetryCollapsed}
+              onToggleCollapse={() => setTelemetryCollapsed((prev) => !prev)}
+              onSelectMoment={(momentNumber) => {
+                setInspectorOpen(true);
+                setScope((prev) =>
+                  prev?.kind === 'moment' && prev.momentNumber === momentNumber
+                    ? null
+                    : {kind: 'moment', momentNumber}
+                );
+              }}
+            />
           </div>
-        </section>
-      )}
 
-      {/* 5. Cross-Filtered Diagnostic Inspector */}
-      <EvalDiagnosticInspector
-        title={inspectorData.title}
-        subtitle={inspectorData.subtitle}
-        items={inspectorData.items}
-        momentNumber={inspectorData.momentNumber}
-        targetId={inspectorData.targetId}
-        hasScope={scope !== null}
-        deltaSummary={deltaSummary}
-        beatStartSecByMoment={beatStartSecByMoment}
-        hasVideoMounted={hasVideoMounted}
-        onClearScope={() => setScope(null)}
-        onToggleMuteQuestion={onToggleMuteQuestion}
-        onSeekVideo={onSeekVideo}
-        onJumpToTarget={onJumpToTarget}
-      />
+          {/* 2. Collapsible Staging Foundations (Scene-Wide Invariants, Separate from Execution) */}
+        <EvalStagingSection
+          stagingGroups={telemetry.stagingGroups}
+          deltaSummary={deltaSummary}
+          filterMode={effectiveFilter}
+          selectedItemKey={selectedStagingItemKey}
+          selectedGroupId={selectedStagingGroupId}
+          collapsed={stagingCollapsed}
+          onToggleCollapse={() => setStagingCollapsed((prev) => !prev)}
+          onSelectItem={(itemKey) => {
+            setInspectorOpen(true);
+            setScope((prev) =>
+              prev?.kind === 'staging-item' && prev.itemKey === itemKey
+                ? null
+                : {kind: 'staging-item', itemKey}
+            );
+          }}
+          onSelectGroup={(groupId) => {
+            setInspectorOpen(true);
+            setScope((prev) =>
+              prev?.kind === 'staging-group' && prev.groupId === groupId
+                ? null
+                : {kind: 'staging-group', groupId}
+            );
+          }}
+          matchesItemFilter={matchesItemKey}
+        />
+
+        {/* 3. Interactive Execution Signal Matrix (Dynamic Tags × Chronological Moments) */}
+        <EvalExecutionMatrix
+          telemetry={telemetry}
+          deltaSummary={deltaSummary}
+          filterMode={effectiveFilter}
+          beatStartSecByMoment={beatStartSecByMoment}
+          selectedTrackId={selectedTrackId}
+          selectedMomentNumber={selectedMomentNumber}
+          inspectorCollapsed={!inspectorOpen}
+          onOpenInspector={() => setInspectorOpen(true)}
+          onSelectTrack={(trackId) => {
+            setInspectorOpen(true);
+            setScope((prev) =>
+              prev?.kind === 'track' && prev.trackId === trackId
+                ? null
+                : {kind: 'track', trackId}
+            );
+          }}
+          onSelectMoment={(momentNumber) => {
+            setInspectorOpen(true);
+            setScope((prev) =>
+              prev?.kind === 'moment' && prev.momentNumber === momentNumber
+                ? null
+                : {kind: 'moment', momentNumber}
+            );
+          }}
+          onSelectCell={(trackId, momentNumber) => {
+            setInspectorOpen(true);
+            setScope((prev) =>
+              prev?.kind === 'cell' &&
+              prev.trackId === trackId &&
+              prev.momentNumber === momentNumber
+                ? null
+                : {kind: 'cell', trackId, momentNumber}
+            );
+          }}
+          matchesItemFilter={matchesItemKey}
+        />
+
+        {/* 4. Custom Question Results (when present under 'All') */}
+        {effectiveFilter === 'all' && customResults.length > 0 && (
+          <section className="space-y-2">
+            <h3 className={UI_TOKENS.layout.sectionTitleMini}>{labels.customResultsTitle}</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {customResults.map((cr) => (
+                <div
+                  key={cr.key}
+                  className="rounded-xl border border-border-main bg-surface p-2.5 flex items-center justify-between gap-2"
+                >
+                  <span className="text-xs font-medium text-text-main truncate">{cr.label}</span>
+                  {cr.answer?.type === 'noul' && (
+                    <span className="font-mono text-xs font-bold text-text-main shrink-0">
+                      {cr.answer.noul.toFixed(2)}
+                    </span>
+                  )}
+                  {cr.answer?.type === 'score' && (
+                    <span className="font-mono text-xs font-bold text-text-main shrink-0">
+                      {cr.answer.score.toFixed(2)}
+                    </span>
+                  )}
+                  {cr.answer?.type === 'choice' && (
+                    <span className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-text-main shrink-0">
+                      {cr.answer.choice}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+
+      {/* Right Pinned Diagnostic Inspector Drawer (Independent Scroll on Wide Panes) */}
+      {inspectorOpen && (
+        <aside className="shrink-0 w-full @[780px]:w-[340px] @[980px]:w-[385px] @[1160px]:w-[420px] border-t @[780px]:border-t-0 @[780px]:border-l border-border-main @[780px]:h-full flex flex-col overflow-hidden">
+          <EvalDiagnosticInspector
+            title={inspectorData.title}
+            subtitle={inspectorData.subtitle}
+            items={inspectorData.items}
+            momentNumber={inspectorData.momentNumber}
+            targetId={inspectorData.targetId}
+            hasScope={scope !== null}
+            deltaSummary={deltaSummary}
+            beatStartSecByMoment={beatStartSecByMoment}
+            hasVideoMounted={hasVideoMounted}
+            isSideDrawer
+            onCollapseDrawer={() => setInspectorOpen(false)}
+            onClearScope={() => setScope(null)}
+            onToggleMuteQuestion={onToggleMuteQuestion}
+            onSeekVideo={onSeekVideo}
+            onJumpToTarget={onJumpToTarget}
+          />
+        </aside>
+      )}
+      </div>
     </div>
   );
 }

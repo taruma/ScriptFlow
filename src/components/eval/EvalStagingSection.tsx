@@ -1,4 +1,4 @@
-import {Layers} from 'lucide-react';
+import {ChevronDown, ChevronRight, Layers} from 'lucide-react';
 import type {
   EvalDeltaSummary,
   EvalStagingGroupId,
@@ -14,6 +14,8 @@ interface EvalStagingSectionProps {
   filterMode: EvalResultsFilter;
   selectedItemKey: string | null;
   selectedGroupId: EvalStagingGroupId | null;
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
   onSelectItem: (itemKey: string) => void;
   onSelectGroup: (groupId: EvalStagingGroupId) => void;
   matchesItemFilter: (key: string) => boolean;
@@ -25,6 +27,8 @@ export function EvalStagingSection({
   filterMode,
   selectedItemKey,
   selectedGroupId,
+  collapsed = false,
+  onToggleCollapse,
   onSelectItem,
   onSelectGroup,
   matchesItemFilter,
@@ -44,20 +48,51 @@ export function EvalStagingSection({
   if (visibleGroups.length === 0) return null;
 
   return (
-    <section className="rounded-2xl border border-border-main bg-surface p-3.5 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
+    <section className="rounded-2xl border border-border-main bg-surface overflow-hidden">
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 px-3.5 ${
+          collapsed ? 'py-2' : 'pt-3 pb-2 border-b border-border-subtle/70'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={onToggleCollapse}
+          aria-label={labels.stagingToggleAria}
+          className="flex items-center gap-1.5 text-left cursor-pointer group"
+        >
+          {onToggleCollapse &&
+            (collapsed ? (
+              <ChevronRight className="h-3.5 w-3.5 text-text-faint shrink-0" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5 text-text-faint shrink-0" />
+            ))}
           <Layers className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
           <div>
-            <h3 className="text-[11px] font-black uppercase tracking-[0.14em] text-text-muted">
+            <h3 className="text-[11px] font-black uppercase tracking-[0.14em] text-text-muted group-hover:text-text-main">
               {labels.stagingStripTitle}
             </h3>
-            <p className="text-[10px] text-text-faint">{labels.stagingSubtitle}</p>
+            {!collapsed && (
+              <p className="text-[10px] text-text-faint">{labels.stagingSubtitle}</p>
+            )}
           </div>
-        </div>
+        </button>
+
+        {collapsed && (
+          <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+            {visibleGroups.map((g) => (
+              <span
+                key={g.id}
+                className="rounded border border-border-subtle bg-surface-subtle px-1.5 py-0.5 text-text-muted"
+              >
+                {`${labels.stagingGroupLabels[g.id]} ${g.passed}/${g.activeCount}`}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 gap-2.5">
+      {!collapsed && (
+        <div className="p-3 grid grid-cols-1 gap-2.5">
         {visibleGroups.map((group) => {
           const groupLabel = labels.stagingGroupLabels[group.id];
           const groupDelta = formatDeltaBadge(group.deltaAvgNoul);
@@ -167,7 +202,8 @@ export function EvalStagingSection({
             </div>
           );
         })}
-      </div>
+        </div>
+      )}
     </section>
   );
 }
