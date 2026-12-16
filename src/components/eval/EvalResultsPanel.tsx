@@ -1,18 +1,21 @@
-import {useMemo, useState} from 'react';
-import {ArrowUpRight, Play} from 'lucide-react';
-import type {
-  EvalCheckedNoulItem,
-  EvalDeltaSummary,
-  EvalMatrixColumn,
-  EvalMomentRow,
-  EvalRunReport,
+import {useCallback, useMemo, useState} from 'react';
+import {
+  buildEvalTelemetry,
+  makeTrackCellKey,
+  resolveEvalItemTrack,
+  type EvalCheckedNoulItem,
+  type EvalDeltaSummary,
+  type EvalRunReport,
+  type EvalStagingGroupId,
 } from '../../core/index.ts';
 import {UI_LABELS} from '../../ui/labels.ts';
-import {formatTimelineClock} from '../../ui/timeline/index.ts';
 import {UI_TOKENS} from '../../ui/tokens/ui.ts';
-import {formatDeltaBadge, getBandBadgeClasses} from './evalStyles.ts';
+import {EvalDiagnosticInspector} from './EvalDiagnosticInspector.tsx';
+import {EvalExecutionMatrix} from './EvalExecutionMatrix.tsx';
+import {EvalStagingSection} from './EvalStagingSection.tsx';
+import {EvalTelemetryStrip} from './EvalTelemetryStrip.tsx';
 
-export type EvalResultsFilter = 'all' | 'flagged' | 'failed' | 'custom';
+export type EvalResultsFilter = 'all' | 'flagged' | 'failed' | 'regressed' | 'custom';
 
 interface EvalResultsPanelProps {
   report: EvalRunReport;
@@ -20,23 +23,34 @@ interface EvalResultsPanelProps {
   filterMode: EvalResultsFilter;
   beatStartSecByMoment: ReadonlyMap<number, number>;
   hasVideoMounted: boolean;
+  onToggleMuteQuestion: (key: string) => void;
   onSeekVideo: (seconds: number) => void;
   onJumpToTarget: (targetId: string) => void;
 }
 
-const MATRIX_COLS: readonly EvalMatrixColumn[] = ['CAM', 'ACT', 'AUDIO', 'OTHER', 'LINK'];
+type InspectorScope =
+  | {kind: 'staging-item'; itemKey: string}
+  | {kind: 'staging-group'; groupId: EvalStagingGroupId}
+  | {kind: 'track'; trackId: string}
+  | {kind: 'moment'; momentNumber: number}
+  | {kind: 'cell'; trackId: string; momentNumber: number}
+  | null;
 
-type InspectorSelection =
-  | {kind: 'staging'; itemKey: string}
-  | {kind: 'moment'; momentNumber: number; column?: EvalMatrixColumn};
-
-function matchesFilter(item: EvalCheckedNoulItem, filterMode: EvalResultsFilter): boolean {
+function itemMatchesFilter(
+  item: EvalCheckedNoulItem,
+  filterMode: EvalResultsFilter,
+  deltaSummary: EvalDeltaSummary | null
+): boolean {
   if (item.muted) return filterMode === 'all';
   if (filterMode === 'flagged') {
     return item.noul !== null && item.noul < 0.7;
   }
   if (filterMode === 'failed') {
     return item.noul !== null && item.noul < 0.4;
+  }
+  if (filterMode === 'regressed') {
+    const d = deltaSummary?.itemDeltas[item.key];
+    return typeof d === 'number' && d <= -0.05;
   }
   return true;
 }
@@ -47,72 +61,152 @@ export function EvalResultsPanel({
   filterMode,
   beatStartSecByMoment,
   hasVideoMounted,
+  onToggleMuteQuestion,
   onSeekVideo,
   onJumpToTarget,
 }: EvalResultsPanelProps) {
   const labels = UI_LABELS.eval.results;
-  const [selection, setSelection] = useState<InspectorSelection | null>(() => {
-    const firstRow = report.momentRows[0];
-    return firstRow ? {kind: 'moment', momentNumber: firstRow.momentNumber} : null;
-  });
+  const [scope, setScope] = useState<InspectorScope>(null);
 
-  const stagingAndConsistency = useMemo(
-    () =>
-      [...report.stagingItems, ...report.consistencyItems].filter((it) =>
-        matchesFilter(it, filterMode)
-      ),
-    [report.stagingItems, report.consistencyItems, filterMode]
+  const effectiveFilter: EvalResultsFilter =
+    filterMode === 'regressed' && !deltaSummary ? 'all' : filterMode;
+
+  const telemetry = useMemo(
+    () => buildEvalTelemetry(report, deltaSummary),
+    [report, deltaSummary]
   );
 
-  const visibleMomentRows = useMemo(() => {
-    if (filterMode === 'all') return report.momentRows;
-    if (filterMode === 'custom') return [];
-    return report.momentRows.filter((row) =>
-      row.items.some((it) => matchesFilter(it, filterMode))
-    );
-  }, [report.momentRows, filterMode]);
+  const matchesItemKey = useCallback(
+    (key: string) => {
+      const item = report.allItemsByKey[key];
+      if (!item) return false;
+      return itemMatchesFilter(item, effectiveFilter, deltaSummary);
+    },
+    [report.allItemsByKey, effectiveFilter, deltaSummary]
+  );
 
-  const inspectedData = useMemo((): {
+  const selectedMomentNumber =
+    scope?.kind === 'moment' || scope?.kind === 'cell' ? scope.momentNumber : null;
+  const selectedTrackId =
+    scope?.kind === 'track' || scope?.kind === 'cell' ? scope.trackId : null;
+  const selectedStagingItemKey =
+    scope?.kind === 'staging-item' ? scope.itemKey : null;
+  const selectedStagingGroupId =
+    scope?.kind === 'staging-group' ? scope.groupId : null;
+
+  const inspectorData = useMemo((): {
     title: string;
-    subtitle: string;
+    subtitle?: string;
     momentNumber?: number;
     targetId?: string;
     items: EvalCheckedNoulItem[];
-  } | null => {
-    if (!selection) return null;
-    if (selection.kind === 'staging') {
-      const item = report.allItemsByKey[selection.itemKey];
-      if (!item) return null;
+  } => {
+    const applyFilterAndSort = (raw: readonly EvalCheckedNoulItem[]) => {
+      const filtered = raw.filter((it) =>
+        itemMatchesFilter(it, effectiveFilter, deltaSummary)
+      );
+      if (effectiveFilter === 'flagged' || effectiveFilter === 'failed') {
+        return [...filtered].sort((a, b) => (a.noul ?? 2) - (b.noul ?? 2));
+      }
+      if (effectiveFilter === 'regressed') {
+        return [...filtered].sort(
+          (a, b) =>
+            (deltaSummary?.itemDeltas[a.key] ?? 0) -
+            (deltaSummary?.itemDeltas[b.key] ?? 0)
+        );
+      }
+      return [...filtered];
+    };
+
+    if (scope?.kind === 'staging-item') {
+      const item = report.allItemsByKey[scope.itemKey];
       return {
-        title: item.label,
-        subtitle: item.category.toUpperCase(),
-        items: [item],
+        title: item ? item.label : labels.inspectorScopeAll,
+        subtitle: item ? item.category.toUpperCase() : undefined,
+        items: item ? [item] : [],
       };
     }
 
-    const row: EvalMomentRow | undefined =
-      report.momentRows.find((r) => r.momentNumber === selection.momentNumber) ??
-      report.momentRows[0];
-    if (!row) return null;
+    if (scope?.kind === 'staging-group') {
+      const group = telemetry.stagingGroups.find((g) => g.id === scope.groupId);
+      return {
+        title: labels.stagingGroupLabels[scope.groupId],
+        subtitle: labels.stagingSubtitle,
+        items: group ? applyFilterAndSort(group.items) : [],
+      };
+    }
 
-    const filteredItems = selection.column
-      ? row.items.filter((it) => it.category === selection.column)
-      : row.items;
+    if (scope?.kind === 'cell') {
+      const cell = telemetry.cellsByKey[makeTrackCellKey(scope.trackId, scope.momentNumber)];
+      const row = report.momentRows.find((r) => r.momentNumber === scope.momentNumber);
+      const trackLabel = scope.trackId.replace(/^TAG:/, '');
+      return {
+        title: `${row?.macroStateId ?? `S${scope.momentNumber}`} · ${trackLabel}`,
+        subtitle: row?.framingSummary,
+        momentNumber: scope.momentNumber,
+        targetId: row?.macroStateId,
+        items: cell ? applyFilterAndSort(cell.items) : [],
+      };
+    }
+
+    if (scope?.kind === 'moment') {
+      const row = report.momentRows.find((r) => r.momentNumber === scope.momentNumber);
+      return {
+        title: row
+          ? `${row.macroStateId} · ${row.cameraLabel} (${row.transition})`
+          : `S${scope.momentNumber}`,
+        subtitle: row?.framingSummary,
+        momentNumber: scope.momentNumber,
+        targetId: row?.macroStateId,
+        items: row ? applyFilterAndSort(row.items) : [],
+      };
+    }
+
+    if (scope?.kind === 'track') {
+      const track = telemetry.tracks.find((t) => t.trackId === scope.trackId);
+      const allTrackItems = report.momentRows.flatMap((r) =>
+        r.items.filter((it) => resolveEvalItemTrack(it).trackId === scope.trackId)
+      );
+      return {
+        title: track
+          ? `${track.group === 'tag' ? `[${track.label}]` : track.label} · Across All Moments`
+          : scope.trackId,
+        subtitle: track
+          ? `${track.passed}/${track.activeCount} passed · avg ${
+              track.avgNoul !== null ? track.avgNoul.toFixed(2) : '—'
+            }`
+          : undefined,
+        items: applyFilterAndSort(allTrackItems),
+      };
+    }
+
+    const orderedAll: EvalCheckedNoulItem[] = [
+      ...report.stagingItems,
+      ...report.consistencyItems,
+      ...report.momentRows.flatMap((r) => r.items),
+    ];
 
     return {
-      title: selection.column
-        ? `${row.macroStateId} · ${selection.column}`
-        : `${row.macroStateId} · ${row.cameraLabel} (${row.transition})`,
-      subtitle: row.framingSummary,
-      momentNumber: row.momentNumber,
-      targetId: row.macroStateId,
-      items: filteredItems,
+      title: labels.inspectorScopeAll,
+      items: applyFilterAndSort(orderedAll),
     };
-  }, [report.allItemsByKey, report.momentRows, selection]);
+  }, [
+    scope,
+    report.allItemsByKey,
+    report.momentRows,
+    report.stagingItems,
+    report.consistencyItems,
+    telemetry.stagingGroups,
+    telemetry.cellsByKey,
+    telemetry.tracks,
+    effectiveFilter,
+    deltaSummary,
+    labels,
+  ]);
 
   const customResults = report.customResults;
 
-  if (filterMode === 'custom') {
+  if (effectiveFilter === 'custom') {
     return (
       <div className="space-y-3">
         <h3 className={UI_TOKENS.layout.sectionTitleMini}>{labels.customResultsTitle}</h3>
@@ -155,170 +249,81 @@ export function EvalResultsPanel({
   }
 
   return (
-    <div className="space-y-4">
-      {/* 1. Staging & Consistency Summary Strip */}
-      {stagingAndConsistency.length > 0 && (
-        <section className="space-y-2">
-          <h3 className={UI_TOKENS.layout.sectionTitleMini}>{labels.stagingStripTitle}</h3>
-          <div className="flex flex-wrap gap-1.5">
-            {stagingAndConsistency.map((item) => {
-              const delta = formatDeltaBadge(deltaSummary?.itemDeltas[item.key]);
-              const isSelected =
-                selection?.kind === 'staging' && selection.itemKey === item.key;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => setSelection({kind: 'staging', itemKey: item.key})}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-all cursor-pointer ${getBandBadgeClasses(
-                    item.band,
-                    item.muted
-                  )} ${isSelected ? 'ring-2 ring-text-main/40' : ''}`}
-                >
-                  <span className="truncate max-w-[180px]">{item.label}</span>
-                  <span className="font-mono font-bold">
-                    {item.muted ? 'muted' : item.noul !== null ? item.noul.toFixed(2) : '—'}
-                  </span>
-                  {delta && (
-                    <span className={`font-mono text-[10px] font-bold ${delta.className}`}>
-                      {delta.text}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
+    <div className="space-y-3.5">
+      {/* 1. Data-Science Telemetry Cockpit */}
+      <EvalTelemetryStrip
+        telemetry={telemetry}
+        deltaSummary={deltaSummary}
+        selectedMomentNumber={selectedMomentNumber}
+        onSelectMoment={(momentNumber) =>
+          setScope((prev) =>
+            prev?.kind === 'moment' && prev.momentNumber === momentNumber
+              ? null
+              : {kind: 'moment', momentNumber}
+          )
+        }
+      />
 
-      {/* 2. Moment-by-Moment Heatmap Matrix */}
-      <section className="space-y-2">
-        <h3 className={UI_TOKENS.layout.sectionTitleMini}>{labels.matrixTitle}</h3>
+      {/* 2. Staging Foundations (Scene-Wide Invariants, Separate from Execution) */}
+      <EvalStagingSection
+        stagingGroups={telemetry.stagingGroups}
+        deltaSummary={deltaSummary}
+        filterMode={effectiveFilter}
+        selectedItemKey={selectedStagingItemKey}
+        selectedGroupId={selectedStagingGroupId}
+        onSelectItem={(itemKey) =>
+          setScope((prev) =>
+            prev?.kind === 'staging-item' && prev.itemKey === itemKey
+              ? null
+              : {kind: 'staging-item', itemKey}
+          )
+        }
+        onSelectGroup={(groupId) =>
+          setScope((prev) =>
+            prev?.kind === 'staging-group' && prev.groupId === groupId
+              ? null
+              : {kind: 'staging-group', groupId}
+          )
+        }
+        matchesItemFilter={matchesItemKey}
+      />
 
-        {visibleMomentRows.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border-main bg-surface p-6 text-center text-xs text-text-muted">
-            {labels.noMatchFilter}
-          </div>
-        ) : (
-          <div className="overflow-x-auto rounded-2xl border border-border-main bg-surface">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-border-subtle bg-surface-subtle text-[10px] font-bold uppercase tracking-wider text-text-faint">
-                  <th className="py-2 px-3">{labels.matrixMomentCol}</th>
-                  {MATRIX_COLS.map((col) => (
-                    <th key={col} className="py-2 px-2 text-center font-mono">
-                      {col}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-subtle">
-                {visibleMomentRows.map((row) => {
-                  const isRowSelected =
-                    selection?.kind === 'moment' &&
-                    selection.momentNumber === row.momentNumber &&
-                    !selection.column;
-                  const estStartSec = beatStartSecByMoment.get(row.momentNumber);
+      {/* 3. Interactive Execution Signal Matrix (Dynamic Tags × Chronological Moments) */}
+      <EvalExecutionMatrix
+        telemetry={telemetry}
+        deltaSummary={deltaSummary}
+        filterMode={effectiveFilter}
+        beatStartSecByMoment={beatStartSecByMoment}
+        selectedTrackId={selectedTrackId}
+        selectedMomentNumber={selectedMomentNumber}
+        onSelectTrack={(trackId) =>
+          setScope((prev) =>
+            prev?.kind === 'track' && prev.trackId === trackId
+              ? null
+              : {kind: 'track', trackId}
+          )
+        }
+        onSelectMoment={(momentNumber) =>
+          setScope((prev) =>
+            prev?.kind === 'moment' && prev.momentNumber === momentNumber
+              ? null
+              : {kind: 'moment', momentNumber}
+          )
+        }
+        onSelectCell={(trackId, momentNumber) =>
+          setScope((prev) =>
+            prev?.kind === 'cell' &&
+            prev.trackId === trackId &&
+            prev.momentNumber === momentNumber
+              ? null
+              : {kind: 'cell', trackId, momentNumber}
+          )
+        }
+        matchesItemFilter={matchesItemKey}
+      />
 
-                  return (
-                    <tr
-                      key={row.momentNumber}
-                      className={`transition-colors ${
-                        isRowSelected ? 'bg-surface-muted/70' : 'hover:bg-surface-subtle/60'
-                      }`}
-                    >
-                      <td className="py-2 px-3 align-middle">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setSelection({kind: 'moment', momentNumber: row.momentNumber})
-                          }
-                          className="flex flex-col items-start text-left cursor-pointer group"
-                        >
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-mono text-[11px] font-bold text-text-main group-hover:underline">
-                              {row.macroStateId}
-                            </span>
-                            {estStartSec !== undefined && (
-                              <span className="font-mono text-[10px] text-text-faint">
-                                {formatTimelineClock(estStartSec)}
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-[10px] text-text-muted truncate max-w-[160px]">
-                            {`${row.cameraLabel} · ${row.transition}`}
-                          </span>
-                        </button>
-                      </td>
-
-                      {MATRIX_COLS.map((col) => {
-                        const cell = row.cells[col];
-                        const isCellSelected =
-                          selection?.kind === 'moment' &&
-                          selection.momentNumber === row.momentNumber &&
-                          selection.column === col;
-
-                        if (cell.totalCount === 0) {
-                          return (
-                            <td key={col} className="py-2 px-1.5 text-center text-text-faint/50">
-                              —
-                            </td>
-                          );
-                        }
-
-                        const cellDelta = formatDeltaBadge(
-                          deltaSummary?.cellDeltas[`${row.momentNumber}:${col}`]
-                        );
-                        const allCellMuted = cell.activeCount === 0 && cell.mutedCount > 0;
-
-                        return (
-                          <td key={col} className="py-1.5 px-1.5 text-center align-middle">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setSelection({
-                                  kind: 'moment',
-                                  momentNumber: row.momentNumber,
-                                  column: col,
-                                })
-                              }
-                              className={`inline-flex min-w-[54px] flex-col items-center justify-center rounded-lg border px-2 py-1 font-mono transition-all cursor-pointer ${getBandBadgeClasses(
-                                cell.band,
-                                allCellMuted
-                              )} ${isCellSelected ? 'ring-2 ring-text-main' : ''}`}
-                            >
-                              <span className="text-[11px] font-bold leading-none">
-                                {allCellMuted
-                                  ? 'muted'
-                                  : cell.avgNoul !== null
-                                    ? cell.avgNoul.toFixed(2)
-                                    : '—'}
-                              </span>
-                              {(cell.totalCount > 1 || cellDelta) && (
-                                <span className="mt-0.5 flex items-center gap-1 text-[9px] opacity-80">
-                                  {cell.totalCount > 1 && <span>{`n=${cell.totalCount}`}</span>}
-                                  {cellDelta && (
-                                    <span className={`font-bold ${cellDelta.className}`}>
-                                      {cellDelta.text}
-                                    </span>
-                                  )}
-                                </span>
-                              )}
-                            </button>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      {/* 3. Custom Question Results (when present under 'All') */}
-      {filterMode === 'all' && customResults.length > 0 && (
+      {/* 4. Custom Question Results (when present under 'All') */}
+      {effectiveFilter === 'all' && customResults.length > 0 && (
         <section className="space-y-2">
           <h3 className={UI_TOKENS.layout.sectionTitleMini}>{labels.customResultsTitle}</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -349,133 +354,22 @@ export function EvalResultsPanel({
         </section>
       )}
 
-      {/* 4. Selected-Moment / Check Inspector */}
-      <section className="rounded-2xl border border-border-main bg-surface overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-surface-subtle border-b border-border-subtle">
-          <div className="min-w-0 flex-1">
-            <div className="text-[10px] font-black uppercase tracking-[0.18em] text-text-faint">
-              {labels.inspectorTitle}
-            </div>
-            {inspectedData && (
-              <div className="text-xs font-bold text-text-main truncate">
-                {inspectedData.title}
-              </div>
-            )}
-          </div>
-
-          {inspectedData?.momentNumber !== undefined && (
-            <div className="flex items-center gap-1.5 shrink-0">
-              {(() => {
-                const startSec = beatStartSecByMoment.get(inspectedData.momentNumber);
-                if (startSec === undefined) return null;
-                return (
-                  <button
-                    type="button"
-                    disabled={!hasVideoMounted}
-                    onClick={() => onSeekVideo(startSec)}
-                    title={!hasVideoMounted ? labels.seekVideoDisabledTitle : undefined}
-                    className={`${UI_TOKENS.button.actionPill} disabled:opacity-45 disabled:cursor-not-allowed`}
-                  >
-                    <Play className="h-3 w-3 text-emerald-500" />
-                    <span>{labels.seekVideoButton(formatTimelineClock(startSec))}</span>
-                  </button>
-                );
-              })()}
-              {inspectedData.targetId && (
-                <button
-                  type="button"
-                  onClick={() => onJumpToTarget(inspectedData.targetId!)}
-                  className={UI_TOKENS.button.actionPill}
-                >
-                  <span>{labels.jumpToLiveButton}</span>
-                  <ArrowUpRight className="h-3 w-3 text-sky-500" />
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="p-3.5 space-y-2.5">
-          {!inspectedData ? (
-            <p className="text-xs text-text-faint text-center py-3">{labels.inspectorEmpty}</p>
-          ) : (
-            inspectedData.items.map((item) => {
-              const delta = formatDeltaBadge(deltaSummary?.itemDeltas[item.key]);
-              const confPct =
-                item.confidence !== null ? Math.round(item.confidence * 100) : null;
-              return (
-                <div
-                  key={item.key}
-                  className="rounded-xl border border-border-subtle bg-app p-3 space-y-1.5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-text-muted">
-                        {item.subStateId ?? item.category}
-                      </span>
-                      <span className="text-xs font-semibold text-text-main break-words">
-                        {item.label}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      {delta && (
-                        <span className={`font-mono text-[11px] font-bold ${delta.className}`}>
-                          {`${delta.text} vs base`}
-                        </span>
-                      )}
-                      {confPct !== null && (
-                        <span className="font-mono text-[10px] text-text-faint">
-                          {`${confPct}% conf`}
-                        </span>
-                      )}
-                      <span
-                        className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold ${getBandBadgeClasses(
-                          item.band,
-                          item.muted
-                        )}`}
-                      >
-                        {item.muted
-                          ? 'muted'
-                          : item.noul !== null
-                            ? item.noul.toFixed(2)
-                            : '—'}
-                      </span>
-                      {item.macroStateId && (
-                        <button
-                          type="button"
-                          onClick={() => onJumpToTarget(item.subStateId ?? item.macroStateId!)}
-                          title={labels.jumpToLiveButton}
-                          className={UI_TOKENS.button.iconGhost}
-                        >
-                          <ArrowUpRight className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <p className="text-xs leading-relaxed text-text-body">{item.instructions}</p>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1 text-[11px] text-text-muted">
-                    <div>
-                      <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                        True:{' '}
-                      </span>
-                      {item.trueDescription}
-                    </div>
-                    <div>
-                      <span className="font-semibold text-rose-600 dark:text-rose-400">
-                        False:{' '}
-                      </span>
-                      {item.falseDescription}
-                    </div>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-      </section>
+      {/* 5. Cross-Filtered Diagnostic Inspector */}
+      <EvalDiagnosticInspector
+        title={inspectorData.title}
+        subtitle={inspectorData.subtitle}
+        items={inspectorData.items}
+        momentNumber={inspectorData.momentNumber}
+        targetId={inspectorData.targetId}
+        hasScope={scope !== null}
+        deltaSummary={deltaSummary}
+        beatStartSecByMoment={beatStartSecByMoment}
+        hasVideoMounted={hasVideoMounted}
+        onClearScope={() => setScope(null)}
+        onToggleMuteQuestion={onToggleMuteQuestion}
+        onSeekVideo={onSeekVideo}
+        onJumpToTarget={onJumpToTarget}
+      />
     </div>
   );
 }

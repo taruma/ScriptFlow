@@ -4,7 +4,14 @@ import {describe, expect, it} from 'vitest';
 import {EvalHistoryModal} from '../../src/components/eval/EvalHistoryModal.tsx';
 import {EvalLeftPane} from '../../src/components/eval/EvalLeftPane.tsx';
 import {EvalRightPane} from '../../src/components/eval/EvalRightPane.tsx';
-import {compileEvalForPreset, extractMetadata, parseAuteurScript} from '../../src/core/index.ts';
+import {
+  buildEvalReport,
+  compileEvalForPreset,
+  computeEvalBaselineDelta,
+  extractMetadata,
+  parseAuteurScript,
+  type EvalAnswer,
+} from '../../src/core/index.ts';
 import {
   clampEvalSidebarWidth,
   clampEvalVideoHeight,
@@ -391,5 +398,92 @@ describe('evalHistory codec & IndexedDB v6 store', () => {
     expect(offScriptLeftHtml).toContain('Off-Script / Wrong Clip');
     expect(offScriptRightHtml).toContain('Off-Script / Wrong Clip');
     expect(offScriptLeftHtml).toContain('1%');
+
+    // Verify full Results data-viz playground renders dynamic tags + telemetry + delta in SSR
+    const richDoc = parseAuteurScript(
+      [
+        '[AESTHETIC]',
+        'Location: Pier -> LOC01',
+        '',
+        '[EXECUTION]',
+        '[CAM 01] WS pier -> [ACT] Maya stands -> [VFX] Mist curls -> [TRANS] Dissolve',
+        '[CAM 02] CU Maya -> [ACT] Maya turns -> [ENV] Harbor fog thickens',
+      ].join('\n')
+    );
+    const richCompiled = compileEvalForPreset('cinema_v1', richDoc, extractMetadata(richDoc));
+    const ansBase: Record<string, EvalAnswer> = {};
+    const ansCur: Record<string, EvalAnswer> = {};
+    for (const [key, q] of Object.entries(richCompiled.activeQuestions)) {
+      if (q.type === 'score') {
+        ansBase[key] = {type: 'score', score: 2.4, confidence: 0.9};
+        ansCur[key] = {type: 'score', score: 2.0, confidence: 0.88};
+      } else if (q.type === 'choice') {
+        ansBase[key] = {type: 'choice', choice: 'no_major_failure', confidence: 0.9};
+        ansCur[key] = {type: 'choice', choice: 'no_major_failure', confidence: 0.8};
+      } else {
+        ansBase[key] = {type: 'noul', noul: 0.85, confidence: 0.9};
+        ansCur[key] = {
+          type: 'noul',
+          noul: key.includes('other') ? 0.3 : 0.88,
+          confidence: 0.85,
+        };
+      }
+    }
+    const baseRep = buildEvalReport(richCompiled, ansBase);
+    const curRep = buildEvalReport(richCompiled, ansCur);
+    const delta = computeEvalBaselineDelta(curRep, baseRep, 'Take 1');
+    const richRun = makeEvalRun({id: 'evh-rich', report: curRep});
+
+    const checklistHtml = renderToStaticMarkup(
+      createElement(EvalRightPane, {
+        compiled: richCompiled,
+        currentScriptHash: richRun.scriptHash,
+        customQuestions: [],
+        rightTab: 'checklist',
+        onChangeRightTab: () => {},
+        activeRun: richRun,
+        deltaSummary: delta,
+        beatStartSecByMoment: new Map([[1, 0], [2, 3]]),
+        hasVideoMounted: false,
+        onToggleMuteQuestion: () => {},
+        onToggleMuteCategory: () => {},
+        onToggleMuteTrack: () => {},
+        onOpenAddCustomQuestion: () => {},
+        onEditCustomQuestion: () => {},
+        onDeleteCustomQuestion: () => {},
+        onSeekVideo: () => {},
+        onJumpToTarget: () => {},
+      })
+    );
+    const resultsHtml = renderToStaticMarkup(
+      createElement(EvalRightPane, {
+        compiled: richCompiled,
+        currentScriptHash: richRun.scriptHash,
+        customQuestions: [],
+        rightTab: 'results',
+        onChangeRightTab: () => {},
+        activeRun: richRun,
+        deltaSummary: delta,
+        beatStartSecByMoment: new Map([[1, 0], [2, 3]]),
+        hasVideoMounted: false,
+        onToggleMuteQuestion: () => {},
+        onToggleMuteCategory: () => {},
+        onToggleMuteTrack: () => {},
+        onOpenAddCustomQuestion: () => {},
+        onEditCustomQuestion: () => {},
+        onDeleteCustomQuestion: () => {},
+        onSeekVideo: () => {},
+        onJumpToTarget: () => {},
+      })
+    );
+    expect(checklistHtml).toContain('[VFX]');
+    expect(checklistHtml).toContain('[TRANS]');
+    expect(resultsHtml).toContain('Probability Distribution');
+    expect(resultsHtml).toContain('Temporal Drift');
+    expect(resultsHtml).toContain('Execution Signal Matrix');
+    expect(resultsHtml).toContain('Staging Foundations');
+    expect(resultsHtml).toContain('[VFX]');
+    expect(resultsHtml).toContain('[ENV]');
+    expect(resultsHtml).toContain('Regressed');
   });
 });

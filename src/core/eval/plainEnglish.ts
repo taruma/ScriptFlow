@@ -351,13 +351,19 @@ function renderSubStatePlainEnglish(
       if (tagUpper === 'TRANS') {
         return `Transition into next moment: ${expandProseTokens(sub.body, metadata)}`;
       }
+      if (tagUpper === 'EDIT') {
+        return `Editing style: ${expandProseTokens(sub.body, metadata)}`;
+      }
+      if (tagUpper === 'CUT') {
+        return `Cut directive: ${expandProseTokens(sub.body, metadata)}`;
+      }
       if (tagUpper === 'FOCUS') {
         return `Focus & depth of field: ${expandProseTokens(sub.body, metadata)}`;
       }
       if (tagUpper === 'ENV') {
         return `Environment & atmosphere: ${expandProseTokens(sub.body, metadata)}`;
       }
-      if (tagUpper === 'FX') {
+      if (tagUpper === 'VFX' || tagUpper === 'FX') {
         return `Visual effect: ${expandProseTokens(sub.body, metadata)}`;
       }
       if (tagUpper === 'PROP') {

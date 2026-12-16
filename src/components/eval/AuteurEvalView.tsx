@@ -349,6 +349,7 @@ export function AuteurEvalView({
         hasVideoMounted={Boolean(evalSession.videoObjectUrl)}
         onToggleMuteQuestion={evalSession.toggleMuteQuestion}
         onToggleMuteCategory={evalSession.toggleMuteCategory}
+        onToggleMuteTrack={evalSession.toggleMuteTrack}
         onOpenAddCustomQuestion={() => {
           setEditingCustomQuestion(null);
           setIsCustomModalOpen(true);

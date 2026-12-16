@@ -813,7 +813,9 @@ export function compileCinemaEval(
         otherCount += 1;
         const body = expandProseTokens(sub.body, metadata);
         const upperTag = (sub.tag ?? '').trim().toUpperCase();
-        let inst = `In Moment ${beat.index} in the attached video, is this specified element realized: "${body}"?`;
+        let inst = upperTag
+          ? `In Moment ${beat.index} in the attached video, is this [${upperTag}] element realized as specified: "${body}"?`
+          : `In Moment ${beat.index} in the attached video, is this specified element realized: "${body}"?`;
         if (sub.kind === 'light') {
           inst = `In Moment ${beat.index} in the attached video, does the lighting behave as specified: "${body}"?`;
         } else if (sub.kind === 'block') {
@@ -824,6 +826,16 @@ export function compileCinemaEval(
           inst = `In Moment ${beat.index} in the attached video, is this boundary condition realized: "${body}"?`;
         } else if (sub.kind === 'tier2' && upperTag === 'TRANS') {
           inst = `At the end of Moment ${beat.index} in the attached video, does the transition into the next moment execute as specified: "${body}"?`;
+        } else if (sub.kind === 'tier2' && (upperTag === 'EDIT' || upperTag === 'CUT')) {
+          inst = `In Moment ${beat.index} in the attached video, does the editing or cut behavior match: "${body}"?`;
+        } else if (sub.kind === 'tier2' && upperTag === 'ENV') {
+          inst = `In Moment ${beat.index} in the attached video, is the environment and atmosphere realized as specified: "${body}"?`;
+        } else if (sub.kind === 'tier2' && (upperTag === 'VFX' || upperTag === 'FX')) {
+          inst = `In Moment ${beat.index} in the attached video, is the visual effect executed as specified: "${body}"?`;
+        } else if (sub.kind === 'tier2' && upperTag === 'FOCUS') {
+          inst = `In Moment ${beat.index} in the attached video, do focus and depth of field behave as specified: "${body}"?`;
+        } else if (sub.kind === 'tier2' && upperTag === 'PROP') {
+          inst = `In Moment ${beat.index} in the attached video, is this prop detail clearly visible and accurate: "${body}"?`;
         }
 
         register(

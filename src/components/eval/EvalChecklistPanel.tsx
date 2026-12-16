@@ -1,14 +1,16 @@
-import {useState} from 'react';
+import {useMemo, useState} from 'react';
 import {ChevronDown, ChevronRight, Edit3, Trash2, VolumeX} from 'lucide-react';
-import type {
-  CompiledCinemaEval,
-  CompiledEvalItem,
-  EvalCategory,
-  EvalCustomQuestion,
-  EvalMatrixColumn,
+import {
+  resolveEvalItemTrack,
+  type CompiledCinemaEval,
+  type CompiledEvalItem,
+  type EvalCategory,
+  type EvalCustomQuestion,
+  type EvalResolvedTrackMeta,
 } from '../../core/index.ts';
 import {UI_LABELS} from '../../ui/labels.ts';
 import {UI_TOKENS} from '../../ui/tokens/ui.ts';
+import {getTrackAccentClasses} from './evalStyles.ts';
 
 interface EvalChecklistPanelProps {
   compiled: CompiledCinemaEval;
@@ -16,17 +18,18 @@ interface EvalChecklistPanelProps {
   filterMode: 'all' | 'custom';
   onToggleMuteQuestion: (key: string) => void;
   onToggleMuteCategory: (category: EvalCategory) => void;
+  onToggleMuteTrack?: (trackId: string) => void;
   onEditCustomQuestion: (question: EvalCustomQuestion) => void;
   onDeleteCustomQuestion: (id: string) => void;
 }
 
-const MATRIX_CATEGORIES: readonly EvalMatrixColumn[] = [
-  'CAM',
-  'ACT',
-  'AUDIO',
-  'OTHER',
-  'LINK',
-];
+function trackSortRank(track: EvalResolvedTrackMeta): number {
+  if (track.trackId === 'CAM') return 0;
+  if (track.trackId === 'ACT') return 1;
+  if (track.trackId === 'AUDIO') return 2;
+  if (track.group === 'link') return 90;
+  return 20;
+}
 
 function ChecklistItemRow({
   item,
@@ -44,6 +47,8 @@ function ChecklistItemRow({
   const labels = UI_LABELS.eval.checklist;
   const [expanded, setExpanded] = useState(false);
   const {key, question, meta} = item;
+  const track = meta.momentNumber !== undefined && !meta.isCustom ? resolveEvalItemTrack(meta) : null;
+  const trackAccent = track ? getTrackAccentClasses(track.group, track.label) : null;
 
   return (
     <div
@@ -59,6 +64,14 @@ function ChecklistItemRow({
             <span className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-text-muted">
               {meta.subStateId ?? meta.macroStateId ?? meta.category}
             </span>
+            {track && trackAccent && (
+              <span
+                className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[9.5px] font-bold ${trackAccent.badgeClass}`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${trackAccent.dotClass}`} />
+                {track.group === 'tag' ? `[${track.label}]` : track.label}
+              </span>
+            )}
             <span className="text-xs font-semibold text-text-main break-words">
               {meta.label}
             </span>
@@ -170,6 +183,7 @@ export function EvalChecklistPanel({
   filterMode,
   onToggleMuteQuestion,
   onToggleMuteCategory,
+  onToggleMuteTrack,
   onEditCustomQuestion,
   onDeleteCustomQuestion,
 }: EvalChecklistPanelProps) {
@@ -199,6 +213,23 @@ export function EvalChecklistPanel({
   const momentItems = compiled.items.filter(
     (it) => it.meta.momentNumber !== undefined && !it.meta.isCustom
   );
+  const dynamicMomentTracks = useMemo(() => {
+    const map = new Map<
+      string,
+      {track: EvalResolvedTrackMeta; items: CompiledEvalItem[]}
+    >();
+    for (const it of momentItems) {
+      const track = resolveEvalItemTrack(it.meta);
+      const entry = map.get(track.trackId) ?? {track, items: []};
+      entry.items.push(it);
+      map.set(track.trackId, entry);
+    }
+    return Array.from(map.values()).sort((a, b) => {
+      const diff = trackSortRank(a.track) - trackSortRank(b.track);
+      if (diff !== 0) return diff;
+      return a.track.label.localeCompare(b.track.label);
+    });
+  }, [momentItems]);
   const customItems = compiled.items.filter((it) => it.meta.isCustom);
   const customById = new Map(customQuestions.map((cq) => [cq.id, cq]));
 
@@ -280,23 +311,34 @@ export function EvalChecklistPanel({
         labels.momentsHeader,
         momentItems,
         <div className="flex flex-wrap items-center gap-1">
-          {MATRIX_CATEGORIES.map((col) => {
-            const colItems = momentItems.filter((it) => it.meta.category === col);
-            if (colItems.length === 0) return null;
-            const allMuted = colItems.every((it) => it.meta.muted);
+          {dynamicMomentTracks.map(({track, items}) => {
+            const allMuted = items.every((it) => it.meta.muted);
+            const accent = getTrackAccentClasses(track.group, track.label);
+            const displayTag = track.group === 'tag' ? `[${track.label}]` : track.label;
             return (
               <button
-                key={col}
+                key={track.trackId}
                 type="button"
-                onClick={() => onToggleMuteCategory(col)}
-                aria-label={labels.muteColumnAria(col)}
-                className={`rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-semibold transition-colors cursor-pointer ${
+                onClick={() => {
+                  if (onToggleMuteTrack) {
+                    onToggleMuteTrack(track.trackId);
+                  } else {
+                    const fallbackCat =
+                      track.group === 'tag'
+                        ? 'OTHER'
+                        : (track.trackId as EvalCategory);
+                    onToggleMuteCategory(fallbackCat);
+                  }
+                }}
+                aria-label={labels.muteColumnAria(displayTag)}
+                className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-semibold transition-colors cursor-pointer ${
                   allMuted
-                    ? 'border-border-subtle bg-surface-muted text-text-faint line-through'
+                    ? 'border-border-subtle bg-surface-muted text-text-faint line-through opacity-75'
                     : 'border-border-main bg-surface-subtle text-text-body hover:bg-surface-muted'
                 }`}
               >
-                {col}
+                <span className={`h-1.5 w-1.5 rounded-full ${accent.dotClass}`} />
+                <span>{displayTag}</span>
               </button>
             );
           })}

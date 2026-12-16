@@ -2,6 +2,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   compileEvalForPreset,
   computeEvalBaselineDelta,
+  resolveEvalItemTrack,
   type AuteurDocument,
   type CompiledCinemaEval,
   type EvalCategory,
@@ -67,6 +68,7 @@ export interface UseEvalSessionResult {
   setMuteAudio: (muteAudio: boolean) => void;
   toggleMuteQuestion: (key: string) => void;
   toggleMuteCategory: (category: EvalCategory) => void;
+  toggleMuteTrack: (trackId: string) => void;
   addCustomQuestion: (question: Omit<EvalCustomQuestion, 'id'>) => void;
   updateCustomQuestion: (id: string, patch: Partial<EvalCustomQuestion>) => void;
   deleteCustomQuestion: (id: string) => void;
@@ -287,6 +289,32 @@ export function useEvalSession({
           for (const k of catKeys) set.delete(k);
         } else {
           for (const k of catKeys) set.add(k);
+        }
+        return {...prev, mutedQuestionKeys: Array.from(set)};
+      });
+    },
+    [compiled.items, updatePrefs]
+  );
+
+  const toggleMuteTrack = useCallback(
+    (trackId: string) => {
+      const trackKeys = compiled.items
+        .filter(
+          (it) =>
+            it.meta.momentNumber !== undefined &&
+            !it.meta.isCustom &&
+            resolveEvalItemTrack(it.meta).trackId === trackId
+        )
+        .map((it) => it.key);
+      if (trackKeys.length === 0) return;
+
+      updatePrefs((prev) => {
+        const set = new Set(prev.mutedQuestionKeys);
+        const allCurrentlyMuted = trackKeys.every((k) => set.has(k));
+        if (allCurrentlyMuted) {
+          for (const k of trackKeys) set.delete(k);
+        } else {
+          for (const k of trackKeys) set.add(k);
         }
         return {...prev, mutedQuestionKeys: Array.from(set)};
       });
@@ -604,6 +632,7 @@ export function useEvalSession({
     setMuteAudio,
     toggleMuteQuestion,
     toggleMuteCategory,
+    toggleMuteTrack,
     addCustomQuestion,
     updateCustomQuestion,
     deleteCustomQuestion,

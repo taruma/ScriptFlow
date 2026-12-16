@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {
   buildEvalReport,
+  buildEvalTelemetry,
   checkCinemaEvalEligibility,
   classifyNoulProbability,
   compileEvalForPreset,
@@ -8,7 +9,9 @@ import {
   EVAL_SPEC_GROUNDING_HEADER,
   extractFramingOnlyDescriptor,
   extractMetadata,
+  makeTrackCellKey,
   parseAuteurScript,
+  resolveEvalItemTrack,
   wrapPlainEnglishSpecForEval,
   type EvalAnswer,
 } from '../../src/core/index.ts';
@@ -260,5 +263,92 @@ Two voices on a dark radio frequency.
       expect(compiled.activeCount).toBeGreaterThan(5);
       expect(compiled.activeCount).toBeLessThan(1000);
     }
+  });
+
+  it('compiles tailored Tier-2 tag prompts and breaks dynamic tracks out separately from LINK', () => {
+    const taggedScript = `
+[INTENT]
+A tense confrontation under storm light.
+
+[LOGIC]
+Water droplets streak down the glass lens continuously.
+
+[AESTHETIC]
+Location: Wet alleyway -> LOC01
+Lighting: Sodium vapor streetlight -> LGT01
+
+[EXECUTION]
+[CAM 01] MS on alley -> [BLOCK] Elena backs toward brick wall -> [VFX] Rain sparks in backlight -> [EDIT] Hard rhythmic match cut
+[CAM 02] CU on Elena -> [ACT] Elena exhales -> [ENV] Steam drifts from grate -> [TRANS] Whip pan into dark corridor -> [PROP] Brass key in palm
+    `.trim();
+
+    const doc = parseAuteurScript(taggedScript);
+    const meta = extractMetadata(doc);
+    const compiled = compileEvalForPreset('cinema_v1', doc, meta);
+
+    const vfxCheck = compiled.items.find((it) => it.meta.subtype === 'VFX');
+    const editCheck = compiled.items.find((it) => it.meta.subtype === 'EDIT');
+    const envCheck = compiled.items.find((it) => it.meta.subtype === 'ENV');
+    const propCheck = compiled.items.find((it) => it.meta.subtype === 'PROP');
+    const transCheck = compiled.items.find((it) => it.meta.subtype === 'TRANS');
+
+    expect(vfxCheck?.question.instructions).toContain('visual effect executed');
+    expect(editCheck?.question.instructions).toContain('editing or cut behavior');
+    expect(envCheck?.question.instructions).toContain('environment and atmosphere');
+    expect(propCheck?.question.instructions).toContain('prop detail');
+    expect(transCheck?.question.instructions).toContain('transition into the next moment');
+
+    expect(resolveEvalItemTrack(vfxCheck!.meta).trackId).toBe('TAG:VFX');
+    expect(resolveEvalItemTrack(transCheck!.meta).trackId).toBe('TAG:TRANS');
+
+    // Build mock answers with bimodal ACT/VFX vs clean Staging, plus baseline drift
+    const makeAnswers = (moment2Scale: number): Record<string, EvalAnswer> => {
+      const out: Record<string, EvalAnswer> = {};
+      for (const [key, q] of Object.entries(compiled.activeQuestions)) {
+        if (q.type === 'score') {
+          out[key] = {type: 'score', score: 2.2, confidence: 0.9};
+        } else if (q.type === 'choice') {
+          out[key] = {type: 'choice', choice: 'no_major_failure', confidence: 0.85};
+        } else {
+          const item = compiled.items.find((it) => it.key === key);
+          let noul = 0.88;
+          if (item?.meta.momentNumber === 2) noul = moment2Scale;
+          if (item?.meta.subtype === 'VFX') noul = 0.22;
+          out[key] = {type: 'noul', noul, confidence: 0.86};
+        }
+      }
+      return out;
+    };
+
+    const baselineReport = buildEvalReport(compiled, makeAnswers(0.82));
+    const currentReport = buildEvalReport(compiled, makeAnswers(0.32));
+    const delta = computeEvalBaselineDelta(currentReport, baselineReport, 'Take 1');
+    const telemetry = buildEvalTelemetry(currentReport, delta);
+
+    const trackIds = telemetry.tracks.map((t) => t.trackId);
+    expect(trackIds).toContain('CAM');
+    expect(trackIds).toContain('ACT');
+    expect(trackIds).toContain('TAG:BLOCK');
+    expect(trackIds).toContain('TAG:ENV');
+    expect(trackIds).toContain('TAG:VFX');
+    expect(trackIds).toContain('TAG:PROP');
+    expect(trackIds).toContain('TAG:EDIT');
+    expect(trackIds).toContain('TAG:TRANS');
+    expect(trackIds).toContain('LINK');
+    expect(trackIds).not.toContain('AUDIO');
+
+    // Separate staging groups vs temporal moment trajectory
+    expect(telemetry.stagingGroups.map((g) => g.id)).toEqual(['aesthetic', 'logic']);
+    expect(telemetry.temporal.moments).toHaveLength(2);
+    expect(telemetry.temporal.driftDelta).toBeLessThan(0);
+    expect(telemetry.temporal.slopePerMoment).toBeLessThan(0);
+    expect(telemetry.temporal.moments[1].baselineAvgNoul).not.toBeNull();
+    expect(telemetry.temporal.moments[1].deltaAvgNoul).toBeLessThan(0);
+
+    // Probability histogram & cell lookup
+    const sumBins = telemetry.distribution.histogramBins.reduce((a, b) => a + b, 0);
+    expect(sumBins).toBe(telemetry.distribution.totalActive);
+    const vfxCell = telemetry.cellsByKey[makeTrackCellKey('TAG:VFX', 1)];
+    expect(vfxCell?.avgNoul).toBeCloseTo(0.22, 2);
   });
 });

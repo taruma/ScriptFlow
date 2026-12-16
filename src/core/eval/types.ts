@@ -277,3 +277,107 @@ export interface EvalDeltaSummary {
   itemDeltas: Record<string, number>;
   cellDeltas: Record<string, number>;
 }
+
+export type EvalTrackGroup = 'core' | 'tag' | 'link';
+
+export interface EvalResolvedTrackMeta {
+  trackId: string;
+  label: string;
+  group: EvalTrackGroup;
+  tagKey?: string;
+}
+
+export interface EvalDynamicTrack {
+  trackId: string;
+  label: string;
+  group: EvalTrackGroup;
+  tagKey?: string;
+  totalCount: number;
+  activeCount: number;
+  mutedCount: number;
+  passed: number;
+  partial: number;
+  failed: number;
+  avgNoul: number | null;
+  minNoul: number | null;
+  maxNoul: number | null;
+  stdDev: number | null;
+  passRate: number | null;
+  deltaAvgNoul: number | null;
+}
+
+export interface EvalTrackMomentCell {
+  trackId: string;
+  momentNumber: number;
+  items: EvalCheckedNoulItem[];
+  totalCount: number;
+  activeCount: number;
+  mutedCount: number;
+  avgNoul: number | null;
+  minNoul: number | null;
+  maxNoul: number | null;
+  band: EvalNoulBand | null;
+  deltaAvgNoul: number | null;
+  hasBimodalSplit: boolean;
+}
+
+export interface EvalTemporalMomentPoint {
+  momentNumber: number;
+  macroStateId: string;
+  cameraLabel: string;
+  transition: EvalCameraTransition;
+  activeCount: number;
+  passed: number;
+  partial: number;
+  failed: number;
+  avgNoul: number | null;
+  minNoul: number | null;
+  band: EvalNoulBand | null;
+  deltaAvgNoul: number | null;
+  baselineAvgNoul: number | null;
+}
+
+export interface EvalTemporalSummary {
+  moments: EvalTemporalMomentPoint[];
+  earlyAvg: number | null;
+  lateAvg: number | null;
+  driftDelta: number | null;
+  slopePerMoment: number | null;
+}
+
+export type EvalStagingGroupId = 'aesthetic' | 'logic' | 'consistency';
+
+export interface EvalStagingGroupSummary {
+  id: EvalStagingGroupId;
+  items: EvalCheckedNoulItem[];
+  totalCount: number;
+  activeCount: number;
+  mutedCount: number;
+  passed: number;
+  partial: number;
+  failed: number;
+  avgNoul: number | null;
+  minNoul: number | null;
+  deltaAvgNoul: number | null;
+}
+
+export interface EvalDistributionSummary {
+  totalActive: number;
+  passed: number;
+  partial: number;
+  failed: number;
+  muted: number;
+  meanNoul: number | null;
+  stdDevNoul: number | null;
+  meanModelConfidence: number | null;
+  bimodalCellCount: number;
+  histogramBins: number[];
+}
+
+export interface EvalTelemetryModel {
+  tracks: EvalDynamicTrack[];
+  cellsByKey: Record<string, EvalTrackMomentCell>;
+  stagingGroups: EvalStagingGroupSummary[];
+  temporal: EvalTemporalSummary;
+  distribution: EvalDistributionSummary;
+}

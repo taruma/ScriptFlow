@@ -25,6 +25,7 @@ interface EvalRightPaneProps {
   hasVideoMounted: boolean;
   onToggleMuteQuestion: (key: string) => void;
   onToggleMuteCategory: (category: EvalCategory) => void;
+  onToggleMuteTrack?: (trackId: string) => void;
   onOpenAddCustomQuestion: () => void;
   onEditCustomQuestion: (question: EvalCustomQuestion) => void;
   onDeleteCustomQuestion: (id: string) => void;
@@ -44,6 +45,7 @@ export function EvalRightPane({
   hasVideoMounted,
   onToggleMuteQuestion,
   onToggleMuteCategory,
+  onToggleMuteTrack,
   onOpenAddCustomQuestion,
   onEditCustomQuestion,
   onDeleteCustomQuestion,
@@ -87,12 +89,15 @@ export function EvalRightPane({
           </div>
 
           {rightTab === 'results' && activeRun && (
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               {(
                 [
                   {id: 'all', text: labels.filterAll},
                   {id: 'flagged', text: labels.filterFlagged},
                   {id: 'failed', text: labels.filterFailed},
+                  ...(deltaSummary
+                    ? [{id: 'regressed' as const, text: labels.filterRegressed}]
+                    : []),
                   {id: 'custom', text: labels.filterCustom},
                 ] as const
               ).map((chip) => (
@@ -170,6 +175,7 @@ export function EvalRightPane({
             filterMode={filterMode === 'custom' ? 'custom' : 'all'}
             onToggleMuteQuestion={onToggleMuteQuestion}
             onToggleMuteCategory={onToggleMuteCategory}
+            onToggleMuteTrack={onToggleMuteTrack}
             onEditCustomQuestion={onEditCustomQuestion}
             onDeleteCustomQuestion={onDeleteCustomQuestion}
           />
@@ -187,6 +193,7 @@ export function EvalRightPane({
             filterMode={filterMode}
             beatStartSecByMoment={beatStartSecByMoment}
             hasVideoMounted={hasVideoMounted}
+            onToggleMuteQuestion={onToggleMuteQuestion}
             onSeekVideo={onSeekVideo}
             onJumpToTarget={onJumpToTarget}
           />
