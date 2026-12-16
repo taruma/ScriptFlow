@@ -13,7 +13,7 @@
   <a href="docs/release/v1.5.0.md"><img src="https://img.shields.io/badge/version-1.5.0-blue.svg?style=flat-square" alt="ScriptFlow v1.5.0" /></a>
   <a href="docs/GRAMMAR_CONTRACT.md"><img src="https://img.shields.io/badge/Auteur_Script-v0.4.0-emerald.svg?style=flat-square" alt="Auteur Script v0.4.0" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-yellow.svg?style=flat-square" alt="License MIT" /></a>
-  <a href="#for-developers--contributors"><img src="https://img.shields.io/badge/tests-554%20passed-brightgreen.svg?style=flat-square" alt="Vitest 554 Passed" /></a>
+  <a href="#for-developers--contributors"><img src="https://img.shields.io/badge/tests-558%20passed-brightgreen.svg?style=flat-square" alt="Vitest 558 Passed" /></a>
 </p>
 
 <p align="center">
@@ -133,7 +133,7 @@ Turn your **Auteur Script** into ready-to-use outputs:
 
 ### 6. `Eval` — Post-Generation Video Evaluation
 Drop in a generated video clip and evaluate how faithfully it followed your **Auteur Script**:
-- **Plain-English Spec & Off-Script Gate:** Translates your script into zero-jargon checks with a `Scene & Premise Match` gate, holistic `0–3` adherence scorecards, and a `Primary Failure Mode` diagnostic.
+- **Plain-English Spec, Brief & Off-Script Gate:** Translates your script into zero-jargon checks with a `Scene & Premise Match` gate, optional context-only **Eval Brief & References** (with 1-click AI Brief import), holistic `0–3` adherence scorecards, and a `Primary Failure Mode` diagnostic.
 - **Telemetry & Signal Matrix:** Inspect probability distributions, `Temporal Drift (M1 → Mn)`, an interactive `[TRACK] × [S1..Sn]` heatmap (`DIALOGUE`, `FOLEY`, `SCORE`, and dynamic `[TAG]` tracks) with `Ignore Audio` / `Tracks & Moments` scope filters, and IndexedDB `v6` run history with baseline `±Δ` comparisons.
 
 ---
@@ -221,7 +221,7 @@ Open `http://localhost:3000` in your browser, open any of the **6 example script
 | Command | Task | Description |
 | :--- | :--- | :--- |
 | `npm run dev` | **Local Studio** | Starts Vite development server at `http://localhost:3000` |
-| `npm test` | **Unit Test Suite** | Runs `554` deterministic tests across `46` files via Vitest |
+| `npm test` | **Unit Test Suite** | Runs `558` deterministic tests across `46` files via Vitest |
 | `npm run lint` | **Type Check** | Runs strict TypeScript type-checking (`tsc --noEmit`) |
 | `npm run build` | **Typecheck & Bundle** | Runs `tsc --noEmit && vite build` to emit `dist/` |
 | `npm run preview` | **Preview Build** | Serves the production Vite build locally |
@@ -243,7 +243,7 @@ graph TD
 * **UI & Styling:** [React 19](https://react.dev/), [Tailwind CSS v4](https://tailwindcss.com/), [Lucide React](https://lucide.dev/), [Vite 8](https://vite.dev/)
 * **Graph View & Drag-and-Drop:** [React Flow (`@xyflow/react`)](https://reactflow.dev/) (`v13`), [`@dnd-kit`](https://dndkit.com/)
 * **Optional AI Runtime (BYOK):** [`@google/genai`](https://github.com/googleapis/js-genai) (Interactions API, `v1beta` Decisions API, Files API)
-* **Local Persistence & Testing:** Browser IndexedDB + `localStorage`, [Vitest](https://vitest.dev/) (`554` tests across `46` files)
+* **Local Persistence & Testing:** Browser IndexedDB + `localStorage`, [Vitest](https://vitest.dev/) (`558` tests across `46` files)
 
 ### Full Documentation Sitemap
 
@@ -282,7 +282,7 @@ graph TD
 * **Attribution**: If ScriptFlow inspires your writing, toolmaking, or cinema study, a shout-out or link back to [github.com/taruma/ScriptFlow](https://github.com/taruma/ScriptFlow) is always appreciated!
 
 > [!WARNING]
-> **Vibe-Coded Disclaimer**: This software was built through exploratory AI-assisted pair programming and rapid iterations. While backed by 554 unit tests and strict TypeScript checks, always back up important scripts (via `File ▾ → Backup All Scripts`).
+> **Vibe-Coded Disclaimer**: This software was built through exploratory AI-assisted pair programming and rapid iterations. While backed by 558 unit tests and strict TypeScript checks, always back up important scripts (via `File ▾ → Backup All Scripts`).
 
 ---
 

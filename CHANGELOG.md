@@ -10,19 +10,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
-## [Unreleased]
+## [1.5.0] - 2026-12-16
 
 ### Added
 - **Standalone Context-Only `Eval Brief & References` (`src/core/eval/plainEnglish.ts`, `src/services/geminiEval.ts`, `src/ui/evalBriefBridge.ts`, `src/ui/evalPrefs.ts`, `src/ui/useEvalSession.ts`, `src/components/AiBriefModal.tsx`, `src/components/AiAssistantSidebar.tsx`, `src/components/eval/`, `src/App.tsx`, `src/ui/labels/eval.ts`)**:
   - Added a standalone per-script **`Brief`** trigger in `EvalLeftPane` (placed compactly beside `Take Label` above `Run Eval`, displaying active `Brief` / `Brief · N` / paused `Brief (Off)` states and `Brief` / `Brief · N refs` badges inside the Run Receipt).
   - Reused `AiBriefModal` inside `AuteurEvalView` with Eval-specific copy (`Cast Identity & Specs`, `Scene Context & Additional Notes`, local image/text dropzone, Asset Library picker, Gemini Files API media uploads, `hideYoutube`, and `ConfirmDialog`-safe Escape guarding) plus 1-click **`Import AI Brief`** via `loadLatestAiBriefForScript()` / `cloneBriefForEval()` to copy the active script's AI Sidebar Scene Brief cleanly without cross-coupling state or sharing revocable `blob:` URLs.
   - Wired `EVAL_BRIEF_CONTEXT_HEADER` in `wrapPlainEnglishSpecForEval()` and `buildEvalBriefMediaBlocks()` in `runCinemaEval()` to pass text context and reference media explicitly fenced as context/identification anchors alongside the `[CANDIDATE GENERATED VIDEO TO EVALUATE]` (skipping expired or key-mismatched Files API refs cleanly into `skippedBriefAttachments` and surfacing Brief specs/counts inside `EvalTraceModal`) without adding extra auto-generated checklist questions or altering script adherence denominators.
-
----
-
-## [1.5.0] - 2026-12-16
-
-### Added
 - **Standalone Post-Generation `Eval` 6th Workspace Tab (`src/core/eval.ts` → `src/core/eval/`, `src/services/geminiEval.ts`, `src/services/decisions/types.ts`, `src/ui/useEvalSession.ts`, `src/ui/evalHistory.ts`, `src/ui/evalPrefs.ts`, `src/ui/evalLayout.ts`, `src/ui/evalScope.ts`, `src/ui/scriptLibraryDb.ts`, `src/components/eval/`, `src/components/TopSlateBar.tsx`, `src/App.tsx`, `src/ui/useGlobalEditorShortcuts.ts`, `src/ui/labels/eval.ts`)**:
   - Added the **`Eval`** 6th top-bar workspace tab alongside `Live | Graph | Timeline | Source | Export` (completely independent from the AI sidebar, lazy-loaded via `React.lazy`, and isolated cleanly from Paste-and-Hydrate and document Undo/Redo shortcuts).
   - Built a 100% pure TypeScript Cinema Eval compiler (`compileEvalForPreset('cinema_v1', ...)` inside `src/core/eval/`) that deterministically translates Auteur Script ASTs into zero-jargon plain-English `[SCENE SPECIFICATION]` text with explicit `"In the attached video..."` video grounding, framing-only bare `RECALL` descriptor hygiene, exit-camera + continuous `[TRANS]` aware `LINK` checks, framing-aware `{dialogue}` speaker attribution (`EWS`/`LS`/`O.S.`/`V.O.`/`PRE-LAP`/mid-line `[CAM]` cuts), generalized `"sound or non-verbal audio cue"` wording for `<...>` audio cues, up to `5` × `0–3` holistic `score` rubrics (conditionally including and dynamically tailoring `Audio & Dialogue`), the `9`-option `primary_failure_mode` `choice` diagnostic, the `scene_matches_script` **`Scene & Premise Match`** off-script gate, `1:1` Sub-State atomic `noul` probes, per-question mute/custom-question support, and a soft eligibility guard for empty or Audio-only scripts.
@@ -73,7 +67,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Verification & Engineering Notes
 - **Lazy-Loaded Chunks (`17`)**: Added `AuteurEvalView` alongside the existing `16` `React.lazy` chunks (`12` in `src/App.tsx`, `5` in `src/components/AiAssistantSidebar.tsx`).
-- **Verification Baseline**: Verified against `46` Vitest test files (`554` tests via `npm test`), strict TypeScript checking (`npm run lint` / `tsc --noEmit`), and Vite production bundling (`npm run build`).
+- **Verification Baseline**: Verified against `46` Vitest test files (`558` tests via `npm test`), strict TypeScript checking (`npm run lint` / `tsc --noEmit`), and Vite production bundling (`npm run build`).
 
 ---
 
