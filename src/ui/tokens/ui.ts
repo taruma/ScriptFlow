@@ -51,6 +51,8 @@ export const UI_TOKENS = {
       'px-4 py-2 bg-red-500 text-white rounded-xl text-xs font-semibold hover:bg-red-600 transition-colors active:scale-95 shadow-xs cursor-pointer whitespace-nowrap shrink-0',
     actionPill:
       'flex items-center gap-1.5 px-2.5 py-1.5 bg-surface hover:bg-surface-subtle text-text-body rounded-lg text-xs font-medium transition-colors active:scale-95 border border-border-main shadow-2xs cursor-pointer whitespace-nowrap shrink-0',
+    compactPill:
+      'inline-flex items-center gap-1 px-2 py-1 bg-surface hover:bg-surface-subtle text-text-body hover:text-text-main rounded-lg text-[11px] font-medium transition-colors active:scale-95 border border-border-main shadow-2xs cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-45 disabled:cursor-not-allowed',
     actionPillActive:
       'flex items-center gap-1.5 px-2.5 py-1.5 bg-btn-primary-bg text-btn-primary-text rounded-lg text-xs font-medium transition-colors active:scale-95 border border-btn-primary-bg shadow-2xs cursor-pointer whitespace-nowrap shrink-0',
     filePill:

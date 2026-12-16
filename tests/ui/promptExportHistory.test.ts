@@ -319,9 +319,9 @@ describe('promptExportHistory preset add/replace & downloads/backup', () => {
   });
 });
 
-describe('scriptLibraryDb promptExportHistory store (DB v5 + fallback clear unpinned)', () => {
-  it('declares DB version 5 with promptExportHistory store and index constants', () => {
-    expect(SCRIPT_LIBRARY_DB_VERSION).toBe(5);
+describe('scriptLibraryDb promptExportHistory store (DB v6 + fallback clear unpinned)', () => {
+  it('declares DB version 6 with promptExportHistory store and index constants', () => {
+    expect(SCRIPT_LIBRARY_DB_VERSION).toBe(6);
     expect(PROMPT_EXPORT_HISTORY_STORE_NAME).toBe('promptExportHistory');
     expect(PROMPT_EXPORT_HISTORY_CREATED_AT_INDEX).toBe('createdAt');
     expect(PROMPT_EXPORT_HISTORY_SCRIPT_KEY_INDEX).toBe('scriptSessionKey');

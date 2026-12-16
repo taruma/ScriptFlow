@@ -20,6 +20,7 @@ import {
   MAX_DECISIONS_PER_BATCH,
   type DecisionNoulAnswerLike,
   type DecisionsClientLike,
+  type NoulDecisionQuestionPayload,
   type QuickScanFindingItem,
   type QuickScanLensSummary,
   type QuickScanResult,
@@ -46,10 +47,16 @@ export {
   type BuiltQuickScanPayload,
   type CustomQuickScanRule,
   type GeminiDecisionModelId,
+  type ChoiceDecisionQuestionPayload,
+  type DecisionAnswerLike,
+  type DecisionChoiceAnswerLike,
   type DecisionNoulAnswerLike,
+  type DecisionQuestionPayload,
   type DecisionResponseLike,
+  type DecisionScoreAnswerLike,
   type DecisionsClientLike,
   type NoulDecisionQuestionPayload,
+  type ScoreDecisionQuestionPayload,
   type QuickScanFindingItem,
   type QuickScanLensSummary,
   type QuickScanQuestionMeta,
@@ -69,15 +76,23 @@ export {
   resolveQuickScanRules,
 } from './decisions/ruleEngine.ts';
 export {
+  aggregateBatchUsages,
   buildDecisionQuestionKey,
   buildEnrichedQuickScanText,
   buildQuickScanEscalationPrompt,
   buildQuickScanPayload,
+  chunkQuestionEntries,
   getDefaultSelectedAuditLenses,
 } from './decisions/payloadBuilder.ts';
 
+export function createDecisionsClient<Q = NoulDecisionQuestionPayload>(
+  apiKey: string
+): DecisionsClientLike<Q> {
+  return new GoogleGenAI({apiKey, apiVersion: 'v1beta'}) as unknown as DecisionsClientLike<Q>;
+}
+
 function defaultCreateDecisionsClient(apiKey: string): DecisionsClientLike {
-  return new GoogleGenAI({apiKey, apiVersion: 'v1beta'}) as unknown as DecisionsClientLike;
+  return createDecisionsClient<NoulDecisionQuestionPayload>(apiKey);
 }
 
 /**

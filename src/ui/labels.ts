@@ -1,6 +1,7 @@
 import {AI_LABELS} from './labels/ai.ts';
 import {DEBUG_LABELS} from './labels/debug.ts';
 import {EDITOR_LABELS} from './labels/editor.ts';
+import {EVAL_LABELS} from './labels/eval.ts';
 import {LIBRARY_LABELS} from './labels/library.ts';
 
 export {
@@ -19,4 +20,5 @@ export const UI_LABELS = {
   ...LIBRARY_LABELS,
   ...DEBUG_LABELS,
   ...AI_LABELS,
+  ...EVAL_LABELS,
 } as const;

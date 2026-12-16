@@ -9,6 +9,12 @@ import {
   type AiSessionRecord,
 } from './ai/sessionStore.ts';
 import {
+  sanitizeEvalHistoryRecord,
+  selectEvalHistoryToPrune,
+  sortEvalHistory,
+  type EvalHistoryRecord,
+} from './evalHistory.ts';
+import {
   sanitizePromptExportHistoryRecord,
   selectPromptExportHistoryToPrune,
   sortPromptExportHistory,
@@ -37,6 +43,9 @@ import {
   AI_SESSIONS_SCRIPT_KEY_INDEX,
   AI_SESSIONS_STORE_NAME,
   AI_SESSIONS_UPDATED_AT_INDEX,
+  EVAL_HISTORY_CREATED_AT_INDEX,
+  EVAL_HISTORY_SCRIPT_KEY_INDEX,
+  EVAL_HISTORY_STORE_NAME,
   PROMPT_EXPORT_HISTORY_CREATED_AT_INDEX,
   PROMPT_EXPORT_HISTORY_SCRIPT_KEY_INDEX,
   PROMPT_EXPORT_HISTORY_STORE_NAME,
@@ -64,13 +73,16 @@ import {
 } from './library/dbTypes.ts';
 import {
   clearFallbackAiSessionsStorage,
+  clearFallbackEvalHistoryStorage,
   clearFallbackPromptExportHistoryStorage,
   clearFallbackStorage,
   persistFallbackAiSessionsMap,
+  persistFallbackEvalHistoryMap,
   persistFallbackMap,
   persistFallbackPromptExportHistoryMap,
   persistFallbackSnapshotsMap,
   readFallbackAiSessionsMap,
+  readFallbackEvalHistoryMap,
   readFallbackMap,
   readFallbackPromptExportHistoryMap,
   readFallbackSnapshotsMap,
@@ -82,13 +94,16 @@ import {
   idbBulkDeleteReferenceAssets,
   idbBulkPut,
   idbBulkPutAiSessions,
+  idbBulkPutEvalHistory,
   idbBulkPutPromptExportHistory,
   idbBulkPutSnapshots,
   idbClearAll,
   idbClearSnapshotsForScript,
+  idbClearUnpinnedEvalHistory,
   idbClearUnpinnedPromptExportHistory,
   idbDelete,
   idbDeleteAiSession,
+  idbDeleteEvalHistoryRun,
   idbDeletePromptExportHistoryRun,
   idbDeleteReferenceAsset,
   idbDeleteSnapshot,
@@ -99,14 +114,17 @@ import {
   idbList,
   idbListAiSessions,
   idbListAllSnapshots,
+  idbListEvalHistory,
   idbListPromptExportHistory,
   idbListReferenceAssets,
   idbListSnapshots,
   idbPutAiSessionAndPrune,
+  idbPutEvalHistoryAndPrune,
   idbPutPromptExportHistoryAndPrune,
   idbPutSnapshotAndPrune,
   idbSaveReferenceAssetDedup,
   idbUpdateAiSessionMeta,
+  idbUpdateEvalHistoryMeta,
   idbUpdatePromptExportHistoryMeta,
   idbUpdateReferenceAssetMeta,
   idbUpdateSnapshot,
@@ -127,6 +145,9 @@ export {
   AI_SESSIONS_SCRIPT_KEY_INDEX,
   AI_SESSIONS_STORE_NAME,
   AI_SESSIONS_UPDATED_AT_INDEX,
+  EVAL_HISTORY_CREATED_AT_INDEX,
+  EVAL_HISTORY_SCRIPT_KEY_INDEX,
+  EVAL_HISTORY_STORE_NAME,
   PROMPT_EXPORT_HISTORY_CREATED_AT_INDEX,
   PROMPT_EXPORT_HISTORY_SCRIPT_KEY_INDEX,
   PROMPT_EXPORT_HISTORY_STORE_NAME,
@@ -206,6 +227,7 @@ export function createScriptLibraryStore(
   let fallbackSnapshotsMap: Map<string, ScriptSnapshot> | null = null;
   let fallbackAiSessionsMap: Map<string, AiSessionRecord> | null = null;
   let fallbackPromptHistoryMap: Map<string, PromptExportHistoryRecord> | null = null;
+  let fallbackEvalHistoryMap: Map<string, EvalHistoryRecord> | null = null;
   // Binary reference assets stay in memory only during fallback so localStorage quota is never exceeded
   let fallbackAssetsMap: Map<string, ReferenceAssetRecord> | null = null;
   let hasPendingFallbackData = false;
@@ -256,6 +278,13 @@ export function createScriptLibraryStore(
       fallbackPromptHistoryMap = readFallbackPromptExportHistoryMap(fallbackStorageKey);
     }
     return fallbackPromptHistoryMap;
+  };
+
+  const ensureFallbackEvalHistoryMap = (): Map<string, EvalHistoryRecord> => {
+    if (!fallbackEvalHistoryMap) {
+      fallbackEvalHistoryMap = readFallbackEvalHistoryMap(fallbackStorageKey);
+    }
+    return fallbackEvalHistoryMap;
   };
 
   const ensureFallbackAssetsMap = (): Map<string, ReferenceAssetRecord> => {
@@ -326,11 +355,22 @@ export function createScriptLibraryStore(
       }
     }
 
+    const evalHistoryToInspect = new Map<string, EvalHistoryRecord>();
+    for (const [id, run] of readFallbackEvalHistoryMap(fallbackStorageKey).entries()) {
+      evalHistoryToInspect.set(id, run);
+    }
+    if (fallbackEvalHistoryMap) {
+      for (const [id, run] of fallbackEvalHistoryMap.entries()) {
+        evalHistoryToInspect.set(id, run);
+      }
+    }
+
     if (
       scriptsToInspect.size === 0 &&
       snapshotsToInspect.size === 0 &&
       aiSessionsToInspect.size === 0 &&
-      promptHistoryToInspect.size === 0
+      promptHistoryToInspect.size === 0 &&
+      evalHistoryToInspect.size === 0
     ) {
       hasPendingFallbackData = false;
       return {mergedScripts: 0, mergedSnapshots: 0, mergedAiSessions: 0};
@@ -400,13 +440,26 @@ export function createScriptLibraryStore(
       }
     }
 
+    if (evalHistoryToInspect.size > 0) {
+      const existingEvalHistory = await idbListEvalHistory(db);
+      const existingEvalIds = new Set(existingEvalHistory.map((item) => item.id));
+      const evalToPut = Array.from(evalHistoryToInspect.values()).filter(
+        (item) => !existingEvalIds.has(item.id)
+      );
+      if (evalToPut.length > 0) {
+        await idbBulkPutEvalHistory(db, evalToPut);
+      }
+    }
+
     fallbackMap?.clear();
     fallbackSnapshotsMap?.clear();
     fallbackAiSessionsMap?.clear();
     fallbackPromptHistoryMap?.clear();
+    fallbackEvalHistoryMap?.clear();
     clearFallbackStorage(fallbackStorageKey);
     clearFallbackAiSessionsStorage(fallbackStorageKey);
     clearFallbackPromptExportHistoryStorage(fallbackStorageKey);
+    clearFallbackEvalHistoryStorage(fallbackStorageKey);
     hasPendingFallbackData = false;
 
     return {mergedScripts, mergedSnapshots, mergedAiSessions};
@@ -1137,6 +1190,126 @@ export function createScriptLibraryStore(
           }
           if (deletedCount > 0) {
             persistFallbackPromptExportHistoryMap(fallbackStorageKey, histMap);
+          }
+          return deletedCount;
+        }
+      );
+    },
+
+    async listEvalHistory(): Promise<EvalHistoryRecord[]> {
+      return runWithFallback(
+        (db) => idbListEvalHistory(db),
+        () => sortEvalHistory(Array.from(ensureFallbackEvalHistoryMap().values()))
+      );
+    },
+
+    async saveEvalHistoryRun(
+      record: EvalHistoryRecord,
+      options?: {maxAuto?: number}
+    ): Promise<EvalHistoryRecord> {
+      const sanitized = sanitizeEvalHistoryRecord(record);
+      if (!sanitized.id) {
+        throw new Error('Cannot store an EvalHistoryRecord with an empty id.');
+      }
+      let pruneIds: string[] = [];
+      if (typeof options?.maxAuto === 'number') {
+        const existing = await store.listEvalHistory();
+        const withoutCurrent = existing.filter((item) => item.id !== sanitized.id);
+        pruneIds = selectEvalHistoryToPrune([sanitized, ...withoutCurrent], options.maxAuto);
+      }
+      return runWithFallback(
+        (db) => idbPutEvalHistoryAndPrune(db, sanitized, pruneIds),
+        () => {
+          const evalMap = ensureFallbackEvalHistoryMap();
+          evalMap.set(sanitized.id, sanitized);
+          for (const pruneId of pruneIds) {
+            if (pruneId !== sanitized.id) {
+              evalMap.delete(pruneId);
+            }
+          }
+          persistFallbackEvalHistoryMap(fallbackStorageKey, evalMap);
+          hasPendingFallbackData = true;
+          return {...sanitized};
+        }
+      );
+    },
+
+    async bulkPutEvalHistory(records: readonly EvalHistoryRecord[]): Promise<EvalHistoryRecord[]> {
+      if (records.length === 0) return [];
+      const sanitized = records
+        .map((r) => sanitizeEvalHistoryRecord(r))
+        .filter((r) => r.id.length > 0);
+      if (sanitized.length === 0) return [];
+      return runWithFallback(
+        (db) => idbBulkPutEvalHistory(db, sanitized),
+        () => {
+          const evalMap = ensureFallbackEvalHistoryMap();
+          for (const item of sanitized) {
+            evalMap.set(item.id, item);
+          }
+          persistFallbackEvalHistoryMap(fallbackStorageKey, evalMap);
+          hasPendingFallbackData = true;
+          return sanitized.map((item) => ({...item}));
+        }
+      );
+    },
+
+    async updateEvalHistoryMeta(
+      id: string,
+      patch: {pinned?: boolean; takeLabel?: string}
+    ): Promise<EvalHistoryRecord | null> {
+      const cleanId = id.trim();
+      if (!cleanId) return null;
+      return runWithFallback(
+        (db) => idbUpdateEvalHistoryMeta(db, cleanId, patch),
+        () => {
+          const evalMap = ensureFallbackEvalHistoryMap();
+          const existing = evalMap.get(cleanId);
+          if (!existing) return null;
+          const next = sanitizeEvalHistoryRecord({
+            ...existing,
+            ...(patch.pinned !== undefined ? {pinned: patch.pinned} : {}),
+            ...(patch.takeLabel !== undefined ? {takeLabel: patch.takeLabel} : {}),
+          });
+          if (patch.pinned === false) {
+            delete next.pinned;
+          }
+          evalMap.set(cleanId, next);
+          persistFallbackEvalHistoryMap(fallbackStorageKey, evalMap);
+          hasPendingFallbackData = true;
+          return {...next};
+        }
+      );
+    },
+
+    async deleteEvalHistoryRun(id: string): Promise<void> {
+      const cleanId = id.trim();
+      if (!cleanId) return;
+      return runWithFallback(
+        (db) => idbDeleteEvalHistoryRun(db, cleanId),
+        () => {
+          const evalMap = ensureFallbackEvalHistoryMap();
+          if (evalMap.delete(cleanId)) {
+            persistFallbackEvalHistoryMap(fallbackStorageKey, evalMap);
+          }
+        }
+      );
+    },
+
+    async clearUnpinnedEvalHistory(): Promise<number> {
+      return runWithFallback(
+        (db) => idbClearUnpinnedEvalHistory(db),
+        () => {
+          const evalMap = ensureFallbackEvalHistoryMap();
+          let deletedCount = 0;
+          for (const [id, item] of evalMap.entries()) {
+            if (item.pinned !== true) {
+              evalMap.delete(id);
+              deletedCount += 1;
+            }
+          }
+          if (deletedCount > 0) {
+            persistFallbackEvalHistoryMap(fallbackStorageKey, evalMap);
           }
           return deletedCount;
         }

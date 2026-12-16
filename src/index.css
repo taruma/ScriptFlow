@@ -935,6 +935,69 @@
 
 /* Gliding pulse dot along active isolated Dimension Threads & single-object traces
    (native SVG <animateMotion>; automatically hidden when reduced motion is requested) */
+@keyframes auteurEvalBarRise {
+  from {
+    opacity: 0.25;
+    transform: scaleY(0.18);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes auteurEvalWidthFill {
+  from {
+    opacity: 0.35;
+    transform: scaleX(0.12);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes auteurEvalPipPop {
+  from {
+    opacity: 0;
+    transform: scaleY(0.25);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes auteurEvalLineDraw {
+  from {
+    stroke-dashoffset: 1000;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.auteur-eval-bar-rise {
+  transform-origin: bottom center;
+  animation: auteurEvalBarRise 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.auteur-eval-width-fill {
+  transform-origin: left center;
+  animation: auteurEvalWidthFill 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.auteur-eval-pip-pop {
+  transform-origin: bottom center;
+  animation: auteurEvalPipPop 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.auteur-eval-line-draw {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 0;
+  animation: auteurEvalLineDraw 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .auteur-graph-pulse-dot {
     display: none;
@@ -943,6 +1006,12 @@
   .auteur-top-view-tab,
   .auteur-top-view-tab-label {
     transition: none !important;
+  }
+  .auteur-eval-bar-rise,
+  .auteur-eval-width-fill,
+  .auteur-eval-pip-pop,
+  .auteur-eval-line-draw {
+    animation: none !important;
   }
 }
 

@@ -7,6 +7,7 @@ import {
   Braces,
   Check,
   ChevronDown,
+  ClipboardCheck,
   Code2,
   Copy,
   Eye,
@@ -30,7 +31,7 @@ import {UI_TOKENS} from '../ui/tokens/ui.ts';
 import {FileMenuDropdown} from './FileMenuDropdown.tsx';
 import {SettingsPopover} from './SettingsPopover.tsx';
 
-export type ViewMode = 'live' | 'source' | 'graph' | 'timeline' | 'export';
+export type ViewMode = 'live' | 'source' | 'graph' | 'timeline' | 'export' | 'eval';
 export type CopyFormatKind = 'plain' | 'tagless' | 'json';
 
 interface TopSlateBarProps {
@@ -412,6 +413,12 @@ export function TopSlateBar({
                   label: UI_LABELS.topBar.exportMode,
                   Icon: FileOutput,
                   iconClass: 'text-teal-500',
+                },
+                {
+                  mode: 'eval',
+                  label: UI_LABELS.topBar.evalMode,
+                  Icon: ClipboardCheck,
+                  iconClass: 'text-violet-500',
                 },
               ] as const
             ).map(({mode, label, Icon, iconClass}) => {

@@ -54,6 +54,7 @@ import {
 import {useDocumentMutations} from './ui/useDocumentMutations.ts';
 import {useGlobalEditorShortcuts} from './ui/useGlobalEditorShortcuts.ts';
 import {resolveNarrowWorkspaceState, useNarrowViewport} from './ui/useNarrowViewport.ts';
+import {useEvalSession} from './ui/useEvalSession.ts';
 import {usePromptExportSession} from './ui/usePromptExportSession.ts';
 import {useScriptLibrary} from './ui/useScriptLibrary.ts';
 import {useStableValue} from './ui/useStableValue.ts';
@@ -95,6 +96,11 @@ const AuteurTimelineView = lazy(() =>
 const AuteurExportView = lazy(() =>
   import('./components/export/AuteurExportView.tsx').then((mod) => ({
     default: mod.AuteurExportView,
+  }))
+);
+const AuteurEvalView = lazy(() =>
+  import('./components/eval/AuteurEvalView.tsx').then((mod) => ({
+    default: mod.AuteurEvalView,
   }))
 );
 
@@ -509,6 +515,13 @@ export default function App() {
     [doc, metadata, settings.lintRuleOverrides]
   );
   const stableAestheticTokens = useStableValue(metadata.aestheticTokens, stabilizeAestheticTokens);
+  const evalSession = useEvalSession({
+    doc,
+    metadata,
+    rawText,
+    sceneTitle,
+    scriptSessionKey: aiScriptSessionKey,
+  });
 
   const docRef = useRef(doc);
   useEffect(() => {
@@ -805,7 +818,9 @@ export default function App() {
           className={`flex-1 min-w-0 min-h-0 lg:h-full ${
             effectiveViewMode === 'source'
               ? 'lg:overflow-y-auto auteur-pane-scroll'
-              : effectiveViewMode === 'graph' || effectiveViewMode === 'export'
+              : effectiveViewMode === 'graph' ||
+                  effectiveViewMode === 'export' ||
+                  effectiveViewMode === 'eval'
                 ? 'h-[calc(100dvh-3rem)] overflow-hidden'
                 : 'lg:overflow-hidden'
           }`}
@@ -885,6 +900,22 @@ export default function App() {
                   setHasOpenedAi(true);
                   setIsAiOpen(true);
                 }}
+              />
+            </Suspense>
+          ) : effectiveViewMode === 'eval' ? (
+            <Suspense
+              fallback={
+                <div className="flex h-full w-full items-center justify-center bg-app text-xs font-medium text-text-muted">
+                  {UI_LABELS.eval.loadingView}
+                </div>
+              }
+            >
+              <AuteurEvalView
+                scriptSessionKey={aiScriptSessionKey}
+                evalSession={evalSession}
+                onSwitchToLive={handleSwitchToLive}
+                onJumpToTarget={handleJumpToAiTarget}
+                onToast={setToastMessage}
               />
             </Suspense>
           ) : (

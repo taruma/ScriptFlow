@@ -7,6 +7,12 @@ import {
   type AiSessionRecord,
 } from '../ai/sessionStore.ts';
 import {
+  isValidStoredEvalHistory,
+  sanitizeEvalHistoryRecord,
+  sortEvalHistory,
+  type EvalHistoryRecord,
+} from '../evalHistory.ts';
+import {
   isValidStoredPromptExportHistory,
   sanitizePromptExportHistoryRecord,
   sortPromptExportHistory,
@@ -32,6 +38,10 @@ export function getAiSessionsFallbackKey(storageKey: string | null): string | nu
 
 export function getPromptExportHistoryFallbackKey(storageKey: string | null): string | null {
   return storageKey ? `${storageKey}-prompt-export-history` : null;
+}
+
+export function getEvalHistoryFallbackKey(storageKey: string | null): string | null {
+  return storageKey ? `${storageKey}-eval-history` : null;
 }
 
 export function readFallbackMap(storageKey: string | null): Map<string, ScriptRecord> {
@@ -200,6 +210,55 @@ export function persistFallbackPromptExportHistoryMap(
 
 export function clearFallbackPromptExportHistoryStorage(storageKey: string | null): void {
   const key = getPromptExportHistoryFallbackKey(storageKey);
+  if (!key) return;
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Ignore storage removal failures
+  }
+}
+
+export function readFallbackEvalHistoryMap(
+  storageKey: string | null
+): Map<string, EvalHistoryRecord> {
+  const map = new Map<string, EvalHistoryRecord>();
+  const key = getEvalHistoryFallbackKey(storageKey);
+  if (!key) return map;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return map;
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return map;
+    for (const item of parsed) {
+      if (isValidStoredEvalHistory(item)) {
+        const clean = sanitizeEvalHistoryRecord(item);
+        map.set(clean.id, clean);
+      }
+    }
+  } catch {
+    // Ignore storage read/parse failures
+  }
+  return map;
+}
+
+export function persistFallbackEvalHistoryMap(
+  storageKey: string | null,
+  map: Map<string, EvalHistoryRecord>
+): void {
+  const key = getEvalHistoryFallbackKey(storageKey);
+  if (!key) return;
+  try {
+    const cleanList = sortEvalHistory(Array.from(map.values())).map((item) =>
+      sanitizeEvalHistoryRecord(item)
+    );
+    window.localStorage.setItem(key, JSON.stringify(cleanList));
+  } catch {
+    // Ignore storage quota or restricted environment errors
+  }
+}
+
+export function clearFallbackEvalHistoryStorage(storageKey: string | null): void {
+  const key = getEvalHistoryFallbackKey(storageKey);
   if (!key) return;
   try {
     window.localStorage.removeItem(key);

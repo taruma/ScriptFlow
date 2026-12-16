@@ -392,16 +392,16 @@ export function aggregateBatchUsages(
   return combined;
 }
 
-export function chunkQuestionEntries(
-  questions: Record<string, NoulDecisionQuestionPayload>,
+export function chunkQuestionEntries<T = NoulDecisionQuestionPayload>(
+  questions: Record<string, T>,
   maxPerBatch: number
-): Array<Record<string, NoulDecisionQuestionPayload>> {
+): Array<Record<string, T>> {
   const entries = Object.entries(questions);
   if (entries.length === 0) return [];
-  const batches: Array<Record<string, NoulDecisionQuestionPayload>> = [];
+  const batches: Array<Record<string, T>> = [];
   for (let i = 0; i < entries.length; i += maxPerBatch) {
     const slice = entries.slice(i, i + maxPerBatch);
-    batches.push(Object.fromEntries(slice));
+    batches.push(Object.fromEntries(slice) as Record<string, T>);
   }
   return batches;
 }
