@@ -9,7 +9,7 @@ export const APP_META = {
   name: 'ScriptFlow',
   descriptor: 'Auteur Script Editor & Scene Blueprint',
   tagline: 'Draft the World. Direct Every Beat.',
-  version: '1.5.0',
+  version: '1.5.1',
   specVersion: '0.4.0',
   shortMark: 'S',
   untitledScene: 'Untitled Scene',

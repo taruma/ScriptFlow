@@ -10,10 +10,10 @@
 </div>
 
 <p align="center">
-  <a href="docs/release/v1.5.0.md"><img src="https://img.shields.io/badge/version-1.5.0-blue.svg?style=flat-square" alt="ScriptFlow v1.5.0" /></a>
+  <a href="docs/release/v1.5.1.md"><img src="https://img.shields.io/badge/version-1.5.1-blue.svg?style=flat-square" alt="ScriptFlow v1.5.1" /></a>
   <a href="docs/GRAMMAR_CONTRACT.md"><img src="https://img.shields.io/badge/Auteur_Script-v0.4.0-emerald.svg?style=flat-square" alt="Auteur Script v0.4.0" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-yellow.svg?style=flat-square" alt="License MIT" /></a>
-  <a href="#for-developers--contributors"><img src="https://img.shields.io/badge/tests-558%20passed-brightgreen.svg?style=flat-square" alt="Vitest 558 Passed" /></a>
+  <a href="#for-developers--contributors"><img src="https://img.shields.io/badge/tests-560%20passed-brightgreen.svg?style=flat-square" alt="Vitest 560 Passed" /></a>
 </p>
 
 <p align="center">
@@ -95,7 +95,7 @@ Audio: soft refrigerator hum, distant rain pattering on window glass
 | **Optional Music** | `(music cue)` | `(warm solo cello)` |
 | **Optional On-Screen Text** | `【text】` | `【3:14 AM】` |
 
-> Don't worry about memorizing tags—**Live Mode** gives you structured cards, inline highlighting, and `->` / `Enter` shortcuts as you type, plus **6 built-in example scripts** you can fork and learn from. When you want the complete specification, see the [**Glossary**](docs/GLOSSARY.md) and [**Grammar Contract**](docs/GRAMMAR_CONTRACT.md).
+> Don't worry about memorizing tags—**Live Mode** gives you structured cards, inline highlighting, and `->` / `Enter` shortcuts as you type, plus **15 forkable example families (20 scripts)** you can remix and learn from. When you want the complete specification, see the [**Glossary**](docs/GLOSSARY.md) and [**Grammar Contract**](docs/GRAMMAR_CONTRACT.md).
 
 ---
 
@@ -140,7 +140,7 @@ Drop in a generated video clip and evaluate how faithfully it followed your **Au
 
 ## Built-In Safety Nets & Optional Extras
 
-- **6 Forkable Example Scripts:** Explore *The Grand Continental*, *Simit and River Pebbles*, *Cappadocia Balloon Panic*, *Robert's Machu Picchu Trail Dispatch*, *Three Years Late*, and *Frequency Over Force*—click **Fork to Edit** to remix any scene.
+- **15 Forkable Example Families (20 Scripts):** Explore *Halfway Up*, *Edges in the Wind*, *The Grand Continental*, *Past the Laundry Line*, *Museum Heist*, *Catch Me If You Clay*, multi-part **Video Continuation** series (*No Taste*, *Under the Glass*), and **Vector Film Extras**—click **Fork to Edit** to remix any scene, or **Watch Clip** where available.
 - **Deterministic Continuity Linter:** Quietly flags common pitfalls like confusing screen directions (`stage-left` vs. `frame-left`), camera redefinition drift, or unresolved dialogue lines before you export.
 - **Local Script Library & Version History:** Organize drafts into folders and tags, press `⌘K` / `Ctrl+K` to jump between scripts, and inspect automatic snapshots or a visual **Lineage Map** whenever you branch a scene.
 - **Optional AI Co-Writer (Bring Your Own Gemini Key):** Connect your own Gemini API key (stored strictly in your browser) to brainstorm in **Plan** (with interactive clarifying questions), draft or edit in **Write** (with hover-to-diff margin previews), and run fast **Quick Scan** or deep reviews in **Audit**.
@@ -183,7 +183,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000` in your browser, open any of the **6 example scripts** (or start a fresh scene), and start writing.
+Open `http://localhost:3000` in your browser, explore any of the **15 curated example families (20 scripts)** (or start a fresh scene), and start writing.
 
 ### Privacy & Backups
 - **100% browser-local:** Your scripts, snapshots, reference assets, and preferences stay in browser `IndexedDB` and `localStorage`—no backend required.
@@ -213,7 +213,7 @@ Open `http://localhost:3000` in your browser, open any of the **6 example script
 <summary><strong>🛠️ Expand technical details, commands, architecture, JSON IR, and full documentation map</strong></summary>
 
 ### Version Separation
-- **ScriptFlow Application (`v1.5.0`):** Tracks the editor UI, Graph View, Timeline View, Prompt Export Studio, Video Evaluation (`Eval`), local Library & Version History, and BYOK AI Assistant in `package.json`, [`CHANGELOG.md`](CHANGELOG.md), and [`docs/release/v1.5.0.md`](docs/release/v1.5.0.md).
+- **ScriptFlow Application (`v1.5.1`):** Tracks the editor UI, Graph View, Timeline View, Prompt Export Studio, Video Evaluation (`Eval`), local Library & Version History, and BYOK AI Assistant in `package.json`, [`CHANGELOG.md`](CHANGELOG.md), and [`docs/release/v1.5.1.md`](docs/release/v1.5.1.md).
 - **Auteur Script Specification (`v0.4.0` — Locked):** Tracks the canonical inline syntax, deterministic Script Supervisor linter, and programmatic JSON IR schema (`AUTEUR_IR_SCHEMA_VERSION = "0.4.0"`) separately in [`docs/SPEC_CHANGELOG.md`](docs/SPEC_CHANGELOG.md).
 
 ### Available Commands
@@ -221,7 +221,7 @@ Open `http://localhost:3000` in your browser, open any of the **6 example script
 | Command | Task | Description |
 | :--- | :--- | :--- |
 | `npm run dev` | **Local Studio** | Starts Vite development server at `http://localhost:3000` |
-| `npm test` | **Unit Test Suite** | Runs `558` deterministic tests across `46` files via Vitest |
+| `npm test` | **Unit Test Suite** | Runs `560` deterministic tests across `47` files via Vitest |
 | `npm run lint` | **Type Check** | Runs strict TypeScript type-checking (`tsc --noEmit`) |
 | `npm run build` | **Typecheck & Bundle** | Runs `tsc --noEmit && vite build` to emit `dist/` |
 | `npm run preview` | **Preview Build** | Serves the production Vite build locally |
@@ -243,19 +243,20 @@ graph TD
 * **UI & Styling:** [React 19](https://react.dev/), [Tailwind CSS v4](https://tailwindcss.com/), [Lucide React](https://lucide.dev/), [Vite 8](https://vite.dev/)
 * **Graph View & Drag-and-Drop:** [React Flow (`@xyflow/react`)](https://reactflow.dev/) (`v13`), [`@dnd-kit`](https://dndkit.com/)
 * **Optional AI Runtime (BYOK):** [`@google/genai`](https://github.com/googleapis/js-genai) (Interactions API, `v1beta` Decisions API, Files API)
-* **Local Persistence & Testing:** Browser IndexedDB + `localStorage`, [Vitest](https://vitest.dev/) (`558` tests across `46` files)
+* **Local Persistence & Testing:** Browser IndexedDB + `localStorage`, [Vitest](https://vitest.dev/) (`560` tests across `47` files)
 
 ### Full Documentation Sitemap
 
 | Document | Purpose |
 |---|---|
+| [`docs/release/v1.5.1.md`](docs/release/v1.5.1.md) | **ScriptFlow `v1.5.1`** release notes (AI Sidebar & Settings fixes, curated `0.4.0-k12` examples & Studio `Watch Clip` links). |
 | [`docs/release/v1.5.0.md`](docs/release/v1.5.0.md) | **ScriptFlow `v1.5.0`** release notes (Video Evaluation `Eval` View, Multi-Key BYOK & `gemini-decision-2`, Folder Styles, Multi-`[CAM]` Timeline, `scene_continuation` `0.4.0-k11`). |
 | [`docs/release/v1.4.0.md`](docs/release/v1.4.0.md) | **ScriptFlow `v1.4.0`** release notes (3-Column Prompt Export Studio, Library Topology & Family Archive, `drone_pov`, Craft Pack `0.4.0-k10`). |
 | [`docs/release/v1.3.0.md`](docs/release/v1.3.0.md) | **ScriptFlow `v1.3.0`** release notes (Temporal Score Timeline View, AI & Studio Usage Dashboard, Context Profiles, Timestamps, Named Cameras). |
 | [`docs/release/v1.2.0.md`](docs/release/v1.2.0.md) | **ScriptFlow `v1.2.0`** release notes (3-Pane Library & Archive, Asset Library, `Plan · Write · Audit`, 7-Tool Harness, Attachments & Cache Telemetry). |
 | [`docs/release/v1.1.0.md`](docs/release/v1.1.0.md) | **ScriptFlow `v1.1.0`** release notes (AI Session History, Cache-Stable 3-Zone Prompts, Stepped `ask_question`, URL Deep-Linking). |
 | [`docs/release/v1.0.0.md`](docs/release/v1.0.0.md) | **ScriptFlow `v1.0.0`** initial release notes, feature overview, and verification summary. |
-| [`CHANGELOG.md`](CHANGELOG.md) | Keep-a-Changelog application release history (`v1.5.0`). |
+| [`CHANGELOG.md`](CHANGELOG.md) | Keep-a-Changelog application release history (`v1.5.1`). |
 | [`AGENTS.md`](AGENTS.md) | Operational engineering contract, architectural invariants, extension recipes, and Definition of Done. |
 | [`docs/SPEC_CHANGELOG.md`](docs/SPEC_CHANGELOG.md) | Version history for the Auteur Script `v0.4.0` grammar, linter, and JSON IR specification. |
 | [`docs/GLOSSARY.md`](docs/GLOSSARY.md) | Authoritative Auteur Script vocabulary (`Macro-Block`, `Macro-State`, `Sub-State`, `Sub-State Tag`, inline `[BLOCK]`) mapped to `src/core/types.ts`. |
@@ -282,7 +283,7 @@ graph TD
 * **Attribution**: If ScriptFlow inspires your writing, toolmaking, or cinema study, a shout-out or link back to [github.com/taruma/ScriptFlow](https://github.com/taruma/ScriptFlow) is always appreciated!
 
 > [!WARNING]
-> **Vibe-Coded Disclaimer**: This software was built through exploratory AI-assisted pair programming and rapid iterations. While backed by 558 unit tests and strict TypeScript checks, always back up important scripts (via `File ▾ → Backup All Scripts`).
+> **Vibe-Coded Disclaimer**: This software was built through exploratory AI-assisted pair programming and rapid iterations. While backed by 560 unit tests and strict TypeScript checks, always back up important scripts (via `File ▾ → Backup All Scripts`).
 
 ---
 

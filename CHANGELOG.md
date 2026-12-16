@@ -5,12 +5,16 @@ All notable changes to the **ScriptFlow** application (**Auteur Script Editor & 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 > **Versioning Scope Note**
-> - This file tracks **ScriptFlow application releases** (`1.5.0` in `package.json`).
+> - This file tracks **ScriptFlow application releases** (`1.5.1` in `package.json`).
 > - Changes to the platform- and model-agnostic **Auteur Script (`v0.4.0`)** canonical inline grammar, deterministic Script Supervisor linter, and programmatic JSON IR specification are tracked separately in [`docs/SPEC_CHANGELOG.md`](docs/SPEC_CHANGELOG.md).
 
 ---
 
 ## [Unreleased]
+
+---
+
+## [1.5.1] - 2026-12-17
 
 ### Changed
 - **Curated `0.4.0-k12` Bundled Examples, Declarative Skill Attachments & `Watch Clip` Links (`src/data/examples/`, `src/services/knowledge/protocol.ts`, `src/components/LibraryPreviewPane.tsx`)**:
@@ -23,6 +27,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Removed three misplaced `skippedCloudPreSendFiles = useMemo(...)` calls (inside the attachment-lightbox `useEffect`, after the `if (!isOpen || !previewComposedContext) return null;` early return, and inside `chat.messages.map(...)`) and hoisted a single unconditional `useMemo` above the early return—fixing the React `"Rendered more hooks than during the previous render"` crash whenever submitting a prompt or toggling the sidebar.
 - **Flexible-Height `AiSettingsModal` Layout (`src/components/AiSettingsModal.tsx`, `tests/ui/aiSettings.test.ts`)**:
   - Replaced the fixed `h-[min(668px,90dvh)]` modal height and `h-full min-h-0` grid/column constraints with a flexible `max-h-[90dvh]` frame, stacked `grid-cols-1 md:...` narrow-viewport fallback, and a `max-h-[260px]` bound on the `min-h-[132px]` saved-keys list—preventing the **Gemini API Keys (BYOK)** `Browser-local only` / `Session only` footer from overflowing into **Display & Diagnostics** when split-routing notices or multiple keys are present.
+
+### Verification & Engineering Notes
+- **Verification Baseline**: Verified against `47` Vitest test files (`560` tests via `npm test`), strict TypeScript checking (`npm run lint` / `tsc --noEmit`), and Vite production bundling (`npm run build`, `17` lazy-loaded chunks).
 
 ---
 

@@ -1,11 +1,11 @@
 # AGENTS.md — ScriptFlow Engineering Contract
 
-This document is the operational Single Source of Truth (SSOT) for AI agents and engineers maintaining **ScriptFlow (`v1.5.0`)** — the Auteur Script Editor & Scene Blueprint (`Auteur Script v0.4.0` Canonical Inline Syntax, 100% platform- and model-agnostic).
+This document is the operational Single Source of Truth (SSOT) for AI agents and engineers maintaining **ScriptFlow (`v1.5.1`)** — the Auteur Script Editor & Scene Blueprint (`Auteur Script v0.4.0` Canonical Inline Syntax, 100% platform- and model-agnostic).
 
 ### Canonical Workspace Documentation (`docs/` & Root)
 - **`README.md`**: Project overview, feature tour, quick start, architecture highlights, and documentation map.
-- **`CHANGELOG.md`**: User-facing application release history (Keep a Changelog format, tracking **ScriptFlow `v1.5.0`** releases and engineering milestones).
-- **`docs/release/v1.5.0.md`** *(and `docs/release/v1.4.0.md`, `v1.3.0.md`, `v1.2.0.md`, `v1.1.0.md`, `v1.0.0.md`)*: Formatted `v1.5.0` through `v1.0.0` release notes (`ScriptFlow v1.5.0` / `Auteur Script v0.4.0`).
+- **`CHANGELOG.md`**: User-facing application release history (Keep a Changelog format, tracking **ScriptFlow `v1.5.1`** releases and engineering milestones).
+- **`docs/release/v1.5.1.md`** *(and `docs/release/v1.5.0.md`, `v1.4.0.md`, `v1.3.0.md`, `v1.2.0.md`, `v1.1.0.md`, `v1.0.0.md`)*: Formatted `v1.5.1` through `v1.0.0` release notes (`ScriptFlow v1.5.1` / `Auteur Script v0.4.0`).
 - **`docs/GLOSSARY.md`**: Authoritative Auteur Script vocabulary (explicit disambiguation of **Macro-Block**, **Macro-State**, **Sub-State**, **Sub-State Tag**, and inline `[BLOCK]`, plus all 27 grounded framework terms mapped to `src/core/types.ts`). **Read first** when interpreting user domain terminology.
 - **`docs/GRAMMAR_CONTRACT.md`**: Locked `v0.4.0` regexes, parsing edge cases, Tagless export rules, and deterministic linter contracts.
 - **`docs/SCRIPT_SUPERVISOR_AUDIT_RULES.md`**: Human-readable checklist of all 4 Scene Topologies, all 4 live deterministic linter rules, all 5 Script Supervisor Audit Lenses (`Lens 1`–`Lens 5`), temporal calibration, and pass/fail examples.
@@ -127,7 +127,7 @@ Before concluding any task, update every affected doc and test suite mapped belo
 ### Verification Commands (All Must Exit `0`)
 
 ```bash
-npm test          # Runs the Vitest unit suite across tests/core/ and tests/ui/ (46 files, 558 tests)
+npm test          # Runs the Vitest unit suite across tests/core/ and tests/ui/ (47 files, 560 tests)
 npm run lint      # Runs strict TypeScript type-checking (tsc --noEmit)
 npm run build     # Runs tsc --noEmit && vite build
 ```
