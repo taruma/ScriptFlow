@@ -3,6 +3,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {describe, expect, it} from 'vitest';
 import {EvalHistoryModal} from '../../src/components/eval/EvalHistoryModal.tsx';
 import {EvalLeftPane} from '../../src/components/eval/EvalLeftPane.tsx';
+import {EvalResultsGuideModal} from '../../src/components/eval/EvalResultsGuideModal.tsx';
 import {EvalRightPane} from '../../src/components/eval/EvalRightPane.tsx';
 import {
   buildEvalReport,
@@ -448,6 +449,7 @@ describe('evalHistory codec & IndexedDB v6 store', () => {
         onToggleMuteQuestion: () => {},
         onToggleMuteCategory: () => {},
         onToggleMuteTrack: () => {},
+        onOpenResultsGuide: () => {},
         onOpenAddCustomQuestion: () => {},
         onEditCustomQuestion: () => {},
         onDeleteCustomQuestion: () => {},
@@ -469,6 +471,7 @@ describe('evalHistory codec & IndexedDB v6 store', () => {
         onToggleMuteQuestion: () => {},
         onToggleMuteCategory: () => {},
         onToggleMuteTrack: () => {},
+        onOpenResultsGuide: () => {},
         onOpenAddCustomQuestion: () => {},
         onEditCustomQuestion: () => {},
         onDeleteCustomQuestion: () => {},
@@ -478,6 +481,8 @@ describe('evalHistory codec & IndexedDB v6 store', () => {
     );
     expect(checklistHtml).toContain('[VFX]');
     expect(checklistHtml).toContain('[TRANS]');
+    expect(resultsHtml).toContain('Primary Failure Mode');
+    expect(resultsHtml).toContain('Adherence Scorecards (0–3)');
     expect(resultsHtml).toContain('Probability Distribution');
     expect(resultsHtml).toContain('Temporal Drift');
     expect(resultsHtml).toContain('Execution Signal Matrix');
@@ -488,5 +493,94 @@ describe('evalHistory codec & IndexedDB v6 store', () => {
     expect(resultsHtml).toContain('[VFX]');
     expect(resultsHtml).toContain('[ENV]');
     expect(resultsHtml).toContain('Regressed');
+    expect(resultsHtml).toContain('Reset View');
+    expect(resultsHtml).toContain('How to Read');
+
+    const modifiedLayoutResultsHtml = renderToStaticMarkup(
+      createElement(EvalRightPane, {
+        compiled: richCompiled,
+        currentScriptHash: richRun.scriptHash,
+        customQuestions: [],
+        rightTab: 'results',
+        onChangeRightTab: () => {},
+        activeRun: richRun,
+        deltaSummary: delta,
+        beatStartSecByMoment: new Map([[1, 0], [2, 3]]),
+        hasVideoMounted: false,
+        isLayoutModified: true,
+        onResetLayout: () => {},
+        onToggleMuteQuestion: () => {},
+        onToggleMuteCategory: () => {},
+        onToggleMuteTrack: () => {},
+        onOpenResultsGuide: () => {},
+        onOpenAddCustomQuestion: () => {},
+        onEditCustomQuestion: () => {},
+        onDeleteCustomQuestion: () => {},
+        onSeekVideo: () => {},
+        onJumpToTarget: () => {},
+      })
+    );
+    expect(modifiedLayoutResultsHtml).toContain('border-violet-500/45');
+    expect(leftPaneHtml).not.toContain('Adherence Scorecards (0–3)');
+    expect(leftPaneHtml).toContain('Take 1');
+    expect(leftPaneHtml).toContain('75%');
+    expect(leftPaneHtml).toContain('Recent Runs');
+    expect(leftPaneHtml).toContain('bridge.mp4');
+
+    const guideHtml = renderToStaticMarkup(
+      createElement(EvalResultsGuideModal, {isOpen: true, onClose: () => {}})
+    );
+    expect(guideHtml).toContain('How to Read Evaluation Results');
+    expect(guideHtml).toContain('Probability Score (p)');
+    expect(guideHtml).toContain('0.70 – 1.00');
+    expect(guideHtml).toContain('Temporal Drift');
+    expect(guideHtml).toContain('Diagnostic Inspector');
+
+    const crossScriptLeftHtml = renderToStaticMarkup(
+      createElement(EvalLeftPane, {
+        compiled,
+        prefs: {
+          resolution: 'medium',
+          muteAudio: false,
+          mutedQuestionKeys: [],
+          customQuestions: [],
+          baselineRunId: null,
+          updatedAt: 0,
+        },
+        hasApiKey: true,
+        activeKeyLabel: 'Eval Free Key',
+        onOpenAiSettings: () => {},
+        onSwitchToLive: () => {},
+        videoRef: {current: null},
+        videoFile: null,
+        videoObjectUrl: null,
+        activeVideoCache: null,
+        onSelectVideoFile: () => {},
+        onClearVideoFile: () => {},
+        onLoadedVideoDuration: () => {},
+        onSetResolution: () => {},
+        onSetMuteAudio: () => {},
+        takeLabel: '',
+        onChangeTakeLabel: () => {},
+        status: 'idle',
+        stage: null,
+        errorMessage: null,
+        onRunEval: () => {},
+        onCancelEval: () => {},
+        historyRuns: [],
+        allHistoryRuns: [run2],
+        activeRun: null,
+        baselineRun: null,
+        deltaSummary: null,
+        onSelectRun: () => {},
+        onChangeBaselineRunId: () => {},
+        onOpenHistory: () => {},
+        onOpenTrace: () => {},
+        onExportRunJson: () => {},
+      })
+    );
+    expect(crossScriptLeftHtml).toContain('Recent Runs (Other Scripts)');
+    expect(crossScriptLeftHtml).toContain('Take 2');
+    expect(crossScriptLeftHtml).toContain('bridge.mp4');
   });
 });

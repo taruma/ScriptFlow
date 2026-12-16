@@ -60,8 +60,15 @@ export const EVAL_LABELS = {
       runEvaluating: (count: number) => `Evaluating ${count} checks…`,
       cancelButton: 'Cancel',
       historyButton: (count: number) => `History (${count})`,
+      recentHistoryTitle: 'Recent Runs',
+      recentHistoryCrossScriptTitle: 'Recent Runs (Other Scripts)',
+      recentHistoryAllLink: (count: number) => `View all (${count})`,
+      recentHistoryActiveBadge: 'Active',
+      recentHistoryBaselineBadge: 'Base',
       baselineSelectLabel: 'Compare vs',
       baselineNoneOption: 'No baseline comparison',
+      baselineOptionLabel: (takeLabel: string, fileName: string, time: string) =>
+        `${takeLabel} · ${fileName} (${time})`,
       traceButton: 'Spec & Trace',
       exportJsonButton: 'Export JSON',
       customQuestionButton: '+ Custom Question',
@@ -94,6 +101,11 @@ export const EVAL_LABELS = {
       filterFailed: 'Fail (<0.40)',
       filterRegressed: 'Regressed',
       filterCustom: 'Custom',
+      resetViewButton: 'Reset View',
+      resetViewTitle:
+        'Reset filters, matrix mode, inspector focus, collapsed panels, and sidebar/video layout',
+      guideButton: 'How to Read',
+      guideButtonTitle: 'Explain scores, charts, matrix signals, and baselines',
       noResultsTitle: 'Ready to evaluate',
       noResultsBody:
         'Attach a generated video on the left, review or mute compiled questions in Checklist, and click Run Eval.',
@@ -138,6 +150,21 @@ export const EVAL_LABELS = {
         `Early ${earlyPct}% → Late ${latePct}%`,
       telemetrySlopeLabel: (slope: string) => `${slope}/moment`,
       telemetryBaselineLegend: 'Baseline',
+      tooltipMeanStd:
+        'Mean probability (μ) and standard deviation (σ) across all active Yes/No checks (0.00–1.00).',
+      tooltipModelConf:
+        'Model decisiveness |2p − 1|: near 100% = strong certainty (close to 0.00 or 1.00); near 0% = uncertain (~0.50).',
+      tooltipBimodal:
+        'Matrix tiles containing both passing (≥0.70) and failing (<0.40) Sub-State checks.',
+      tooltipHistogramThresholds:
+        'Dashed cutoffs show 0.40 Fail threshold (left) and 0.70 Pass threshold (right).',
+      tooltipTemporalDrift:
+        'Chronological adherence trajectory from Moment 1 to Moment N; negative slope signals late-clip decay.',
+      tooltipModeAvg: 'Show mean probability (p) per Track × Moment tile.',
+      tooltipModeMin:
+        'Show worst (minimum) Sub-State probability per tile to expose masked failures.',
+      tooltipModeDelta: 'Show probability change (Δ) relative to the selected Baseline run.',
+      tooltipClipFlow: 'Per-moment average adherence across all active tracks.',
       stagingStripTitle: 'Staging Foundations (Scene-Wide)',
       stagingSubtitle: 'Global Lookbook, Logic, and Continuity invariants checked across the full clip',
       stagingGroupLabels: {
@@ -159,6 +186,9 @@ export const EVAL_LABELS = {
       matrixEmptyCellTitle: 'No checks in this moment',
       matrixSplitBadge: 'Split pass/fail inside tile',
       customResultsTitle: 'Custom Questions',
+      summarySectionTitle: 'Verdict & Scorecards',
+      summaryToggleAria: 'Toggle verdict and scorecards',
+      summaryAlternativesLabel: 'Top alternatives',
       telemetrySummaryTitle: 'Telemetry & Drift',
       telemetryToggleAria: 'Toggle telemetry overview',
       stagingToggleAria: 'Toggle staging foundations',
@@ -175,6 +205,92 @@ export const EVAL_LABELS = {
       seekVideoDisabledTitle: 'Attach a local video clip in the left pane to seek playback',
       jumpToLiveButton: 'Jump to Live',
       noMatchFilter: 'No checks match the active filter.',
+    },
+    resultsGuideModal: {
+      title: 'How to Read Evaluation Results',
+      subtitle: 'Understanding probability scores, telemetry charts, matrix tiles, and baselines',
+      closeButton: 'Close',
+      bandsTitle: '1. Probability Score (p) & Model Confidence',
+      bandsIntro:
+        'Every Sub-State and Staging probe returns a continuous probability p from 0.00 to 1.00 based on what appears in the attached video clip.',
+      bands: [
+        {
+          id: 'pass',
+          range: '0.70 – 1.00',
+          name: 'Pass',
+          detail: 'Clear visual or audio match to the script instruction.',
+        },
+        {
+          id: 'partial',
+          range: '0.40 – 0.69',
+          name: 'Borderline',
+          detail: 'Partial, ambiguous, or inconsistent match — inspect details.',
+        },
+        {
+          id: 'fail',
+          range: '0.00 – 0.39',
+          name: 'Fail',
+          detail: 'Missing, contradicted, or ignored instruction.',
+        },
+      ],
+      confNote:
+        'Model Conf % measures decisiveness |2p − 1|: values near 100% mean the evaluator saw decisive pass/fail evidence, while values near 0% (p ≈ 0.50) indicate ambiguous frames.',
+      verdictTitle: '2. Scene Match Gate, Verdict & Scorecards (0–3)',
+      verdictItems: [
+        {
+          label: 'Scene Match Gate',
+          text: 'Sanity check confirming the clip matches your script’s setting, premise, and characters. Below 40% triggers Off-Script / Wrong Clip.',
+        },
+        {
+          label: 'Primary Failure Mode',
+          text: 'Root diagnostic classification with confidence % and top 2 runner-up probabilities.',
+        },
+        {
+          label: 'Adherence Scorecards (0–3)',
+          text: 'Five holistic craft rubrics judging overall coherence. Because rubrics weigh overall storytelling rather than strict probe counts, a 0–3 score can differ slightly from the % pass rate.',
+        },
+      ],
+      telemetryTitle: '3. Telemetry & Drift Charts',
+      telemetryItems: [
+        {
+          label: 'μ ± σ (Mean & Spread)',
+          text: 'Average probability across all active probes plus how tightly scores cluster.',
+        },
+        {
+          label: 'Probability Distribution',
+          text: '10-bin histogram from 0.0 to 1.0 with dashed Fail (0.40) and Pass (0.70) cutoff lines.',
+        },
+        {
+          label: 'Temporal Drift (M1 → Mn)',
+          text: 'Moment-by-moment curve comparing Early % vs Late % and linear slope/moment. Negative slopes indicate prompt drift or memory decay later in the clip. A dashed ghost line marks your Baseline run.',
+        },
+      ],
+      matrixTitle: '4. Staging vs. Execution Signal Matrix',
+      matrixItems: [
+        {
+          label: 'Staging Foundations',
+          text: 'Scene-wide [AESTHETIC] lookbook specs, Logic rules, and Continuity invariants checked across the whole clip.',
+        },
+        {
+          label: 'Dynamic Tracks & LINK',
+          text: 'Core tracks (CAM, ACT, AUDIO), dynamic [TAG] tracks ([ENV], [VFX], [TRANS], etc.) generated only when present in your script, and LINK continuity bridges between moments.',
+        },
+        {
+          label: 'Tile Dots & Mixed Cells',
+          text: 'Each dot inside a tile is one Sub-State probe. An amber ring means mixed pass/fail Sub-States inside the same tile — switch to Worst (min) to surface hidden failures immediately.',
+        },
+      ],
+      triageTitle: '5. Interactive Triage & Baseline Comparison',
+      triageItems: [
+        {
+          label: 'Diagnostic Inspector',
+          text: 'Click any Staging pill, Track label, Moment header, or Matrix tile to focus the right-hand Inspector, then click Seek to scrub the video or Jump to Live to revise the source line.',
+        },
+        {
+          label: 'Compare vs & Regressed',
+          text: 'Choose a previous run under Compare vs in the left sidebar to unlock ±Δ badges, the Δ Base matrix view, and the Regressed filter chip (Δ ≤ −0.05).',
+        },
+      ],
     },
     customModal: {
       addTitle: 'Add Custom Eval Question',

@@ -28,6 +28,8 @@ interface EvalExecutionMatrixProps {
   beatStartSecByMoment: ReadonlyMap<number, number>;
   selectedTrackId: string | null;
   selectedMomentNumber: number | null;
+  heatmapMode?: EvalHeatmapMode;
+  onChangeHeatmapMode?: (mode: EvalHeatmapMode) => void;
   inspectorCollapsed?: boolean;
   onOpenInspector?: () => void;
   onSelectTrack: (trackId: string) => void;
@@ -43,6 +45,8 @@ export function EvalExecutionMatrix({
   beatStartSecByMoment,
   selectedTrackId,
   selectedMomentNumber,
+  heatmapMode: controlledHeatmapMode,
+  onChangeHeatmapMode,
   inspectorCollapsed = false,
   onOpenInspector,
   onSelectTrack,
@@ -51,9 +55,11 @@ export function EvalExecutionMatrix({
   matchesItemFilter,
 }: EvalExecutionMatrixProps) {
   const labels = UI_LABELS.eval.results;
-  const [heatmapMode, setHeatmapMode] = useState<EvalHeatmapMode>('avg');
+  const [uncontrolledHeatmapMode, setUncontrolledHeatmapMode] = useState<EvalHeatmapMode>('avg');
   const [hoveredCell, setHoveredCell] = useState<EvalTrackMomentCell | null>(null);
 
+  const heatmapMode = controlledHeatmapMode ?? uncontrolledHeatmapMode;
+  const setHeatmapMode = onChangeHeatmapMode ?? setUncontrolledHeatmapMode;
   const effectiveMode: EvalHeatmapMode =
     heatmapMode === 'delta' && !deltaSummary ? 'avg' : heatmapMode;
 
@@ -143,6 +149,7 @@ export function EvalExecutionMatrix({
             <button
               type="button"
               onClick={() => setHeatmapMode('avg')}
+              title={labels.tooltipModeAvg}
               className={
                 effectiveMode === 'avg'
                   ? UI_TOKENS.button.segmentedCompactItemActive
@@ -154,6 +161,7 @@ export function EvalExecutionMatrix({
             <button
               type="button"
               onClick={() => setHeatmapMode('min')}
+              title={labels.tooltipModeMin}
               className={
                 effectiveMode === 'min'
                   ? UI_TOKENS.button.segmentedCompactItemActive
@@ -166,6 +174,7 @@ export function EvalExecutionMatrix({
               <button
                 type="button"
                 onClick={() => setHeatmapMode('delta')}
+                title={labels.tooltipModeDelta}
                 className={
                   effectiveMode === 'delta'
                     ? UI_TOKENS.button.segmentedCompactItemActive
@@ -181,7 +190,7 @@ export function EvalExecutionMatrix({
             <button
               type="button"
               onClick={onOpenInspector}
-              className={UI_TOKENS.button.actionPill}
+              className={UI_TOKENS.button.compactPill}
             >
               <PanelRightOpen className="h-3 w-3 text-violet-500" />
               <span>{labels.inspectorShowButton}</span>
@@ -410,7 +419,10 @@ export function EvalExecutionMatrix({
               className="grid items-end gap-1.5 pt-1.5 border-t border-border-subtle/70"
               style={{gridTemplateColumns}}
             >
-              <div className="sticky left-0 z-10 bg-surface/95 backdrop-blur-xs px-2 py-1 text-[9.5px] font-bold uppercase tracking-wider text-text-faint">
+              <div
+                title={labels.tooltipClipFlow}
+                className="sticky left-0 z-10 bg-surface/95 backdrop-blur-xs px-2 py-1 text-[9.5px] font-bold uppercase tracking-wider text-text-faint cursor-help"
+              >
                 {labels.matrixMomentMarginalLabel}
               </div>
 

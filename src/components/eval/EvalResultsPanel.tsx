@@ -1,4 +1,4 @@
-import {useCallback, useMemo, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   buildEvalTelemetry,
   makeTrackCellKey,
@@ -11,8 +11,9 @@ import {
 import {UI_LABELS} from '../../ui/labels.ts';
 import {UI_TOKENS} from '../../ui/tokens/ui.ts';
 import {EvalDiagnosticInspector} from './EvalDiagnosticInspector.tsx';
-import {EvalExecutionMatrix} from './EvalExecutionMatrix.tsx';
+import {EvalExecutionMatrix, type EvalHeatmapMode} from './EvalExecutionMatrix.tsx';
 import {EvalStagingSection} from './EvalStagingSection.tsx';
+import {EvalSummarySection} from './EvalSummarySection.tsx';
 import {EvalTelemetryStrip} from './EvalTelemetryStrip.tsx';
 
 export type EvalResultsFilter = 'all' | 'flagged' | 'failed' | 'regressed' | 'custom';
@@ -23,6 +24,8 @@ interface EvalResultsPanelProps {
   filterMode: EvalResultsFilter;
   beatStartSecByMoment: ReadonlyMap<number, number>;
   hasVideoMounted: boolean;
+  resetSignal?: number;
+  onViewModifiedChange?: (modified: boolean) => void;
   onToggleMuteQuestion: (key: string) => void;
   onSeekVideo: (seconds: number) => void;
   onJumpToTarget: (targetId: string) => void;
@@ -61,15 +64,53 @@ export function EvalResultsPanel({
   filterMode,
   beatStartSecByMoment,
   hasVideoMounted,
+  resetSignal = 0,
+  onViewModifiedChange,
   onToggleMuteQuestion,
   onSeekVideo,
   onJumpToTarget,
 }: EvalResultsPanelProps) {
   const labels = UI_LABELS.eval.results;
   const [scope, setScope] = useState<InspectorScope>(null);
+  const [summaryCollapsed, setSummaryCollapsed] = useState(false);
   const [telemetryCollapsed, setTelemetryCollapsed] = useState(false);
   const [stagingCollapsed, setStagingCollapsed] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [heatmapMode, setHeatmapMode] = useState<EvalHeatmapMode>('avg');
+  const lastResetSignalRef = useRef(resetSignal);
+
+  useEffect(() => {
+    if (resetSignal === lastResetSignalRef.current) return;
+    lastResetSignalRef.current = resetSignal;
+    setScope(null);
+    setSummaryCollapsed(false);
+    setTelemetryCollapsed(false);
+    setStagingCollapsed(false);
+    setInspectorOpen(true);
+    setHeatmapMode('avg');
+  }, [resetSignal]);
+
+  const effectiveHeatmapMode: EvalHeatmapMode =
+    heatmapMode === 'delta' && !deltaSummary ? 'avg' : heatmapMode;
+
+  useEffect(() => {
+    onViewModifiedChange?.(
+      scope !== null ||
+        summaryCollapsed ||
+        telemetryCollapsed ||
+        stagingCollapsed ||
+        !inspectorOpen ||
+        effectiveHeatmapMode !== 'avg'
+    );
+  }, [
+    onViewModifiedChange,
+    scope,
+    summaryCollapsed,
+    telemetryCollapsed,
+    stagingCollapsed,
+    inspectorOpen,
+    effectiveHeatmapMode,
+  ]);
 
   const effectiveFilter: EvalResultsFilter =
     filterMode === 'regressed' && !deltaSummary ? 'all' : filterMode;
@@ -254,8 +295,16 @@ export function EvalResultsPanel({
   return (
     <div className="@container flex-1 min-h-0 flex flex-col overflow-hidden">
       <div className="flex-1 min-h-0 flex flex-col @[780px]:flex-row overflow-y-auto @[780px]:overflow-hidden auteur-pane-scroll">
-        {/* Left Visualization Column (Telemetry, Staging Foundations, Execution Matrix) */}
+        {/* Left Visualization Column (Verdict & Scorecards, Telemetry, Staging, Execution Matrix) */}
         <div className="flex-1 min-w-0 @[780px]:h-full @[780px]:overflow-y-auto auteur-pane-scroll p-4 space-y-3">
+          {/* 0. Executive Verdict & Adherence Scorecards */}
+          <EvalSummarySection
+            report={report}
+            deltaSummary={deltaSummary}
+            collapsed={summaryCollapsed}
+            onToggleCollapse={() => setSummaryCollapsed((prev) => !prev)}
+          />
+
           {/* 1. Collapsible Data-Science Telemetry Cockpit */}
           <div className="@container">
             <EvalTelemetryStrip
@@ -311,6 +360,8 @@ export function EvalResultsPanel({
           beatStartSecByMoment={beatStartSecByMoment}
           selectedTrackId={selectedTrackId}
           selectedMomentNumber={selectedMomentNumber}
+          heatmapMode={effectiveHeatmapMode}
+          onChangeHeatmapMode={setHeatmapMode}
           inspectorCollapsed={!inspectorOpen}
           onOpenInspector={() => setInspectorOpen(true)}
           onSelectTrack={(trackId) => {

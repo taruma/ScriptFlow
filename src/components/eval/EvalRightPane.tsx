@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {AlertCircle, Plus} from 'lucide-react';
+import {AlertCircle, HelpCircle, Plus, RotateCcw} from 'lucide-react';
 import type {
   CompiledCinemaEval,
   EvalCategory,
@@ -23,9 +23,12 @@ interface EvalRightPaneProps {
   deltaSummary: EvalDeltaSummary | null;
   beatStartSecByMoment: ReadonlyMap<number, number>;
   hasVideoMounted: boolean;
+  isLayoutModified?: boolean;
+  onResetLayout?: () => void;
   onToggleMuteQuestion: (key: string) => void;
   onToggleMuteCategory: (category: EvalCategory) => void;
   onToggleMuteTrack?: (trackId: string) => void;
+  onOpenResultsGuide?: () => void;
   onOpenAddCustomQuestion: () => void;
   onEditCustomQuestion: (question: EvalCustomQuestion) => void;
   onDeleteCustomQuestion: (id: string) => void;
@@ -43,9 +46,12 @@ export function EvalRightPane({
   deltaSummary,
   beatStartSecByMoment,
   hasVideoMounted,
+  isLayoutModified = false,
+  onResetLayout,
   onToggleMuteQuestion,
   onToggleMuteCategory,
   onToggleMuteTrack,
+  onOpenResultsGuide,
   onOpenAddCustomQuestion,
   onEditCustomQuestion,
   onDeleteCustomQuestion,
@@ -54,6 +60,17 @@ export function EvalRightPane({
 }: EvalRightPaneProps) {
   const labels = UI_LABELS.eval.rightPane;
   const [filterMode, setFilterMode] = useState<EvalResultsFilter>('all');
+  const [resetSignal, setResetSignal] = useState(0);
+  const [resultsInternalModified, setResultsInternalModified] = useState(false);
+
+  const isResultsViewModified =
+    filterMode !== 'all' || resultsInternalModified || isLayoutModified;
+
+  const handleResetView = () => {
+    setFilterMode('all');
+    setResetSignal((prev) => prev + 1);
+    onResetLayout?.();
+  };
 
   const hasScriptDrift =
     Boolean(activeRun && activeRun.scriptHash && activeRun.scriptHash !== currentScriptHash);
@@ -61,7 +78,7 @@ export function EvalRightPane({
   return (
     <div className={`${UI_TOKENS.layout.rightPanelBase} flex-1 min-w-0 h-full`}>
       {/* Sticky Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-border-main bg-surface shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-border-main bg-surface shrink-0">
         <div className="flex items-center gap-2">
           <div className={UI_TOKENS.button.segmentedGroup}>
             <button
@@ -118,14 +135,43 @@ export function EvalRightPane({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenAddCustomQuestion}
-          className={UI_TOKENS.button.actionPill}
-        >
-          <Plus className="h-3.5 w-3.5 text-violet-500" />
-          <span>{UI_LABELS.eval.controls.customQuestionButton.replace(/^\+\s*/, '')}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-1">
+          {rightTab === 'results' && (
+            <button
+              type="button"
+              disabled={!isResultsViewModified}
+              onClick={handleResetView}
+              title={labels.resetViewTitle}
+              className={`${UI_TOKENS.button.compactPill} ${
+                isResultsViewModified ? 'border-violet-500/45 text-text-main' : ''
+              }`}
+            >
+              <RotateCcw className="h-3 w-3 text-violet-500" />
+              <span>{labels.resetViewButton}</span>
+            </button>
+          )}
+
+          {rightTab === 'results' && onOpenResultsGuide && (
+            <button
+              type="button"
+              onClick={onOpenResultsGuide}
+              title={labels.guideButtonTitle}
+              className={UI_TOKENS.button.compactPill}
+            >
+              <HelpCircle className="h-3 w-3 text-sky-500" />
+              <span>{labels.guideButton}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onOpenAddCustomQuestion}
+            className={UI_TOKENS.button.compactPill}
+          >
+            <Plus className="h-3 w-3 text-violet-500" />
+            <span>{UI_LABELS.eval.controls.customQuestionButton.replace(/^\+\s*/, '')}</span>
+          </button>
+        </div>
       </div>
 
       {/* Scrollable or Split Results Body */}
@@ -210,6 +256,8 @@ export function EvalRightPane({
             filterMode={filterMode}
             beatStartSecByMoment={beatStartSecByMoment}
             hasVideoMounted={hasVideoMounted}
+            resetSignal={resetSignal}
+            onViewModifiedChange={setResultsInternalModified}
             onToggleMuteQuestion={onToggleMuteQuestion}
             onSeekVideo={onSeekVideo}
             onJumpToTarget={onJumpToTarget}

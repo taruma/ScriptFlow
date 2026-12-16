@@ -139,12 +139,12 @@ export function EvalDiagnosticInspector({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1">
           {items.length > 0 && (
             <button
               type="button"
               onClick={handleCopySummary}
-              className={UI_TOKENS.button.actionPill}
+              className={UI_TOKENS.button.compactPill}
             >
               {copied ? (
                 <Check className="h-3 w-3 text-emerald-500" />
@@ -159,7 +159,7 @@ export function EvalDiagnosticInspector({
             <button
               type="button"
               onClick={onClearScope}
-              className={UI_TOKENS.button.actionPill}
+              className={UI_TOKENS.button.compactPill}
             >
               <span>{labels.inspectorShowAllMatching}</span>
             </button>
@@ -171,7 +171,7 @@ export function EvalDiagnosticInspector({
               disabled={!hasVideoMounted}
               onClick={() => onSeekVideo(estStartSec)}
               title={!hasVideoMounted ? labels.seekVideoDisabledTitle : undefined}
-              className={`${UI_TOKENS.button.actionPill} disabled:opacity-45 disabled:cursor-not-allowed`}
+              className={UI_TOKENS.button.compactPill}
             >
               <Play className="h-3 w-3 text-emerald-500" />
               <span>{labels.seekVideoButton(formatTimelineClock(estStartSec))}</span>
@@ -182,7 +182,7 @@ export function EvalDiagnosticInspector({
             <button
               type="button"
               onClick={() => onJumpToTarget(targetId)}
-              className={UI_TOKENS.button.actionPill}
+              className={UI_TOKENS.button.compactPill}
             >
               <span>{labels.jumpToLiveButton}</span>
               <ArrowUpRight className="h-3 w-3 text-sky-500" />

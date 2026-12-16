@@ -35,6 +35,7 @@ import {ConfirmDialog, type ConfirmDialogRequest} from '../ConfirmDialog.tsx';
 import {EvalCustomQuestionModal} from './EvalCustomQuestionModal.tsx';
 import {EvalHistoryModal} from './EvalHistoryModal.tsx';
 import {EvalLeftPane} from './EvalLeftPane.tsx';
+import {EvalResultsGuideModal} from './EvalResultsGuideModal.tsx';
 import {EvalRightPane} from './EvalRightPane.tsx';
 import {EvalTraceModal} from './EvalTraceModal.tsx';
 
@@ -73,6 +74,7 @@ export function AuteurEvalView({
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isTraceOpen, setIsTraceOpen] = useState(false);
+  const [isResultsGuideOpen, setIsResultsGuideOpen] = useState(false);
   const [isCustomModalOpen, setIsCustomModalOpen] = useState(false);
   const [editingCustomQuestion, setEditingCustomQuestion] =
     useState<EvalCustomQuestion | null>(null);
@@ -235,6 +237,20 @@ export function AuteurEvalView({
     commitLayout((prev) => ({...prev, videoHeight: DEFAULT_EVAL_VIDEO_HEIGHT}), true);
   }, [commitLayout]);
 
+  const isLayoutModified =
+    layout.sidebarWidth !== DEFAULT_EVAL_SIDEBAR_WIDTH ||
+    layout.videoHeight !== DEFAULT_EVAL_VIDEO_HEIGHT;
+
+  const handleResetLayout = useCallback(() => {
+    commitLayout(
+      () => ({
+        sidebarWidth: DEFAULT_EVAL_SIDEBAR_WIDTH,
+        videoHeight: DEFAULT_EVAL_VIDEO_HEIGHT,
+      }),
+      true
+    );
+  }, [commitLayout]);
+
   const handleRunEval = useCallback(async () => {
     if (!activeApiKey) {
       setIsSettingsOpen(true);
@@ -293,9 +309,11 @@ export function AuteurEvalView({
         onRunEval={() => void handleRunEval()}
         onCancelEval={evalSession.cancelEval}
         historyRuns={evalSession.scriptHistoryRuns}
+        allHistoryRuns={evalSession.allHistoryRuns}
         activeRun={evalSession.activeRun}
         baselineRun={evalSession.baselineRun}
         deltaSummary={evalSession.deltaSummary}
+        onSelectRun={evalSession.selectRun}
         onChangeBaselineRunId={evalSession.setBaselineRunId}
         onOpenHistory={() => setIsHistoryOpen(true)}
         onOpenTrace={() => setIsTraceOpen(true)}
@@ -347,9 +365,12 @@ export function AuteurEvalView({
         deltaSummary={evalSession.deltaSummary}
         beatStartSecByMoment={evalSession.beatStartSecByMoment}
         hasVideoMounted={Boolean(evalSession.videoObjectUrl)}
+        isLayoutModified={isLayoutModified}
+        onResetLayout={handleResetLayout}
         onToggleMuteQuestion={evalSession.toggleMuteQuestion}
         onToggleMuteCategory={evalSession.toggleMuteCategory}
         onToggleMuteTrack={evalSession.toggleMuteTrack}
+        onOpenResultsGuide={() => setIsResultsGuideOpen(true)}
         onOpenAddCustomQuestion={() => {
           setEditingCustomQuestion(null);
           setIsCustomModalOpen(true);
@@ -413,6 +434,11 @@ export function AuteurEvalView({
         }}
         onToast={onToast}
         onClose={() => setIsTraceOpen(false)}
+      />
+
+      <EvalResultsGuideModal
+        isOpen={isResultsGuideOpen}
+        onClose={() => setIsResultsGuideOpen(false)}
       />
 
       {isSettingsOpen && (

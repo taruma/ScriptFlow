@@ -163,18 +163,24 @@ export function EvalTelemetryStrip({
             </h3>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
-            <span className="rounded-md border border-border-subtle bg-surface-subtle px-1.5 py-0.5 font-semibold text-text-main">
+            <span
+              title={labels.tooltipMeanStd}
+              className="rounded-md border border-border-subtle bg-surface-subtle px-1.5 py-0.5 font-semibold text-text-main cursor-help"
+            >
               {labels.telemetryMeanLabel(meanStr, stdStr)}
             </span>
             {confPct !== null && (
-              <span className="rounded-md border border-border-subtle bg-surface-subtle px-1.5 py-0.5 text-text-muted">
+              <span
+                title={labels.tooltipModelConf}
+                className="rounded-md border border-border-subtle bg-surface-subtle px-1.5 py-0.5 text-text-muted cursor-help"
+              >
                 {labels.telemetryConfLabel(confPct)}
               </span>
             )}
             {distribution.bimodalCellCount > 0 && (
               <span
-                title={labels.matrixSplitBadge}
-                className="rounded-md border border-amber-500/35 bg-amber-500/12 px-1.5 py-0.5 font-semibold text-amber-700 dark:text-amber-300"
+                title={labels.tooltipBimodal}
+                className="rounded-md border border-amber-500/35 bg-amber-500/12 px-1.5 py-0.5 font-semibold text-amber-700 dark:text-amber-300 cursor-help"
               >
                 {labels.telemetryBimodalBadge(distribution.bimodalCellCount)}
               </span>
@@ -235,6 +241,7 @@ export function EvalTelemetryStrip({
         <div
           className="relative h-14 pt-1 flex items-end gap-1 rounded-xl border border-border-subtle bg-app/60 px-2 pb-1.5"
           aria-label={labels.telemetryHistogramAria}
+          title={labels.tooltipHistogramThresholds}
           onMouseLeave={() => setHoveredBin(null)}
         >
           {/* Threshold lines at 0.40 and 0.70 */}
@@ -317,7 +324,8 @@ export function EvalTelemetryStrip({
                 )}
                 {slope !== null && (
                   <span
-                    className={`rounded-md border border-border-subtle bg-surface-subtle px-1.5 py-0.5 font-bold ${slopeColor}`}
+                    title={labels.tooltipTemporalDrift}
+                    className={`rounded-md border border-border-subtle bg-surface-subtle px-1.5 py-0.5 font-bold cursor-help ${slopeColor}`}
                   >
                     {labels.telemetrySlopeLabel(`${slopeSign}${slope.toFixed(2)}`)}
                   </span>

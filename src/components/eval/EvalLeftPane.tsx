@@ -10,7 +10,6 @@ import {
 import {
   AlertCircle,
   AlertTriangle,
-  CheckCircle2,
   Clock,
   Download,
   FileCode2,
@@ -18,8 +17,8 @@ import {
   History,
   KeyRound,
   Loader2,
+  Pin,
   Play,
-  Trash2,
   Upload,
   VolumeX,
 } from 'lucide-react';
@@ -39,7 +38,7 @@ import type {ScriptEvalPrefs} from '../../ui/evalPrefs.ts';
 import {UI_LABELS} from '../../ui/labels.ts';
 import type {EvalRunStatus} from '../../ui/useEvalSession.ts';
 import {UI_TOKENS} from '../../ui/tokens/ui.ts';
-import {formatDeltaBadge, getScoreBarClasses} from './evalStyles.ts';
+import {formatDeltaBadge, getBandBadgeClasses} from './evalStyles.ts';
 
 interface EvalLeftPaneProps {
   sidebarWidth?: number;
@@ -69,9 +68,11 @@ interface EvalLeftPaneProps {
   onRunEval: () => void;
   onCancelEval: () => void;
   historyRuns: readonly EvalHistoryRecord[];
+  allHistoryRuns?: readonly EvalHistoryRecord[];
   activeRun: EvalHistoryRecord | null;
   baselineRun: EvalHistoryRecord | null;
   deltaSummary: EvalDeltaSummary | null;
+  onSelectRun?: (id: string) => void;
   onChangeBaselineRunId: (id: string | null) => void;
   onOpenHistory: () => void;
   onOpenTrace: () => void;
@@ -82,6 +83,15 @@ function formatFileSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 MB';
   const mb = bytes / (1024 * 1024);
   return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
+}
+
+function formatRunTimestamp(ms: number): string {
+  return new Date(ms).toLocaleString([], {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }
 
 export function EvalLeftPane({
@@ -112,8 +122,11 @@ export function EvalLeftPane({
   onRunEval,
   onCancelEval,
   historyRuns,
+  allHistoryRuns,
   activeRun,
+  baselineRun,
   deltaSummary,
+  onSelectRun,
   onChangeBaselineRunId,
   onOpenHistory,
   onOpenTrace,
@@ -292,6 +305,13 @@ export function EvalLeftPane({
           ? activeRun.usage.total_input_tokens
           : 0;
 
+  const isCrossScriptRecent =
+    historyRuns.length === 0 && Boolean(allHistoryRuns && allHistoryRuns.length > 0);
+  const recentHistoryList = (
+    historyRuns.length > 0 ? historyRuns : allHistoryRuns ?? []
+  ).slice(0, 5);
+  const totalSavedCount = allHistoryRuns ? allHistoryRuns.length : historyRuns.length;
+
   const paneStyle = {
     '--eval-sidebar-width': `${sidebarWidth}px`,
     '--eval-video-height': `${videoHeight}px`,
@@ -321,10 +341,10 @@ export function EvalLeftPane({
               ? labels.apiKey.settingsButtonTitleConfigured(activeKeyLabel)
               : labels.apiKey.settingsButtonTitleMissing
           }
-          className={UI_TOKENS.button.actionPill}
+          className={UI_TOKENS.button.compactPill}
         >
           <KeyRound
-            className={`h-3.5 w-3.5 shrink-0 ${hasApiKey ? 'text-violet-500' : 'text-amber-500'}`}
+            className={`h-3 w-3 shrink-0 ${hasApiKey ? 'text-violet-500' : 'text-amber-500'}`}
           />
           <span>{labels.apiKey.settingsButton}</span>
           {hasApiKey && activeKeyLabel && (
@@ -522,9 +542,9 @@ export function EvalLeftPane({
             <button
               type="button"
               onClick={onOpenAiSettings}
-              className={UI_TOKENS.button.actionPill}
+              className={UI_TOKENS.button.compactPill}
             >
-              <KeyRound className="h-3.5 w-3.5 text-violet-500" />
+              <KeyRound className="h-3 w-3 text-violet-500" />
               <span>{labels.apiKey.configureButton}</span>
             </button>
           </div>
@@ -603,7 +623,7 @@ export function EvalLeftPane({
                 <button
                   type="button"
                   disabled
-                  className={`${UI_TOKENS.button.primary} flex-1 inline-flex items-center justify-center gap-2 opacity-80`}
+                  className={`${UI_TOKENS.button.primary} !py-1.5 flex-1 inline-flex items-center justify-center gap-2 opacity-80`}
                 >
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   <span>
@@ -615,7 +635,7 @@ export function EvalLeftPane({
                 <button
                   type="button"
                   onClick={onCancelEval}
-                  className={UI_TOKENS.button.secondary}
+                  className={`${UI_TOKENS.button.secondary} !py-1.5`}
                 >
                   {labels.controls.cancelButton}
                 </button>
@@ -625,7 +645,7 @@ export function EvalLeftPane({
                 type="button"
                 disabled={!canRun}
                 onClick={onRunEval}
-                className={`${UI_TOKENS.button.primary} flex-1 inline-flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed`}
+                className={`${UI_TOKENS.button.primary} !py-1.5 flex-1 inline-flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed`}
               >
                 <Play className="h-3.5 w-3.5" />
                 <span>{labels.controls.runButton}</span>
@@ -645,26 +665,26 @@ export function EvalLeftPane({
             <button
               type="button"
               onClick={onOpenHistory}
-              className={UI_TOKENS.button.actionPill}
+              className={UI_TOKENS.button.compactPill}
             >
-              <History className="h-3.5 w-3.5 text-text-muted" />
+              <History className="h-3 w-3 text-text-muted" />
               <span>{labels.controls.historyButton(historyRuns.length)}</span>
             </button>
             <button
               type="button"
               onClick={onOpenTrace}
-              className={UI_TOKENS.button.actionPill}
+              className={UI_TOKENS.button.compactPill}
             >
-              <FileCode2 className="h-3.5 w-3.5 text-text-muted" />
+              <FileCode2 className="h-3 w-3 text-text-muted" />
               <span>{labels.controls.traceButton}</span>
             </button>
             {activeRun && (
               <button
                 type="button"
                 onClick={onExportRunJson}
-                className={UI_TOKENS.button.actionPill}
+                className={UI_TOKENS.button.compactPill}
               >
-                <Download className="h-3.5 w-3.5 text-text-muted" />
+                <Download className="h-3 w-3 text-text-muted" />
                 <span>{labels.controls.exportJsonButton}</span>
               </button>
             )}
@@ -686,10 +706,14 @@ export function EvalLeftPane({
                   .filter((r) => r.id !== activeRun.id)
                   .map((r) => (
                     <option key={r.id} value={r.id}>
-                      {`${r.takeLabel || 'Take'} (${new Date(r.createdAt).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })})`}
+                      {labels.controls.baselineOptionLabel(
+                        r.takeLabel || 'Take',
+                        r.videoMeta.fileName,
+                        new Date(r.createdAt).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })
+                      )}
                     </option>
                   ))}
               </select>
@@ -697,9 +721,9 @@ export function EvalLeftPane({
           )}
         </section>
 
-        {/* Active Run Summary Cards */}
+        {/* Active Run Receipt */}
         {activeRun && (
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {/* Off-Script / Wrong-Clip Gate Warning */}
             {activeRun.report.sceneMatch && activeRun.report.sceneMatch.band !== 'pass' && (
               <section
@@ -735,100 +759,65 @@ export function EvalLeftPane({
               </section>
             )}
 
-            {/* Primary Failure Mode */}
-            {activeRun.report.primaryFailureMode && (
-              <section className="rounded-2xl border border-border-main bg-surface p-3.5 space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className={UI_TOKENS.layout.sectionTitleMini}>
-                    {labels.summary.failureModeTitle}
+            {/* Compact Run Receipt Card */}
+            <section className="rounded-2xl border border-border-main bg-surface p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                  <span className="text-xs font-bold text-text-main truncate max-w-[150px]">
+                    {activeRun.takeLabel || 'Active Run'}
                   </span>
-                  <div className="flex items-center gap-1.5">
-                    {activeRun.report.sceneMatch?.band === 'pass' && (
-                      <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                        {labels.summary.sceneMatchPassBadge(
-                          Math.round(activeRun.report.sceneMatch.noul * 100)
-                        )}
-                      </span>
-                    )}
-                    <span className="font-mono text-[10px] text-text-faint">
-                      {labels.summary.confidenceLabel(
-                        Math.round(activeRun.report.primaryFailureMode.confidence * 100)
+                  {activeRun.report.sceneMatch?.band === 'pass' && (
+                    <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                      {labels.summary.sceneMatchPassBadge(
+                        Math.round(activeRun.report.sceneMatch.noul * 100)
                       )}
                     </span>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  {activeRun.report.primaryFailureMode.choice === 'no_major_failure' ? (
-                    <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-                  ) : (
-                    <Trash2 className="h-4 w-4 text-rose-500 shrink-0 hidden" />
                   )}
-                  <span className="rounded-lg bg-surface-muted px-2 py-0.5 font-mono text-xs font-bold text-text-main">
-                    {activeRun.report.primaryFailureMode.choice}
-                  </span>
                 </div>
-                <p className="text-[11px] leading-relaxed text-text-muted">
-                  {activeRun.report.primaryFailureMode.choiceDescription}
-                </p>
-              </section>
-            )}
 
-            {/* 5 Adherence Scorecards */}
-            <section className="rounded-2xl border border-border-main bg-surface p-3.5 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className={UI_TOKENS.layout.sectionTitleMini}>
-                  {labels.summary.scorecardsTitle}
-                </span>
-                {passPct !== null && (
-                  <span className="font-mono text-[10px] font-semibold text-text-muted">
-                    {labels.summary.passRateLabel(
-                      activeRun.report.counts.passed,
-                      activeRun.report.counts.totalActiveNoul,
-                      passPct
-                    )}
-                  </span>
-                )}
+                <div className="flex items-center gap-1.5 font-mono text-[10px]">
+                  {(() => {
+                    const passDelta = formatDeltaBadge(
+                      deltaSummary?.passRateDelta !== null &&
+                        deltaSummary?.passRateDelta !== undefined
+                        ? deltaSummary.passRateDelta * 100
+                        : undefined,
+                      0
+                    );
+                    return passDelta ? (
+                      <span className={`font-bold ${passDelta.className}`}>
+                        {`${passDelta.text}%`}
+                      </span>
+                    ) : null;
+                  })()}
+                  {passPct !== null && (
+                    <span className="font-semibold text-text-muted">
+                      {labels.summary.passRateLabel(
+                        activeRun.report.counts.passed,
+                        activeRun.report.counts.totalActiveNoul,
+                        passPct
+                      )}
+                    </span>
+                  )}
+                </div>
               </div>
 
-              {activeRun.report.scorecards.length === 0 ? (
-                <p className="text-xs text-text-faint">{labels.summary.noScorecards}</p>
-              ) : (
-                <div className="space-y-2.5">
-                  {activeRun.report.scorecards.map((sc) => {
-                    const pct = sc.maxScore > 0 ? Math.min(100, (sc.score / sc.maxScore) * 100) : 0;
-                    const delta = formatDeltaBadge(deltaSummary?.scoreDeltas[sc.key]);
-                    return (
-                      <div key={sc.key} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-semibold text-text-main">{sc.label}</span>
-                          <div className="flex items-center gap-1.5 font-mono">
-                            {delta && (
-                              <span className={`text-[10px] font-bold ${delta.className}`}>
-                                {delta.text}
-                              </span>
-                            )}
-                            <span className="font-bold text-text-main">
-                              {`${sc.score.toFixed(2)} / ${sc.maxScore}`}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="h-1.5 w-full rounded-full bg-surface-muted overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all ${getScoreBarClasses(
-                              sc.score,
-                              sc.maxScore
-                            )}`}
-                            style={{width: `${pct}%`}}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+              <div
+                title={activeRun.videoMeta.fileName}
+                className="flex items-center justify-between gap-2 text-[10.5px] text-text-muted"
+              >
+                <span className="inline-flex items-center gap-1.5 min-w-0">
+                  <Film className="h-3 w-3 text-violet-500 shrink-0" />
+                  <span className="truncate font-mono text-text-body">
+                    {activeRun.videoMeta.fileName}
+                  </span>
+                </span>
+                <span className="shrink-0 font-mono text-[10px] text-text-faint tabular-nums">
+                  {`${formatFileSize(activeRun.videoMeta.sizeBytes)} · ${formatRunTimestamp(activeRun.createdAt)}`}
+                </span>
+              </div>
 
-              {/* Compact Telemetry Footer */}
-              <div className="pt-2 border-t border-border-subtle flex items-center gap-1.5 text-[10px] font-mono text-text-faint">
+              <div className="pt-1.5 border-t border-border-subtle flex items-center gap-1.5 text-[10px] font-mono text-text-faint">
                 <Clock className="h-3 w-3 shrink-0" />
                 <span className="truncate">
                   {labels.summary.telemetryLine(
@@ -842,6 +831,119 @@ export function EvalLeftPane({
               </div>
             </section>
           </div>
+        )}
+
+        {/* Recent History Quick Switcher */}
+        {recentHistoryList.length > 0 && (
+          <section className="rounded-2xl border border-border-main bg-surface p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <History className="h-3.5 w-3.5 text-text-faint shrink-0" />
+                <h2 className={`${UI_TOKENS.layout.sectionTitleMini} truncate`}>
+                  {isCrossScriptRecent
+                    ? labels.controls.recentHistoryCrossScriptTitle
+                    : labels.controls.recentHistoryTitle}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenHistory}
+                className="text-[10.5px] font-semibold text-text-muted hover:text-text-main cursor-pointer shrink-0"
+              >
+                {labels.controls.recentHistoryAllLink(totalSavedCount)}
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              {recentHistoryList.map((run) => {
+                const isActive = activeRun?.id === run.id;
+                const isBaseline = baselineRun?.id === run.id;
+                const runPassPct =
+                  run.report.counts.passRate !== null
+                    ? Math.round(run.report.counts.passRate * 100)
+                    : null;
+                const runPassBand =
+                  run.report.counts.passRate === null
+                    ? null
+                    : run.report.counts.passRate >= 0.7
+                      ? 'pass'
+                      : run.report.counts.passRate >= 0.4
+                        ? 'partial'
+                        : 'fail';
+                const overallScore = run.report.scorecards.find(
+                  (s) => s.key === 'score_overall_adherence'
+                );
+
+                return (
+                  <button
+                    key={run.id}
+                    type="button"
+                    disabled={!onSelectRun}
+                    onClick={() => onSelectRun?.(run.id)}
+                    title={`${run.takeLabel || 'Take'} — ${run.videoMeta.fileName}`}
+                    className={`w-full rounded-xl border px-2.5 py-2 text-left transition-colors space-y-1 ${
+                      isActive
+                        ? 'border-violet-500/50 bg-violet-500/8'
+                        : 'border-border-subtle bg-surface-subtle/50 hover:bg-surface-subtle'
+                    } ${onSelectRun ? 'cursor-pointer' : 'cursor-default'}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        {run.pinned && (
+                          <Pin className="h-3 w-3 text-amber-500 shrink-0" />
+                        )}
+                        <span className="text-[11px] font-bold text-text-main truncate">
+                          {run.takeLabel || 'Take'}
+                        </span>
+                        {isActive && (
+                          <span className="rounded bg-violet-500/15 px-1 py-0.5 text-[9px] font-bold uppercase tracking-wider text-violet-700 dark:text-violet-300 shrink-0">
+                            {labels.controls.recentHistoryActiveBadge}
+                          </span>
+                        )}
+                        {isBaseline && (
+                          <span className="rounded bg-sky-500/15 px-1 py-0.5 text-[9px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300 shrink-0">
+                            {labels.controls.recentHistoryBaselineBadge}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 font-mono text-[10px] shrink-0">
+                        {overallScore && (
+                          <span className="text-text-muted tabular-nums">
+                            {`${overallScore.score.toFixed(1)}/3`}
+                          </span>
+                        )}
+                        {runPassPct !== null && (
+                          <span
+                            className={`rounded border px-1.5 py-0.5 font-bold tabular-nums ${getBandBadgeClasses(
+                              runPassBand
+                            )}`}
+                          >
+                            {`${runPassPct}%`}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 text-[10px] text-text-muted">
+                      <span className="inline-flex items-center gap-1 min-w-0 font-mono">
+                        <Film className="h-2.5 w-2.5 text-text-faint shrink-0" />
+                        <span className="truncate">{run.videoMeta.fileName}</span>
+                        {isCrossScriptRecent && (
+                          <span className="text-text-faint truncate">
+                            {`· ${run.scriptTitleSnapshot}`}
+                          </span>
+                        )}
+                      </span>
+                      <span className="shrink-0 font-mono text-[9.5px] text-text-faint tabular-nums">
+                        {`${run.resolution} · ${formatRunTimestamp(run.createdAt)}`}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
         )}
       </div>
     </div>
