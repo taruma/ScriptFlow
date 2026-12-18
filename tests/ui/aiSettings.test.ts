@@ -12,14 +12,19 @@ import {
   DEFAULT_MEDIA_RESOLUTION,
   DEFAULT_REASONING_LEVEL,
   GEMINI_MODEL_OPTIONS,
+  LEGACY_SELECTABLE_GEMINI_MODEL_OPTIONS,
+  PRIMARY_GEMINI_MODEL_OPTIONS,
+  clampReasoningLevelForModel,
   getActiveChatApiKey,
   getActiveQuickScanApiKey,
   getGeminiModelOption,
+  getSupportedReasoningLevels,
   hasConfiguredApiKey,
   hasConfiguredQuickScanApiKey,
   isDefaultAiPreferences,
   isGeminiModelId,
   isKnownGeminiModelId,
+  isReasoningLevelSupportedByModel,
   LEGACY_GEMINI_MODEL_OPTIONS,
   loadStoredAiSettings,
   MEDIA_RESOLUTION_OPTIONS,
@@ -35,18 +40,67 @@ import {createMemoryStorage} from './aiTestFixtures.ts';
 
 describe('aiSettings BYOK persistence and Gemini model catalog', () => {
   it('exposes the supported Gemini model catalog and default settings', () => {
-    expect(GEMINI_MODEL_OPTIONS.map((m) => m.id)).toEqual([
-      'gemini-4-hydrogen',
+    expect(PRIMARY_GEMINI_MODEL_OPTIONS.map((m) => m.id)).toEqual([
+      'gemini-helium',
       'gemini-4-neon',
       'gemini-4-carbon',
+    ]);
+    expect(LEGACY_SELECTABLE_GEMINI_MODEL_OPTIONS.map((m) => m.id)).toEqual([
+      'gemini-4-hydrogen',
+    ]);
+    expect(GEMINI_MODEL_OPTIONS.map((m) => m.id)).toEqual([
+      'gemini-helium',
+      'gemini-4-neon',
+      'gemini-4-carbon',
+      'gemini-4-hydrogen',
     ]);
     expect(LEGACY_GEMINI_MODEL_OPTIONS.map((m) => m.id)).toEqual([
       'gemini-3.8-flash',
       'gemini-3.5-flash-lite',
     ]);
-    expect(DEFAULT_GEMINI_MODEL).toBe('gemini-4-hydrogen');
-    expect(REASONING_LEVEL_OPTIONS.map((r) => r.id)).toEqual(['low', 'medium', 'high']);
-    expect(DEFAULT_REASONING_LEVEL).toBe('low');
+    expect(DEFAULT_GEMINI_MODEL).toBe('gemini-helium');
+    expect(REASONING_LEVEL_OPTIONS.map((r) => r.id)).toEqual([
+      'minimal',
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+    ]);
+    expect(DEFAULT_REASONING_LEVEL).toBe('high');
+    expect(getSupportedReasoningLevels('gemini-helium')).toEqual([
+      'minimal',
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+    ]);
+    expect(getSupportedReasoningLevels('gemini-4-neon')).toEqual([
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+    ]);
+    expect(getSupportedReasoningLevels('gemini-4-carbon')).toEqual([
+      'low',
+      'medium',
+      'high',
+    ]);
+    expect(getSupportedReasoningLevels('gemini-4-hydrogen')).toEqual([
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+    ]);
+    expect(isReasoningLevelSupportedByModel('gemini-helium', 'minimal')).toBe(true);
+    expect(isReasoningLevelSupportedByModel('gemini-4-neon', 'minimal')).toBe(false);
+    expect(isReasoningLevelSupportedByModel('gemini-4-hydrogen', 'minimal')).toBe(false);
+    expect(isReasoningLevelSupportedByModel('gemini-4-carbon', 'minimal')).toBe(false);
+    expect(isReasoningLevelSupportedByModel('gemini-4-carbon', 'xhigh')).toBe(false);
+    expect(clampReasoningLevelForModel('gemini-4-neon', 'minimal')).toBe('low');
+    expect(clampReasoningLevelForModel('gemini-4-hydrogen', 'minimal')).toBe('low');
+    expect(clampReasoningLevelForModel('gemini-4-carbon', 'minimal')).toBe('low');
+    expect(clampReasoningLevelForModel('gemini-4-carbon', 'xhigh')).toBe('high');
+    expect(clampReasoningLevelForModel('gemini-helium', 'minimal')).toBe('minimal');
     expect(MEDIA_RESOLUTION_OPTIONS.map((m) => m.id)).toEqual([
       'default',
       'low',
@@ -56,8 +110,8 @@ describe('aiSettings BYOK persistence and Gemini model catalog', () => {
     ]);
     expect(DEFAULT_MEDIA_RESOLUTION).toBe('default');
     expect(DEFAULT_AI_SETTINGS).toEqual({
-      model: 'gemini-4-hydrogen',
-      reasoningLevel: 'low',
+      model: 'gemini-helium',
+      reasoningLevel: 'high',
       quickScanSensitivity: 'balanced',
       mediaResolution: 'default',
       apiKey: '',
@@ -189,8 +243,8 @@ describe('aiSettings BYOK persistence and Gemini model catalog', () => {
         showDebugTrace: 'true',
       })
     ).toEqual({
-      model: 'gemini-4-hydrogen',
-      reasoningLevel: 'low',
+      model: 'gemini-helium',
+      reasoningLevel: 'high',
       quickScanSensitivity: 'balanced',
       mediaResolution: 'default',
       apiKey: 'secret',
@@ -208,13 +262,23 @@ describe('aiSettings BYOK persistence and Gemini model catalog', () => {
       'gemini-4-neon'
     );
 
-    // Retired Gemini 3.x selections migrate cleanly to gemini-4-hydrogen while remaining known for historical display
+    // gemini-4-hydrogen remains selectable as a legacy model and clamps Helium-only minimal level
+    expect(
+      sanitizeAiSettings({model: 'gemini-4-hydrogen', reasoningLevel: 'minimal'})
+    ).toMatchObject({
+      model: 'gemini-4-hydrogen',
+      reasoningLevel: 'low',
+    });
+    expect(isGeminiModelId('gemini-4-hydrogen')).toBe(true);
+    expect(isGeminiModelId('gemini-helium')).toBe(true);
+
+    // Retired Gemini 3.x selections migrate cleanly to gemini-helium while remaining known for historical display
     expect(sanitizeAiSettings({model: 'gemini-3.8-flash', reasoningLevel: 'medium'}).model).toBe(
-      'gemini-4-hydrogen'
+      'gemini-helium'
     );
     expect(
       sanitizeAiSettings({model: 'gemini-3.5-flash-lite', reasoningLevel: 'low'}).model
-    ).toBe('gemini-4-hydrogen');
+    ).toBe('gemini-helium');
     expect(isGeminiModelId('gemini-3.8-flash')).toBe(false);
     expect(isGeminiModelId('gemini-3.5-flash-lite')).toBe(false);
     expect(isKnownGeminiModelId('gemini-3.8-flash')).toBe(true);
@@ -270,8 +334,8 @@ describe('aiSettings BYOK persistence and Gemini model catalog', () => {
     const reset = resetAiPreferencesToDefault(customized, adapters);
     expect(isDefaultAiPreferences(reset)).toBe(true);
     expect(reset).toEqual({
-      model: 'gemini-4-hydrogen',
-      reasoningLevel: 'low',
+      model: 'gemini-helium',
+      reasoningLevel: 'high',
       quickScanSensitivity: 'balanced',
       mediaResolution: 'default',
       apiKey: 'AIza-keep-me-intact',
@@ -359,6 +423,11 @@ describe('aiSettings BYOK persistence and Gemini model catalog', () => {
     expect(html).toContain('Input Media Quality');
     expect(html).toContain('Clear All');
     expect(html).toContain('Reset to defaults');
+    expect(html).toContain('Helium');
+    expect(html).toContain('Gemini 4 Hydrogen');
+    expect(html).toContain('Legacy');
+    expect(html).toContain('Minimal');
+    expect(html).toContain('XHigh');
     expect(html).toContain('Scan routed to &quot;Free&quot;');
     // Flexible modal height prevents Card 3 from crushing into Card 4 when split routing is active
     expect(html).toContain('max-h-[90dvh]');

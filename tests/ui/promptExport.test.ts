@@ -262,15 +262,16 @@ describe('promptExportPrefs, recipe CRUD & legacy v1 migration', () => {
     expect(migrated.savedRecipes).toEqual([]);
     expect(migrated.aiSourceMode).toBe('full_script');
     expect(migrated.aiPresetId).toBe('cinematic_prose');
-    expect(migrated.aiModel).toBe('gemini-4-hydrogen');
-    expect(migrated.aiReasoningLevel).toBe('low');
+    expect(migrated.aiModel).toBe('gemini-helium');
+    expect(migrated.aiReasoningLevel).toBe('high');
     expect(migrated.aiRewriteInstructions).toBe('Keep under 350 chars.');
     expect(migrated.aiSystemContext).toContain('Source Format (Auteur Script v0.4.0)');
     expect(GEMINI_4_EXPORT_MODEL_OPTIONS.every((m) => m.family === 'gemini-4')).toBe(true);
     expect(GEMINI_4_EXPORT_MODEL_OPTIONS.map((m) => m.id)).toEqual([
-      'gemini-4-hydrogen',
+      'gemini-helium',
       'gemini-4-neon',
       'gemini-4-carbon',
+      'gemini-4-hydrogen',
     ]);
   });
 

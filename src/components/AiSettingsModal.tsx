@@ -17,9 +17,13 @@ import {
   createNextSavedKeyEntry,
   DEFAULT_SAVED_KEY_ID,
   DEFAULT_SAVED_KEY_LABEL,
-  GEMINI_MODEL_OPTIONS,
+  getReasoningLevelOption,
+  getSelectableGeminiModelOption,
   isDefaultAiPreferences,
+  isReasoningLevelSupportedByModel,
+  LEGACY_SELECTABLE_GEMINI_MODEL_OPTIONS,
   MEDIA_RESOLUTION_OPTIONS,
+  PRIMARY_GEMINI_MODEL_OPTIONS,
   QUICK_SCAN_SENSITIVITY_OPTIONS,
   REASONING_LEVEL_OPTIONS,
   resolveTwoClickConfirm,
@@ -197,9 +201,8 @@ function AiSettingsModalContent({
   const labels = UI_LABELS.ai.settingsModal;
 
   const isAlreadyDefault = isDefaultAiPreferences(settings);
-  const selectedReasoning =
-    REASONING_LEVEL_OPTIONS.find((r) => r.id === settings.reasoningLevel) ??
-    REASONING_LEVEL_OPTIONS[0];
+  const selectedModelOption = getSelectableGeminiModelOption(settings.model);
+  const selectedReasoning = getReasoningLevelOption(settings.reasoningLevel);
   const selectedSensitivity =
     QUICK_SCAN_SENSITIVITY_OPTIONS.find((s) => s.id === settings.quickScanSensitivity) ??
     QUICK_SCAN_SENSITIVITY_OPTIONS[1];
@@ -445,7 +448,7 @@ function AiSettingsModalContent({
                     </span>
                   </div>
 
-                  {/* Gemini Models (3-col Gemini 4: Hydrogen -> Neon -> Carbon) */}
+                  {/* Gemini Models (3-col: Helium -> Neon -> Carbon, plus compact Legacy row) */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">
@@ -456,9 +459,9 @@ function AiSettingsModalContent({
                       </span>
                     </div>
 
-                    <div role="radiogroup" aria-label={labels.modelGroupAria}>
+                    <div role="radiogroup" aria-label={labels.modelGroupAria} className="space-y-2">
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        {GEMINI_MODEL_OPTIONS.map((option) => {
+                        {PRIMARY_GEMINI_MODEL_OPTIONS.map((option) => {
                           const selected = settings.model === option.id;
                           const pricing = getGeminiModelPricing(option.id);
                           const rateText = `${formatCompactRate(pricing.inputPer1M)} / ${formatCompactRate(
@@ -512,10 +515,75 @@ function AiSettingsModalContent({
                           );
                         })}
                       </div>
+
+                      {LEGACY_SELECTABLE_GEMINI_MODEL_OPTIONS.length > 0 && (
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between gap-2 px-0.5">
+                            <span className="text-[9.5px] font-semibold uppercase tracking-wider text-text-faint">
+                              {labels.legacyModelLabel}
+                            </span>
+                            <span className="text-[10px] text-text-faint">
+                              {labels.legacyModelHint}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-1 gap-1.5">
+                            {LEGACY_SELECTABLE_GEMINI_MODEL_OPTIONS.map((option) => {
+                              const selected = settings.model === option.id;
+                              const pricing = getGeminiModelPricing(option.id);
+                              const rateText = `${formatCompactRate(pricing.inputPer1M)} / ${formatCompactRate(
+                                pricing.outputPer1M
+                              )}`;
+
+                              return (
+                                <button
+                                  key={option.id}
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={selected}
+                                  title={`${option.id} — ${option.description}`}
+                                  onClick={() =>
+                                    onUpdateSettings({model: option.id as GeminiModelId})
+                                  }
+                                  className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-left transition-colors cursor-pointer ${
+                                    selected
+                                      ? 'border-btn-primary-bg bg-surface-muted'
+                                      : 'border-border-subtle bg-surface-subtle/40 hover:bg-surface-subtle'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <span
+                                      aria-hidden="true"
+                                      className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
+                                        selected
+                                          ? 'border-btn-primary-bg bg-btn-primary-bg text-btn-primary-text'
+                                          : 'border-border-main bg-surface'
+                                      }`}
+                                    >
+                                      {selected && <Check className="h-2.5 w-2.5" />}
+                                    </span>
+                                    <span className="text-[11.5px] font-semibold text-text-main shrink-0">
+                                      {option.label}
+                                    </span>
+                                    <span className="rounded px-1 py-0.25 text-[9px] font-medium auteur-phase-slate shrink-0">
+                                      {labels.legacyModelBadge}
+                                    </span>
+                                    <span className="text-[10.5px] text-text-muted truncate hidden sm:inline">
+                                      {option.compactDesc}
+                                    </span>
+                                  </div>
+                                  <span className="font-mono text-[10px] text-text-faint tabular-nums shrink-0">
+                                    {rateText}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
 
-                  {/* Reasoning Level Segmented Control */}
+                  {/* Reasoning Level Segmented Control (5 levels; Helium supports all 5) */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted shrink-0">
@@ -529,27 +597,43 @@ function AiSettingsModalContent({
                     <div
                       role="radiogroup"
                       aria-label={labels.reasoningGroupAria}
-                      className={`${UI_TOKENS.button.segmentedGroup} grid grid-cols-3 w-full`}
+                      className={`${UI_TOKENS.button.segmentedGroup} grid grid-cols-5 w-full`}
                     >
                       {REASONING_LEVEL_OPTIONS.map((option) => {
-                        const selected = settings.reasoningLevel === option.id;
+                        const supported = isReasoningLevelSupportedByModel(
+                          settings.model,
+                          option.id
+                        );
+                        const selected = supported && settings.reasoningLevel === option.id;
                         return (
                           <button
                             key={option.id}
                             type="button"
                             role="radio"
                             aria-checked={selected}
-                            title={option.description}
-                            onClick={() =>
-                              onUpdateSettings({reasoningLevel: option.id as ReasoningLevel})
+                            aria-disabled={!supported}
+                            disabled={!supported}
+                            title={
+                              supported
+                                ? option.description
+                                : labels.reasoningUnsupportedHint(
+                                    option.label,
+                                    selectedModelOption.label
+                                  )
                             }
+                            onClick={() => {
+                              if (!supported) return;
+                              onUpdateSettings({reasoningLevel: option.id as ReasoningLevel});
+                            }}
                             className={`${
                               selected
                                 ? UI_TOKENS.button.segmentedItemActive
                                 : UI_TOKENS.button.segmentedItem
-                            } justify-center py-1`}
+                            } justify-center py-1 ${
+                              !supported ? 'opacity-35 cursor-not-allowed hover:text-text-muted' : ''
+                            }`}
                           >
-                            <span>{option.label}</span>
+                            <span className="truncate">{option.label}</span>
                           </button>
                         );
                       })}

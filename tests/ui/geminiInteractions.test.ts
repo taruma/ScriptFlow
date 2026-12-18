@@ -1874,4 +1874,61 @@ describe('geminiInteractions streaming agent client', () => {
       output_tokens_by_modality: [{modality: 'text', tokens: 130}],
     });
   });
+
+  it('preserves minimal thinking on gemini-helium and clamps unsupported levels per model before sending', async () => {
+    const capturedRequests: Array<Record<string, unknown>> = [];
+    const makeClient = () => ({
+      interactions: {
+        create: async (params: Record<string, unknown>) => {
+          capturedRequests.push(params);
+          return asAsyncStream([
+            {event_type: 'interaction.created', interaction: {id: 'int-clamp', status: 'in_progress'}},
+            {event_type: 'step.delta', delta: {type: 'text', text: 'OK'}},
+            {
+              event_type: 'interaction.completed',
+              interaction: {id: 'int-clamp', status: 'completed', steps: []},
+            },
+          ]);
+        },
+      },
+    });
+
+    await runGeminiAgentTurn({
+      apiKey: 'AIza-clamp-test',
+      model: 'gemini-helium',
+      reasoningLevel: 'minimal',
+      mode: 'refine',
+      prompt: 'Quick check.',
+      rawText: SAMPLE_SCRIPT,
+      createClient: makeClient,
+    });
+    await runGeminiAgentTurn({
+      apiKey: 'AIza-clamp-test',
+      model: 'gemini-4-neon',
+      reasoningLevel: 'minimal',
+      mode: 'refine',
+      prompt: 'Quick check.',
+      rawText: SAMPLE_SCRIPT,
+      createClient: makeClient,
+    });
+    await runGeminiAgentTurn({
+      apiKey: 'AIza-clamp-test',
+      model: 'gemini-4-carbon',
+      reasoningLevel: 'xhigh',
+      mode: 'refine',
+      prompt: 'Deep check.',
+      rawText: SAMPLE_SCRIPT,
+      createClient: makeClient,
+    });
+
+    expect(
+      (capturedRequests[0]?.generation_config as {thinking_level?: string})?.thinking_level
+    ).toBe('minimal');
+    expect(
+      (capturedRequests[1]?.generation_config as {thinking_level?: string})?.thinking_level
+    ).toBe('low');
+    expect(
+      (capturedRequests[2]?.generation_config as {thinking_level?: string})?.thinking_level
+    ).toBe('high');
+  });
 });

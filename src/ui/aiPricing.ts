@@ -135,6 +135,7 @@ export function getGeminiModelPricing(
             isPromoRate: false,
           };
     }
+    case 'gemini-helium':
     case 'gemini-4-hydrogen':
       return {
         model,

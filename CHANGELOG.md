@@ -12,6 +12,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Gemini Helium (`gemini-helium`) Default Model & 5-Level Reasoning Control (`src/ui/aiSettings.ts`, `src/ui/aiPricing.ts`, `src/components/AiSettingsModal.tsx`, `src/components/export/ExportAiSidebar.tsx`)**:
+  - Added **`gemini-helium`** (`$1.50 / $0.075 cached / $7.50` per 1M tokens, 1M unified context, implicit caching, automatic video processing) as the new default model (`DEFAULT_GEMINI_MODEL = 'gemini-helium'`) with **`High`** as the new default reasoning level (`DEFAULT_REASONING_LEVEL = 'high'`).
+  - Expanded reasoning controls to 5 levels (**`Minimal`**, **`Low`**, **`Medium`**, **`High`**, **`XHigh`**) with per-model capability gating and safe auto-clamping (`clampReasoningLevelForModel()`): only **Helium** supports all 5 levels (`Minimal` is Helium-only); **Neon** and legacy **Hydrogen** support `Low`–`XHigh`; **Carbon** supports `Low`–`High`. Wire clamping runs defensively in both `geminiInteractions.ts` and `geminiPromptExport.ts`.
+  - Updated model pickers in both `AiSettingsModal` and `ExportAiSidebar` to show **`Helium | Neon | Carbon`** across the primary 3-column row with **`Gemini 4 Hydrogen`** preserved below as a selectable **`Legacy`** option.
+  - Upgraded `@google/genai` to `^3.11.1`.
+
+### Changed
+- **Model Defaults, Fallbacks & Copy (`src/ui/ai/sessionStore.ts`, `src/ui/ai/sessionBackup.ts`, `src/services/gemini/errors.ts`, `src/ui/labels/`)**:
+  - Retired Gemini 3.x preference migrations now land on `gemini-helium` while keeping `gemini-4-hydrogen` selectable and preserved for existing sessions/settings.
+  - Updated Export reset button copy to `Reset (Helium · High)`, rate-limit guidance to reference `Gemini Helium`, and session fallback IDs to use `DEFAULT_GEMINI_MODEL`.
+  - Added `gemini-helium` color mapping in `src/components/ai/usage/chartPalette.ts`.
+
 ---
 
 ## [1.5.1] - 2026-12-17

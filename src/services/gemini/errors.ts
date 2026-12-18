@@ -166,7 +166,7 @@ export function classifyGeminiError(
   ) {
     return new GeminiServiceError(
       'quota_exceeded',
-      'Gemini API rate limit or quota exceeded. Wait a moment, switch to Gemini 4 Hydrogen, or check your billing tier.',
+      'Gemini API rate limit or quota exceeded. Wait a moment, switch to Gemini Helium, or check your billing tier.',
       {status, cause: error}
     );
   }
@@ -174,7 +174,7 @@ export function classifyGeminiError(
   if (status === 404 || lower.includes('not_found') || lower.includes('model not found')) {
     return new GeminiServiceError(
       'model_not_found',
-      'The selected Gemini 4 model is unavailable for this API key. Try switching models in AI Settings.',
+      'The selected Gemini model is unavailable for this API key. Try switching models in AI Settings.',
       {status, cause: error}
     );
   }

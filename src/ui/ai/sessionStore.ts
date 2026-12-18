@@ -11,7 +11,7 @@ import {
   formatCacheHitPercent,
   formatUsdBreakdown,
 } from '../aiPricing.ts';
-import type {KnownGeminiModelId} from '../aiSettings.ts';
+import {DEFAULT_GEMINI_MODEL, type KnownGeminiModelId} from '../aiSettings.ts';
 import type {ScriptRecord} from '../library/dbTypes.ts';
 import {formatExportTimestamp, slugifyFilename} from '../scriptLibraryCodec.ts';
 import {
@@ -532,7 +532,7 @@ export function sanitizeAiSessionRecord(record: AiSessionRecord): AiSessionRecor
       typeof record.selectedTargetKey === 'string' && record.selectedTargetKey.trim().length > 0
         ? record.selectedTargetKey
         : 'whole',
-    model: record.model ?? 'gemini-4-hydrogen',
+    model: record.model ?? DEFAULT_GEMINI_MODEL,
     messageCount:
       typeof record.messageCount === 'number' && Number.isFinite(record.messageCount)
         ? record.messageCount

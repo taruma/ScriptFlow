@@ -4,12 +4,13 @@ import type {QuickScanSensitivity} from '../services/geminiDecisions.ts';
 export type {QuickScanSensitivity};
 
 export type GeminiModelId =
-  | 'gemini-4-hydrogen'
+  | 'gemini-helium'
   | 'gemini-4-neon'
-  | 'gemini-4-carbon';
+  | 'gemini-4-carbon'
+  | 'gemini-4-hydrogen';
 export type LegacyGeminiModelId = 'gemini-3.8-flash' | 'gemini-3.5-flash-lite';
 export type KnownGeminiModelId = GeminiModelId | LegacyGeminiModelId;
-export type ReasoningLevel = 'low' | 'medium' | 'high';
+export type ReasoningLevel = 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
 export type MediaResolutionSetting = 'default' | 'low' | 'medium' | 'high' | 'ultra_high';
 export type WireMediaResolution = 'low' | 'medium' | 'high' | 'ultra_high';
 
@@ -65,27 +66,31 @@ export interface GeminiModelOption extends KnownGeminiModelOption {
   id: GeminiModelId;
   tier: 'fast' | 'balanced' | 'deep';
   family: 'gemini-4';
+  supportedReasoningLevels: readonly ReasoningLevel[];
+  isLegacy?: boolean;
 }
 
 export interface ReasoningLevelOption {
   id: ReasoningLevel;
   label: string;
+  shortLabel: string;
   description: string;
 }
 
-export const DEFAULT_GEMINI_MODEL: GeminiModelId = 'gemini-4-hydrogen';
-export const DEFAULT_REASONING_LEVEL: ReasoningLevel = 'low';
+export const DEFAULT_GEMINI_MODEL: GeminiModelId = 'gemini-helium';
+export const DEFAULT_REASONING_LEVEL: ReasoningLevel = 'high';
 
 export const GEMINI_MODEL_OPTIONS: readonly GeminiModelOption[] = [
   {
-    id: 'gemini-4-hydrogen',
-    label: 'Gemini 4 Hydrogen',
-    shortLabel: 'Hydrogen',
-    compactDesc: 'Fast everyday edits & multimodal briefs',
+    id: 'gemini-helium',
+    label: 'Gemini Helium',
+    shortLabel: 'Helium',
+    compactDesc: 'Fast everyday edits & 5 thinking levels',
     description:
-      '1M context · Fast, balanced performance for everyday agentic edits and multimodal briefs',
+      '1M context · Fast, token-efficient default for everyday agentic edits, multimodal briefs, and auto video processing',
     tier: 'fast',
     family: 'gemini-4',
+    supportedReasoningLevels: ['minimal', 'low', 'medium', 'high', 'xhigh'],
   },
   {
     id: 'gemini-4-neon',
@@ -96,6 +101,7 @@ export const GEMINI_MODEL_OPTIONS: readonly GeminiModelOption[] = [
       '1M context · Frontier-level intelligence with fast end-to-end completion for rewrites and coverage',
     tier: 'balanced',
     family: 'gemini-4',
+    supportedReasoningLevels: ['low', 'medium', 'high', 'xhigh'],
   },
   {
     id: 'gemini-4-carbon',
@@ -106,8 +112,27 @@ export const GEMINI_MODEL_OPTIONS: readonly GeminiModelOption[] = [
       '1M context · Strongest frontier reasoning for complex multi-lens audits and dense drafts',
     tier: 'deep',
     family: 'gemini-4',
+    supportedReasoningLevels: ['low', 'medium', 'high'],
+  },
+  {
+    id: 'gemini-4-hydrogen',
+    label: 'Gemini 4 Hydrogen',
+    shortLabel: 'Hydrogen',
+    compactDesc: 'Legacy fast balanced Gemini 4 model',
+    description:
+      '1M context · Previous-generation fast, balanced performance for everyday agentic edits and multimodal briefs',
+    tier: 'fast',
+    family: 'gemini-4',
+    supportedReasoningLevels: ['low', 'medium', 'high', 'xhigh'],
+    isLegacy: true,
   },
 ] as const;
+
+export const PRIMARY_GEMINI_MODEL_OPTIONS: readonly GeminiModelOption[] =
+  GEMINI_MODEL_OPTIONS.filter((m) => !m.isLegacy);
+
+export const LEGACY_SELECTABLE_GEMINI_MODEL_OPTIONS: readonly GeminiModelOption[] =
+  GEMINI_MODEL_OPTIONS.filter((m) => m.isLegacy === true);
 
 /**
  * Retired Gemini 3.x model metadata retained strictly for rendering historical
@@ -138,19 +163,34 @@ export const LEGACY_GEMINI_MODEL_OPTIONS: readonly KnownGeminiModelOption[] = [
 
 export const REASONING_LEVEL_OPTIONS: readonly ReasoningLevelOption[] = [
   {
+    id: 'minimal',
+    label: 'Minimal',
+    shortLabel: 'Min',
+    description: 'Near-zero thinking, lowest latency (Helium only)',
+  },
+  {
     id: 'low',
     label: 'Low',
+    shortLabel: 'Low',
     description: 'Lowest latency for quick iterations',
   },
   {
     id: 'medium',
     label: 'Medium',
+    shortLabel: 'Med',
     description: 'Balanced reasoning depth and speed',
   },
   {
     id: 'high',
     label: 'High',
+    shortLabel: 'High',
     description: 'Thorough spatial, temporal, and continuity reasoning',
+  },
+  {
+    id: 'xhigh',
+    label: 'XHigh',
+    shortLabel: 'XHigh',
+    description: 'Deepest reasoning for complex multi-step problems',
   },
 ] as const;
 
@@ -374,6 +414,40 @@ export function getGeminiModelOption(model: KnownGeminiModelId): KnownGeminiMode
   );
 }
 
+export function getSelectableGeminiModelOption(model: GeminiModelId): GeminiModelOption {
+  return GEMINI_MODEL_OPTIONS.find((option) => option.id === model) ?? GEMINI_MODEL_OPTIONS[0];
+}
+
+export function getSupportedReasoningLevels(model: GeminiModelId): readonly ReasoningLevel[] {
+  return getSelectableGeminiModelOption(model).supportedReasoningLevels;
+}
+
+export function isReasoningLevelSupportedByModel(
+  model: GeminiModelId,
+  level: ReasoningLevel
+): boolean {
+  return getSupportedReasoningLevels(model).includes(level);
+}
+
+export function clampReasoningLevelForModel(
+  model: GeminiModelId,
+  level: ReasoningLevel
+): ReasoningLevel {
+  const supported = getSupportedReasoningLevels(model);
+  if (supported.includes(level)) return level;
+  if (level === 'minimal' && supported.includes('low')) return 'low';
+  if (level === 'xhigh' && supported.includes('high')) return 'high';
+  return supported.includes('high') ? 'high' : supported[0];
+}
+
+export function getReasoningLevelOption(level: ReasoningLevel): ReasoningLevelOption {
+  return (
+    REASONING_LEVEL_OPTIONS.find((option) => option.id === level) ??
+    REASONING_LEVEL_OPTIONS.find((option) => option.id === DEFAULT_REASONING_LEVEL) ??
+    REASONING_LEVEL_OPTIONS[0]
+  );
+}
+
 export function getActiveChatApiKey(settings: Pick<AiSettings, 'apiKey'>): string {
   return settings.apiKey.trim();
 }
@@ -439,17 +513,19 @@ function sanitizePersistedPrefs(input: unknown): PersistedAiPrefs {
     };
   }
   const record = input as Record<string, unknown>;
-  // Retired Gemini 3.x selections (gemini-3.8-flash, gemini-3.5-flash-lite) fall through to DEFAULT_AI_SETTINGS.model (gemini-4-hydrogen).
+  // Retired Gemini 3.x selections (gemini-3.8-flash, gemini-3.5-flash-lite) fall through to DEFAULT_AI_SETTINGS.model (gemini-helium).
   const resolvedModel: GeminiModelId = isGeminiModelId(record.model)
     ? record.model
     : record.model === 'gemini-4-argon'
       ? 'gemini-4-neon'
       : DEFAULT_AI_SETTINGS.model;
+  const rawReasoningLevel: ReasoningLevel = isReasoningLevel(record.reasoningLevel)
+    ? record.reasoningLevel
+    : DEFAULT_AI_SETTINGS.reasoningLevel;
+  const resolvedReasoningLevel = clampReasoningLevelForModel(resolvedModel, rawReasoningLevel);
   return {
     model: resolvedModel,
-    reasoningLevel: isReasoningLevel(record.reasoningLevel)
-      ? record.reasoningLevel
-      : DEFAULT_AI_SETTINGS.reasoningLevel,
+    reasoningLevel: resolvedReasoningLevel,
     quickScanSensitivity: isQuickScanSensitivity(record.quickScanSensitivity)
       ? record.quickScanSensitivity
       : DEFAULT_AI_SETTINGS.quickScanSensitivity,

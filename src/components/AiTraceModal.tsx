@@ -8,7 +8,7 @@ import {
   formatEstimatedUsd,
   formatUsdBreakdown,
 } from '../ui/aiPricing.ts';
-import {getGeminiModelOption, REASONING_LEVEL_OPTIONS} from '../ui/aiSettings.ts';
+import {getGeminiModelOption, getReasoningLevelOption} from '../ui/aiSettings.ts';
 import {copyTextToClipboard} from '../ui/clipboard.ts';
 import {UI_LABELS} from '../ui/labels.ts';
 import {UI_TOKENS} from '../ui/tokens/ui.ts';
@@ -152,9 +152,7 @@ function AgentTurnTraceBody({
   const labels = UI_LABELS.ai.traceModal;
 
   const modelOption = getGeminiModelOption(trace.model);
-  const reasoningOption =
-    REASONING_LEVEL_OPTIONS.find((r) => r.id === trace.reasoningLevel) ??
-    REASONING_LEVEL_OPTIONS[1];
+  const reasoningOption = getReasoningLevelOption(trace.reasoningLevel);
   const focusLabel = UI_LABELS.ai.focusLabels[normalizeAssistantFocus(trace.focus)] ?? trace.focus;
   const modeLabel = UI_LABELS.ai.modes[trace.mode]?.label ?? trace.mode;
 

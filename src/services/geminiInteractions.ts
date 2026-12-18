@@ -1,4 +1,5 @@
 import {GoogleGenAI} from '@google/genai';
+import {clampReasoningLevelForModel} from '../ui/aiSettings.ts';
 import {
   assistantModeToFocus,
   composeAgentContext,
@@ -471,7 +472,7 @@ export async function runGeminiAgentTurn(options: RunAgentTurnOptions): Promise<
       }
 
       const generationConfig = {
-        thinking_level: options.reasoningLevel,
+        thinking_level: clampReasoningLevelForModel(options.model, options.reasoningLevel),
         thinking_summaries: 'auto' as const,
       };
 

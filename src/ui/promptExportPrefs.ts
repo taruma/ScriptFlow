@@ -30,6 +30,7 @@ import {
   DEFAULT_REASONING_LEVEL,
   GEMINI_MODEL_OPTIONS,
   REASONING_LEVEL_OPTIONS,
+  clampReasoningLevelForModel,
   type GeminiModelId,
   type ReasoningLevel,
 } from './aiSettings.ts';
@@ -83,6 +84,14 @@ export interface PromptExportPrefs {
 
 export const GEMINI_4_EXPORT_MODEL_OPTIONS = GEMINI_MODEL_OPTIONS.filter(
   (model) => model.family === 'gemini-4'
+);
+
+export const PRIMARY_EXPORT_MODEL_OPTIONS = GEMINI_4_EXPORT_MODEL_OPTIONS.filter(
+  (model) => !model.isLegacy
+);
+
+export const LEGACY_EXPORT_MODEL_OPTIONS = GEMINI_4_EXPORT_MODEL_OPTIONS.filter(
+  (model) => model.isLegacy === true
 );
 
 export function getBuiltinAiRewriteConfig(
@@ -1096,10 +1105,13 @@ export function loadPromptExportPrefs(
       VALID_GEMINI_4_MODELS,
       DEFAULT_PROMPT_EXPORT_PREFS.aiModel
     );
-    const aiReasoningLevel = pickValid(
-      parsed.aiReasoningLevel,
-      VALID_REASONING_LEVELS,
-      DEFAULT_PROMPT_EXPORT_PREFS.aiReasoningLevel
+    const aiReasoningLevel = clampReasoningLevelForModel(
+      aiModel,
+      pickValid(
+        parsed.aiReasoningLevel,
+        VALID_REASONING_LEVELS,
+        DEFAULT_PROMPT_EXPORT_PREFS.aiReasoningLevel
+      )
     );
 
     return {

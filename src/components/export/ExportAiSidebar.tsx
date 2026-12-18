@@ -6,10 +6,15 @@ import {
 } from '../../services/geminiPromptExport.ts';
 import type {GeminiModelPricing} from '../../ui/aiPricing.ts';
 import type {GeminiModelId, ReasoningLevel} from '../../ui/aiSettings.ts';
-import {REASONING_LEVEL_OPTIONS} from '../../ui/aiSettings.ts';
+import {
+  getSelectableGeminiModelOption,
+  isReasoningLevelSupportedByModel,
+  REASONING_LEVEL_OPTIONS,
+} from '../../ui/aiSettings.ts';
 import {UI_LABELS} from '../../ui/labels.ts';
 import {
-  GEMINI_4_EXPORT_MODEL_OPTIONS,
+  LEGACY_EXPORT_MODEL_OPTIONS,
+  PRIMARY_EXPORT_MODEL_OPTIONS,
   type ExportMiddleTab,
   type SavedAiExportPreset,
 } from '../../ui/promptExportPrefs.ts';
@@ -378,7 +383,7 @@ export function ExportAiSidebar({
             )}
           </div>
           <div className="grid grid-cols-3 rounded-xl border border-border-main bg-surface p-0.5 gap-0.5">
-            {GEMINI_4_EXPORT_MODEL_OPTIONS.map((modelOpt) => {
+            {PRIMARY_EXPORT_MODEL_OPTIONS.map((modelOpt) => {
               const active = aiModel === modelOpt.id;
               return (
                 <button
@@ -396,27 +401,68 @@ export function ExportAiSidebar({
               );
             })}
           </div>
+          {LEGACY_EXPORT_MODEL_OPTIONS.length > 0 && (
+            <div className="flex items-center gap-1.5 pt-0.5">
+              <span className="text-[9.5px] font-medium uppercase tracking-wider text-text-faint shrink-0">
+                {UI_LABELS.ai.settingsModal.legacyModelLabel}
+              </span>
+              <div className="flex flex-wrap gap-1">
+                {LEGACY_EXPORT_MODEL_OPTIONS.map((modelOpt) => {
+                  const active = aiModel === modelOpt.id;
+                  return (
+                    <button
+                      key={modelOpt.id}
+                      type="button"
+                      onClick={() => onChangeModel(modelOpt.id)}
+                      className={`px-2 py-0.5 rounded-lg text-[10.5px] font-medium transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-violet-500/15 text-text-main font-semibold border border-violet-500/35'
+                          : 'border border-border-subtle bg-surface-subtle/40 text-text-muted hover:text-text-main'
+                      }`}
+                    >
+                      {modelOpt.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className={`${UI_TOKENS.input.labelMini} w-16 shrink-0`}>
+        <div className="space-y-1">
+          <span className={UI_TOKENS.input.labelMini}>
             {labels.aiReasoningLabel}
           </span>
-          <div className="flex-1 grid grid-cols-3 rounded-xl border border-border-main bg-surface p-0.5 gap-0.5">
+          <div className="grid grid-cols-5 rounded-xl border border-border-main bg-surface p-0.5 gap-0.5">
             {REASONING_LEVEL_OPTIONS.map((lvl) => {
-              const active = aiReasoningLevel === lvl.id;
+              const supported = isReasoningLevelSupportedByModel(aiModel, lvl.id);
+              const active = supported && aiReasoningLevel === lvl.id;
               return (
                 <button
                   key={lvl.id}
                   type="button"
-                  onClick={() => onChangeReasoningLevel(lvl.id)}
-                  className={`px-2 py-0.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                  disabled={!supported}
+                  title={
+                    supported
+                      ? lvl.description
+                      : UI_LABELS.ai.settingsModal.reasoningUnsupportedHint(
+                          lvl.label,
+                          getSelectableGeminiModelOption(aiModel).label
+                        )
+                  }
+                  onClick={() => {
+                    if (!supported) return;
+                    onChangeReasoningLevel(lvl.id);
+                  }}
+                  className={`px-1 py-0.5 rounded-lg text-[10.5px] font-medium transition-colors truncate ${
                     active
-                      ? 'bg-violet-500/15 text-text-main font-semibold border border-violet-500/35'
-                      : 'text-text-muted hover:text-text-main border border-transparent'
+                      ? 'bg-violet-500/15 text-text-main font-semibold border border-violet-500/35 cursor-pointer'
+                      : supported
+                        ? 'text-text-muted hover:text-text-main border border-transparent cursor-pointer'
+                        : 'text-text-faint/50 border border-transparent opacity-40 cursor-not-allowed'
                   }`}
                 >
-                  {lvl.label}
+                  {lvl.shortLabel}
                 </button>
               );
             })}

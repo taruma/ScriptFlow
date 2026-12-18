@@ -51,7 +51,7 @@ import {
   computeApiKeyFingerprint,
   getActiveQuickScanApiKey,
   getGeminiModelOption,
-  REASONING_LEVEL_OPTIONS,
+  getReasoningLevelOption,
   useAiSettings,
 } from '../ui/aiSettings.ts';
 import {
@@ -498,9 +498,7 @@ export function AiAssistantSidebar({
   ]);
 
   const modelOption = getGeminiModelOption(settings.model);
-  const reasoningOption =
-    REASONING_LEVEL_OPTIONS.find((r) => r.id === settings.reasoningLevel) ??
-    REASONING_LEVEL_OPTIONS[1];
+  const reasoningOption = getReasoningLevelOption(settings.reasoningLevel);
 
   const sessionCost = useMemo(() => aggregateSessionCost(chat.messages), [chat.messages]);
   const formattedSessionCost = formatEstimatedUsd(sessionCost.totalCostUsd);

@@ -44,6 +44,7 @@ import {
 import {isNearScrollBottom} from '../../ui/aiAssistant.ts';
 import {getGeminiModelPricing} from '../../ui/aiPricing.ts';
 import {
+  clampReasoningLevelForModel,
   DEFAULT_GEMINI_MODEL,
   DEFAULT_REASONING_LEVEL,
   REASONING_LEVEL_OPTIONS,
@@ -1332,7 +1333,13 @@ export const AuteurExportView = memo(function AuteurExportView({
                 aiSystemContext: buildDefaultAiSystemContext(prev.aiSourceMode),
               }))
             }
-            onChangeModel={(model) => setPrefs((prev) => ({...prev, aiModel: model}))}
+            onChangeModel={(model) =>
+              setPrefs((prev) => ({
+                ...prev,
+                aiModel: model,
+                aiReasoningLevel: clampReasoningLevelForModel(model, prev.aiReasoningLevel),
+              }))
+            }
             onChangeReasoningLevel={(level) =>
               setPrefs((prev) => ({...prev, aiReasoningLevel: level}))
             }

@@ -1143,9 +1143,9 @@ export const EDITOR_LABELS = {
     aiSystemCombinedHint: 'Sent above Rewrite Instructions as system_instruction.',
     aiSystemPlaceholder:
       'Optional role, Auteur Script format guide, and strict output contract...',
-    aiModelLabel: 'Model (Gemini 4)',
+    aiModelLabel: 'Model',
     aiReasoningLabel: 'Thinking',
-    aiModelResetButton: 'Reset (Hydrogen · Low)',
+    aiModelResetButton: 'Reset (Helium · High)',
     aiModelRateNote: (inRate: string, outRate: string, isPromo: boolean) =>
       isPromo
         ? `Promo rate: ${inRate} in · ${outRate} out / 1M tokens`

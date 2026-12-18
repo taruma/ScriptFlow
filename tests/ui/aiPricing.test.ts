@@ -47,6 +47,14 @@ describe('aiPricing Gemini 4 & 3.x Flash rate table & cost estimation', () => {
       isPromoRate: false,
     });
 
+    expect(getGeminiModelPricing('gemini-helium', NOV_21_2026)).toEqual({
+      model: 'gemini-helium',
+      inputPer1M: 1.5,
+      cachedInputPer1M: 0.075,
+      outputPer1M: 7.5,
+      isPromoRate: false,
+    });
+
     expect(getGeminiModelPricing('gemini-4-hydrogen', NOV_21_2026)).toEqual({
       model: 'gemini-4-hydrogen',
       inputPer1M: 1.5,

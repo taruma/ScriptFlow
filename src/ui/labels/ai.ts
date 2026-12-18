@@ -604,8 +604,13 @@ export const AI_LABELS = {
       modelMetaHint: '1M context · in / out per 1M',
       modelPromoBadge: 'promo',
       modelGroupAria: 'Gemini model selection',
+      legacyModelLabel: 'Legacy',
+      legacyModelBadge: 'Legacy',
+      legacyModelHint: 'Previous generation — still selectable',
       reasoningLabel: 'Reasoning Level',
       reasoningGroupAria: 'Reasoning level selection',
+      reasoningUnsupportedHint: (levelLabel: string, modelLabel: string) =>
+        `${levelLabel} thinking is not supported by ${modelLabel}`,
       quickScanSensitivityLabel: 'Quick Scan Sensitivity',
       sensitivitySubLabel: 'Sensitivity',
       quickScanSensitivityGroupAria: 'Quick Scan sensitivity selection',

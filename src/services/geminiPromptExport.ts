@@ -1,5 +1,10 @@
 import {GoogleGenAI} from '@google/genai';
-import type {GeminiModelId, ReasoningLevel} from '../ui/aiSettings.ts';
+import {
+  clampReasoningLevelForModel,
+  DEFAULT_REASONING_LEVEL,
+  type GeminiModelId,
+  type ReasoningLevel,
+} from '../ui/aiSettings.ts';
 import {classifyGeminiError, GeminiServiceError} from './gemini/errors.ts';
 import type {InteractionsClientLike} from './gemini/interactionTypes.ts';
 import {
@@ -231,7 +236,10 @@ export async function runGeminiPromptExportRewrite(
         input,
         system_instruction: systemInstruction,
         generation_config: {
-          thinking_level: options.reasoningLevel ?? 'low',
+          thinking_level: clampReasoningLevelForModel(
+            options.model,
+            options.reasoningLevel ?? DEFAULT_REASONING_LEVEL
+          ),
           thinking_summaries: 'auto',
         },
         stream: true,

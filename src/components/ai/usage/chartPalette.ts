@@ -27,11 +27,12 @@ export const TOKEN_SERIES_COLOR: Record<TokenSeriesKey, string> = {
 export const SPEND_SERIES_COLOR = 'var(--phase-execution-text)';
 
 export const MODEL_SERIES_COLOR: Record<PricingModelId, string> = {
-  'gemini-4-hydrogen': 'var(--phase-aesthetic-text)',
+  'gemini-helium': 'var(--phase-aesthetic-text)',
+  'gemini-4-hydrogen': 'var(--phase-opening-text)',
   'gemini-4-neon': 'var(--phase-logic-text)',
   'gemini-4-carbon': 'var(--phase-continuity-text)',
   'gemini-3.8-flash': 'var(--phase-intent-text)',
-  'gemini-3.5-flash-lite': 'var(--phase-opening-text)',
+  'gemini-3.5-flash-lite': 'var(--phase-slate-text)',
   'gemini-decision-2': 'var(--phase-execution-text)',
   'gemini-decision-1': 'var(--phase-slate-text)',
 };
