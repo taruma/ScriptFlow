@@ -24,6 +24,7 @@ export function cloneIR(ir: AuteurScriptIR): AuteurScriptIR {
           header: ir.executionMacroBlock.header,
           macroStates: ir.executionMacroBlock.macroStates.map((ms) => ({
             id: ms.id,
+            ...(ms.timestamp ? {timestamp: ms.timestamp} : {}),
             subStates: ms.subStates.map((sub) => ({...sub})),
           })),
         }

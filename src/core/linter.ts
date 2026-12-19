@@ -86,7 +86,7 @@ export function lintViewportCoordinates(doc: AuteurDocument): LintDiagnostic[] {
 }
 
 /**
- * Rule 2 — Macro-State Resolution Discipline (Lens 4: Acoustics & Voice)
+ * Rule 3 — Macro-State Resolution Discipline (Lens 4: Acoustics & Voice)
  * Flags any [EXECUTION] Macro-State whose final non-empty Sub-State is spoken {dialogue}.
  */
 export function lintMacroStateResolution(doc: AuteurDocument): LintDiagnostic[] {
@@ -121,7 +121,7 @@ export function lintMacroStateResolution(doc: AuteurDocument): LintDiagnostic[] 
 }
 
 /**
- * Rule 3 — Multimodal Reference Isolation (Lens 5: Blocks & Grammar)
+ * Rule 4 — Multimodal Reference Isolation (Lens 5: Blocks & Grammar)
  * Enforces Declare-Once-in-Staging and zero @ref leaks in [EXECUTION].
  *
  * Defaults:
@@ -224,7 +224,7 @@ export function lintMultimodalReferenceIsolation(doc: AuteurDocument): LintDiagn
 }
 
 /**
- * Rule 4 — Camera Re-Definition & Oner Jump-Cut Guard (Lens 1: Spatial & Optics)
+ * Rule 2 — Camera Re-Definition & Oner Jump-Cut Guard (Lens 1: Spatial & Optics)
  * Tracks declared numbered camera slots ([CAM 01], [CAM 02], ...) and flags when
  * a previously defined slot re-declares a static shot-scale token on a subsequent
  * beat without an operator motion transition.

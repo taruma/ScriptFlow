@@ -4,6 +4,7 @@ import {
   projectAuteurPatchPreview,
   toAuteurEnvelope,
 } from '../../src/core/index.ts';
+import {buildAfterToOriginTargetMap} from '../../src/core/patch/diagnostics.ts';
 import {TEST_CRAFT_EXEMPLARS} from '../fixtures/craftExemplars.ts';
 
 const INTERROGATION = TEST_CRAFT_EXEMPLARS['interrogation-coverage'].content;
@@ -670,6 +671,87 @@ MS on Miller seated frame-left facing screen-right.
           ops: [{op: 'delete_macro_state', macroStateId: 'S999'}],
         })
       ).toBeNull();
+    });
+
+    it('preserves lifted ms.timestamp prefixes in patch preview projections and origin-ID diagnostic mapping', () => {
+      const timedScript = `[INTENT]\nTimed scene.\n\n[EXECUTION]\n[START AT 00:07] [CAM 01] MS -> [ACT] Mark turns`;
+
+      const projection = projectAuteurPatchPreview(timedScript, {
+        ops: [
+          {
+            op: 'replace_sub_state',
+            subStateId: 'S1.2',
+            subState: {
+              dimension: 'action',
+              subStateTag: 'ACT',
+              content: 'Mark freezes in place',
+            },
+          },
+          {
+            op: 'insert_macro_state',
+            afterMacroStateId: 'S1',
+            timestamp: 'AT 00:10',
+            subStates: [{dimension: 'action', subStateTag: 'ACT', content: 'Rosa enters'}],
+          },
+        ],
+      });
+
+      expect(projection).not.toBeNull();
+      expect(projection!.executionChanges).toEqual([
+        {
+          kind: 'modify',
+          beatIndex: 1,
+          macroStateId: 'S1',
+          beforeText: '[START AT 00:07] [CAM 01] MS -> [ACT] Mark turns',
+          afterText: '[START AT 00:07] [CAM 01] MS -> [ACT] Mark freezes in place',
+        },
+      ]);
+      expect(projection!.executionInsertions).toEqual([
+        {
+          afterBeatIndex: 1,
+          insertedBeatIndex: 2,
+          text: '[AT 00:10] [ACT] Rosa enters',
+        },
+      ]);
+
+      // Applying a timestamp-preserving patch keeps the lifted prefix and reports no false errors
+      const res = applyAuteurPatch(timedScript, {
+        ops: [
+          {
+            op: 'replace_sub_state',
+            subStateId: 'S1.2',
+            subState: {
+              dimension: 'action',
+              subStateTag: 'ACT',
+              content: 'Mark freezes in place',
+            },
+          },
+        ],
+      });
+      expect(res.ok).toBe(true);
+      expect(res.nextRawText).toContain(
+        '[START AT 00:07] [CAM 01] MS -> [ACT] Mark freezes in place'
+      );
+      expect(res.introducedErrors).toHaveLength(0);
+
+      // Origin-ID map also counts lifted timestamp-only Macro-States consistently with fromAuteurIR
+      const originMap = buildAfterToOriginTargetMap({
+        schemaVersion: '0.4.0',
+        preamble: [],
+        stagingMacroBlocks: [],
+        executionMacroBlock: {
+          header: 'EXECUTION',
+          macroStates: [
+            {id: 'S_ts_only', timestamp: 'START AT 00:07', subStates: []},
+            {
+              id: 'S_next',
+              subStates: [{id: 'S2.1', dimension: 'action', subStateTag: 'ACT', content: 'Hold'}],
+            },
+          ],
+        },
+      });
+      expect(originMap.get('S1')).toBe('S_ts_only');
+      expect(originMap.get('S2')).toBe('S_next');
     });
   });
 });

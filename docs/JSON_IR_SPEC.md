@@ -165,7 +165,7 @@ Built via `toAuteurEnvelope(rawText, ruleOverrides?)`. Wraps the mutable `docume
 - **`snapshotHash`**: Pure 8-character lowercase FNV-1a 32-bit hex digest (`computeSnapshotHash`) of `\n`-normalized `rawText` used for optimistic concurrency control during patching.
 - **`derived.referenceBindings`**: Extracted `@ref as Name (voice: @audio)` entries linked to `sourceMacroBlockId` (`MB#`) and `sourceMacroBlock`.
 - **`derived.tokenMappings`**: Extracted `Description -> TOKEN` mappings linked to `[AESTHETIC]` `entryId` (`MB#.#`) and `category`.
-- **`derived.hasContinuationContext`**: `true` when `[CONTINUITY PROTOCOL]` or `@video*` / `@PREVIOUS_CLIP` is present.
+- **`derived.hasContinuationContext`**: `true` when `[CONTINUITY PROTOCOL]` or `/(?:@video[A-Za-z0-9_-]*|@?PREVIOUS_CLIP)\b/i` matches (`@` is optional on `PREVIOUS_CLIP`; case-insensitive).
 - **`derived.sceneTopology`**: Deterministic classification: `'continuous_oner' | 'multi_camera_coverage' | 'discontinuous_montage' | 'mixed' | 'empty'`.
 - **`derived.cameraSlots`**: Map keyed by camera `identifier` (e.g., `"01"`) storing `{ subStateTag: "CAM", identifier, establishedAt: "S1", initialFraming }`.
 - **`derived.macroStateContinuity`**: Per-Macro-State resolved continuity array:

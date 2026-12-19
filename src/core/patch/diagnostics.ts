@@ -1,4 +1,4 @@
-import {renderSubState} from '../ir.ts';
+import {renderMacroStateLine} from '../ir.ts';
 import type {AuteurScriptIR, DerivedDiagnosticIR} from '../irSchemas.ts';
 
 export function normalizeDiagnosticMessage(message: string): string {
@@ -24,10 +24,7 @@ export function buildAfterToOriginTargetMap(working: AuteurScriptIR): Map<string
   if (working.executionMacroBlock) {
     let beatIdx = 0;
     for (const ms of working.executionMacroBlock.macroStates) {
-      const renderedLine = ms.subStates
-        .map((sub) => renderSubState(sub))
-        .filter((segment) => segment.length > 0)
-        .join(' -> ');
+      const renderedLine = renderMacroStateLine(ms);
       if (renderedLine.length > 0) {
         beatIdx += 1;
         map.set(`S${beatIdx}`, ms.id);

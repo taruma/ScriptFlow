@@ -1,4 +1,4 @@
-import {extractMetadata} from './extractor.ts';
+import {extractMetadata, inferSceneTopologyFromDocument} from './extractor.ts';
 import {
   AUTEUR_IR_SCHEMA_VERSION,
   AuteurScriptDraftSchema,
@@ -13,7 +13,6 @@ import {
   type MacroStateContinuityIR,
   type MacroStateIR,
   type ReferenceBindingIR,
-  type SceneTopology,
   type StagingMacroBlockDraft,
   type StagingMacroBlockIR,
   type SubStateDraft,
@@ -366,6 +365,25 @@ function renderStagingBlock(block: StagingMacroBlockDraft | StagingMacroBlockIR)
 }
 
 /**
+ * Deterministically renders an Execution Macro-State line, preserving any lifted timestamp prefix.
+ */
+export function renderMacroStateLine(ms: {
+  timestamp?: string;
+  subStates: ReadonlyArray<SubStateDraft | SubStateIR>;
+}): string {
+  const lineBody = ms.subStates
+    .map((sub) => renderSubState(sub))
+    .filter((segment) => segment.length > 0)
+    .join(' -> ');
+  const tsPrefix =
+    ms.timestamp && ms.timestamp.trim().length > 0
+      ? `[${sanitizeSingleLine(ms.timestamp)}]`
+      : '';
+  if (tsPrefix && lineBody) return `${tsPrefix} ${lineBody}`;
+  return tsPrefix || lineBody;
+}
+
+/**
  * Deterministically compiles an AuteurScriptIR or AuteurScriptDraft into canonical v0.4.0 plain text.
  */
 export function fromAuteurIR(ir: AuteurScriptIR | AuteurScriptDraft): string {
@@ -386,18 +404,7 @@ export function fromAuteurIR(ir: AuteurScriptIR | AuteurScriptDraft): string {
   if (ir.executionMacroBlock) {
     const header = ir.executionMacroBlock.header.trim().toUpperCase();
     const lines = ir.executionMacroBlock.macroStates
-      .map((ms) => {
-        const lineBody = ms.subStates
-          .map((sub) => renderSubState(sub))
-          .filter((segment) => segment.length > 0)
-          .join(' -> ');
-        const tsPrefix =
-          ms.timestamp && ms.timestamp.trim().length > 0
-            ? `[${sanitizeSingleLine(ms.timestamp)}]`
-            : '';
-        if (tsPrefix && lineBody) return `${tsPrefix} ${lineBody}`;
-        return tsPrefix || lineBody;
-      })
+      .map((ms) => renderMacroStateLine(ms))
       .filter((line) => line.length > 0);
 
     if (lines.length > 0) {
@@ -408,30 +415,6 @@ export function fromAuteurIR(ir: AuteurScriptIR | AuteurScriptDraft): string {
   }
 
   return sections.join('\n\n');
-}
-
-function inferSceneTopology(ir: AuteurScriptIR, metadata: ExtractedMetadata): SceneTopology {
-  if (!ir.executionMacroBlock || ir.executionMacroBlock.macroStates.length === 0) {
-    return 'empty';
-  }
-
-  const numberedIdentifiers = new Set<string>();
-  let hasMontage = false;
-
-  for (const link of metadata.beatLinks) {
-    if (link.transition === 'MONTAGE') {
-      hasMontage = true;
-    } else if (link.slot) {
-      const id = extractCameraIdentifier(link.slot);
-      if (id) numberedIdentifiers.add(id);
-    }
-  }
-
-  if (hasMontage && numberedIdentifiers.size > 0) return 'mixed';
-  if (hasMontage) return 'discontinuous_montage';
-  if (numberedIdentifiers.size === 1) return 'continuous_oner';
-  if (numberedIdentifiers.size > 1) return 'multi_camera_coverage';
-  return 'mixed';
 }
 
 function extractDerivedTokenMappings(ir: AuteurScriptIR): TokenMappingIR[] {
@@ -572,7 +555,7 @@ function buildDerivedContext(
     referenceBindings,
     tokenMappings,
     hasContinuationContext: metadata.hasContinuationContext,
-    sceneTopology: inferSceneTopology(ir, metadata),
+    sceneTopology: inferSceneTopologyFromDocument(doc, metadata),
     cameraSlots,
     macroStateContinuity,
     diagnostics: derivedDiagnostics,

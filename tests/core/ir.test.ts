@@ -6,7 +6,9 @@ import {
   exportPlainText,
   fromAuteurIR,
   getAuteurJsonSchemas,
+  inferSceneTopologyFromDocument,
   parseAestheticRows,
+  parseAuteurScript,
   serializeAestheticRows,
   toAuteurEnvelope,
   toAuteurIR,
@@ -600,6 +602,29 @@ Create a timed heist beat.
       expect(compiled.rawText).toContain('[00:00.0 - 00:02.0] [CAM 01] MS -> [ACT] Mark steps forward');
       expect(compiled.rawText).toContain('[START AT 00:06] -> [ACT] Both pause');
     }
+  });
+
+  it('matches extractor sceneTopology on mid-line camera switches', () => {
+    const mixedRaw = `[EXECUTION]\n[CAM] WS -> [CAM 01] CU`;
+    const multiCamRaw = `[EXECUTION]\n[CAM 01] WS -> [CAM 02] CU`;
+
+    expect(inferSceneTopologyFromDocument(parseAuteurScript(mixedRaw))).toBe('mixed');
+    expect(toAuteurEnvelope(mixedRaw).derived.sceneTopology).toBe('mixed');
+
+    expect(inferSceneTopologyFromDocument(parseAuteurScript(multiCamRaw))).toBe(
+      'multi_camera_coverage'
+    );
+    expect(toAuteurEnvelope(multiCamRaw).derived.sceneTopology).toBe('multi_camera_coverage');
+  });
+
+  it('preserves whitespace-only lenticular brackets as plain text across IR round-trip', () => {
+    const raw = `[EXECUTION]\n【   】`;
+    const ir = toAuteurIR(raw);
+    expect(ir.executionMacroBlock?.macroStates[0].subStates[0]).toMatchObject({
+      dimension: 'plain',
+      content: '【   】',
+    });
+    expect(fromAuteurIR(ir)).toBe(exportPlainText(raw));
   });
 });
 

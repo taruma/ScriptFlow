@@ -338,5 +338,16 @@ Wardrobe Mapping: Evan in mustard track jacket -> EV01
     expect(parseSubState('[START AT HOME] Sit down', 0).kind).toBe('tier2');
     expect(parseSubState('[10] Count', 0).kind).toBe('tier2');
   });
+
+  it('falls back to plain for whitespace-only onscreen_text brackets matching foley and score guards', () => {
+    expect(parseSubState('【   】', 0)).toMatchObject({
+      kind: 'plain',
+      raw: '【   】',
+    });
+    expect(parseSubState('【TITLE】', 0)).toMatchObject({
+      kind: 'onscreen_text',
+      body: 'TITLE',
+    });
+  });
 });
 

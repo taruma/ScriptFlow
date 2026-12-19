@@ -1,5 +1,5 @@
-import {renderStagingBlockBody, renderSubState, toAuteurEnvelope} from '../ir.ts';
-import {AuteurPatchSchema, type MacroStateIR, type StagingMacroBlockIR} from '../irSchemas.ts';
+import {renderMacroStateLine, renderStagingBlockBody, toAuteurEnvelope} from '../ir.ts';
+import {AuteurPatchSchema, type StagingMacroBlockIR} from '../irSchemas.ts';
 import {applySingleOp} from './applyOp.ts';
 import {cloneIR} from './irHelpers.ts';
 
@@ -45,12 +45,7 @@ export interface PatchPreviewProjection {
   executionInsertions: ExecutionPatchPreviewInsertion[];
 }
 
-export function renderMacroStateLine(ms: MacroStateIR): string {
-  return ms.subStates
-    .map((sub) => renderSubState(sub))
-    .filter((segment) => segment.length > 0)
-    .join(' -> ');
-}
+export {renderMacroStateLine};
 
 /**
  * Purely projects an AuteurPatch onto pre-patch Staging Macro-Block indices (`MB#`),

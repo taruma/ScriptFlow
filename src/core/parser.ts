@@ -333,7 +333,7 @@ export function parseSubState(
   }
 
   const textMatch = ONSCREEN_TEXT_REGEX.exec(trimmed);
-  if (textMatch) {
+  if (textMatch && textMatch[1].trim().length > 0) {
     return {
       index,
       raw: trimmed,

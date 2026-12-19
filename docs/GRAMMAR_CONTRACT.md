@@ -6,7 +6,7 @@ This document locks the exact parsing, extraction, formatting, export, and deter
 
 ## 1. Two-Phase Document Partition
 
-An Auteur Script is plain text partitioned into **Macro-Blocks** separated by a single blank line (`\n\n`):
+An Auteur Script is plain text partitioned into **Macro-Blocks** (canonically separated by a single blank line `\n\n` when formatted with `formatAuteurScript()`; `parseAuteurScript()` accepts standalone uppercase header lines with zero surrounding blank lines):
 
 - **Macro-Block Header Name Regex (`MACRO_HEADER_NAME_REGEX`)**: `/^[A-Z0-9 _-]+$/`
 - **Standalone Macro-Block Header Line Regex (`MACRO_HEADER_REGEX`)**: `/^\[([A-Z0-9 _-]+)\]$/`
@@ -37,7 +37,8 @@ An Auteur Script is plain text partitioned into **Macro-Blocks** separated by a 
 | `AESTHETIC_KEY_VALUE_REGEX` | `/^\s*([A-Za-z0-9_/-][A-Za-z0-9 _/-]*):(?:\s*(.*))?$/` | Parses `Key: Value` rows (multi-word keys, digits, `_`, `/`, `-`). Lines without a leading key (e.g., `: value` or plain prose) fall back losslessly to `type: 'free'` (`key: null` in JSON IR). |
 | `AESTHETIC_LINE_CAPTURE_REGEX` | `/^(\s*)([A-Za-z0-9_/-][A-Za-z0-9 _/-]*:)(\s*)(.*)$/` | Lossless 4-group capture used by `src/core/highlighter.ts` (`leadingWs`, `keyWithColon`, `afterColonWs`, `value`). |
 | `AESTHETIC_TOKEN_NAME_REGEX` | `/^[A-Za-z0-9_-]+$/` | Canonical shorthand token identifier (e.g., `LOC01`, `EV01`, `PROP01`). |
-| `AESTHETIC_TOKEN_SEGMENT_REGEX` | `/^(.*?)\s*(?:->|→)\s*([A-Za-z0-9_-]+)\s*$/` | Evaluated per `;`-delimited segment (`extractAestheticTokenSegments`), extracting `{ description, token }`. |
+| `AESTHETIC_TOKEN_SEGMENT_REGEX` | `/^(.*?)\s*(?:->|→)\s*([A-Za-z0-9_-]+)(?:\s*\(\s*(?:reference|ref)\s*:\s*(@[A-Za-z0-9_-]+)\s*\))?\s*$/i` | Case-insensitive; evaluated per `;`-delimited segment (`extractAestheticTokenSegments`), extracting `{ description, token, reference? }` (supports optional `(reference: @TOKEN)` / `(ref: @TOKEN)`). |
+| `AESTHETIC_STANDALONE_REF_REGEX` | `/^(.*?)\s*\(\s*(?:reference|ref)\s*:\s*(@[A-Za-z0-9_-]+)\s*\)\s*$/i` | Case-insensitive; matches standalone `[AESTHETIC]` reference anchors without a `-> TOKEN` mapping (e.g., `Sunlit Victorian house (reference: @house)` or `Red vintage coupe (ref: @car)`). |
 
 ---
 
@@ -55,10 +56,10 @@ Inside each `[EXECUTION]` Macro-State line, `parseSubState()` classifies each `-
 | **Boundary Clamps (`state_boundary`)** | `[STATE IN] ...`, `[STATE OUT] ...` | Leading `[STATE IN]` / `[STATE OUT]` tag |
 | **Tier-2 Tags (`tier2`)** | `[FOCUS]`, `[SPEED]`, `[PROP]`, `[ENV]`, `[CROWD]`, `[VFX]`, `[TRANS]` | Any other leading uppercase `[TAG]` matching `SUBSTATE_TAG_REGEX` |
 | **Diegetic Foley (`foley`)** | `<short physical sound description>` | `FOLEY_REGEX = /^<([^<>]+)>$/` *(requires non-whitespace inner text)* |
-| **On-Screen Text (`onscreen_text`)** | `【Exact text】` | `ONSCREEN_TEXT_REGEX = /^【([^】]+)】$/` |
+| **On-Screen Text (`onscreen_text`)** | `【Exact text】` | `ONSCREEN_TEXT_REGEX = /^【([^】]+)】$/` *(requires non-whitespace inner text; whitespace-only `【   】` falls back to `plain`)* |
 | **Opt-in Score (`score`)** | `(instrumental description)` | `SCORE_REGEX = /^\(([^()]+)\)$/` *(spanning the full Sub-State; requires non-whitespace inner text)* |
-| **Timestamp Cue (`timestamp`)** | `[00:00 - 00:04]`, `[00:00.0 - 00:04.5]`, `[0.0s:4.0s]`, `[START AT 00:06]`, `[AT 00:06]`, `[00:06]` | Leading bracket matching `TIMESTAMP_INNER_REGEX`. When placed as a Macro-State line prefix without `->` (`[00:00.0 - 00:02.0] [CAM 01] -> ...`), lifted onto `ExecutionBeat.timestamp` (`MacroStateIR.timestamp`) so `S1.1` remains `[CAM 01]`. Also valid `->`-chained (`kind: 'timestamp'`) or mid-line (`SubStateNode.timestamp`). |
-| **Vocal Dialogue (`dialogue`)** | `Speaker says\|sings\|raps (delivery) {line}` (with optional `in Language`, `(O.S.)`, `(V.O.)`, or `O.S. (delivery)`) | `DIALOGUE_REGEX = /^(?<speaker>[A-Za-z0-9 _-]+?)\s+(?<verb>says\|sings\|raps)(?:\s+in\s+(?<lang>[A-Za-z-]+))?(?:[\s,]+(?<mods>[^{]+?))?\s*\{(?<line>[^}]+)\}$/` (`verb` defaults to `'says'` when omitted in `DialogueParts`) |
+| **Timestamp Cue (`timestamp`)** | `[00:00 - 00:04]`, `[00:00.0 - 00:04.5]`, `[0.0s:4.0s]`, `[START AT 00:06]`, `[AT 00:06]`, `[00:06]` | Leading bracket matching `TIMESTAMP_INNER_REGEX` (case-insensitive; accepts ASCII `-`, en dash `–`, em dash `—`, or `:` range separators, uppercase `S`, and case-insensitive `AT`/`START AT`; parser does not reject `>59s` or reversed endpoints). When placed as a Macro-State line prefix without `->` (`[00:00.0 - 00:02.0] [CAM 01] -> ...`), lifted onto `ExecutionBeat.timestamp` (`MacroStateIR.timestamp`) so `S1.1` remains `[CAM 01]`. Standalone `->`-chained timestamps remain `kind: 'timestamp'` (not lifted onto `MacroStateIR.timestamp`); mid-line timestamp prefixes attach to `SubStateNode.timestamp`. |
+| **Vocal Dialogue (`dialogue`)** | `Speaker says\|sings\|raps (delivery) {line}` (with optional `in Language`, `(O.S.)`, `(V.O.)`, or `O.S. (delivery)`) | `DIALOGUE_REGEX = /^(?<speaker>[A-Za-z0-9 _-]+?)\s+(?<verb>says\|sings\|raps)(?:\s+in\s+(?<lang>[A-Za-z-]+))?(?:[\s,]+(?<mods>[^{]+?))?\s*\{(?<line>[^}]+)\}$/` *(plain text requires an explicit `says\|sings\|raps` verb; `verb` defaults to `'says'` only in JSON Draft/IR `DialogueParts` schemas)* |
 | **Plain Fallback (`plain`)** | Unstructured inline segment | Any trimmed segment matching none of the rules above; preserved losslessly as `kind: 'plain'` (`dimension: 'plain'`). |
 
 ---
